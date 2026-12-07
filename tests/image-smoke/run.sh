@@ -109,7 +109,7 @@ BASE_URL=http://127.0.0.1:8080 SESSION="$SESSION" MOCK_URL=http://127.0.0.1:4099
 # The backup image against the volume the harness just wrote: a snapshot, the
 # restore check, and the state file the Status page reads. A local folder
 # stands in for the R2 bucket.
-docker build -q -t "$BACKUP_IMAGE" backup >/dev/null
+docker build -q -t "$BACKUP_IMAGE" install/backup >/dev/null
 backup() {
   docker run --rm -v "$NAME-data:/data" -v "$NAME-repo:/repo" \
     -e AWS_ACCESS_KEY_ID=smoke -e AWS_SECRET_ACCESS_KEY=smoke \
