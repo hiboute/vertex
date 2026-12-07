@@ -1,0 +1,49 @@
+{
+  "name": "@vertex-harness/hello-mod",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "The smallest Vertex-style mod for DeepSeek Harness: a route, a model tool and a page, through public seams only.",
+  "license": "MIT",
+  "author": "Charles-Henri ROBICHE",
+  "homepage": "https://github.com/hiboute/vertex/tree/main/examples/hello-mod#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hiboute/vertex.git",
+    "directory": "examples/hello-mod"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "example"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.2.3-beta.0"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.5 <0.2.3-beta.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots"
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+# hello-mod: one plugin row. The package's main export (index.js) is its Host
+# half; the Client half (client.js) is loaded by dsh Web from `dsh.client` in
+# package.json. No config keys.
+- insert:
+    - id: hello-mod
+      name: '@vertex-harness/hello-mod'
