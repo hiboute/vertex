@@ -228,7 +228,7 @@ RUN chmod -R a+rX /opt/harness/dsh-compat /opt/harness/lib /opt/harness/capabili
 # dependencies when it has any (peers come from dsh itself). entrypoint.sh links them into
 # the web profile. Their files are used as published: the harness's defaults
 # for them (message-edit's "Claude" layout, Cmd+K) are in vertex-defaults.
-COPY catalog-plugins.txt /opt/harness/
+COPY catalog-plugins.txt catalog-exemptions.txt /opt/harness/
 RUN set -eu; cd /tmp; \
     grep -v '^\s*\(#\|$\)' /opt/harness/catalog-plugins.txt | while read -r spec; do \
       name="${spec%@*}"; \
