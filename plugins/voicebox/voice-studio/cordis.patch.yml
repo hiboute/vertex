@@ -1,9 +1,0 @@
-# voice-studio: the Voice page (left sidebar, Lab) and the voice_list /
-# voice_generate model tools, backed by a self-hosted Voicebox. Admins only: without VOICEBOX_URL and VOICEBOX_TOKEN (the gate
-# hands them to admins' dsh alone) the Host half registers nothing but
-# /api/voice-studio/enabled. See README.md.
-#
-# No config keys.
-- insert:
-    - id: vertex-voice-studio
-      name: '@vertex-harness/voice-studio'

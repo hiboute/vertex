@@ -1,5 +1,5 @@
 // Writes an upstream DeepSeek Harness plugin index (format 1, @deepseek-ai/dsh-plugin-market-index)
-// for the bundles of this repository (plugins/README.md):
+// for the bundles of this repository (the example mod):
 //   node scripts/build-index.mjs --repo https://github.com/<owner>/<repo> [--commit <sha>] [--out index.json]
 // Every entry is read from the pinned commit (HEAD by default), not from the working tree, and
 // installs from it: source {type: "git", url, commit, path}. Without --out the index goes to stdout.
@@ -10,29 +10,15 @@ import { fileURLToPath } from 'node:url';
 
 /** The bundles the index lists, in its order: folder, title, category, labels. */
 export const SHARED = [
-	{ dir: 'plugins/reverse-engineer/reverse-engineer', title: 'Reverse Engineer mode', category: 'security', labels: [] },
-	{ dir: 'plugins/reverse-engineer/investigation-lab', title: 'Investigation notebooks', category: 'security', labels: [] },
-	{ dir: 'plugins/redteam/redteam', title: 'Red team', category: 'security', labels: ['needs-server'] },
-	{ dir: 'plugins/steel/steel-browser', title: 'Steel browser', category: 'browser', labels: ['needs-server'] },
-	{ dir: 'plugins/voicebox/voice-studio', title: 'Voice page (Voicebox)', category: 'media', labels: ['needs-server'] },
-	{ dir: 'plugins/studio/studio', title: 'Studio (ComfyUI)', category: 'media', labels: ['needs-server'] },
-	{ dir: 'plugins/sparks/spark-console', title: 'Sparks panel', category: 'models', labels: ['needs-server'] },
-	{ dir: 'plugins/train/train', title: 'Train (Unsloth Studio)', category: 'models', labels: ['needs-server'] },
-	{ dir: 'plugins/nod/nod-page', title: 'Nod page', category: 'agents', labels: ['needs-server'] },
-	{ dir: 'plugins/missions/missions', title: 'Missions', category: 'agents', labels: ['needs-kit'] },
+	{ dir: 'examples/hello-mod', title: 'Hello mod (example)', category: 'examples', labels: [] },
 ];
 
 export const METADATA = {
 	categories: {
-		security: { title: 'Security and analysis' },
-		browser: { title: 'Browser' },
-		media: { title: 'Images and voice' },
-		models: { title: 'Models and GPUs' },
-		agents: { title: 'Agents and workflows' },
+		examples: { title: 'Examples' },
 	},
 	labels: {
 		'needs-server': { title: 'Needs a server of your own' },
-		'needs-kit': { title: 'Install @vertex-harness/kit with it' },
 	},
 };
 
@@ -91,7 +77,7 @@ export function buildIndex({ repo, commit, time, read, shared = SHARED }) {
 	return {
 		format: 1,
 		title: 'Vertex plugins',
-		description: 'Vertex plugins for any DeepSeek Harness (dsh). Each version installs from one pinned commit of github.com/hiboute/vertex.',
+		description: 'The Vertex example mod for DeepSeek Harness (dsh). Each version installs from one pinned commit of github.com/hiboute/vertex.',
 		metadata: METADATA,
 		plugins,
 	};

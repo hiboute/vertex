@@ -1,13 +1,13 @@
 # Write your own mod
 
-A Vertex mod is a DeepSeek Harness (dsh) plugin that follows a few rules, so that it installs on any dsh of the versions it names, keeps working across upstream releases, and runs on Vertex Server too. Every plugin in this repository is one. [`examples/hello-mod`](../examples/hello-mod) is the smallest one: start from a copy of it.
+A Vertex mod is a DeepSeek Harness (dsh) plugin that follows a few rules, so that it installs on any dsh of the versions it names, keeps working across upstream releases, and runs on Vertex Server too. [`examples/hello-mod`](../examples/hello-mod) is the smallest one: start from a copy of it.
 
 ## The contract
 
 1. **No edits to DeepSeek files.** Your mod never writes into an installed `@deepseek-ai/*` package: not in an install script, not at start, not at run time. If dsh itself needs a change, propose it upstream to `deepseek-ai/deepseek-harness`.
 2. **Public seams only.** Use what dsh documents for plugins: a `cordis.patch.yml` row, the services a plugin can inject (`connection`, `tools`...), the client slots (`slots`: `sidebar.panellist`, `main`...), presets and profile files. Do not import a dsh package's internal files (anything not in its `exports`), and do not depend on dsh's minified Web code.
 3. **`engines.dsh` names the versions you tested.** A closed range, such as `">=0.2.2-rc.5 <0.2.3-beta.0"`. Discover shows it, and a dsh outside it knows the mod was not checked against it. Peer ranges on `@deepseek-ai/dsh-*` packages use the same range. Widen it only after checking the new version.
-4. **One folder, one installable package.** The bundle's folder holds every file its code loads and imports nothing outside itself; shared code is a package of its own taken as a dependency (as Missions takes [`packages/kit`](../packages/kit)).
+4. **One folder, one installable package.** The bundle's folder holds every file its code loads and imports nothing outside itself; shared code is a package of its own taken as a dependency.
 5. **Shareable metadata.** `license` (MIT here) with a `LICENSE` file, `description`, `keywords` including `dsh-plugin`, `repository` with `directory`, and a README whose first line is a quote starting "On a dsh of your own" that says what a person needs. Discover shows that README as the plugin's page.
 6. **No personal values.** Every address and key comes from a variable the person sets, with no default that points at your machines; until it is set, the mod says what to set.
 
@@ -104,7 +104,7 @@ node --test examples/hello-mod/index.test.mjs     # the Host half, against stand
 npm test                                           # every test of this repository
 ```
 
-The tests call `apply` with stand-ins for `ctx.connection` and `ctx.tools`, then call the route and the tool. The plugins in [`plugins/`](../plugins/README.md) also have browser tests that load their Client half against a fake slots service (`npm run test:browser`).
+The tests call `apply` with stand-ins for `ctx.connection` and `ctx.tools`, then call the route and the tool. A Client half can be tested the same way in a headless Chromium, against a stand-in for the slots service.
 
 ## Install it in a real dsh
 
@@ -125,5 +125,4 @@ To try it without touching your own dsh, give dsh a scratch home: `DSH_HOME=/tmp
 ## Publish it
 
 - **Your own repository.** Put the bundle in a public git repository; people install it with a git spec as above. To show it in Discover, publish a format-1 index ([`@deepseek-ai/dsh-plugin-market-index`](https://www.npmjs.com/package/@deepseek-ai/dsh-plugin-market-index)) at a URL that does not redirect. [`scripts/build-index.mjs`](../scripts/build-index.mjs) and the [`index` workflow](../.github/workflows/index.yml) do this for this repository; copy them and change the list of bundles (`SHARED`).
-- **This repository.** Open a pull request that adds `plugins/<id>/<bundle>/`, its tests and its row in `SHARED`; see [CONTRIBUTING.md](../CONTRIBUTING.md).
 - **Vertex Server.** A mod without a gate part runs on the server as it is: its catalog links the same bundle into every person's dsh ([Plugins on Vertex Server](server/plugins.md)).

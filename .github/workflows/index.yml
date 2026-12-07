@@ -27,12 +27,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Unit tests
+      - name: Tests
         run: npm test
-      - name: Browser tests
-        env:
-          CHROME_BIN: /usr/bin/google-chrome
-        run: npm run test:browser
 
   publish:
     needs: test

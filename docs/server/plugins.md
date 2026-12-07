@@ -16,7 +16,7 @@ VERTEX_PLUGINS_TOKEN=                    # read-only token, only for a private r
 
 Then `docker compose up -d`. Without `VERTEX_PLUGINS_REPO` the Plugins page lists only the built-in plugins.
 
-**The Vertex catalog.** The owner's catalog repository is private for now: ask its owner for read access and create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with **Contents: Read-only** on that repository alone. The shareable plugins it carries are also in this repository as plain dsh bundles ([`plugins/`](../../plugins/README.md)).
+**The Vertex catalog.** The owner's catalog repository is private for now: ask its owner for read access and create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with **Contents: Read-only** on that repository alone.
 
 `VERTEX_PLUGINS_SEED=id1,id2` activates plugins at the first start, without a click (each id is brought in once: an admin who turns it off later keeps it off).
 
@@ -36,36 +36,11 @@ Then `docker compose up -d`. Without `VERTEX_PLUGINS_REPO` the Plugins page list
 
 **Native mode** (per plugin, on the page): instead of linking the plugin into every profile, each person's dsh installs it from a small registry the gate serves on `127.0.0.1:4873`, as upstream dsh installs any plugin. A person can then remove it from their own profile. Only for plugins without a coded gate part.
 
-## The Vertex plugins and what they need
+## What a plugin needs
 
-Several plugins only make sense with infrastructure of your own. "Gate part" means the plugin needs Vertex Server, not just a dsh. "In this repository" means its dsh bundles are in [`plugins/`](../../plugins/README.md) and also install on plain dsh.
+Many plugins only make sense with infrastructure of your own (a browser server, a voice server, GPU machines...). Each plugin's README says what it needs and which variables it reads; set them in `.env` and run `docker compose up -d`. Until they are set, the plugin stays visible on the Plugins page but its feature stays off, and the Status page says why.
 
-| Plugin (id) | What it adds | Needs beyond Vertex | Gate part | In this repository | Who sees it |
-| --- | --- | --- | --- | --- | --- |
-| Chat mode (`chat`, built in) | Plain chats with web search only, a Chat / Code switcher | nothing | no | no | everyone |
-| Reverse engineer (`reverse-engineer`) | A reverse-engineering mode and the Investigations page | nothing (fetches `rea-agents` through npx) | no | yes | everyone |
-| Missions (`missions`) | Missions and reusable workflows with checks and evidence | nothing | no | yes | everyone |
-| Red team (`redteam`) | Red-team corpora, runs, judge scoring, reports | an OpenAI-compatible judge model (the standard endpoint by default) | no | yes | everyone |
-| Compute lab (`compute-lab`) | The Compute page: queue, evaluations, experiments, Compare | nothing beyond the core model queue | no | no | everyone |
-| Today (`today`) | The Today page: day, inbox, capture, reminders, journal | nothing | no | no | everyone |
-| Steel browser (`steel`) | A browser tab the agent drives, that people watch and take over | a [Steel](https://github.com/steel-dev/steel-browser) server: `STEEL_API_URL`, `STEEL_VIEWER_URL`, `STEEL_OPERATOR_PROXY_SECRET`, `STEEL_HUMAN_IDENTITIES` | yes | the dsh bundle | admins |
-| Voice page (`voicebox`) | Cloned voices, a voice catalog, `voice_generate` tools | a [Voicebox](https://github.com/jamiepine/voicebox) server: `VOICEBOX_URL`, `VOICEBOX_TOKEN` (optional MCP: `VOICEBOX_MCP_URL`, `VOICEBOX_MCP_KEY`) | yes | the dsh bundle | admins |
-| Nod (`nod`) | Talk to a Nod agent, its approvals and schedules | a Nod server: `NOD_URL`, `NOD_PUBLIC_HOST`, `NOD_AUTH_TOKEN` | no | yes | admins |
-| Coder dev box (`coder`) | A Coder workspace as a session environment | a [Coder](https://coder.com) server with a dev box template: `CODER_URL`, `CODER_TOKEN` | yes (program) | no | everyone |
-| Foundry (`foundry`) | GitHub issues labelled `foundry` run by agents behind gates | its own GitHub App (created from its setup page), a public URL for webhooks, [E2B](https://e2b.dev) (`E2B_API_KEY`) or runners | yes | no | admins |
-| Superagent (`superagent`) | DeepSeek's dsh-superagent answering @mentions in a repository | a GitHub account for it; `SUPERAGENT=on`, `SUPERAGENT_REPOSITORY` | yes | no | admins |
-| Sparks (`sparks`) | A panel to watch and switch the models of GPU boxes | a Spark Console: `SPARK_CONSOLE_URL`, `SPARK_CONSOLE_TOKEN` | yes | the dsh bundle | admins |
-| Studio (`studio`) | Images and short videos with ComfyUI | ComfyUI behind a Spark Console: `STUDIO_*`, `SPARK_CONSOLE_*` | no | yes | admins |
-| Train (`train`) | Fine-tuning with Unsloth Studio | a Spark Console with the training script | no | yes | admins |
-| Harness adapter (`harness-adapter`) | An Adapter switch on the chat box | a model server that serves a LoRA adapter, reported through the Sparks plugin | no | no | everyone |
-
-The first six need nothing else and are a good first set:
-
-```sh
-VERTEX_PLUGINS_SEED=reverse-engineer,missions,redteam,compute-lab,today
-```
-
-The Sparks, Studio, Train and Harness adapter plugins were written for one specific GPU setup (NVIDIA DGX Spark machines behind a "Spark Console"); expect to adapt them, and always set their URL variables explicitly.
+`VERTEX_PLUGINS_SEED` takes the ids your catalog uses, for example `VERTEX_PLUGINS_SEED=chat`.
 
 ## Your own catalog
 

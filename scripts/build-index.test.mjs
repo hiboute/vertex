@@ -31,7 +31,7 @@ function fixture(pkg = bundle(), { icon = '<svg xmlns="http://www.w3.org/2000/sv
 	git('commit', '-q', '-m', 'demo');
 	return { dir, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
-const DEMO = [{ dir: 'plugins/demo/demo', title: 'Demo', category: 'security', labels: ['needs-server'] }];
+const DEMO = [{ dir: 'plugins/demo/demo', title: 'Demo', category: 'examples', labels: ['needs-server'] }];
 
 test('the index parses with upstream parseMarketIndex and installs the pinned commit and folder', () => {
 	const repo = fixture();
@@ -42,7 +42,7 @@ test('the index parses with upstream parseMarketIndex and installs the pinned co
 		const [entry] = parsed.plugins;
 		assert.equal(entry.name, '@vertex-harness/demo');
 		assert.deepEqual(entry.metadata.labels, ['needs-server']);
-		assert.equal(entry.metadata.category, 'security');
+		assert.equal(entry.metadata.category, 'examples');
 		assert.deepEqual(entry.repository, { url: REPO, directory: 'plugins/demo/demo' });
 		assert.match(entry.icon, /^data:image\/svg\+xml;base64,/);
 		const [version] = entry.versions;

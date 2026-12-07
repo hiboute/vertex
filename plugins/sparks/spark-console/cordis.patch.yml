@@ -1,9 +1,0 @@
-# spark-console: the Sparks panel in the left sidebar (monitor both DGX Sparks,
-# switch their models and recipes). The Client half fills `sidebar.panellist`
-# and `main`; the Host half answers /api/spark-console/* from the Spark Console
-# (SPARK_CONSOLE_URL, SPARK_CONSOLE_TOKEN). See README.md.
-#
-# No config keys.
-- insert:
-    - id: spark-console
-      name: '@vertex-harness/spark-console'

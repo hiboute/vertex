@@ -1,9 +1,0 @@
-# train: fine-tuning on the DGX Sparks with Unsloth Studio, through the Spark
-# Console (admins). The Host half answers /api/train/*; the Client half fills
-# `sidebar.panellist` and `main`. Console route and token: SPARK_CONSOLE_URL and
-# SPARK_CONSOLE_TOKEN. See README.md.
-#
-# No config keys.
-- insert:
-    - id: train
-      name: '@vertex-harness/train'

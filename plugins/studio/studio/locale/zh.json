@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Studio",
-    "description": "在 DGX Spark 上用 ComfyUI 生成图片和短视频，可从侧栏或对话中使用。"
-  }
-}
