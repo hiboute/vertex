@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Git Workspace",
+    "description": "Create a workspace by cloning a GitHub repository, public or private, with GitHub sign-in, or pick an existing folder."
+  }
+}

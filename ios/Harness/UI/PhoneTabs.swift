@@ -1,0 +1,787 @@
+#if os(iOS)
+import SwiftUI
+import QuickLook
+
+/// The iPhone's four tabs, as the Claude app: Chat, Projects, Code, Artifacts.
+/// An open conversation takes the whole screen; the tabs come back when it closes.
+enum PhoneTab: String, CaseIterable, Identifiable {
+    case chat, projects, code, artifacts
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .chat: "Chat"
+        case .projects: "Projects"
+        case .code: "Code"
+        case .artifacts: "Artifacts"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .chat: "bubble.left"
+        case .projects: "tray.full"
+        case .code: "chevron.left.forwardslash.chevron.right"
+        case .artifacts: "square.on.square"
+        }
+    }
+}
+
+enum TabMetrics {
+    /// The floating tab bar, and the room content leaves under it.
+    static let barHeight: CGFloat = 68
+    static let barBottom: CGFloat = 4
+    static var reserved: CGFloat { barHeight + barBottom + Space.s }
+}
+
+/// The floating, rounded tab bar.
+struct PhoneTabBar: View {
+    @Binding var tab: PhoneTab
+    /// Every tap, before the tab changes (an open conversation closes).
+    var tapped: (PhoneTab) -> Void = { _ in }
+    var reselect: (PhoneTab) -> Void = { _ in }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(PhoneTab.allCases) { t in
+                Button {
+                    tapped(t)
+                    if tab == t { reselect(t) } else { withAnimation(Motion.standard) { tab = t } }
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: t.icon).font(.scaled(size: 20))
+                            .frame(height: 24)
+                        Text(t.title).font(.scaled(size: 12, weight: .medium))
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(tab == t ? Theme.selected : .clear, in: Capsule())
+                    .contentShape(Capsule())
+                }
+                .foregroundStyle(Theme.ink)
+                .accessibilityLabel(t.title)
+                .accessibilityAddTraits(tab == t ? [.isSelected, .isButton] : .isButton)
+                .accessibilityIdentifier("tab.\(t.rawValue)")
+            }
+        }
+        .padding(5)
+        .frame(height: TabMetrics.barHeight)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.08), radius: 14, y: 4)
+        .padding(.horizontal, Space.l)
+        .padding(.bottom, TabMetrics.barBottom)
+    }
+}
+
+/// Menu on the left; the screen's round actions grouped in one pill on the right.
+struct TabHeader<Trailing: View>: View {
+    var openDrawer: () -> Void
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack {
+            IconButton(systemName: "line.3.horizontal", label: "Open sessions", action: openDrawer)
+            Spacer()
+            HStack(spacing: Space.xl) { trailing }
+                .font(.scaled(size: Size.iconGlyph))
+                .padding(.horizontal, Space.l)
+                .frame(height: Size.iconButton)
+                .background(Theme.surface, in: Capsule())
+                .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
+                .foregroundStyle(Theme.ink)
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.top, Space.xs)
+    }
+}
+
+/// The black pill floating above the tab bar: New session, New project.
+struct FloatingPill: View {
+    var title: String
+    var icon = "plus"
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: icon).font(.scaled(size: 17, weight: .medium))
+                .padding(.horizontal, Space.l + 2).frame(height: 44)
+                .background(Theme.accent, in: Capsule())
+                .foregroundStyle(Theme.onAccent)
+                .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+        }
+        .padding(.trailing, Space.l)
+        // Just above the tab bar, as the Claude app: the screen's content already
+        // ends above the bar (RootView's inset), so only a small gap here.
+        .padding(.bottom, Space.s)
+    }
+}
+
+/// A search field that slides in under the header.
+struct TabSearchField: View {
+    @Binding var query: String
+    var prompt: String
+    @FocusState private var focused: Bool
+    var body: some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Theme.tertiary)
+            TextField(prompt, text: $query).textInputAutocapitalization(.never).font(Typo.body).focused($focused)
+            if !query.isEmpty {
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.tertiary) }
+                    .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, Space.l).frame(height: 44)
+        .background(Theme.sunken, in: Capsule())
+        .padding(.horizontal, Space.l).padding(.top, Space.m)
+        .onAppear { focused = true }
+    }
+}
+
+// MARK: - Projects
+
+struct ProjectsTabView: View {
+    var openDrawer: () -> Void
+    /// Start a chat in this project (its workspace).
+    var newChat: (HarnessProject) -> Void
+    /// Start a code session from the project's repository.
+    var newCode: (ProjectCodeStart) -> Void = { _ in }
+
+    @Environment(HarnessStore.self) private var store
+    @State private var projects: [HarnessProject] = []
+    @State private var loaded = false
+    @State private var unavailable: String?
+    @State private var query = ""
+    @State private var searching = false
+    @State private var sort: Sort = .recent
+    @State private var naming = false
+    @State private var newName = ""
+    @State private var opened: HarnessProject?
+    /// The project whose Delete project sheet is open (a row's menu).
+    @State private var deleting: HarnessProject?
+    /// The thread the project opens on (a thread opened from the side menu or the Code tab).
+    @State private var openedThread: String?
+
+    enum Sort: String, CaseIterable { case recent = "Recent activity", name = "Name" }
+
+    /// Archived projects (project settings) are listed only when asked for.
+    @State private var showArchived = false
+    private var archivedCount: Int { projects.filter { $0.archivedAt != nil }.count }
+
+    private var shown: [HarnessProject] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        let kept = projects.filter { ($0.archivedAt != nil) == showArchived }
+        let list = q.isEmpty ? kept : kept.filter { $0.name.localizedCaseInsensitiveContains(q) || $0.description.localizedCaseInsensitiveContains(q) }
+        switch sort {
+        case .recent: return list.sorted { ($0.lastActiveAt ?? .distantPast) > ($1.lastActiveAt ?? .distantPast) }
+        case .name: return list.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        }
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            VStack(spacing: 0) {
+                TabHeader(openDrawer: openDrawer) {
+                    Menu {
+                        Picker("Sort", selection: $sort) { ForEach(Sort.allCases, id: \.self) { Text($0.rawValue) } }
+                    } label: { Image(systemName: "line.3.horizontal.decrease") }
+                        .accessibilityLabel("Sort projects")
+                    Button { withAnimation(Motion.standard) { searching.toggle(); if !searching { query = "" } } } label: {
+                        Image(systemName: "magnifyingglass")
+                    }
+                    .accessibilityLabel("Search projects")
+                }
+                if searching { TabSearchField(query: $query, prompt: "Search projects") }
+                List {
+                    ForEach(shown) { p in
+                        Button { opened = p } label: { ProjectRow(project: p) }
+                            .foregroundStyle(Theme.ink)
+                            .accessibilityIdentifier("projects.row.\(p.name)")
+                            .drawerRow()
+                            .contextMenu {
+                                // Pinned projects head the side menu, as the Claude app's.
+                                let pinned = ProjectIndex.shared.isPinned(p.id)
+                                Button(pinned ? "Unpin from the menu" : "Pin to the menu", systemImage: pinned ? "pin.slash" : "pin") {
+                                    Task { await ProjectIndex.shared.setPinned(p, !pinned, store: store); await load() }
+                                }
+                                Button(p.archivedAt == nil ? "Archive" : "Unarchive", systemImage: "archivebox") {
+                                    Task { _ = try? await Projects.archive(store.rpc, projectId: p.id, archived: p.archivedAt == nil); await load(); await ProjectIndex.shared.load(store, force: true) }
+                                }
+                                Divider()
+                                Button("Delete project…", systemImage: "trash", role: .destructive) { deleting = p }
+                                    .accessibilityIdentifier("projects.delete.\(p.name)")
+                            }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button("Delete", systemImage: "trash", role: .destructive) { deleting = p }
+                            }
+                    }
+                    if archivedCount > 0 || showArchived {
+                        Button(showArchived ? "Back to projects" : "Archived (\(archivedCount))") {
+                            withAnimation(Motion.standard) { showArchived.toggle() }
+                        }
+                        .font(Typo.callout).foregroundStyle(Theme.secondary)
+                        .accessibilityIdentifier("projects.archived")
+                        .drawerRow()
+                    }
+                }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .environment(\.defaultMinListRowHeight, 0)
+                .padding(.top, Space.s)
+                .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 60) }
+                .refreshable { await load() }
+                .overlay {
+                    if let unavailable {
+                        ContentUnavailableView("Projects are not on this harness yet", systemImage: "tray.full", description: Text(unavailable))
+                    } else if loaded && projects.isEmpty {
+                        ContentUnavailableView("No projects yet", systemImage: "tray.full",
+                                               description: Text("A project keeps instructions, files and chats together."))
+                    }
+                }
+            }
+            if unavailable == nil {
+                FloatingPill(title: "New project") { newName = ""; naming = true }
+                    .accessibilityIdentifier("projects.new")
+            }
+        }
+        .task { await load() }
+        .sheet(item: $deleting) { p in
+            DeleteProjectSheet(project: p) { _ in Task { await load() } }.dsSheet()
+        }
+        // A pinned project tapped in the side menu: its page, as a tap on its row here.
+        .task(id: ProjectIndex.shared.openRequest) { await openRequested() }
+        .alert("New project", isPresented: $naming) {
+            TextField("Name", text: $newName)
+            Button("Cancel", role: .cancel) {}
+            Button("Create") { Task { await create() } }.disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+        // The project takes the whole screen, never a card over the list: on the iPhone its pages
+        // (Project chat, Threads, Code, Artifacts), on the iPad the project chat with its right panel.
+        // A repository linked on the project's page changes the project: read the list again.
+        .fullScreenCover(item: $opened, onDismiss: { openedThread = nil; Task { await load() } }) { p in
+            projectHome(p)
+        }
+    }
+
+
+    private func projectHome(_ p: HarnessProject) -> some View {
+        // Leaving the project for one of its sessions is on purpose: it stays in the app's tabs.
+        ProjectHomeView(project: p, openChat: { sid in ProjectRouting.keepOutside(sid); opened = nil; store.open(sid) },
+                        newCode: { start in opened = nil; newCode(start) }, startThread: openedThread)
+    }
+
+    private func openRequested() async {
+        guard let id = ProjectIndex.shared.openRequest else { return }
+        let thread = ProjectIndex.shared.openThread
+        ProjectIndex.shared.openRequest = nil
+        ProjectIndex.shared.openThread = nil
+        if !projects.contains(where: { $0.id == id }) { await load() }
+        if let p = projects.first(where: { $0.id == id }) ?? ProjectIndex.shared.projects.first(where: { $0.id == id }) {
+            openedThread = thread
+            opened = p
+        }
+    }
+
+    private func load() async {
+        do { projects = try await Projects.list(store.rpc); unavailable = nil; ProjectIndex.shared.apply(projects) }
+        catch HarnessError.remote(let code, _) where code == "http-404" { unavailable = "Update the harness to get projects with knowledge." }
+        catch { store.report(error) }
+        loaded = true
+    }
+
+    private func create() async {
+        let name = newName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        do {
+            let p = try await Projects.create(store.rpc, name: name)
+            await load()
+            if let p { opened = projects.first { $0.id == p.id } ?? p }
+        } catch { store.report(error) }
+    }
+}
+
+struct ProjectRow: View {
+    var project: HarnessProject
+    var body: some View {
+        HStack(spacing: Space.l) {
+            ProjectTile(project: project)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(project.name).font(Typo.body).lineLimit(1)
+                Text([project.counts, Ago.text(project.lastActiveAt)].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(Typo.footnote).foregroundStyle(Theme.tertiary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Space.xl).padding(.vertical, Space.s)
+        .contentShape(Rectangle())
+    }
+}
+
+/// A project: what it is, a New chat button, its chats and files.
+struct ProjectDetailView: View {
+    /// Kept here: linking a repository changes it.
+    @State var project: HarnessProject
+    var newChat: () -> Void
+    var openChat: (String) -> Void
+    /// A code session from the project's repository (ProjectCodeSection).
+    var newCode: (ProjectCodeStart) -> Void = { _ in }
+
+    @Environment(HarnessStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    typealias Chat = ProjectSessionRow
+    @State private var chats: [Chat] = []
+    @State private var files: [ProjectFile] = []
+    @State private var preview: URL?
+    @State private var viewing: ArtifactTarget?
+    @State private var editing: Editing?
+    @State private var confirmRemove = false
+    @State private var error: String?
+
+    @State private var linking = false
+    @State private var linkError: String?
+    @State private var importing = false
+    @State private var removingFile: ProjectFile?
+    @State private var filesBusy = false
+    @State private var filesError: String?
+
+    enum Editing: String, Identifiable { case details, instructions, repo, knowledge; var id: String { rawValue } }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: Space.m) {
+                        ProjectTile(project: project, size: 64)
+                        Text(project.name).font(Typo.xl)
+                        if !project.description.isEmpty {
+                            Text(project.description).font(Typo.body).foregroundStyle(Theme.secondary)
+                        }
+                        Button(action: newChat) {
+                            Label("New chat in this project", systemImage: "plus").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.ds(.primary))
+                        .accessibilityIdentifier("project.newChat")
+                    }
+                    .padding(.vertical, Space.s)
+                    .listRowBackground(Color.clear)
+                }
+                ProjectInstructionsSection(project: project) { editing = .instructions }
+                Section {
+                    Button { editing = .knowledge } label: {
+                        Label("Memories", systemImage: "brain.head.profile").frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityIdentifier("project.memories")
+                } footer: { Text("Decisions and lessons kept from this project's chats.") }
+                ProjectCodeSection(project: project, newCode: newCode, pickRepo: { editing = .repo },
+                                   saving: linking, error: linkError)
+                CoderWorkspaceSection(projectId: project.id, repo: project.repo)
+                if !chats.isEmpty {
+                    Section(chats.contains(where: \.code) ? "Chats and code sessions" : "Chats") {
+                        ForEach(chats) { c in
+                            Button { openChat(c.id) } label: {
+                                HStack {
+                                    Image(systemName: c.code ? "chevron.left.forwardslash.chevron.right" : "bubble.left")
+                                        .foregroundStyle(Theme.secondary)
+                                        .accessibilityLabel(c.code ? "Code session" : "Chat")
+                                    Text(c.title).lineLimit(1)
+                                    Spacer()
+                                    if c.running { RingSpinner(size: 12, color: Theme.brand) }
+                                    Text(Ago.text(c.updatedAt)).font(Typo.caption).foregroundStyle(Theme.tertiary)
+                                }
+                            }
+                            .foregroundStyle(Theme.ink)
+                        }
+                    }
+                }
+                ProjectFilesSection(files: files, busy: filesBusy, error: filesError,
+                                    open: { f in viewing = ArtifactTarget(id: f.id) },
+                                    addFiles: { importing = true },
+                                    setContext: { f, on in Task { await fileAct { try await Projects.setInContext(store.rpc, file: f, on) } } },
+                                    remove: { removingFile = $0 })
+                if let error {
+                    Section { Text(error).font(Typo.footnote).foregroundStyle(Theme.danger) }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Theme.bg)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Menu {
+                        Button("Edit details", systemImage: "pencil") { editing = .details }
+                        Button("Edit instructions", systemImage: "text.alignleft") { editing = .instructions }
+                        let pinned = ProjectIndex.shared.isPinned(project.id)
+                        Button(pinned ? "Unpin from the menu" : "Pin to the menu", systemImage: pinned ? "pin.slash" : "pin") {
+                            Task { await ProjectIndex.shared.setPinned(project, !pinned, store: store) }
+                        }
+                        Divider()
+                        Button("Delete project…", systemImage: "trash", role: .destructive) { confirmRemove = true }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                    .accessibilityLabel("Project options")
+                    .accessibilityIdentifier("project.menu")
+                }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .sheet(item: $editing) { e in
+                Group {
+                    switch e {
+                    case .details: ProjectDetailsSheet(project: project) { project = $0 }
+                    case .instructions: ProjectInstructionsSheet(project: project) { project = $0 }
+                    case .knowledge: KnowledgeView(projectId: project.id) { p in if p.id == project.id { project.revision = p.revision } }
+                    case .repo:
+                        RepoLinkSheet(current: project.repo) { repo in
+                            editing = nil
+                            Task { await link(repo) }
+                        }
+                    }
+                }
+                .dsSheet()
+            }
+            .sheet(isPresented: $confirmRemove) {
+                DeleteProjectSheet(project: project) { _ in dismiss() }.dsSheet()
+            }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+                guard case .success(let urls) = result else { return }
+                Task {
+                    filesBusy = true
+                    let failed = await ProjectFileActions.add(urls, projectId: project.id, rpc: store.rpc)
+                    filesError = failed.isEmpty ? nil : failed
+                    await load()
+                    filesBusy = false
+                }
+            }
+            .confirmationDialog("Remove \(removingFile?.title ?? "this file")?",
+                                isPresented: Binding(get: { removingFile != nil }, set: { if !$0 { removingFile = nil } }),
+                                titleVisibility: .visible) {
+                Button("Remove", role: .destructive) {
+                    if let f = removingFile { Task { await fileAct { try await Projects.removeFile(store.rpc, file: f) } } }
+                }
+            } message: { Text("The project's chats no longer read it.") }
+            .quickLookPreview($preview)
+            .artifactViewer($viewing)
+            .task { await load() }
+        }
+    }
+
+    private func load() async {
+        #if DEBUG
+        if Demo.isOn {
+            chats = [Chat(id: "demo-chat", title: "Plan the Steel cookie sync", running: false, updatedAt: Date().addingTimeInterval(-600))]
+            files = Demo.projectFiles
+            return
+        }
+        #endif
+        if let v = try? await store.rpc.http("GET", "api/project-memory/overview", query: ["projectId": project.id]) {
+            chats = (v["chats"]?.array ?? []).compactMap { c in
+                guard let id = c["id"]?.string else { return nil }
+                return Chat(id: id, title: c["title"]?.string ?? "Untitled", running: c["running"]?.bool ?? false,
+                            updatedAt: Dates.parse(c["updatedAt"]), code: c["code"]?.bool ?? false)
+            }
+        }
+        files = (try? await Projects.files(store.rpc, projectId: project.id)) ?? []
+    }
+
+    private func fileAct(_ run: () async throws -> Void) async {
+        filesBusy = true
+        defer { filesBusy = false }
+        do { try await run(); filesError = nil } catch { filesError = error.localizedDescription }
+        await load()
+    }
+
+    private func link(_ repo: String) async {
+        guard repo != project.repo else { return }
+        linking = true
+        defer { linking = false }
+        do {
+            if let saved = try await Projects.link(store.rpc, project: project, repo: repo) { project = saved }
+            linkError = nil
+        } catch { linkError = error.localizedDescription }
+    }
+
+}
+
+// MARK: - Code
+
+struct CodeTabView: View {
+    var openDrawer: () -> Void
+    /// Open the new code session screen, in this environment (nil: the default).
+    var newSession: (HarnessEnvironment?) -> Void
+    var showArchived: () -> Void
+
+    @Environment(HarnessStore.self) private var store
+    @State private var environments: [HarnessEnvironment] = []
+    @State private var query = ""
+    @State private var searching = false
+    @State private var filter: Filter = .all
+
+    enum Filter: String, CaseIterable { case all = "All sessions", running = "Running", needsYou = "Needs you" }
+
+    private var sessions: [SessionSummary] {
+        let needs = Set(store.pending.map(\.sessionId))
+        let q = query.trimmingCharacters(in: .whitespaces)
+        return store.sessions.values
+            .filter { !$0.blank && !$0.isChild && !store.archived.contains($0.id) && store.kind(of: $0) == .code }
+            .filter { q.isEmpty || $0.displayTitle.localizedCaseInsensitiveContains(q) }
+            .filter {
+                switch filter {
+                case .all: true
+                case .running: store.running.contains($0.id)
+                case .needsYou: needs.contains($0.id)
+                }
+            }
+            .sorted { ($0.updatedAt ?? .distantPast) > ($1.updatedAt ?? .distantPast) }
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            VStack(spacing: 0) {
+                TabHeader(openDrawer: openDrawer) {
+                    Button(action: showArchived) { Image(systemName: "clock") }.accessibilityLabel("Archived sessions")
+                    Menu {
+                        Picker("Show", selection: $filter) { ForEach(Filter.allCases, id: \.self) { Text($0.rawValue) } }
+                    } label: { Image(systemName: filter == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") }
+                        .accessibilityLabel("Filter sessions")
+                    Button { withAnimation(Motion.standard) { searching.toggle(); if !searching { query = "" } } } label: {
+                        Image(systemName: "magnifyingglass")
+                    }
+                    .accessibilityLabel("Search sessions")
+                }
+                if searching { TabSearchField(query: $query, prompt: "Search sessions") }
+                List {
+                    if !environments.isEmpty && query.isEmpty {
+                        sectionHeader("Environments", plus: { newSession(nil) })
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: Space.s) {
+                                ForEach(environments) { e in
+                                    Button { newSession(e) } label: { EnvironmentPill(environment: e) }
+                                        .foregroundStyle(Theme.ink)
+                                }
+                            }
+                            .padding(.horizontal, Space.xl)
+                        }
+                        .drawerRow()
+                    }
+                    sectionHeader("Sessions", plus: nil)
+                    ForEach(sessions) { s in
+                        Button { store.open(s.id) } label: { CodeSessionRow(session: s) }
+                            .foregroundStyle(Theme.ink)
+                            .drawerRow()
+                            .contextMenu { SessionMenu(session: s) }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button { Task { await store.archive(s.id) } } label: { Label("Archive", systemImage: "archivebox") }
+                                    .tint(Theme.secondary)
+                            }
+                    }
+                }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .environment(\.defaultMinListRowHeight, 0)
+                .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 60) }
+                .refreshable { await store.refresh(); await loadEnvironments() }
+                .overlay {
+                    if sessions.isEmpty && query.isEmpty && filter == .all {
+                        ContentUnavailableView("No sessions yet", systemImage: "chevron.left.forwardslash.chevron.right",
+                                               description: Text("Start one with New session.")).padding(.top, 120)
+                    }
+                }
+            }
+            FloatingPill(title: "New session") { newSession(nil) }
+                .accessibilityIdentifier("code.newSession")
+        }
+        .task { await loadEnvironments() }
+    }
+
+    private func sectionHeader(_ title: String, plus: (() -> Void)?) -> some View {
+        HStack {
+            Text(title).font(Typo.callout).foregroundStyle(Theme.tertiary)
+            Spacer()
+            if let plus {
+                Button(action: plus) { Image(systemName: "plus").font(.scaled(size: 17)) }
+                    .foregroundStyle(Theme.ink).accessibilityLabel("New session in an environment")
+            }
+        }
+        .padding(.horizontal, Space.xl).padding(.top, Space.l).padding(.bottom, Space.s)
+        .accessibilityAddTraits(.isHeader)
+        .drawerRow()
+    }
+
+    private func loadEnvironments() async {
+        #if DEBUG
+        if Demo.isOn { environments = Demo.environments; return }
+        #endif
+        if let list = try? await HarnessEnvironments.list(store.rpc) { environments = list }
+    }
+}
+
+struct EnvironmentPill: View {
+    var environment: HarnessEnvironment
+    var body: some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: Self.symbol(environment)).font(.scaled(size: 17))
+            Text(environment.name).font(Typo.callout).lineLimit(1)
+        }
+        .padding(.horizontal, Space.l).frame(height: 44)
+        .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
+        .contentShape(Capsule())
+    }
+
+    static func symbol(_ e: HarnessEnvironment) -> String {
+        switch e.kind {
+        case "device": "laptopcomputer"
+        case "ssh": "terminal"
+        case "repos": "arrow.triangle.branch"
+        default: "cloud"
+        }
+    }
+}
+
+struct CodeSessionRow: View {
+    var session: SessionSummary
+    @Environment(HarnessStore.self) private var store
+
+    var body: some View {
+        let running = store.running.contains(session.id)
+        let waiting = store.pending.contains { $0.sessionId == session.id }
+        HStack(alignment: .top, spacing: Space.l) {
+            Group {
+                if waiting { Image(systemName: "exclamationmark.bubble").foregroundStyle(Theme.warn) }
+                else if running { RingSpinner(size: 16, color: Theme.brand) }
+                else { Image(systemName: "circle").font(.scaled(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary) }
+            }
+            .frame(width: 22, height: 24)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(session.displayTitle).font(Typo.body).lineLimit(1)
+                Text(subtitle(running: running, waiting: waiting)).font(Typo.footnote).foregroundStyle(Theme.tertiary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if store.hasUnread(session) { Circle().fill(Theme.brand).frame(width: 8, height: 8).padding(.top, 8) }
+        }
+        .padding(.horizontal, Space.xl).padding(.vertical, Space.m)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private func subtitle(running: Bool, waiting: Bool) -> String {
+        var parts: [String] = []
+        if waiting { parts.append("Needs you") } else if running { parts.append("Running") }
+        if let w = store.workspace(for: session.id) { parts.append(w.title) }
+        else if let cwd = session.cwd { parts.append((cwd as NSString).lastPathComponent) }
+        if let d = session.updatedAt { parts.append(DrawerView.age(d)) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+// MARK: - Artifacts
+
+struct ArtifactsTabView: View {
+    var openDrawer: () -> Void
+
+    @Environment(HarnessStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var files: [ProjectFile] = []
+    @State private var loaded = false
+    @State private var unavailable: String?
+    @State private var scope: ArtifactScope = .all
+    @State private var category: ProjectFile.Category = .all
+    @State private var query = ""
+    @State private var searching = false
+    @State private var viewing: ArtifactTarget?
+    @State private var making: String?
+    @State private var showSystems = false
+    @AppStorage("artifacts.list") private var rows = false
+
+    private var shown: [ProjectFile] {
+        // As in Claude: what the agent made, not the files the person uploaded (those stay in the project's Files).
+        ArtifactLibrary.shown(files, scope: scope, category: category, query: query)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TabHeader(openDrawer: openDrawer) {
+                Menu {
+                    Picker("Type", selection: $category) { ForEach(ProjectFile.Category.allCases) { Text($0.rawValue).tag($0) } }
+                } label: { Image(systemName: category == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") }
+                    .accessibilityLabel("Filter artifacts")
+                Button { withAnimation(Motion.standard) { rows.toggle() } } label: {
+                    Image(systemName: rows ? "square.grid.2x2" : "list.bullet")
+                }
+                .accessibilityLabel(rows ? "Show as grid" : "Show as list")
+                Button { withAnimation(Motion.standard) { searching.toggle(); if !searching { query = "" } } } label: {
+                    Image(systemName: "magnifyingglass")
+                }
+                .accessibilityLabel("Search artifacts")
+            }
+            if searching { TabSearchField(query: $query, prompt: "Search artifacts") }
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.l) {
+                    ArtifactScopeTabs(scope: $scope)
+                        .padding(.top, Space.m)
+                    ArtifactMakeRow(busy: making, tile: sizeClass == .regular ? 84 : 70) { make($0) }
+                    Button { showSystems = true } label: {
+                        Label("Design systems", systemImage: "paintpalette").font(Typo.callout)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("artifacts.designSystems")
+                    if rows {
+                        LazyVStack(spacing: 0) {
+                            ForEach(shown) { f in
+                                Button { viewing = ArtifactTarget(id: f.id) } label: { ArtifactGalleryRow(file: f) }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("artifacts.card.\(f.filename)")
+                                Divider()
+                            }
+                        }
+                    } else {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeClass == .regular ? 200 : 150), spacing: Space.m)], spacing: Space.m) {
+                            ForEach(shown) { f in
+                                Button { viewing = ArtifactTarget(id: f.id) } label: { ArtifactGalleryCard(file: f, height: sizeClass == .regular ? 140 : 110) }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("artifacts.card.\(f.filename)")
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, Space.l)
+                .padding(.bottom, Space.l)
+            }
+            .refreshable { await load() }
+            .overlay {
+                if let unavailable {
+                    ContentUnavailableView("Artifacts are not on this harness yet", systemImage: "square.on.square", description: Text(unavailable))
+                } else if loaded && shown.isEmpty {
+                    ContentUnavailableView(files.isEmpty ? "No artifacts yet" : "Nothing here", systemImage: "square.on.square",
+                                           description: Text(files.isEmpty ? "Make a doc above, or ask a chat for a page, a deck or a sheet." : "No artifact matches this tab, filter or search."))
+                        .padding(.top, 200)
+                }
+            }
+        }
+        .task { await load() }
+        .artifactViewer($viewing)
+        .onChange(of: viewing) { _, now in if now == nil { Task { await load() } } }
+        .sheet(isPresented: $showSystems) { DesignSystemsListView() }
+    }
+
+    private func load() async {
+        do { files = try await ArtifactLibrary.list(store.rpc); unavailable = nil }
+        catch HarnessError.remote(let code, _) where code == "http-404" { unavailable = "Update the harness to get artifacts." }
+        catch { store.report(error) }
+        loaded = true
+    }
+
+    /// A new, empty artifact of a kind, opened in its editor.
+    private func make(_ type: String) {
+        guard making == nil else { return }
+        making = type
+        Task {
+            do {
+                let id = try await ArtifactKinds.create(store.rpc, type: type)
+                viewing = ArtifactTarget(id: id, type: type)
+                await load()
+            } catch {
+                store.report(error)
+            }
+            making = nil
+        }
+    }
+}
+
+#endif

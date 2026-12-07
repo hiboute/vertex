@@ -1,0 +1,3 @@
+- insert:
+    - id: runtime-tools
+      name: '@local/runtime-tools'

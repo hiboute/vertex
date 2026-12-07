@@ -1,0 +1,33 @@
+{
+  "appPrivateKey": "qVcELOV7fqax1JvZwYWLpETJ8eH8aRCYYbDhGVzHdCk",
+  "appPublicKey": "BAWbv2j4x6DKI6OsOVqTtAqTis2aTchgPfrIC92ISx_YNz2nsZBggCQ4KCZ0mvq-EOfQUIWD3WFW5wtzWto8-l4",
+  "state": "c3RhdGUtZm9yLXRoZS10ZXN0LXZlY3Rvcg",
+  "cases": [
+    {
+      "payload": {
+        "v": 1,
+        "cf": "eyJhbGciOiJSUzI1NiJ9.eyJlbWFpbCI6InRlc3RAZXhhbXBsZS5jb20ifQ.c2ln",
+        "dsh": "Q9yX_launch-token_42",
+        "email": "test@example.com"
+      },
+      "sealed": {
+        "epk": "BEYW1wXzCt9NI0rvEmt653hI7DfIL2UHcjwsSR-eZ-yVoNVwcWLoWB1VmuM29rwN91ODJdvmkdTdB4cVMNzhM7k",
+        "iv": "KYTqwNzoj_LeN93w",
+        "ct": "-YP6x7LU7GlrPDdUy-ZzUjmncEjcK2n67Joi16aPO6fRgp018G0uZAFAkLsb68YR-Lu7EXn9nX4SXt8zqDcmxYspNDr-fYnNr1axuydLHXgUPZ0K7jCXoc1xJBkIEhrXIB3THauPps2rwpa0Iey6pVlqSDxNOLKmjSL8QnsvZ-iTCIlYVEN52jDjRfTDdwH_epH5A29abQ"
+      }
+    },
+    {
+      "payload": {
+        "v": 1,
+        "cf": null,
+        "dsh": "local-token",
+        "email": "local"
+      },
+      "sealed": {
+        "epk": "BCuqO1eEzUZsRIGRb5a3T0vimpqLKtAeQcZEv4KgEdoNFENRTmjHeilBdUJu6apF1-K6Ka8Xq5y6XQ0cuOU8mGE",
+        "iv": "z-GKDnpYTnzvyuB0",
+        "ct": "084Impxa6J6_AHaMjc_wTJNqSAyUtIoCEeNgRKRajJkwcv-v_nhCMlwNRI6Mz-0C0AWoNLf3SNpXmDzRzlk3YErTdNbd"
+      }
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+# Added by ./vertex.sh when VERTEX_IMAGE is empty in .env: the harness image is
+# built from this checkout (vertex.sh names it vertex-harness:local).
+services:
+  harness:
+    build: ..

@@ -1,0 +1,84 @@
+#if os(iOS)
+import BackgroundTasks
+import SwiftUI
+
+@main
+struct HarnessApp: App {
+    @State private var store = HarnessStore()
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("appearance") private var appearance = "system"
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some Scene {
+        WindowGroup {
+            Group {
+                switch store.auth.state {
+                case .checking:
+                    Theme.bg.ignoresSafeArea().overlay { HarnessMark(size: 64) }
+                case .signedOut(let reason):
+                    SignInView(reason: reason)
+                case .signedIn:
+                    // Fonts are sized from UIFontMetrics; rebuild when the text size changes.
+                    RootView().id(typeSize)
+                }
+            }
+            .environment(store)
+            .tint(Theme.accent)
+            .toggleStyle(DSToggleStyle())
+            .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
+            .task {
+                Config.adoptSignedInServer()
+                await store.auth.restore()
+            }
+            .onChange(of: store.auth.state) { _, s in
+                if s == .signedIn {
+                    store.start()
+                    Task { await store.notifier.requestPermissionIfNeeded() }
+                } else { store.stopStreams(); store.mux.stop() }
+            }
+            .onChange(of: phase) { _, p in
+                store.notifier.isActive = p == .active
+                guard store.auth.state == .signedIn else { return }
+                switch p {
+                case .active:
+                    endBackgroundTime()
+                    store.mux.kick(); Task { await store.refresh() }
+                case .background:
+                    keepAliveBriefly()
+                    Self.scheduleRefresh()
+                default: break
+                }
+            }
+        }
+        .backgroundTask(.appRefresh(Self.refreshTask)) {
+            Self.scheduleRefresh()
+            await store.backgroundRefresh()
+        }
+    }
+
+    nonisolated static let refreshTask = "dev.vertex.harness.refresh"
+
+    /// Ask iOS for a refresh in about 15 minutes; it decides when. Nonisolated:
+    /// the background task calls it off the main actor, and submit is thread-safe.
+    nonisolated static func scheduleRefresh() {
+        let r = BGAppRefreshTaskRequest(identifier: refreshTask)
+        r.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+        try? BGTaskScheduler.shared.submit(r)
+    }
+
+    @State private var backgroundTime: UIBackgroundTaskIdentifier = .invalid
+
+    /// Keep the socket for the time iOS grants after leaving the app, so an
+    /// approval that arrives right away still becomes a notification.
+    private func keepAliveBriefly() {
+        endBackgroundTime()
+        backgroundTime = UIApplication.shared.beginBackgroundTask(withName: "socket") { endBackgroundTime() }
+    }
+
+    private func endBackgroundTime() {
+        guard backgroundTime != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTime)
+        backgroundTime = .invalid
+    }
+}
+#endif

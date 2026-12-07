@@ -1,0 +1,4 @@
+# project-settings: the Project settings dialog of a project (see README.md).
+- insert:
+    - id: project-settings
+      name: '@local/project-settings'

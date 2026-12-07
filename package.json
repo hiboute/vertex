@@ -1,18 +1,30 @@
 {
   "name": "vertex",
+  "version": "1.0.0",
   "private": true,
-  "description": "Vertex: the example mod, the plugin index builder and the documentation for adding Vertex to the official DeepSeek Harness (dsh).",
+  "description": "Vertex: Vertex Server (the multi-user DeepSeek Harness image, its gate, core bundles and apps), the example mod, the plugin index builder and the documentation.",
   "license": "MIT",
-  "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": ">=24.9.0"
   },
   "scripts": {
-    "test": "node scripts/test.mjs",
+    "test": "node scripts/test.mjs unit",
+    "test:browser": "node scripts/test.mjs browser",
+    "test:runtime": "node scripts/test.mjs runtime",
+    "test:all": "node scripts/test.mjs all",
+    "test:next": "node scripts/test-next.mjs",
+    "test:image": "sh tests/image-smoke/run.sh",
     "index": "node scripts/build-index.mjs --repo https://github.com/hiboute/vertex --out index.json"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh": "0.2.3-alpha.4",
-    "@deepseek-ai/dsh-plugin-market-index": "0.2.3-alpha.4"
+    "@deepseek-ai/dsh": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-plugin-market-index": "0.2.2-rc.5",
+    "@local/vertex-kit": "file:kit",
+    "esbuild": "0.28.2",
+    "playwright": "1.65.0",
+    "puppeteer-core": "25.16.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vertex-core": "file:."
   }
 }

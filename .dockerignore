@@ -1,0 +1,21 @@
+# The build context is this repository root, which holds .git and the repo
+# docs: keep them out of it.
+.git
+.github
+README.md
+CLAUDE.md
+node_modules
+**/node_modules
+test-results
+playwright-report
+*.log
+**/__pycache__
+**/*.pyc
+.upgrade-check
+
+# The Vertex apps (iOS and Mac) are not part of the server image.
+ios
+
+# The server settings of a self-hosted install hold keys: never in an image.
+install/.env
+install/update.log

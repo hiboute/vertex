@@ -1,0 +1,36 @@
+# vertex-defaults: the harness's defaults for dsh's own rows. A bundle layer
+# sits below the profile patch, so each row is a default: a choice saved in
+# Settings (written to the profile's cordis.patch.yml) wins over it, and a
+# profile that already names a row (older images wrote these rows there) keeps
+# its own. A row replaces the whole `config` of its plugin, so each one
+# restates the fields dsh sets. See README.md.
+
+# Settings -> General -> Work details = Verbose: a finished turn keeps its tool
+# steps on screen, like the Claude apps (dsh's default, Detailed, folds them).
+- id: ui-chat
+  config:
+    transcriptView: verbose
+
+# dsh's two DeepSeek providers would show in Settings -> Models with "API key
+# missing": the harness's model is the LiteLLM one profile-setup.sh seeds, and
+# any other is added by hand in Settings.
+- id: llm-deepseek
+  disabled: true
+- id: llm-deepseek-account
+  disabled: true
+
+# Standard mode's file sandbox lets a command write only under its workspace
+# and a temp area. ~/.local and ~/.cache are the person's own and are where
+# environments/user-tools.sh points installers (npm -g, Go, mise, uv), so they
+# are writable too (profile-setup.sh creates them). mode and workspaceRoot
+# restate dsh-base's values.
+- id: sandbox-policy
+  config:
+    mode: !!js process.env.DSH_PERMISSION_MODE ?? 'workspace-write'
+    workspaceRoot: !!js process.cwd()
+    additionalWritableRoots: !!js '[`${process.env.HOME}/.local`, `${process.env.HOME}/.cache`]'
+
+# The page script (message layout default, Cmd+K): index.js.
+- insert:
+    - id: vertex-defaults
+      name: '@local/vertex-defaults'

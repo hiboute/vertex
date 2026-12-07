@@ -1,0 +1,609 @@
+import SwiftUI
+
+/// Drawer on the left, the current chat (or a new session) on the right,
+/// the same arrangement as the mockups.
+struct RootView: View {
+    @Environment(HarnessStore.self) private var store
+    @State private var drawerOpen = false
+    @State private var drag: CGFloat = 0
+    @State private var sheet: Sheet?
+    /// A web panel (a sidebar entry the app has no screen for), by label.
+    @State private var webPanel: WebPanelLabel?
+    struct WebPanelLabel: Identifiable { var label: String; var id: String { label } }
+
+    enum Sheet: String, Identifiable { case settings, workspaces, jobs, plugins, archived, connectors, automation, sparks, studio, voice, train, projects, artifacts, knowledge, runners, capabilities, nod, investigations, today, compute, redteam, foundry; var id: String { rawValue } }
+
+    @State private var screenWidth: CGFloat = 440
+    private var width: CGFloat { min(Size.drawerMaxWidth, screenWidth * Size.drawerWidthRatio) }
+
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    var body: some View {
+        #if os(iOS)
+        // The iPad at full width or a wide split: a sidebar beside the chat.
+        // Narrow splits and Slide Over keep the phone's drawer.
+        if sizeClass == .regular {
+            PadRootView()
+        } else {
+            phone
+        }
+        #else
+        phone
+        #endif
+    }
+
+    @ViewBuilder private var phone: some View {
+        let offset = max(0, min(width, (drawerOpen ? width : 0) + drag))
+        ZStack(alignment: .leading) {
+            Theme.drawerScrim.ignoresSafeArea()
+
+            DrawerView(open: { sid in store.open(sid); close() },
+                       newSession: { store.closeCurrent(); close() },
+                       openPanel: { webPanel = WebPanelLabel(label: $0) },
+                       newSessionClose: { close() },
+                       show: { show($0) }, tabbed: true, mode: drawerMode,
+                       openProject: { id in openProject(id) })
+                .frame(width: width)
+                .offset(x: offset - width)
+
+            main
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.bg.ignoresSafeArea())
+                .clipShape(RoundedRectangle(cornerRadius: offset > 0 ? Radius.panel : 0, style: .continuous))
+                .shadow(color: .black.opacity(offset > 0 ? 0.08 : 0), radius: 16, x: -2)
+                .overlay {
+                    if offset > 0 {
+                        Color.black.opacity(0.18 * offset / width).ignoresSafeArea()
+                            .onTapGesture { close() }
+                            .accessibilityLabel("Close sessions")
+                    }
+                }
+                .offset(x: offset)
+        }
+        .gesture(
+            DragGesture(minimumDistance: 18)
+                .onChanged { g in
+                    // Open from the left edge, close from anywhere when open.
+                    if !drawerOpen && g.startLocation.x < 32 && drag == 0 { dismissKeyboard() }
+                    if drawerOpen || g.startLocation.x < 32 { drag = g.translation.width }
+                }
+                .onEnded { g in
+                    let v = g.predictedEndTranslation.width
+                    withAnimation(Motion.slow) {
+                        if drawerOpen { drawerOpen = v > -width / 3 } else if g.startLocation.x < 32 { drawerOpen = v > width / 3 }
+                        drag = 0
+                    }
+                }
+        )
+        .sheet(item: $sheet) { s in
+            Group {
+            switch s {
+            case .settings: SettingsView()
+            case .workspaces: WorkspacePicker(onPick: { _ in sheet = nil })
+            case .jobs: JobsView()
+            case .plugins: PluginsView()
+            case .connectors: ConnectorsView()
+            case .sparks: SparksView()
+            case .studio: StudioView()
+            case .voice: VoiceView()
+            case .train: TrainView()
+            case .knowledge: KnowledgeView()
+            case .foundry: FoundryView()
+            case .redteam: RedTeamView()
+            case .compute: ComputeView()
+            case .today: TodayView()
+            case .investigations: InvestigationsView()
+            case .nod: NodView()
+            case .capabilities: CapabilitiesView()
+            case .runners: RunnersView()
+            case .automation: AutomationTasksView(onOpen: { sid in sheet = nil; store.open(sid); close() })
+            case .archived: ArchivedView(onOpen: { sid in sheet = nil; store.open(sid); close() })
+            // The phone shows these as tabs (PhoneTabs); the Mac and the iPad as pages.
+            case .projects, .artifacts: EmptyView()
+            }
+            }
+            .dsSheet()
+        }
+        .overlay(alignment: .top) { ConnectionBanner() }
+        .fullScreenCover(item: $webPanel) { p in WebPanelView(label: p.label) }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { screenWidth = $0 }
+        .onAppear {
+            guard Demo.isOn, let screen = Demo.screen else { return }
+            switch screen {
+            case "drawer": drawerOpen = true
+            case "workspaces": sheet = .workspaces
+            case "archived": sheet = .archived
+            case "settings": sheet = .settings
+            case "plugins": sheet = .plugins
+            case "connectors": sheet = .connectors
+            case "automation": sheet = .automation
+            case "sparks": sheet = .sparks
+            case "studio": sheet = .studio
+            case "voice": sheet = .voice
+            case "train": sheet = .train
+            #if os(iOS)
+            case "tab-projects": tab = .projects
+            case "tab-code": tab = .code
+            case "tab-code-new": tab = .code; composingCode = true
+            case "tab-artifacts": tab = .artifacts
+            #endif
+            default: break
+            }
+        }
+        .alert("Something went wrong", isPresented: Binding(get: { store.lastError != nil }, set: { if !$0 { store.lastError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(store.lastError ?? "") }
+    }
+
+    @ViewBuilder private var main: some View {
+        #if os(iOS)
+        // The tab bar stays under an open conversation too, as the Claude app.
+        tabs
+        #else
+        if let c = store.current {
+            ChatView(controller: c, openDrawer: openDrawer, newSession: { store.closeCurrent() })
+                .id(c.sessionId)
+        } else {
+            NewSessionView(openDrawer: openDrawer)
+        }
+        #endif
+    }
+
+    #if os(iOS)
+    /// The iPhone's tabs, as the Claude app; an open conversation shows above the bar,
+    /// on the tab of its kind (a chat on Chat, a code session on Code).
+    @State private var tab: PhoneTab = .chat
+    /// The Code tab's new session screen, and the environment it starts in.
+    @State private var composingCode = false
+    @State private var codeEnvironment: HarnessEnvironment?
+    /// A code session started from a project's page.
+    @State private var codeStart: ProjectCodeStart?
+    @State private var keyboardUp = false
+    /// Chat: the project a new chat starts in, from a project's New chat.
+    @State private var chatProject: HarnessProject?
+
+    private var tabs: some View {
+        ZStack(alignment: .bottom) {
+            Group {
+                if let c = store.current {
+                    ChatView(controller: c, openDrawer: openDrawer, newSession: { store.closeCurrent() })
+                        .id(c.sessionId)
+                } else {
+                switch tab {
+                case .chat:
+                    NewSessionView(openDrawer: openDrawer, style: .chat,
+                                   project: chatProject, clearProject: { chatProject = nil })
+                case .projects:
+                    ProjectsTabView(openDrawer: openDrawer, newChat: { p in
+                        chatProject = p
+                        withAnimation(Motion.standard) { tab = .chat }
+                    }, newCode: { start in
+                        codeEnvironment = nil; codeStart = start
+                        tab = .code
+                        withAnimation(Motion.standard) { composingCode = true }
+                    })
+                case .code:
+                    if composingCode {
+                        NewSessionView(openDrawer: openDrawer, style: .code,
+                                       back: { withAnimation(Motion.standard) { composingCode = false; codeStart = nil } },
+                                       initialEnvironment: codeEnvironment, start: codeStart)
+                            .id(codeStart.map { $0.id.uuidString } ?? codeEnvironment?.id ?? "default")
+                            .transition(.move(edge: .trailing))
+                    } else {
+                        CodeTabView(openDrawer: openDrawer, newSession: { e in
+                            codeEnvironment = e; codeStart = nil
+                            withAnimation(Motion.standard) { composingCode = true }
+                        }, showArchived: { sheet = .archived })
+                    }
+                case .artifacts:
+                    ArtifactsTabView(openDrawer: openDrawer)
+                }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Composers and lists end above the floating bar.
+            .safeAreaInset(edge: .bottom) { Color.clear.frame(height: keyboardUp ? 0 : TabMetrics.barHeight + TabMetrics.barBottom) }
+
+            if !keyboardUp {
+                PhoneTabBar(tab: $tab, tapped: { _ in
+                    // Any tab leaves the open conversation for that tab's screen.
+                    if store.current != nil { store.closeCurrent() }
+                }) { t in
+                    // Tapping Code again leaves the new session screen.
+                    if t == .code { withAnimation(Motion.standard) { composingCode = false } }
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            withAnimation(Motion.standard) { keyboardUp = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            withAnimation(Motion.standard) { keyboardUp = false }
+        }
+        .onChange(of: store.current == nil) { _, closed in
+            // Back from a conversation started on the Code screen: show the list.
+            if closed { composingCode = false; codeStart = nil } else { chatProject = nil }
+        }
+        .onChange(of: store.current?.sessionId) { _, id in
+            // The bar shows where the open conversation belongs.
+            guard let id, let s = store.sessions[id] else { return }
+            let t: PhoneTab = store.kind(of: s) == .chat ? .chat : .code
+            if tab != t && tab != .projects { tab = t }
+        }
+        // A project chat or thread opens inside its project, whose bar keeps Chat on the project
+        // chat and Threads, Code and Artifacts on the project's (ProjectRouting).
+        .task(id: store.current?.sessionId) {
+            guard let c = store.current, c.subagent == nil else { return }
+            guard let place = await ProjectRouting.place(of: c.sessionId, store: store),
+                  store.current?.sessionId == c.sessionId else { return }
+            openInProject(place)
+        }
+    }
+
+    private func openInProject(_ place: ProjectRouting.Place) {
+        store.closeCurrent()
+        ProjectIndex.shared.openThread = place.threadId
+        ProjectIndex.shared.openRequest = place.projectId
+        tab = .projects
+    }
+    #endif
+
+    /// The drawer's Recents follow the tab: chats on Chat, code sessions outside projects on Code.
+    private var drawerMode: DrawerMode {
+        #if os(iOS)
+        switch tab {
+        case .chat: .chat
+        case .code: .code
+        default: .all
+        }
+        #else
+        .all
+        #endif
+    }
+
+    /// A pinned project from the drawer: the Projects tab, on that project's page.
+    private func openProject(_ id: String) {
+        ProjectIndex.shared.openThread = nil
+        ProjectIndex.shared.openRequest = id
+        #if os(iOS)
+        if store.current != nil { store.closeCurrent() }
+        tab = .projects
+        #else
+        show(.projects)
+        #endif
+        close()
+    }
+
+    private func openDrawer() {
+        dismissKeyboard()
+        withAnimation(Motion.slow) { drawerOpen = true }
+    }
+
+    /// The composer keeps focus after sending; the drawer never opens under a keyboard.
+    private func dismissKeyboard() { UIApplication.dismissKeyboard() }
+    private func close() { withAnimation(Motion.slow) { drawerOpen = false } }
+
+    /// A drawer entry: Projects and Artifacts are the phone's tabs (native, never the web
+    /// page), the rest are sheets.
+    private func show(_ s: Sheet) {
+        #if os(iOS)
+        if s == .projects || s == .artifacts {
+            if store.current != nil { store.closeCurrent() }
+            tab = s == .projects ? .projects : .artifacts
+            close()
+            return
+        }
+        #endif
+        sheet = s
+    }
+}
+
+/// Shown only while the socket is down, so a dead connection is never silent.
+struct ConnectionBanner: View {
+    @Environment(HarnessStore.self) private var store
+    var body: some View {
+        if store.auth.starting {
+            HStack(spacing: Space.s) {
+                ProgressView().controlSize(.small)
+                Text("Starting your harness…").font(Typo.footnoteStrong)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(Theme.surface, in: Capsule())
+            .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
+            .foregroundStyle(Theme.ink)
+            .padding(.top, 4)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .accessibilityIdentifier("banner.starting")
+        } else if case .waiting = store.mux.status {
+            Button { store.mux.kick() } label: {
+                Label("Reconnecting… tap to retry", systemImage: "wifi.exclamationmark")
+                    .font(Typo.footnoteStrong)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(Theme.surface, in: Capsule())
+                    .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
+                    .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(.top, 4)
+            .transition(.move(edge: .top).combined(with: .opacity))
+        }
+    }
+}
+
+/// The header shared by the new-session and chat screens.
+struct TopBar<Center: View>: View {
+    var openDrawer: () -> Void
+    var newSession: (() -> Void)?
+    var trailing: AnyView? = nil
+    @ViewBuilder var center: Center
+
+    var body: some View {
+        #if os(macOS)
+        // The Mac header row, as the Claude desktop app: no toolbar band; the
+        // title control on the left, the screen's buttons on the right, leaving
+        // room for the traffic lights or sidebar toggle and the browser toggle.
+        MacTopBar(center: center, trailing: trailing)
+        #else
+        phoneBar
+        #endif
+    }
+
+    #if os(iOS)
+    @Environment(\.padLayout) private var pad
+    @Environment(\.padSidebarOpen) private var sidebarOpen
+    @Environment(\.padBrowser) private var browser
+    @Environment(HarnessStore.self) private var store
+    /// The iPhone's Steel browser, full screen over the chat (PadBrowserPanel).
+    /// `-HarnessDemoOpen browser` opens it for the demo screenshots.
+    @State private var phoneBrowser: Bool = {
+        #if DEBUG
+        return Demo.openPicker == "browser"
+        #else
+        return false
+        #endif
+    }()
+
+    /// The iPhone chat's globe: for the chat on screen, where the harness offers its Steel panel.
+    private var phoneBrowserOffered: Bool {
+        !pad && store.current != nil && SteelAvailability.offered(store)
+    }
+    #endif
+
+    private var phoneBar: some View {
+        HStack(spacing: Space.s) {
+            #if os(iOS)
+            if pad {
+                // The iPad keeps the sessions in a sidebar: this button shows or hides it.
+                IconButton(systemName: "sidebar.left", label: sidebarOpen ? "Hide sidebar" : "Show sidebar", action: openDrawer)
+                    .accessibilityIdentifier("pad.sidebarToggle")
+                    .clearsWindowControls()
+            } else {
+                IconButton(systemName: "line.3.horizontal", label: "Open sessions", action: openDrawer)
+                    .clearsWindowControls()
+            }
+            #else
+            IconButton(systemName: "line.3.horizontal", label: "Open sessions", action: openDrawer)
+            #endif
+            Spacer(minLength: 0)
+            // The title takes the room the buttons leave before it truncates.
+            center.layoutPriority(1)
+            Spacer(minLength: 0)
+            if let trailing { trailing }
+            #if os(iOS)
+            if let browser {
+                // The remote Steel browser beside the chat (PadBrowserPanel).
+                IconButton(systemName: "globe",
+                           label: browser.open ? "Hide the browser" : "Show the browser", action: browser.toggle)
+                    .accessibilityIdentifier("pad.browserToggle")
+            } else if phoneBrowserOffered {
+                IconButton(systemName: "globe", label: "Show the browser") { phoneBrowser = true }
+                    .accessibilityIdentifier("phone.browserToggle")
+            }
+            #endif
+            if let newSession {
+                IconButton(systemName: "square.and.pencil", label: "New session", action: newSession)
+            } else if trailing == nil {
+                // Keeps the title centered against the menu button.
+                Color.clear.frame(width: Size.iconButton, height: Size.iconButton)
+            }
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.top, Space.xs).padding(.bottom, Space.s)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $phoneBrowser) {
+            PadBrowserPanel(close: { phoneBrowser = false }).environment(store)
+        }
+        // Whether this harness offers its Steel panel to this account (the globe).
+        .task(id: pad ? "" : store.account?.login ?? "") { if !pad { await SteelAvailability.shared.check(store) } }
+        #endif
+    }
+}
+
+extension View {
+    /// The centered content column of the Mac and the iPad; the phone keeps the full width.
+    @ViewBuilder func macColumn() -> some View {
+        #if os(macOS)
+        frame(maxWidth: MacLayout.column + 2 * Space.xl).frame(maxWidth: .infinity)
+        #else
+        modifier(PadColumn())
+        #endif
+    }
+}
+
+#if os(iOS)
+/// On the iPad (regular width) chat content keeps a readable column in the
+/// middle of the detail area, as the Mac does.
+private struct PadColumn: ViewModifier {
+    @Environment(\.padLayout) private var pad
+    func body(content: Content) -> some View {
+        if pad {
+            content.frame(maxWidth: PadLayout.column + 2 * Space.xl).frame(maxWidth: .infinity)
+        } else {
+            content
+        }
+    }
+}
+#endif
+
+#if os(macOS)
+struct MacTopBar<Center: View>: View {
+    var center: Center
+    var trailing: AnyView?
+    @Environment(\.macHeader) private var insets
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            center
+            Spacer(minLength: 0)
+            if let trailing { trailing }
+        }
+        .buttonStyle(.plain)
+        .menuStyle(.button)
+        .padding(.leading, insets.leading).padding(.trailing, insets.trailing)
+        .frame(height: MacChrome.header)
+        .padding(.top, 1)
+        .macTitlebar()
+        .padding(.bottom, MacChrome.headerGap)
+    }
+}
+#endif
+
+#if os(macOS)
+/// The Mac page header: a 22 pt title, a 13 pt subtitle, the page's actions and
+/// an optional search field on the right, as the Claude desktop app's pages.
+struct MacPageHeader<Actions: View>: View {
+    var title: String
+    var subtitle: String?
+    var search: Binding<String>?
+    var searchPrompt = "Search"
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: Space.s) {
+                Text(title).font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.ink)
+                Spacer(minLength: Space.l)
+                if let search {
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(Theme.tertiary)
+                        TextField(searchPrompt, text: search).textFieldStyle(.plain).font(.system(size: 13))
+                    }
+                    .padding(.horizontal, 8).frame(width: 220, height: 28)
+                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.hairline, lineWidth: 1))
+                }
+                actions
+            }
+            if let subtitle {
+                Text(subtitle).font(.system(size: 13)).foregroundStyle(Theme.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .buttonStyle(.ds(.outline, fill: false))
+        .padding(.horizontal, 28).padding(.top, 8).padding(.bottom, 8)
+        .frame(maxWidth: MacLayout.page)
+        .frame(maxWidth: .infinity)
+        .background(Theme.bg)
+    }
+}
+
+extension View {
+    /// The Mac page header above the content (no-op on the phone).
+    func macPageHeader(_ title: String, subtitle: String? = nil, search: Binding<String>? = nil,
+                       prompt: String = "Search") -> some View {
+        macPageHeader(title, subtitle: subtitle, search: search, prompt: prompt) { EmptyView() }
+    }
+
+    func macPageHeader<A: View>(_ title: String, subtitle: String? = nil, search: Binding<String>? = nil,
+                                prompt: String = "Search", onlyInPage: Bool = false, @ViewBuilder actions: () -> A) -> some View {
+        modifier(MacPageHeaderModifier(header: MacPageHeader(title: title, subtitle: subtitle, search: search,
+                                                             searchPrompt: prompt, actions: actions),
+                                       onlyInPage: onlyInPage))
+    }
+
+    /// The filter pills row: 28 pt margins in the page column (the phone padding is replaced).
+    func macFilterRow() -> some View {
+        padding(.horizontal, 28 - Space.l).frame(maxWidth: MacLayout.page).frame(maxWidth: .infinity)
+    }
+
+    /// A page's content column on the Mac: centered, at most MacLayout.page wide.
+    func macPageColumn() -> some View {
+        frame(maxWidth: MacLayout.page).frame(maxWidth: .infinity)
+    }
+}
+private struct MacPageHeaderModifier<A: View>: ViewModifier {
+    var header: MacPageHeader<A>
+    var onlyInPage: Bool
+    @Environment(\.macPageClose) private var page
+
+    func body(content: Content) -> some View {
+        if onlyInPage && page == nil {
+            content
+        } else {
+            content.safeAreaInset(edge: .top, spacing: 0) { header }
+        }
+    }
+}
+
+/// A screen pushed inside a Mac page: a back chevron and the breadcrumb
+/// ("Automation tasks › Daily briefing") above a 22 pt title. Only in pages;
+/// in sheets and the Settings window the navigation bar keeps its back button.
+private struct MacBackHeader: ViewModifier {
+    var parent: String
+    var title: String
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.macPageClose) private var page
+
+    func body(content: Content) -> some View {
+        if page != nil {
+            content.safeAreaInset(edge: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Button { dismiss() } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
+                                Text(parent)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.secondary)
+                        .keyboardShortcut("[", modifiers: .command)
+                        .help("Back (⌘[)")
+                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.tertiary)
+                        Text(title).foregroundStyle(Theme.secondary).lineLimit(1)
+                    }
+                    .font(.system(size: 13))
+                    Text(title).font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                }
+                .padding(.horizontal, 28).padding(.top, 8).padding(.bottom, 12)
+                .frame(maxWidth: MacLayout.page, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .background(Theme.bg)
+            }
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func macBackHeader(_ parent: String, _ title: String) -> some View {
+        modifier(MacBackHeader(parent: parent, title: title))
+    }
+}
+#else
+extension View {
+    func macBackHeader(_ parent: String, _ title: String) -> some View { self }
+    func macPageHeader(_ title: String, subtitle: String? = nil, search: Binding<String>? = nil, prompt: String = "Search") -> some View { self }
+    func macPageHeader<A: View>(_ title: String, subtitle: String? = nil, search: Binding<String>? = nil,
+                                prompt: String = "Search", onlyInPage: Bool = false, @ViewBuilder actions: () -> A) -> some View { self }
+    func macPageColumn() -> some View { self }
+    func macFilterRow() -> some View { self }
+}
+#endif

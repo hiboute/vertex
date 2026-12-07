@@ -1,0 +1,50 @@
+{
+  "name": "@local/vertex-brand",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Vertex Harness name, mark and icons in dsh's Web UI and the agent's identity line, through dsh's own seams (no installed file is edited).",
+  "keywords": [
+    "dsh-plugin",
+    "dsh",
+    "deepseek-harness",
+    "vertex-harness"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hiboute/vertex.git",
+    "directory": "vertex-brand"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.2.3-beta"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "brand",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}

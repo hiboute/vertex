@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MCP Connectors",
+    "description": "Register MCP servers so their tools and resources become available to agent sessions."
+  }
+}

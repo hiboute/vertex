@@ -1,0 +1,21 @@
+- id: llm-pi-ai
+  config:
+    providers:
+      litellm:
+        displayName: LiteLLM
+        apiKeyEnv: LITELLM_API_KEY
+        api: openai-completions
+        baseURL: http://127.0.0.1:9999/v1
+        models:
+          - id: spark
+            name: Spark
+            contextWindow: 128000
+            reasoningEfforts:
+              off:
+              low: low
+              medium: medium
+              high: high
+- id: agent-default-model
+  config:
+    provider: litellm
+    model: spark

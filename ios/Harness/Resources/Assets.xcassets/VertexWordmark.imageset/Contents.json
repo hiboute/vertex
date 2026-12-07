@@ -1,0 +1,7 @@
+{
+  "images" : [
+    { "filename" : "vertex-wordmark.png", "idiom" : "universal" },
+    { "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ], "filename" : "vertex-wordmark-dark.png", "idiom" : "universal" }
+  ],
+  "info" : { "author" : "xcode", "version" : 1 }
+}

@@ -1,0 +1,36 @@
+{
+  "name": "@local/llm-stream-retry",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Retries a model step whose stream the gateway dropped mid-answer (LiteLLM's truncated-body error), so a turn survives instead of stopping until someone types \"continue\".",
+  "keywords": [
+    "dsh-plugin",
+    "dsh",
+    "deepseek-harness",
+    "vertex-harness"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hiboute/vertex.git",
+    "directory": "llm-stream-retry"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.2.3-beta"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

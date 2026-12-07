@@ -1,0 +1,37 @@
+{
+  "appPrivateKey": "qVcELOV7fqax1JvZwYWLpETJ8eH8aRCYYbDhGVzHdCk",
+  "appPublicKey": "BAWbv2j4x6DKI6OsOVqTtAqTis2aTchgPfrIC92ISx_YNz2nsZBggCQ4KCZ0mvq-EOfQUIWD3WFW5wtzWto8-l4",
+  "state": "c3RhdGUtZm9yLXRoZS10ZXN0LXZlY3Rvcg",
+  "cases": [
+    {
+      "payload": {
+        "v": 2,
+        "cf": "eyJhbGciOiJSUzI1NiJ9.eyJleHAiOjQxMDI0NDQ4MDB9.c2ln",
+        "dsh": "dsh-launch-token-2",
+        "hs": "hs_9f8e7d6c5b4a",
+        "email": "person@example.com",
+        "login": "octo-person"
+      },
+      "sealed": {
+        "epk": "BMxOw32XX3ieAFxwYFfVWv7VJWunp0LymHvXNXJYuv-eiz5HfwIl0Gb8S5AvCQqxhnf4N1ukbcjzGSCsNrtKCTU",
+        "iv": "05ol_wAenFEfOeHA",
+        "ct": "5UHW1ZUnzGZMk0jXbEPWKIYkpE7OejlzeuOBlU4p8PWclPfQn-GidWzsi0N8LPuYLiBuiptBihHT4o5K5nx4JkxWMWj_mI9IbpkA1l0lSOh2CWWUy1_KemP1APihxLUj-n6KVIXQ2803wODRxJKvNeDiJbRbvR3-N7VEzYnet-1uKH407YQzRSlgPLw8tbfuzPaOODQrkWRRKGROall87_r9_YTciUaYJ9ShwMfwgRxFXxFIhSM"
+      }
+    },
+    {
+      "payload": {
+        "v": 2,
+        "cf": null,
+        "dsh": "dsh-local",
+        "hs": "hs_local",
+        "email": null,
+        "login": "local-person"
+      },
+      "sealed": {
+        "epk": "BLEh1of7rFLhowxSzKi_-XzSd09P9eeWbi8dfhQjYO5tSZlhwoo9keQmpliXltetJJAR3XytQcuvvOm2hE-TwII",
+        "iv": "lSDrr9_DgiYNJu-u",
+        "ct": "dvZsF0HZ5_xhlDqEPfFTVcXynZ5Pg75Svd2hGiM_NTKdqKfTXV4-UAwB31XVSnUx76H8H4uGP8DqkLNjtgbYQ_nsQIyQ0zJb0nkp2BPRjvooaEW9py0D1hHg74Sd4Mxi-udm4stBug"
+      }
+    }
+  ]
+}

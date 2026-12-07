@@ -1,0 +1,3 @@
+- insert:
+    - id: surfaces-runtime-test
+      name: '@local/surfaces-test'

@@ -1,3 +1,15 @@
 node_modules/
 index.json
 .DS_Store
+test-results/
+playwright-report/
+*.log
+__pycache__/
+*.pyc
+.upgrade-check
+install/.env
+install/update.log
+dist/
+lean-preset/cordis.patch.yml
+ios/build/
+ios/*.xcodeproj/

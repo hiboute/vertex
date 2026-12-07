@@ -1,0 +1,118 @@
+import XCTest
+
+/// The web-parity surfaces on the offline demo fixtures (no server needed):
+/// composer + menu, drawer entries from host plugins, the Plugins page sections.
+final class WebParityUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    private func launch(_ screen: String) {
+        app = XCUIApplication()
+        app.launchArguments = ["-HarnessDemo", "YES", "-HarnessDemoScreen", screen, "-askedNotifications", "YES"]
+        app.launch()
+    }
+
+    private func shot(_ name: String) {
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    private func tap(_ e: XCUIElement, _ t: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
+        let ok = expectation(for: NSPredicate(format: "exists == true AND hittable == true"), evaluatedWith: e)
+        XCTAssertEqual(XCTWaiter.wait(for: [ok], timeout: t), .completed, "Not hittable: \(e)", file: file, line: line)
+        e.tap()
+    }
+
+    func testComposerMenu() {
+        launch("chat")
+        tap(app.buttons["composer.plus"])
+        XCTAssertTrue(app.staticTexts["Add"].waitForExistence(timeout: 5))
+        for id in ["file", "photos", "goal", "plan", "feedback", "compact", "permission", "model", "export"] {
+            XCTAssertTrue(app.buttons["menu.\(id)"].exists, "No \(id) row")
+        }
+        XCTAssertTrue(app.staticTexts["Set or view the goal for a long-running task"].exists)
+        shot("parity menu")
+        // A command with input goes into the composer for the person to finish.
+        tap(app.buttons["menu.goal"])
+        let field = app.textFields["composer.field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, "/goal ")
+        // Permission opens the preset picker.
+        app.buttons["composer.plus"].tap()
+        tap(app.buttons["menu.permission"])
+        XCTAssertTrue(app.buttons["Read only"].waitForExistence(timeout: 5))
+        shot("parity permission")
+    }
+
+    func testDrawerEntries() {
+        launch("drawer")
+        XCTAssertTrue(app.drawerEntry("drawer.plugins").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.drawerEntry("drawer.connectors").exists)
+        XCTAssertTrue(app.drawerEntry("drawer.automation").exists)
+        // Entries other plugins add on the web, read from the web app's sidebar.
+        XCTAssertTrue(app.drawerEntry("drawer.sparks").exists)  // native screen
+        XCTAssertTrue(app.drawerEntry("drawer.web.shortcut-extensions").exists)
+        shot("parity drawer")
+        app.openDrawerMore()
+        XCTAssertTrue(app.buttons["Browse other plugins"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Create your plugin"].exists)
+        XCTAssertTrue(app.buttons["Workspaces"].exists)
+        shot("parity more")
+        app.buttons["Browse other plugins"].tap()
+        XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: 5))
+    }
+
+    func testWebPanelEntryOpensTheWebPanel() {
+        launch("drawer")
+        let panel = app.drawerEntry("drawer.web.shortcut-extensions")
+        XCTAssertTrue(panel.waitForExistence(timeout: 10))
+        tap(panel)
+        XCTAssertTrue(app.staticTexts["Shortcut Extensions"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Back"].exists)
+        shot("parity web panel")
+        tap(app.buttons["Back"])
+        XCTAssertTrue(app.buttons["drawer.more"].waitForExistence(timeout: 5))
+    }
+
+    func testConnectorsAndAutomation() {
+        launch("drawer")
+        tap(app.drawerEntry("drawer.connectors"))
+        XCTAssertTrue(app.navigationBars["Connectors"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Authorization required"].exists)
+        XCTAssertTrue(app.buttons["Authorize"].exists)
+        shot("parity connectors")
+        app.buttons["Done"].tap()
+        tap(app.drawerEntry("drawer.automation"))
+        XCTAssertTrue(app.navigationBars["Automation tasks"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Morning CI digest"].waitForExistence(timeout: 5))
+        app.buttons["Paused"].tap()
+        XCTAssertTrue(app.staticTexts["Review new pull requests"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["Morning CI digest"].exists)
+        app.buttons["All"].tap()
+        // The chat reminders (dsh's schedule list) stay one tap away.
+        tap(app.buttons["auto.reminders"])
+        XCTAssertTrue(app.staticTexts["Every day at 09:00 (Europe/Paris)"].waitForExistence(timeout: 5))
+        shot("parity automation detail")
+    }
+
+    func testPluginsSections() {
+        launch("plugins")
+        XCTAssertTrue(app.staticTexts["Built-in plugin settings"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Experimental plugins"].exists)
+        XCTAssertTrue(app.buttons["plugins.builtin.agent-loop"].exists)
+        // Hidden profile bundles stay out; More-only bundles stay out until enabled.
+        XCTAssertFalse(app.staticTexts["dsh-base"].exists)
+        XCTAssertTrue(app.staticTexts["Session search"].exists)
+        XCTAssertFalse(app.staticTexts["Persistent terminals"].exists)
+        shot("parity plugins")
+        app.swipeUp()
+        XCTAssertTrue(app.staticTexts["Installed plugins"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Git Workspace"].exists)
+        XCTAssertTrue(app.buttons["Plugin inventory"].exists)
+    }
+}

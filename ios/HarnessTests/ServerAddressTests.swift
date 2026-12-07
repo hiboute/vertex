@@ -1,0 +1,30 @@
+import XCTest
+@testable import Harness
+
+final class ServerAddressTests: XCTestCase {
+    func testTypedAddressesBecomeServerRoots() {
+        XCTAssertEqual(ServerAddress.parse("vertex.example.com")?.absoluteString, "https://vertex.example.com")
+        XCTAssertEqual(ServerAddress.parse("  Vertex.Example.com/  ")?.absoluteString, "https://vertex.example.com")
+        XCTAssertEqual(ServerAddress.parse("https://vertex.example.com/__harness/login?x=1")?.absoluteString, "https://vertex.example.com")
+        XCTAssertEqual(ServerAddress.parse("vertex.example.com:8443")?.absoluteString, "https://vertex.example.com:8443")
+        XCTAssertEqual(ServerAddress.parse("http://192.168.1.10:8080")?.absoluteString, "http://192.168.1.10:8080")
+        XCTAssertEqual(ServerAddress.parse("http://localhost:3080")?.absoluteString, "http://localhost:3080")
+    }
+
+    func testNonAddressesAreRefused() {
+        XCTAssertNil(ServerAddress.parse(""))
+        XCTAssertNil(ServerAddress.parse("vertex"))
+        XCTAssertNil(ServerAddress.parse("my server.com"))
+        XCTAssertNil(ServerAddress.parse("ftp://vertex.example.com"))
+    }
+
+    func testAccountLinksAreOptional() {
+        let plain = HarnessAccount(["login": "octocat", "role": "member"])
+        XCTAssertNil(plain?.steelViewer)
+        XCTAssertNil(plain?.sparkConsole)
+        let admin = HarnessAccount(["login": "octocat", "role": "admin",
+                                    "links": ["steelViewer": "https://steel.example.com/", "sparkConsole": .null]])
+        XCTAssertEqual(admin?.steelViewer?.absoluteString, "https://steel.example.com/")
+        XCTAssertNil(admin?.sparkConsole)
+    }
+}

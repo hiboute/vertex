@@ -1,0 +1,29 @@
+# voice: dictation in the composer and answers read aloud, through the speech
+# models behind LiteLLM (`spark-stt` and `spark-tts` by default).
+#
+# Dictation is dsh's own voice input (the microphone between the model picker
+# and Send), with one change: instead of the recognizer dsh would download
+# onto the server, the provider `spark` (./index.js) sends the recording to
+# LiteLLM. So the three dsh rows below are the bundle
+# `@deepseek-ai/dsh-experimental-voice-input-bundle` without its local model.
+# The microphone stays hidden until LiteLLM lists the model (./client.js).
+#
+# The Remote takes a recording as 16 kHz mono WAV: 300 seconds are 9.6 MB.
+#
+# Env, read by ./lib/speech.js: VOICE_STT_MODEL (default spark-stt),
+# VOICE_BASE_URL and VOICE_API_KEY (default: the LiteLLM route and key).
+- insert:
+    - id: speech-to-text
+      name: '@deepseek-ai/dsh-experimental-speech-to-text'
+      config:
+        defaultProvider: spark
+        language: auto
+    - id: api-speech-to-text
+      name: '@deepseek-ai/dsh-experimental-api-speech-to-text'
+      config:
+        maxDurationSeconds: 300
+        maxAudioBytes: 9700000
+    - id: ui-voice-input
+      name: '@deepseek-ai/dsh-experimental-client-ui-voice-input'
+    - id: voice
+      name: '@local/voice'
