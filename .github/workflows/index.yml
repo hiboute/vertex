@@ -1,0 +1,71 @@
+# Tests every change, and on main publishes the dsh plugin index (index.json)
+# at the root of the `market` branch, where dsh reads it with no redirect:
+#   git+https://github.com/hiboute/vertex.git?path=index.json&ref=market
+#   https://raw.githubusercontent.com/hiboute/vertex/market/index.json
+name: index
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: index-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Unit tests
+        run: npm test
+      - name: Browser tests
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: npm run test:browser
+
+  publish:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Build the index
+        run: node scripts/build-index.mjs --repo https://github.com/${{ github.repository }} --out "$RUNNER_TEMP/index.json"
+      - name: Validate it with upstream's parser
+        run: >-
+          node --input-type=module -e "import { parseMarketIndex } from '@deepseek-ai/dsh-plugin-market-index';
+          import { readFileSync } from 'node:fs';
+          const index = parseMarketIndex(JSON.parse(readFileSync(process.argv[1], 'utf8')), 'https://raw.githubusercontent.com/hiboute/vertex/market/index.json');
+          console.log(index.plugins.length + ' plugins');" "$RUNNER_TEMP/index.json"
+      - name: Publish on the market branch
+        run: |
+          cd "$RUNNER_TEMP"
+          rm -rf market && mkdir market && cd market
+          git init -q -b market
+          cp ../index.json index.json
+          printf '# market\n\nThe dsh plugin index of %s, built from %s by the index workflow. Do not edit: every push to main rewrites this branch.\n' \
+            "https://github.com/${GITHUB_REPOSITORY}" "${GITHUB_SHA}" > README.md
+          git add index.json README.md
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "index for ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" market
+        env:
+          GH_TOKEN: ${{ github.token }}
