@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Train",
+    "description": "Fine-tune a model on the DGX Sparks with Unsloth Studio: pick a base model and a dataset, follow the loss, find the result in the Spark Library."
+  }
+}

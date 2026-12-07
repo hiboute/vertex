@@ -1,0 +1,10 @@
+# studio: images and short videos with ComfyUI on the Sparks (admins). The
+# Host half answers /api/studio/* and registers the agent tools studio_generate
+# and studio_status; the Client half fills `sidebar.panellist` and `main` (a
+# placeholder job list for now). Console route and token: STUDIO_CONSOLE_URL
+# (or SPARK_CONSOLE_URL) and SPARK_CONSOLE_TOKEN. See README.md.
+#
+# No config keys.
+- insert:
+    - id: studio
+      name: '@vertex-harness/studio'

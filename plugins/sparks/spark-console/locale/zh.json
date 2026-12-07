@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Sparks",
+    "description": "左侧边栏的 Sparks 面板：通过 Spark Console 监控两台 DGX Spark 并切换模型和配方。"
+  }
+}

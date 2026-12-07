@@ -1,0 +1,60 @@
+{
+  "name": "@vertex-harness/kit",
+  "version": "1.1.0",
+  "type": "module",
+  "description": "What a Vertex bundle or plugin shares with the core: redaction, a JSON file store and input checks, chat search, a chat as Markdown, outcome checks, schedules, the JSON store of a service, evaluations, the session read, runner checks, the lookup of the core's services, the gate's signed word for who asks and what a plugin's own program asks the gate, the tool list of a dsh tool registry and the model catalog of a dsh, on every dsh version. Plain ESM, no dependency.",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "vertex"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hiboute/vertex.git",
+    "directory": "packages/kit"
+  },
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./redact": "./redact.js",
+    "./markdown": "./markdown.js",
+    "./store": "./store.js",
+    "./search": "./search.js",
+    "./acceptance": "./acceptance.js",
+    "./schedule": "./schedule.js",
+    "./json-store": "./json-store.js",
+    "./evaluation": "./evaluation.js",
+    "./session-inspect": "./session-inspect.js",
+    "./runners": "./runners.js",
+    "./services": "./services.js",
+    "./attest": "./attest.js",
+    "./gate": "./gate.js",
+    "./tools": "./tools.js",
+    "./models": "./models.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "redact.js",
+    "markdown.js",
+    "store.js",
+    "search.js",
+    "acceptance.js",
+    "schedule.js",
+    "json-store.js",
+    "evaluation.js",
+    "session-inspect.js",
+    "runners.js",
+    "services.js",
+    "attest.js",
+    "gate.js",
+    "tools.js",
+    "models.js"
+  ],
+  "homepage": "https://github.com/hiboute/vertex/tree/main/packages/kit#readme",
+  "author": "Charles-Henri ROBICHE"
+}

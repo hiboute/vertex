@@ -1,0 +1,51 @@
+{
+  "name": "@vertex-harness/rea-reverse-engineer",
+  "version": "1.0.3",
+  "type": "module",
+  "description": "Reverse Engineer mode: an agent preset that inspects shipped artifacts and live runtimes with REA, evidence first.",
+  "license": "MIT",
+  "author": "Charles-Henri ROBICHE",
+  "homepage": "https://github.com/hiboute/vertex/tree/main/plugins/reverse-engineer/reverse-engineer#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hiboute/vertex.git",
+    "directory": "plugins/reverse-engineer/reverse-engineer"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "vertex",
+    "reverse-engineering",
+    "rea",
+    "agent-preset",
+    "mcp"
+  ],
+  "main": "cordis.patch.yml",
+  "exports": {
+    ".": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./isolated": "./isolated.js"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.2.3-beta.0"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "isolated.js",
+    "store.js",
+    "bin/rea-mcp.mjs",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.5 <0.2.3-beta.0",
+    "@deepseek-ai/dsh-mcp-client": ">=0.2.2-rc.5 <0.2.3-beta.0",
+    "@deepseek-ai/dsh-subprocess": ">=0.2.2-rc.5 <0.2.3-beta.0"
+  }
+}

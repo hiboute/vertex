@@ -1,0 +1,3 @@
+- insert:
+    - id: investigation-lab
+      name: '@vertex-harness/investigation-lab'

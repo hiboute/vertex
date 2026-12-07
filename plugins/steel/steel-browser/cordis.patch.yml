@@ -1,0 +1,10 @@
+# steel-browser: the Steel browser tab in the right sidebar (watch and drive
+# the self-hosted Steel browser the agent uses, and comment on a page into the
+# chat). The Client half registers the `steel-browser` sidebar tab type; the
+# Host half answers /api/steel-browser/* from Steel's API (STEEL_API_URL,
+# admins only). See README.md.
+#
+# No config keys.
+- insert:
+    - id: steel-browser
+      name: '@vertex-harness/steel-browser'

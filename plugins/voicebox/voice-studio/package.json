@@ -1,0 +1,59 @@
+{
+  "name": "@vertex-harness/voice-studio",
+  "version": "1.5.0",
+  "type": "module",
+  "description": "The Voice page: clone voices and generate speech with the self-hosted Voicebox, the voice_list and voice_generate model tools, and Voicebox's own studio for admins.",
+  "license": "MIT",
+  "author": "Charles-Henri ROBICHE",
+  "homepage": "https://github.com/hiboute/vertex/tree/main/plugins/voicebox/voice-studio#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hiboute/vertex.git",
+    "directory": "plugins/voicebox/voice-studio"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "vertex",
+    "voice",
+    "tts",
+    "voice-cloning",
+    "voicebox"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.2.3-beta.0"
+  },
+  "files": [
+    "index.js",
+    "catalog.js",
+    "translate.js",
+    "write.js",
+    "stt.js",
+    "power.js",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.5 <0.2.3-beta.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    }
+  }
+}
