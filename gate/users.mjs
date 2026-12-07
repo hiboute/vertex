@@ -71,6 +71,8 @@ const PASS_ENV = [
   // The node_modules folder that holds dsh (the Dockerfile: npm's global root
   // or the fork's tarballs), where context-sync.mjs takes dsh's `yaml` from.
   'DSH_NODE_MODULES',
+  // project-memory/vault.js: the Obsidian vault a project's knowledge goes to by default.
+  'PROJECT_MEMORY_VAULT',
   // environments/bash-env.sh: exports the session environment's variables
   // in every agent shell command.
   'BASH_ENV',

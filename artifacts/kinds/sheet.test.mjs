@@ -56,6 +56,30 @@ test('formulas: arithmetic, text, refs across tabs, functions and errors', () =>
   assert.deepEqual(display(46053, {n: 'date'}), {t: '2026-01-31', k: 'n'});
 });
 
+test('conditional sums, SUMPRODUCT with conditions, lookups and text functions', () => {
+  const sheet = sheetFromTabs([
+    {name: 'Sales', rows: [['Region', 'Rep', 'Units', 'Price'], ['North', 'Ana', 10, 2], ['South', 'Bo', 4, 5], ['North', 'Bo', 6, 3], ['East', 'Ana', '', 7]]},
+    {name: 'Calc', rows: [
+      ['=SUMIFS(Sales!C2:C5,Sales!A2:A5,"North",Sales!B2:B5,"Bo")', '=COUNTIFS(Sales!A2:A5,"North",Sales!C2:C5,">5")', '=AVERAGEIF(Sales!A2:A5,"North",Sales!C2:C5)', '=AVERAGEIFS(Sales!C2:C5,Sales!B2:B5,"Zed")', '=MINIFS(Sales!C2:C5,Sales!B2:B5,"Bo")', '=MAXIFS(Sales!C2:C5,Sales!B2:B5,"Bo")'],
+      ['=SUMPRODUCT(Sales!C2:C5,Sales!D2:D5)', '=SUMPRODUCT((Sales!A2:A5="North")*(Sales!C2:C5>5)*Sales!D2:D5)', '=SUMPRODUCT(Sales!C2:C3,Sales!D2:D5)', '=COUNTBLANK(Sales!C2:C5)', '=MEDIAN(Sales!C2:C5)', '=SUMIFS(Sales!C2:C5,Sales!A2:A3,"North")'],
+      ['=INDEX(Sales!A2:D5,3,2)', '=MATCH("south",Sales!A2:A5,0)', '=INDEX(Sales!B2:B5,MATCH(6,Sales!C2:C5,0))', '=IFS(Sales!C2>20,"high",Sales!C2>5,"mid",TRUE,"low")', '=LEFT("Spreadsheet",6)&RIGHT("abc",2)&MID("abcdef",2,3)', '=TRIM("  a   b ")'],
+      ['=INT(-2.5)', '=MOD(-7,3)', '=ROUNDUP(2.341,2)', '=ROUNDDOWN(-2.349,1)', '=MATCH(5,Sales!C2:C3)', '=MATCH("x",Sales!A2:A5,0)'],
+    ]},
+  ]);
+  const v = values(sheet, 1);
+  assert.deepEqual([v.A1, v.B1, v.C1, v.D1, v.E1, v.F1], ['6', '2', '8', '#DIV/0!', '4', '6']);
+  assert.deepEqual([v.A2, v.B2, v.C2, v.D2, v.E2, v.F2], ['58', '5', '#VALUE!', '1', '6', '#VALUE!']);
+  assert.deepEqual([v.A3, v.B3, v.C3, v.D3, v.E3, v.F3], ['Bo', '2', 'Bo', 'mid', 'Spreadbcbcd', 'a b']);
+  assert.deepEqual([v.A4, v.B4, v.C4, v.D4, v.E4, v.F4], ['-3', '2', '2.35', '-2.3', '#N/A', '#N/A']);
+  const edge = values(sheetFromTabs([{name: 'E', rows: [
+    [1, 'x', '=SUMIFS(A1,B1,"x")', '=COUNTIF(B1,"x")', '=ROUNDUP(0.0000000001,0)', '=ROUNDDOWN(0.9999999999,0)'],
+    ["'001", '>5', '=MATCH("001",A1:A2,0)', '=MATCH(">5",B1:B3,0)', '=MATCH("o*",B1:B3,0)', '=MATCH(1,A1:A2,0)'],
+    [9, 'Over'],
+  ]}]));
+  assert.deepEqual([edge.C1, edge.D1, edge.E1, edge.F1], ['1', '1', '1', '0']);
+  assert.deepEqual([edge.C2, edge.D2, edge.E2, edge.F2], ['2', '2', '3', '1']);
+});
+
 test('a chain deeper than the stack is computed, a long cycle is a cycle', () => {
   const chain = sheetFromTabs([{name: 'c', rows: Array.from({length: 4000}, (_x, i) => [i === 3999 ? '1' : '=A' + (i + 2) + '+1'])}]);
   assert.equal(values(chain).A1, '4000');

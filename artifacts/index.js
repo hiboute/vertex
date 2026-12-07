@@ -48,6 +48,20 @@ export function toolResult(view, extra = {}) {
 
 export const DESCRIPTION = 'In a chat opened beside an artifact, when the person asks to change it without naming it, call list first: that artifact is marked openHere, edit it with its own tool. Publish work the person will keep, read or share as an artifact (for writing the person will keep editing with you, such as a plan, spec, report or notes, use the doc tool instead): a page (type html, a complete self-contained HTML document with inline CSS and JS), a document (markdown: a report, plan, spec, notes), a diagram or drawing (svg), code (code, with language), or plain text. A file you made (an image, a PDF, a spreadsheet) is published with path (relative to your working directory). The person sees it as a card in the chat, opens it in a viewer, and finds it later in the project\'s Artifacts. Artifacts are private to the person. Use it for substantial, self-contained work (more than about 20 lines, or anything meant to be kept); answer short things in the chat. To change one, use update with its id: edits (a list of {old, new}, each old found exactly once in the newest version) for a few changes, or content for a rewrite. Every update is a new version the person can go back to. read returns the text of an artifact; list the artifacts of this chat or project. A page can read the person\'s connectors live, as in the Claude app: `const mcp = await window.claude.use(\'mcp\')`, then `(await mcp.listTools(\'github\')).servers[0].tools` and `(await mcp.callTool(\'github\', \'list_issues\', {owner, repo, state: \'OPEN\', perPage: 100})).payload`. Pages may only call read tools (get_, list_, search_, *_read), and the person allows each connector once in the viewer; a failed call throws an error whose code is approval_required, server_not_connected, blocked_by_policy, tool_error or response_too_large. Embed a snapshot of the data as a fallback and never put a token in a page.';
 
+const OPEN_TOOLS = {doc: 'doc', slides: 'slides', sheet: 'sheet', design: 'design', data: 'dashboard', whiteboard: 'whiteboard'};
+const OPEN_NAMES = {doc: 'doc', slides: 'slide deck', sheet: 'spreadsheet', design: 'design', data: 'data page', whiteboard: 'whiteboard'};
+
+/** The runtime context of a chat opened beside an artifact. */
+/** sessionId -> the artifact last opened beside that chat. */
+const shown = new Map();
+
+export function openHereText(a) {
+  const tool = OPEN_TOOLS[a.type];
+  const name = OPEN_NAMES[a.type] ?? 'artifact';
+  return 'This chat is open beside the ' + name + ' ' + JSON.stringify(String(a.title ?? '').slice(0, 120)) + ' (id ' + a.id + '), which the person sees and edits next to you. '
+    + 'Unless they ask for something new, work in it: read it, then change it with the ' + (tool ?? 'artifact') + ' tool' + (tool ? ' (id ' + a.id + ')' : '') + '; do not create another ' + name + '.';
+}
+
 export function artifactTool(service, where, docs = null) {
   return {
     name: TOOL,
@@ -84,8 +98,10 @@ export function artifactTool(service, where, docs = null) {
           if (known) here.push(known);
           else { try { here.push(await store.artifacts.item(id)); } catch { /* removed */ } }
         }
+        const open = bound.includes(shown.get(sessionId)) ? shown.get(sessionId) : bound.at(-1);
+        here.sort((a, b) => (b.id === open) - (a.id === open));
         const rest = items.filter((a) => !bound.includes(a.id));
-        return {artifacts: [...here, ...rest].slice(0, 50).map((a) => ({id: a.id, title: a.title, type: a.type, version: a.version, updatedAt: a.updatedAt, fromThisChat: a.sessionId === sessionId || bound.includes(a.id), ...(bound.includes(a.id) ? {openHere: true} : {})}))};
+        return {artifacts: [...here, ...rest].slice(0, 50).map((a) => ({id: a.id, title: a.title, type: a.type, version: a.version, updatedAt: a.updatedAt, fromThisChat: a.sessionId === sessionId || bound.includes(a.id), ...(a.id === open ? {openHere: true} : {})}))};
       }
       if (args.action === 'read') {
         const out = await store.artifacts.read(String(args.id ?? ''), args.version, args.offset);
@@ -153,6 +169,48 @@ export function apply(ctx) {
   };
   const docs = createDocs({service, where, optional});
   docs.routes(route, body);
+
+  // The artifact a chat was opened beside (its editor's chat on the left): every turn of that chat
+  // tells the agent which one it is, so "change it" edits it instead of making a new one. Prompt
+  // context is read synchronously, so the bindings are kept in memory and refreshed when a chat is
+  // bound (and at most every 30 s otherwise, for renames).
+  const openHere = new Map();
+  shown.clear();
+  let openStamp = 0, openLoading = null;
+  const refreshOpen = () => openLoading ??= (async () => {
+    try {
+      const store = service();
+      const bound = (await docs.comments.sessionsAll?.()) ?? {};
+      const next = new Map();
+      // A chat bound to several artifacts (it made more than one) points at the one last opened beside it.
+      for (const [id, sessionId] of Object.entries(bound)) {
+        if (next.has(sessionId) && shown.get(sessionId) !== id) continue;
+        try { const v = await store.artifacts.item(id); next.set(sessionId, {id: v.id, type: v.type, title: v.title}); } catch { /* removed */ }
+      }
+      openHere.clear();
+      for (const [k, v] of next) openHere.set(k, v);
+      openStamp = Date.now();
+    } catch { /* store not ready: try again later */ } finally { openLoading = null; }
+  })();
+  // The viewer asks for an artifact's chat (POST /api/artifacts/chat) when it opens the artifact.
+  const chatOfDoc = docs.chatOf;
+  docs.chatOf = async (view) => { const out = await chatOfDoc(view); if (out?.sessionId) { shown.set(out.sessionId, view.id); await refreshOpen(); } return out; };
+  const bindSession = docs.comments.setSession;
+  docs.comments.setSession = async (docId, sessionId) => { const out = await bindSession(docId, sessionId); await refreshOpen(); return out; };
+  ctx.inject?.(['systemPrompt'], (scope) => {
+    void refreshOpen();
+    scope.systemPrompt.context({
+      name: 'artifacts:open-here',
+      order: 9600,
+      interpolate: false,
+      text: (context) => {
+        const sessionId = context?.agent?.session?.header?.id;
+        if (Date.now() - openStamp > 30_000) void refreshOpen();
+        const a = sessionId ? openHere.get(sessionId) : null;
+        return a ? openHereText(a) : '';
+      },
+    });
+  });
   // The other editable kinds (kinds/): Slides, Sheets, Design, Data, Whiteboard.
   const workspace = createWorkspace({service, optional, docs});
   workspace.routes(route, body);
