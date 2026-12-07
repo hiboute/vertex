@@ -16,7 +16,7 @@ VERTEX_PLUGINS_TOKEN=                    # read-only token, only for a private r
 
 Then `docker compose up -d`. Without `VERTEX_PLUGINS_REPO` the Plugins page lists only the built-in plugins.
 
-**The Vertex catalog.** The owner's catalog repository is private for now: ask its owner for read access and create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with **Contents: Read-only** on that repository alone.
+**A private catalog.** Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with **Contents: Read-only** on that repository alone and set it as `VERTEX_PLUGINS_TOKEN`. How a catalog is built: [`plugins/README.md`](../../plugins/README.md).
 
 `VERTEX_PLUGINS_SEED=id1,id2` activates plugins at the first start, without a click (each id is brought in once: an admin who turns it off later keeps it off).
 
@@ -50,6 +50,6 @@ A catalog for the server is a repository with one folder per plugin (`plugins/<i
 { "format": 1, "plugins": [{ "id": "...", "name": "...", "description": "...", "version": "...", "asset": "<id>-<version>.tgz", "sha256": "...", "size": 12345 }] }
 ```
 
-Then set `VERTEX_PLUGINS_REPO` to it. Plugins in the image itself go under `VERTEX_PLUGINS_DIR` (`/opt/harness/plugins`), for example in an image built `FROM ghcr.io/hiboute/vertex-harness:<tag>`.
+Then set `VERTEX_PLUGINS_REPO` to it. Plugins in the image itself go under `VERTEX_PLUGINS_DIR` (`/opt/harness/plugins`), for example in an image built `FROM ghcr.io/hiboute/vertex:<tag>`.
 
 A plugin without a gate part is just a dsh bundle: write it as in [Write your own mod](../write-your-own-mod.md), and it works on plain dsh and on the server alike.

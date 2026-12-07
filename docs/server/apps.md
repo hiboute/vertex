@@ -6,10 +6,10 @@ The Vertex apps are native clients of a Vertex Server. They hold no settings of 
 
 | App | Where | Notes |
 | --- | --- | --- |
-| Mac (`Vertex-X.Y.Z.dmg`, macOS 14 or later) | From the owner of Vertex (the GitHub releases of the Vertex Server repository, tags `apps-vX.Y.Z`) | Signed with a Developer ID and notarized. Drag it to Applications. The app checks the same releases for updates (`APP_RELEASES_REPO`). |
-| iPhone and iPad (iOS 17 or later) | TestFlight, by invitation of the owner | Not on the App Store. |
+| Mac (`Vertex-X.Y.Z.dmg`, macOS 14 or later) | Built from [`ios/`](../../ios/README.md): the [`apps` workflow](../../.github/workflows/apps.yml) keeps an ad-hoc signed DMG of every change as a workflow artifact, and `ios/scripts/build-mac-dmg.sh` builds one on any Mac | Ad-hoc signed unless you sign it with your own Developer ID (`MAC_SIGN_IDENTITY`, `APPLE_TEAM_ID`). A signed release published as `apps-vX.Y.Z` on GitHub Releases of `APP_RELEASES_REPO` is what the Mac app's update check reads. |
+| iPhone and iPad (iOS 17 or later) | Built from [`ios/`](../../ios/README.md) with Xcode and XcodeGen, signed with your own team | Not on the App Store. |
 
-The source of the apps and of Vertex Server is not in this repository, and the repository that holds it is private for now: ask its owner for the Mac app and for a TestFlight invitation. The browser works everywhere without an app: open `https://<PUBLIC_HOST>`, and on a phone use "Add to Home Screen" for an installed web app with notifications.
+The source of the apps is in [`ios/`](../../ios/README.md). The bundle identifiers default to `dev.vertex.harness` (iPhone and iPad) and `dev.vertex.mac` (Mac); change them, and pick your own signing team, before you sign a build. The browser works everywhere without an app: open `https://<PUBLIC_HOST>`, and on a phone use "Add to Home Screen" for an installed web app with notifications.
 
 ## Connecting an app to your server
 

@@ -36,7 +36,8 @@ Read by `install/compose.yaml`, not by the harness.
 
 | Variable | Required | Default | What |
 | --- | --- | --- | --- |
-| `VERTEX_IMAGE` | no | `ghcr.io/hiboute/vertex-harness:latest` | The image to run. Tags: `:X.Y.Z` (one release, recommended), `:latest` (newest release), `:main` (every merged change), `:sha-<7>` (one commit). |
+| `VERTEX_IMAGE` | no | `ghcr.io/hiboute/vertex:latest` | The image to run. Tags: `:X.Y.Z` (one release, recommended), `:latest` (newest release), `:main` (every merged change), `:sha-<7>` (one commit). With `install/vertex.sh` from a checkout, empty builds the image from source. |
+| `VERTEX_CHANNEL` | no | `main` | `install/vertex.sh` only, with `VERTEX_IMAGE` empty: the branch an update fetches and builds. |
 | `HARNESS_MEMORY` | no | `4g` | Memory limit of the harness container: the gate, every person's agent and the commands they run. |
 | `COMPOSE_PROFILES` | no | none | Docker Compose's own variable. `backup` adds the nightly backup service. |
 
@@ -192,8 +193,8 @@ Only needed with the plugin active. They go in `.env` like the rest; the gate ha
 
 | Variable | Required | Default | What |
 | --- | --- | --- | --- |
-| `UPKEEP_REPO` | no | `hiboute/vertex-harness` | Repository the nightly upkeep (Status page, off by default) asks an admin's agent to fix findings in, with pull requests. Set it to a repository of your own before turning upkeep on. |
-| `APP_RELEASES_REPO` | no | `hiboute/vertex-harness` | Repository whose `apps-v*` releases feed the Mac app's update check. |
+| `UPKEEP_REPO` | no | `hiboute/vertex` | Repository the nightly upkeep (Status page, off by default) asks an admin's agent to fix findings in, with pull requests. Set it to a repository of your own before turning upkeep on. |
+| `APP_RELEASES_REPO` | no | `hiboute/vertex` | Repository whose `apps-v*` releases feed the Mac app's update check. |
 | `APP_RELEASES_TOKEN` | no | the person's own GitHub token | **Secret.** Token to read those releases. |
 | `SENTRY_DSN` | no | unset | **Secret.** Also send the gate's error reports to Sentry. They are always kept on the Status page. |
 | `SENTRY_ENVIRONMENT` | no | `production` | Sentry environment name. |
