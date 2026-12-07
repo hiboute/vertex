@@ -20,7 +20,7 @@ final class ProjectsFilterTests: XCTestCase {
     }
 
     func testProjectSearchMatchesNameOrDescription() {
-        let list = [project("a", "Infra", minutesAgo: 1), project("b", "Vertex", description: "The home of the harness", minutesAgo: 2),
+        let list = [project("a", "Home office", minutesAgo: 1), project("b", "Vertex", description: "The home of the harness", minutesAgo: 2),
                     project("c", "Steel", minutesAgo: 3)]
         XCTAssertEqual(HarnessProject.filtered(list, query: " home ", sort: .recent).map(\.id), ["a", "b"])
         XCTAssertTrue(HarnessProject.filtered(list, query: "nothing", sort: .recent).isEmpty)
