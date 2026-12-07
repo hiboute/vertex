@@ -1,0 +1,137 @@
+name: DeepSeek base (dsh-dist)
+# Builds the DeepSeek Harness npm tarballs from the fork hiboute/deepseek-harness
+# (public)
+# at the commit pinned in dsh-base.json, with upstream's own scripts and no
+# change to its files (the same steps as the `pack` job of upstream's
+# .github/workflows/release.yml), and pushes them as an image:
+#   ghcr.io/<owner>/dsh-dist:<sha>   FROM scratch, the tarballs in /dist
+#     /dist/npm           the dsh family (every @deepseek-ai/dsh* package)
+#     /dist/npm-vendor    the vendored Cordis family
+#     /dist/npm-landlock  the @deepseek-ai/node-addon-system entry
+# The default image build does not use it yet: it still installs dsh from npm
+# (Dockerfile, ARG DSH_VERSION). docs/upstream-alignment.md says how to bump the
+# pin and how the Dockerfile will take these tarballs.
+#
+# Network: besides registry.npmjs.org, `pnpm install` fetches one tarball from
+# cdn.sheetjs.com (xlsx, a dependency of the document preview, pinned by
+# integrity in upstream's pnpm-lock.yaml). The build fails when that host is
+# unreachable.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: dsh-base
+  cancel-in-progress: false
+env:
+  DSH_TELEMETRY_DISABLED: "1"
+jobs:
+  dist:
+    # The build is CPU-heavy and compiles a native addon.
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: vertex
+          persist-credentials: false
+      # Upstream's engines: node ^24.22.3.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "^24.22.3"
+      - name: Read the pin (dsh-base.json)
+        id: pin
+        run: |
+          node -e '
+            const pin = JSON.parse(require("fs").readFileSync("vertex/dsh-base.json", "utf8"));
+            if (!/^[0-9a-f]{40}$/.test(pin.sha ?? "")) throw new Error("dsh-base.json: sha must be a full 40-character commit");
+            if (!/^dsh-v/.test(pin.upstreamTag ?? "")) throw new Error("dsh-base.json: upstreamTag must be a dsh-v* tag");
+            if (!pin.version) throw new Error("dsh-base.json: version is missing");
+            const out = require("fs").createWriteStream(process.env.GITHUB_OUTPUT, { flags: "a" });
+            out.end(`sha=${pin.sha}\ntag=${pin.upstreamTag}\nversion=${pin.version}\n`);
+          '
+      # Full history: the release scripts read tags, as in upstream's pack job.
+      - uses: actions/checkout@v4
+        with:
+          repository: hiboute/deepseek-harness
+          ref: ${{ steps.pin.outputs.sha }}
+          path: dsh
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the checkout is the pin, unmodified
+        working-directory: dsh
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ steps.pin.outputs.sha }}"
+          test -z "$(git status --porcelain)"
+          version="$(node -p 'require("./apps/cli/package.json").version')"
+          if [ "$version" != "${{ steps.pin.outputs.version }}" ]; then
+            echo "dsh-base.json says ${{ steps.pin.outputs.version }}, apps/cli/package.json at this commit says $version" >&2
+            exit 1
+          fi
+          # The native host addon is compiled during the build.
+          for tool in cc c++ make python3; do
+            command -v "$tool" >/dev/null || { echo "$tool is missing on this runner (the build compiles a native addon)" >&2; exit 1; }
+          done
+      - name: Configure runner-private caches
+        run: |
+          echo "NODE_COMPILE_CACHE=${{ runner.temp }}/node-compile-cache" >> "$GITHUB_ENV"
+          echo "npm_config_devdir=${{ runner.temp }}/node-gyp" >> "$GITHUB_ENV"
+          echo "TMPDIR=${{ runner.temp }}" >> "$GITHUB_ENV"
+      # Reads packageManager (pnpm@11.28.5) from the fork's package.json.
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: dsh/package.json
+          dest: ${{ runner.temp }}/setup-pnpm-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Install (immutable)
+        working-directory: dsh
+        run: pnpm install --frozen-lockfile
+      - name: Verify release version
+        working-directory: dsh
+        run: pnpm run release:verify --family dsh
+      # The official build, as upstream's master pushes run it; it stages the
+      # @deepseek-ai/dsh documentation tree that release:pack requires.
+      - name: Build
+        working-directory: dsh
+        run: pnpm run build:official
+      - name: Pack release tarballs
+        working-directory: dsh
+        run: |
+          pnpm run release:pack --family dsh --out dist/npm --concurrency 8
+          pnpm run release:pack --family vendor --out dist/npm-vendor --concurrency 8
+          pnpm --dir native/system run build:ts
+          pnpm --dir native/system/packages/entry pack --pack-destination "$PWD/dist/npm-landlock"
+      - name: Verify packed install
+        working-directory: dsh
+        run: pnpm run release:verify-packed-install --family dsh --from dist/npm --from dist/npm-vendor --from dist/npm-landlock
+      - name: Check the build left the fork's files untouched
+        working-directory: dsh
+        run: |
+          # Build outputs are ignored by upstream's .gitignore; a tracked file
+          # that changed would mean the image is not the fork's code.
+          git diff --exit-code --stat
+      - name: Sign in to the registry
+        run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and push ghcr.io/<owner>/dsh-dist:${{ steps.pin.outputs.sha }}
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/dsh-dist:${{ steps.pin.outputs.sha }}
+        run: |
+          ctx="${{ runner.temp }}/dsh-dist-ctx"
+          rm -rf "$ctx" && mkdir -p "$ctx/dist"
+          cp -r dsh/dist/npm dsh/dist/npm-vendor dsh/dist/npm-landlock "$ctx/dist/"
+          ls "$ctx/dist/npm" | wc -l
+          printf 'FROM scratch\nCOPY dist /dist\n' > "$ctx/Dockerfile"
+          docker build \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            --label "org.opencontainers.image.revision=${{ steps.pin.outputs.sha }}" \
+            --label "org.opencontainers.image.version=${{ steps.pin.outputs.version }}" \
+            --label "org.opencontainers.image.description=DeepSeek Harness ${{ steps.pin.outputs.tag }} npm tarballs, built from hiboute/deepseek-harness" \
+            -t "$IMAGE" "$ctx"
+          docker push "$IMAGE"
+          echo "Pushed $IMAGE (${{ steps.pin.outputs.tag }})" >> "$GITHUB_STEP_SUMMARY"
+      - name: Clean up
+        if: always()
+        run: |
+          docker logout ghcr.io || true
+          docker image ls "ghcr.io/${{ github.repository_owner }}/dsh-dist" -q | sort -u | xargs -r docker image rm -f >/dev/null 2>&1 || true
+          rm -rf "${{ runner.temp }}/dsh-dist-ctx"

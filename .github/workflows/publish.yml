@@ -1,0 +1,53 @@
+name: Publish image
+# The Vertex Server image on GitHub's registry, built from this repository's
+# Dockerfile, so installs pin a version instead of building from source:
+#   ghcr.io/<owner>/<repo>:main              every push to main
+#   ghcr.io/<owner>/<repo>:sha-<7>           that exact commit
+#   ghcr.io/<owner>/<repo>:<x.y.z>, :latest  a tag vX.Y.Z
+# For this repository that is ghcr.io/hiboute/vertex. install/compose.yaml
+# runs VERTEX_IMAGE (default ghcr.io/hiboute/vertex:latest). A new package is
+# private on GitHub until its visibility is set to public once, in the
+# package's settings, after its first push.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image name
+        # Registry names are lowercase.
+        run: echo "REPO=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - name: Sign in to the registry
+        run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build
+        run: |
+          sha="sha-${GITHUB_SHA::7}"
+          docker build --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.licenses=MIT" -t "$REPO:$sha" .
+          echo "SHA_TAG=$sha" >> "$GITHUB_ENV"
+      - name: Push
+        run: |
+          tags="$SHA_TAG"
+          case "$GITHUB_REF" in
+            refs/heads/main) tags="$tags main" ;;
+            refs/tags/v*) v="${GITHUB_REF#refs/tags/v}"; tags="$tags $v latest" ;;
+          esac
+          for t in $tags; do
+            [ "$t" = "$SHA_TAG" ] || docker tag "$REPO:$SHA_TAG" "$REPO:$t"
+            docker push "$REPO:$t"
+          done
+      - name: Sign out
+        if: always()
+        run: docker logout ghcr.io || true
