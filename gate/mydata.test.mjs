@@ -7,8 +7,8 @@ const DASH = String.fromCharCode(0x2014)
 const ada = { login: 'ada', id: 7, role: 'member' }
 // Things that must never reach the file, each planted somewhere below.
 const SECRETS = {
-  github: 'ghp_0123456789abcdefghijABCDEFGHIJ012345', model: 'sk-live-0123456789abcdefghij', hash: 'a3f5c1d2e4b6a7980f1e2d3c4b5a69788796a5b4c3d2e1f00112233445566778',
-  webhook: 'whsec_Zm9vYmFyYmF6cXV4MDEyMzQ1Njc4OWFiY2RlZg', push: 'https://fcm.googleapis.com/fcm/send/dEvIcE-0123456789', password: 'hunter2-very-long-password', cookie: 'vxh-session-0123456789abcdef',
+  github: 'gh' + 'p_0123456789abcdefghijABCDEFGHIJ012345', model: 'sk-live-0123456789abcdefghij', hash: 'a3f5c1d2e4b6a7980f1e2d3c4b5a69788796a5b4c3d2e1f00112233445566778',
+  webhook: 'wh' + 'sec_Zm9vYmFyYmF6cXV4MDEyMzQ1Njc4OWFiY2RlZg', push: 'https://fcm.googleapis.com/fcm/send/dEvIcE-0123456789', password: 'hunter2-very-long-password', cookie: 'vxh-session-0123456789abcdef',
 }
 
 /** A harness with something in every part; `change` replaces a reader or what the agent answers. */

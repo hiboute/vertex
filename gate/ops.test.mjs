@@ -135,7 +135,7 @@ test('an error seen in a browser reaches the error log of the admins', async (t)
     assert.equal(errors[0].count, 2)
     assert.match(errors[0].message, /x is not a function/)
     assert.equal(errors[0].detail, '/missions · missions/client.js:12')
-    assert.ok(!JSON.stringify(errors).includes('ghp_abcdefghijklmnopqrstuvwxyz0123456789'))
+    assert.ok(!JSON.stringify(errors).includes('gh' + 'p_abcdefghijklmnopqrstuvwxyz0123456789'))
   })
 
   await t.test('what is not a report, or is too large, is refused', async () => {

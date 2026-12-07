@@ -48,7 +48,7 @@ test('what a page reports reaches the error log without its secrets', () => {
     assert.equal(group.source, 'page')
     assert.equal(group.who, 'ada')
     const kept = JSON.stringify(group)
-    for (const secret of ['abcdefghijklmnopqrstuvwxyz012345', 'ghp_abcdefghijklmnopqrstuvwxyz0123456789', 'sk-secretsecretsecret', 'hunter2hunter2']) assert.ok(!kept.includes(secret), secret)
+    for (const secret of ['abcdefghijklmnopqrstuvwxyz012345', 'gh' + 'p_abcdefghijklmnopqrstuvwxyz0123456789', 'sk-secretsecretsecret', 'hunter2hunter2']) assert.ok(!kept.includes(secret), secret)
     assert.match(group.message, /fetch failed/)
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })

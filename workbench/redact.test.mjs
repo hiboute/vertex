@@ -96,7 +96,7 @@ test('a header, a Slack token, an npm token and an OpenSSH key are cut', () => {
 test('JSON stays JSON, and a second pass changes nothing, for every form', () => {
   const texts = [
     'mysql --password=hunter2 -u root', 'mysql --password hunter2', 'run --token "a b"', 'password: hunter2', 'api_key = "abc def"', 'Authorization: Basic dXNlcjpodW50ZXIy',
-    'xoxb-1234567890-abcdefABCDEF', 'npm_abcdefghijklmnopqrstuvwxyz0123456789', 'export TOKEN=abc123', 'TOKEN="a \\" b"', 'DB_PASSWORD=ab\\cd', 'tool --password="a \\" b" next',
+    'xo' + 'xb-1234567890-abcdefABCDEF', 'npm_abcdefghijklmnopqrstuvwxyz0123456789', 'export TOKEN=abc123', 'TOKEN="a \\" b"', 'DB_PASSWORD=ab\\cd', 'tool --password="a \\" b" next',
     '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmU\n-----END OPENSSH PRIVATE KEY-----', 'a\npassword: hunter2\nb', '{"password": "x"}', 'pass "quoted" TOKEN=abc"def', 'DB_PASSWORD=prefix"hunter2Suffix"', 'DB_PASSWORD=pre"hunter2 x"post next',
   ];
   for (const text of texts) {

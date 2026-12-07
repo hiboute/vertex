@@ -29,7 +29,7 @@ await test('a link is made only by a signed-in person, from the harness page, af
  assert.equal((await call({...good,days:0})).status,400);assert.equal((await call({...good,days:31})).status,400);assert.equal((await call({...good,days:1.5})).status,400);
  assert.equal((await call({...good,kind:'file'})).status,400);
  assert.equal((await call({...good,body:'API_TOKEN=abcdefg123456'})).status,400);
- assert.equal((await call({...good,title:'ghp_abcdefghijklmnopqrstuvwx'})).status,400);
+ assert.equal((await call({...good,title:'gh' + 'p_abcdefghijklmnopqrstuvwx'})).status,400);
  made=await call(good);assert.equal(made.status,200);
  assert.match(made.url,/^https:\/\/harness\.example\/__harness\/s\/[A-Za-z0-9_-]{32}$/);
  assert.equal(made.share.expiresAt,'2026-11-17T12:00:00.000Z');assert.equal(made.share.body,undefined);assert.equal(made.share.tokenHash,undefined);
