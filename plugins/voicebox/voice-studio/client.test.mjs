@@ -160,7 +160,7 @@ try {
 	await page.waitForSelector('[role="dialog"]');
 	await page.$$eval('[role="dialog"] button', (bs) => bs.find((b) => b.textContent === 'Close').click());
 	await page.$$eval('button', (bs) => bs.find((b) => b.textContent === 'Models').click());
-	await page.waitForFunction(() => document.body.textContent.includes('Qwen3-TTS 0.6B'));
+	await page.waitForFunction(() => document.getElementById('app').textContent.includes('Qwen3-TTS 0.6B'));
 	await page.setViewport({ width: 390, height: 844, deviceScaleFactor: process.env.SHOT_DIR ? 3 : 1 });
 	if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, 'voice-phone.png') });
 	assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true, 'no horizontal scroll on a phone');
@@ -324,7 +324,7 @@ try {
 	assert.equal(await offPage.$('[role="alert"]'), null);
 	if (process.env.SHOT_DIR) await offPage.screenshot({ path: path.join(process.env.SHOT_DIR, 'voice-off.png') });
 	await offPage.click('[data-testid="voice-start"]');
-	await offPage.waitForFunction(() => document.body.textContent.includes('Starting the voice service'));
+	await offPage.waitForFunction(() => document.getElementById('app').textContent.includes('Starting the voice service'));
 	assert.deepEqual(powerCalls, [{ body: { action: 'start' }, harness: '1' }]);
 	assert.equal(await offPage.$('[data-testid="voice-start"]'), null, 'no second Start while it starts');
 	if (process.env.SHOT_DIR) await offPage.screenshot({ path: path.join(process.env.SHOT_DIR, 'voice-starting.png') });
