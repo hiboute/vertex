@@ -595,6 +595,28 @@ if [ -d /opt/harness/catalog ] && [ -f "$CAT_PROFILE/package.json" ]; then
   ' "$CAT_PROFILE/package.json" /opt/harness/catalog "$CAT_PROFILE/node_modules"
 fi
 
+# Exact-version exemptions for catalog plugins (catalog-exemptions.txt), granted
+# with dsh's own command when the running dsh matches the line and the profile
+# does not hold the grant yet.
+EX_FILE=/opt/harness/catalog-exemptions.txt
+if [ -f "$EX_FILE" ] && [ -f "$CAT_PROFILE/package.json" ] && command -v dsh >/dev/null 2>&1; then
+  DSH_RUNNING="$(node -p 'require(process.env.DSH_NODE_MODULES + "/@deepseek-ai/dsh/package.json").version' 2>/dev/null || true)"
+  grep -v '^\s*\(#\|$\)' "$EX_FILE" | while read -r spec version; do
+    [ "$version" = "$DSH_RUNNING" ] || continue
+    if node -e '
+      const [file, spec, version] = process.argv.slice(1);
+      let held = {};
+      try { held = JSON.parse(require("fs").readFileSync(file, "utf8")); } catch {}
+      process.exit((held[spec] ?? []).includes(version) ? 0 : 1);
+    ' "$CAT_PROFILE/compatibility.json" "$spec" "$version"; then continue; fi
+    if dsh plugin --profile web allow-version "$spec" --dsh-version "$version" --accept-risk >/dev/null 2>&1; then
+      echo "entrypoint: catalog plugins: allowed $spec on dsh $version"
+    else
+      echo "entrypoint: catalog plugins: could not allow $spec on dsh $version" >&2
+    fi
+  done
+fi
+
 # The project-work bundles listed in roadmap-bundles.json (missions, project
 # knowledge, workbench, capability profiles, runners, compute lab, voice),
 # then the bundles of every plugin under /opt/harness/plugins (gate/plugins.mjs):
