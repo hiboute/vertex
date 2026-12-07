@@ -1,0 +1,97 @@
+# Quick start: Vertex Server in 10 minutes
+
+At the end of this page you have Vertex running at `https://<your address>`, you are signed in as its admin, and you can let other people in.
+
+## 1. Prerequisites
+
+- **A Linux machine** reachable from the internet (a small cloud server is enough: 2 CPUs, 4 GB of memory, 20 GB of disk; more memory if several people run builds and tests at once).
+- **Docker Engine with the Compose plugin, version 2.23 or later.** Check with `docker compose version`. Install: <https://docs.docker.com/engine/install/>.
+- **A DNS name** (for example `vertex.example.com`) with an `A` (and optionally `AAAA`) record pointing at the machine. Check with `dig +short vertex.example.com`.
+- **Ports 80 and 443 open** to the internet: Caddy, in the compose file, uses them to get and renew the HTTPS certificate. HTTPS is required: GitHub only sends people back to an `https://` address.
+- **A GitHub account** for each person who signs in. The first admin's account also owns the sign-in GitHub App (created in one click in step 5).
+- **Pull access to the image** `ghcr.io/hiboute/vertex-harness`: public once the owner makes it so, until then by invitation ([Image availability](README.md#image-availability)).
+- **A model endpoint** that speaks the OpenAI API (`/v1/chat/completions`): OpenAI, OpenRouter, a LiteLLM gateway, vLLM, Ollama... and its key. See [Models](models.md).
+
+## 2. Download the compose file and the settings template
+
+```sh
+mkdir vertex && cd vertex
+curl -fsSLo compose.yaml https://raw.githubusercontent.com/hiboute/vertex/main/install/compose.yaml
+curl -fsSLo .env https://raw.githubusercontent.com/hiboute/vertex/main/install/.env.example
+chmod 600 .env
+```
+
+If the image is not public yet (see [Image availability](README.md#image-availability)), sign this machine in to the registry with an account the owner gave access to, before step 4:
+
+```sh
+echo "$GHCR_TOKEN" | docker login ghcr.io -u <your-github-login> --password-stdin   # a token with read:packages
+```
+
+## 3. Fill the five required settings
+
+Open `.env` and set the **Required** block:
+
+| Setting | Example | What |
+| --- | --- | --- |
+| `PUBLIC_HOST` | `vertex.example.com` | The address people open, without `https://`. |
+| `HARNESS_ADMINS` | `octocat` | GitHub login(s) of the admins, comma-separated. |
+| `LLM_BASE_URL` | `https://api.openai.com/v1` | The model endpoint, ending in `/v1`. |
+| `LLM_API_KEY` | (your key) | Its key. Leave empty for an endpoint without one (Ollama). |
+| `LLM_MODEL` | `gpt-5` | The model id everyone gets by default. |
+
+Pin the image to a release for predictable updates, for example `VERTEX_IMAGE=ghcr.io/hiboute/vertex-harness:0.1.0` (the tags are listed on the [package page](https://github.com/users/hiboute/packages/container/package/vertex-harness)). Everything else is optional: [Configuration](configuration.md).
+
+Check the file before starting:
+
+```sh
+docker compose config --quiet && echo OK
+```
+
+A missing required setting is named in the error (`set PUBLIC_HOST in .env`).
+
+## 4. Start
+
+```sh
+docker compose up -d
+docker compose ps          # harness turns "healthy" after about a minute
+```
+
+The first start pulls the image (a few minutes on a slow link) and prepares the data volume.
+
+## 5. First sign-in: create the GitHub App
+
+No GitHub App exists yet, so nobody can sign in. The gate prints a one-time setup link in its log:
+
+```sh
+docker compose logs harness | grep -o '/__harness/setup?key=[A-Za-z0-9_-]*' | tail -n1
+```
+
+Open `https://<PUBLIC_HOST>/__harness/setup?key=<key>` in your browser, press **Create the GitHub App**, confirm on GitHub, and you come back signed in. GitHub hands the app's keys straight to the server (they stay in the data volume, readable by root only); nothing to copy. Details and the manual alternative: [GitHub sign-in](github-sign-in.md).
+
+After the first sign-in GitHub asks you to **install** the app on your account (choose the repositories the agent may work on, or all). Each person does this once.
+
+## 6. Add people and admins
+
+- **Admins** are the logins in `HARNESS_ADMINS`, plus anyone an admin promotes on the People page. Admins in `HARNESS_ADMINS` cannot be removed from the page; to change that list, edit `.env` and run `docker compose up -d`.
+- **Everyone else** signs in at `https://<PUBLIC_HOST>` and waits on the People page (`/__harness/admin`) until an admin lets them in. Each person gets their own agent, folders and Linux user.
+
+## 7. Next steps
+
+- Use the apps: [Apps](apps.md).
+- Add plugins: [Plugins](plugins.md).
+- Turn on nightly backups and plan updates: [Upgrading](upgrading.md).
+- Something does not work: [Troubleshooting](troubleshooting.md).
+
+## Already running a reverse proxy?
+
+Drop Caddy and publish the harness port on localhost instead. Create `compose.override.yaml` beside `compose.yaml` (Compose reads it by itself):
+
+```yaml
+services:
+  harness:
+    ports: ["127.0.0.1:8080:8080"]
+  caddy:
+    profiles: [disabled]
+```
+
+Your proxy must serve `https://<PUBLIC_HOST>`, forward WebSocket upgrades, keep the `Host` header, and not buffer responses (answers stream token by token). With nginx: `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade"; proxy_buffering off; proxy_read_timeout 1h;`.

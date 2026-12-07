@@ -1,0 +1,235 @@
+# Configuration reference
+
+Every environment variable Vertex Server reads, grouped by feature. With [`install/compose.yaml`](../../install/compose.yaml), you set them in `.env` beside it: the whole file reaches the harness container (`env_file: .env`), so any variable below works there. Then apply with `docker compose up -d`.
+
+Columns: **Required** (the server refuses to start without it), **Default** (what applies when the variable is unset or empty), and what it does. "In code" defaults are the gate's or the bundle's own; where `install/compose.yaml` or `.env.example` sets another value, both are given.
+
+Never put secret values in a file you commit. Variables marked **secret** hold keys or tokens.
+
+- [Required](#required)
+- [Image, install and updates](#image-install-and-updates)
+- [Server and sign-in](#server-and-sign-in)
+- [Cloudflare Access (optional)](#cloudflare-access-optional)
+- [Models](#models)
+- [Compute, limits and shutdown](#compute-limits-and-shutdown)
+- [Voice](#voice)
+- [Agent features (core bundles)](#agent-features-core-bundles)
+- [Plugins and the plugin catalog](#plugins-and-the-plugin-catalog)
+- [Plugin variables](#plugin-variables)
+- [Maintenance, updates and error reports](#maintenance-updates-and-error-reports)
+- [Backups](#backups)
+- [Set by Vertex itself](#set-by-vertex-itself)
+
+## Required
+
+| Variable | Required | Default | What |
+| --- | --- | --- | --- |
+| `PUBLIC_HOST` | yes | none (the gate falls back to `localhost` and logs a warning) | The address people and the apps open, `host` or `host:port`, without `https://`. The GitHub callback URL, the cookie origin, the setup page and Caddy's certificate are built from it. |
+| `HARNESS_ADMINS` | yes | none (the gate exits) | GitHub logins of the admins, comma-separated, case-insensitive. They are admins from the first start and cannot be removed or demoted on the People page. |
+| `LLM_BASE_URL` | yes (install compose) | none | The model endpoint, OpenAI-compatible, ending in `/v1`. `install/compose.yaml` passes it to the harness as `LITELLM_BASE_URL`. |
+| `LLM_API_KEY` | no | `none` | **Secret.** The endpoint's key, passed as `LITELLM_API_KEY`. |
+| `LLM_MODEL` | yes (install compose) | none | The model id everyone gets by default, passed as `LITELLM_MODEL`. |
+
+## Image, install and updates
+
+Read by `install/compose.yaml`, not by the harness.
+
+| Variable | Required | Default | What |
+| --- | --- | --- | --- |
+| `VERTEX_IMAGE` | no | `ghcr.io/hiboute/vertex-harness:latest` | The image to run. Tags: `:X.Y.Z` (one release, recommended), `:latest` (newest release), `:main` (every merged change), `:sha-<7>` (one commit). |
+| `HARNESS_MEMORY` | no | `4g` | Memory limit of the harness container: the gate, every person's agent and the commands they run. |
+| `COMPOSE_PROFILES` | no | none | Docker Compose's own variable. `backup` adds the nightly backup service. |
+
+## Server and sign-in
+
+| Variable | Required | Default | What |
+| --- | --- | --- | --- |
+| `HARNESS_NAME` | no | `Vertex` | How the apps and pages name this server (shown before sign-in). |
+| `HARNESS_GITHUB_APP_NAME` | no | `Vertex Harness (<PUBLIC_HOST>)` | Name proposed for the GitHub App the setup page creates. See [GitHub sign-in](github-sign-in.md). |
+| `SESSION_DAYS` | no | `365` | Days a browser or app sign-in lasts after its last use. |
+| `HARNESS_REFRESH_SECONDS` | no | `300` | How often the gate refreshes people's GitHub user tokens ahead of their expiry. |
+| `GITHUB_URL` | no | `https://github.com` | GitHub's web address, for GitHub Enterprise Server. |
+| `GITHUB_API_URL` | no | `https://api.github.com` | GitHub's API address, for GitHub Enterprise Server (`https://<host>/api/v3`). |
+| `GATE_PORT` | no | `8080` | Port the gate listens on inside the container. Caddy and the healthcheck expect 8080. |
+| `GATE_INSECURE_NO_ACCESS` | no | unset | `1` turns off the Secure cookie flag, the same-origin checks and the Access check, for a local plain-HTTP test only. Never on a server people use. |
+| `HARNESS_LEGACY_USER` | no | unset | A GitHub login whose agent keeps the single-user layout of older installs (`/data/dsh`, `/data/home`, uid 1000) instead of `/data/users/<login>/`. Only for servers that existed before the multi-person sign-in. |
+| `HARNESS_LEGACY_HOME` | no | `/data/home` | That person's HOME. |
+| `HARNESS_LEGACY_DSH_HOME` | no | `/data/dsh` | That person's dsh state folder. |
+| `HARNESS_LEGACY_UID` | no | `1000` | That person's Linux uid. |
+| `DSH_PORT` | no | `3080` | Loopback port of that person's dsh. |
+
+## Cloudflare Access (optional)
+
+Leave these unset unless a Cloudflare Access application protects `PUBLIC_HOST`. When `ACCESS_TEAM_DOMAIN` is set, every request must also carry a valid Access token.
+
+| Variable | Required | Default | What |
+| --- | --- | --- | --- |
+| `ACCESS_TEAM_DOMAIN` | no | unset (check off) | The Access team domain, e.g. `yourteam.cloudflareaccess.com`. Turns the check on. |
+| `ACCESS_AUD` | no | unset | Accepted application audience tags, comma-separated. |
+| `ACCESS_EMAILS` | no | unset | Accepted emails, comma-separated; these people may also open the GitHub setup page. |
+| `ACCESS_SERVICE_TOKENS` | no | unset | Access service-token client ids allowed through, comma-separated. |
+| `ACCESS_SERVICE_TOKEN_USER` | no | unset | The GitHub login a service token acts as. |
+
+## Models
+
+See [Models](models.md) for endpoint examples.
+
+| Variable | Required | Default | What |
+| --- | --- | --- | --- |
+| `LITELLM_BASE_URL` | no | unset (no provider is seeded; each person adds one) | The standard provider's OpenAI-compatible address. Set from `LLM_BASE_URL` by `install/compose.yaml`. Written into each person's profile on their first start as provider `litellm`. |
+| `LITELLM_API_KEY` | no | unset | **Secret.** Its key. Set from `LLM_API_KEY`. |
+| `LITELLM_MODEL` | no | `spark` in code; `LLM_MODEL` in the install | The default model id for new chats, also used by automations, the test set and plugins as "the default model". |
+| `LITELLM_PUBLIC_BASE_URL` | no | unset | Comma-separated older addresses of the same endpoint: profiles still pointing at one are moved to `LITELLM_BASE_URL`. |
+| `CONTEXT_WINDOW_CAP` | no | `262144` in code; `0` in the install | Context window, in tokens, written for the standard provider's models. `0` shows the model's full window as the endpoint reports it; a number caps it, which makes dsh compact earlier. |
+| `CONTEXT_SYNC_SECONDS` | no | `30` | How often each person's profile is kept in step with the endpoint's model list (context size, served models). `0` turns it off. |
+| `FETCH_TIMEOUT_MS` | no | `1800000` | Node's fetch limit, in ms, for response headers and silence in a body, in every Node process of the image. Raise it for slow, self-hosted models; `0` is no limit. |
+| `STREAM_IDLE_TIMEOUT_MS` | no | `1800000` | dsh's stream idle and request limits, in ms, for the standard provider. `0` is no limit. |
+| `AUTOMATIONS_DRAFT_MODEL` | no | `LITELLM_MODEL` | The model that drafts an automation from a sentence. |
+| `TESTSET_MODEL` | no | `spark` | The model the Test set page asks. |
+| `TESTSET_EVERY_MS` | no | `600000` | How often the background test set runs, in ms. `0` turns it off. |
+| `TESTSET_ROLLBACK` | no | on | `0` stops the test set from switching a model server back after a failed model update (only with a model-server plugin). |
+| `SECOND_MODEL` | no | unset (feature off) | The optional second model: a model id on the same endpoint that people may pick for one chat. On only with `SECOND_MODEL_API_KEY`. Acts on profiles that have a provider with id `second`. |
+| `SECOND_MODEL_NAME` | no | `SECOND_MODEL` | Its display name. |
+| `SECOND_MODEL_API_KEY` | no | unset | **Secret.** A key limited to that model. |
+| `SECOND_MODEL_DAILY_TOKENS` | no | `1000000` | Tokens per person and day on the second model (in and out). `0` is no limit. |
+| `SUBAGENT_API_KEY` | no | unset | **Secret.** Legacy: the key of `cloud` provider rows older images wrote into profiles. New installs leave it unset. |
+
+## Compute, limits and shutdown
+
+| Variable | Required | Default | What |
+| --- | --- | --- | --- |
+| `COMPUTE_CAPACITY` | no | `3` (1 to 64) | Model requests in flight at once, for the whole server. Others wait in a queue shown above the composer. |
+| `COMPUTE_MAX_PER_USER` | no | `2` in code; `3` in `.env.example` | Model requests in flight at once for one person (at most `COMPUTE_CAPACITY`). Below the capacity it keeps a slot free for others. |
+| `PERSON_DAILY_TOKENS` | no | `0` (none) | Default daily token cap for members. Admins set each person's own on the People page. |
+| `SESSION_MEMORY_MB` | no | `2048` | Memory one chat's commands may use before they are stopped. |
+| `SESSION_MAX_PROCESSES` | no | `256` | Processes one chat's commands may run at once. |
+| `SESSION_CPU_MINUTES` | no | `10` | CPU minutes after which a chat's commands get a lower priority. |
+| `SESSION_PRESSURE_PERCENT` | no | `90` | Container memory use, in percent, at which the largest chat's commands are stopped first. |
+| `SESSION_GUARD_SECONDS` | no | `5` | How often the gate checks those limits. |
+| `DRAIN_MAX_MS` | no | `600000` | On stop or update, how long the gate waits for answers in progress before stopping every agent. `0` stops at once. Keep the compose `stop_grace_period` (11 minutes) above it. |
+| `DRAIN_QUIET_MS` | no | `20000` | How long nothing must be in progress before the gate stops early. |
+
+## Voice
+
+Dictation and reading aloud, through speech models of the same endpoint. The buttons stay hidden until the endpoint's model list includes the names below.
+
+| Variable | Required | Default | What |
+| --- | --- | --- | --- |
+| `VOICE_STT_MODEL` | no | `spark-stt` | Speech-to-text model id (OpenAI `/v1/audio/transcriptions`). |
+| `VOICE_TTS_MODEL` | no | `spark-tts` | Text-to-speech model id (OpenAI `/v1/audio/speech`). |
+| `VOICE_TTS_VOICE` | no | the voice that matches the answer's language | Default voice name. |
+| `VOICE_TTS_VOICES` | no | `af_heart,ff_siwis,am_michael,bf_emma` | Voices offered in the picker, comma-separated (names your TTS model knows). |
+| `VOICE_BASE_URL` | no | `LITELLM_BASE_URL` | Another endpoint for the speech models. |
+| `VOICE_API_KEY` | no | `LITELLM_API_KEY` | **Secret.** Another key for them. |
+
+## Agent features (core bundles)
+
+Read inside each person's agent by the bundles Vertex ships.
+
+| Variable | Required | Default | What |
+| --- | --- | --- | --- |
+| `PROJECT_FILES_CHARS` | no | `80000` | Characters of project files a chat receives on its first turn. |
+| `LEAN_TOOLS` | no | on | `0` keeps every tool in every model request, even those a chat cannot use. |
+| `HARNESS_RESUME_TURNS` | no | on | `0` stops the agent from resuming chats interrupted by a restart. |
+| `VERTEX_SANDBOX_IMAGE` | no | `node:22-bookworm` | Container image for sandboxed sessions run on a connected Mac. Must contain git. |
+| `GIT_APP_ID` | no | unset | A deployment-wide GitHub App id for git, used only when set with `GIT_APP_SECRET`. People's own tokens are used otherwise. |
+| `GIT_APP_SECRET` | no | unset | **Secret.** That app's private key (PEM, `\n` escapes allowed). |
+| `GITHUB_TOKEN` | no | unset | **Secret.** A fallback GitHub token for git and the GitHub tools when a person has none. Not passed to agents by the gate; only useful in a single-person dsh. |
+| `GH_TOKEN` | no | unset | **Secret.** Same as `GITHUB_TOKEN`, read second. |
+| `GIT_PR_STATUS_GITHUB_API` | no | `https://api.github.com` | API address the pull request status chips read. |
+| `CHAT_MODE_DIR` | no | `~/chats` | Folder of the Chat mode plugin's chats in each person's HOME. |
+| `LEAN_PRESET` | no | on | `0` leaves the Lean mode (the Standard preset without schedules, goals, workflows and forks) out of each person's web profile. |
+
+## Plugins and the plugin catalog
+
+See [Plugins](plugins.md).
+
+| Variable | Required | Default | What |
+| --- | --- | --- | --- |
+| `VERTEX_PLUGINS_REPO` | no | unset (no catalog) | The GitHub repository (`owner/name`) whose newest release carries the catalog (`index.json` and one archive per plugin). |
+| `VERTEX_PLUGINS_TOKEN` | no | unset | **Secret.** Read-only token for a private catalog repository. |
+| `VERTEX_PLUGINS_RELEASE` | no | newest release | Pins the catalog to one release tag. |
+| `VERTEX_PLUGINS_SEED` | no | unset | Plugin ids, comma-separated, active at the first start (each id is brought in once). |
+| `VERTEX_PLUGINS_API` | no | `https://api.github.com` | API address the catalog is read from. |
+| `VERTEX_PLUGINS_AUTO_UPDATE_MS` | no | `900000` | How often active plugins are brought to the catalog's version, in ms. `0` turns it off. |
+| `VERTEX_PLUGINS_AUTO_RESTART` | no | on | `0` leaves the restart that applies a plugin update to an admin. |
+| `VERTEX_PLUGINS_AUTO_APPROVE` | no | on | `0` holds a plugin update that changes its declared part in the gate until an admin approves it. |
+| `VERTEX_NATIVE_PLUGINS` | no | unset | Plugin ids each agent installs from the gate's local registry instead of having them linked. |
+| `VERTEX_PLUGIN_REGISTRY_PORT` | no | `4873` | Loopback port of that registry. |
+| `VERTEX_DECLARED_GATE` | no | unset | Plugin ids whose coded gate module never loads; only their approved declared block runs. |
+| `VERTEX_PLUGINS_DIR` | no | `/opt/harness/plugins` | Folder of the plugins built into the image. |
+| `VERTEX_PLUGINS_DATA_DIR` | no | `/data/plugins` | Where activated plugins and their data are kept. |
+| `VERTEX_SERVICES_DIR` | no | `/run/vertex/services` | Folder of the plugin programs' sockets. |
+| `VERTEX_AGENTS_DIR` | no | `/data` | Base folder of the agents plugins run of their own. |
+
+## Plugin variables
+
+Only needed with the plugin active. They go in `.env` like the rest; the gate hands each one to the audience its `plugin.json` names (admins' agents, everyone's, or the plugin's own program only), never to anyone else. None has a useful default: leave a plugin's variables empty and that plugin stays off.
+
+| Plugin | Variable | What |
+| --- | --- | --- |
+| Steel browser | `STEEL_API_URL` | The Steel server's API address. |
+| | `STEEL_VIEWER_URL` | Steel's own viewer page, linked from the tab and the apps. |
+| | `STEEL_OPERATOR_PROXY_SECRET` | **Secret.** Shared secret between the plugin's program and Steel. Gate only. |
+| | `STEEL_HUMAN_IDENTITIES` | **Secret.** JSON object of the people who may take control of the browser, as Steel knows them; malformed turns the controls off. Gate only. |
+| Voice page (Voicebox) | `VOICEBOX_URL`, `VOICEBOX_TOKEN` | The Voicebox server and its token (**secret**). |
+| | `VOICEBOX_MCP_URL`, `VOICEBOX_MCP_KEY` | The Voicebox MCP for "Find a voice" and its key (**secret**). |
+| | `VOICE_RECIPE` | Model-server recipe that serves Voicebox, when a Spark Console powers it. |
+| Sparks, Studio, Train | `SPARK_CONSOLE_URL`, `SPARK_CONSOLE_TOKEN` | A Spark Console and its token (**secret**). |
+| | `SPARK_CONSOLE_ACCESS_ID`, `SPARK_CONSOLE_ACCESS_SECRET` | Cloudflare Access service token for that console (**secret**). |
+| Studio | `STUDIO_CONSOLE_URL`, `STUDIO_CONSOLE_TOKEN` | Console for ComfyUI when not the Spark Console (**secret** token). |
+| | `STUDIO_COMFY_URL`, `STUDIO_COMFY_PAIR_URL`, `STUDIO_PAIR` | ComfyUI addresses; `off` hides a link. |
+| | `STUDIO_MAX_GB` | Gallery size per person, oldest removed first. |
+| Nod | `NOD_URL`, `NOD_PUBLIC_HOST`, `NOD_AUTH_TOKEN` | A Nod server, the host it answers for, and its token (**secret**). |
+| Coder dev box | `CODER_URL`, `CODER_TOKEN`, `CODER_USERS`, `CODER_MAX_SANDBOXES` | A Coder server, its token (**secret**), an optional JSON map GitHub login to Coder user, and a sandbox limit. Program only. |
+| Foundry | `E2B_API_KEY` | **Secret.** E2B sandboxes for Build runs. Gate only. |
+| | `FOUNDRY_MAX_RUNS` | Runs at once, 1 to 4. |
+| | `FOUNDRY_RUNNER_TEMPLATE` | E2B template for private runners. |
+| Superagent | `SUPERAGENT` | `on` or `off` (`off` in the install compose). |
+| | `SUPERAGENT_REPOSITORY` | `owner/name` the Superagent works on by default. |
+
+## Maintenance, updates and error reports
+
+| Variable | Required | Default | What |
+| --- | --- | --- | --- |
+| `UPKEEP_REPO` | no | `hiboute/vertex-harness` | Repository the nightly upkeep (Status page, off by default) asks an admin's agent to fix findings in, with pull requests. Set it to a repository of your own before turning upkeep on. |
+| `APP_RELEASES_REPO` | no | `hiboute/vertex-harness` | Repository whose `apps-v*` releases feed the Mac app's update check. |
+| `APP_RELEASES_TOKEN` | no | the person's own GitHub token | **Secret.** Token to read those releases. |
+| `SENTRY_DSN` | no | unset | **Secret.** Also send the gate's error reports to Sentry. They are always kept on the Status page. |
+| `SENTRY_ENVIRONMENT` | no | `production` | Sentry environment name. |
+
+## Backups
+
+The `backup` service ([Upgrading](upgrading.md#backups)). Set all four `HARNESS_BACKUP_*` values, or none.
+
+| Variable | Required | Default | What |
+| --- | --- | --- | --- |
+| `HARNESS_BACKUP_ACCESS_KEY_ID` | for backups | unset | S3 access key id of the bucket. Passed to restic as `AWS_ACCESS_KEY_ID`. |
+| `HARNESS_BACKUP_SECRET_ACCESS_KEY` | for backups | unset | **Secret.** S3 secret key, passed as `AWS_SECRET_ACCESS_KEY`. |
+| `HARNESS_BACKUP_REPOSITORY` | for backups | unset | restic repository, e.g. `s3:https://<account>.r2.cloudflarestorage.com/<bucket>`. Passed as `RESTIC_REPOSITORY`. |
+| `HARNESS_BACKUP_PASSWORD` | for backups | unset | **Secret.** The password restic encrypts with, passed as `RESTIC_PASSWORD`. Without it, the backup cannot be read: keep a copy elsewhere. |
+| `BACKUP_HOUR_UTC` | no | `22` | Hour of the nightly run, UTC. |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `RESTIC_REPOSITORY`, `RESTIC_PASSWORD`, `RESTIC_CACHE_DIR` | no | from the four above; cache `/cache` | The names inside the backup container. Set the `HARNESS_BACKUP_*` ones instead. |
+
+## Set by Vertex itself
+
+The image, the gate or a bundle sets these for the processes it starts. Do not set them in `.env`; they are listed so that every variable the code reads has a home.
+
+| Variable | Set by | What |
+| --- | --- | --- |
+| `AUTH_DIR` | gate (default `/data/auth`) | The gate's sign-in state: GitHub App, people, sessions, tokens. |
+| `HARNESS_USERS_DIR` | gate (default `/data/users`) | Per-person folders. |
+| `HARNESS_PROFILE_SETUP` | gate (default `/opt/harness/profile-setup.sh`) | Script that prepares a person's dsh profile. |
+| `HARNESS_CONTEXT_SYNC` | gate (default `/opt/harness/context-sync.mjs`) | Script that keeps a profile in step with the endpoint. |
+| `HARNESS_USER` | gate | The GitHub login an agent belongs to. |
+| `HARNESS_GIT_NAME`, `HARNESS_GIT_EMAIL` | gate | A person's git identity, from GitHub. |
+| `DSH_HOME` | gate | A person's dsh state folder. |
+| `NODE_OPTIONS` | image | Preloads `fetch-timeouts.mjs` in every Node process. |
+| `BASH_ENV` | image | Exports a session environment's variables in every agent shell command. |
+| `VERTEX_COMPUTE_URL`, `VERTEX_COMPUTE_TOKEN` | gate | Each agent's address and token for the gate's model queue. |
+| `VERTEX_AGENT_PLAN` | gate | What a plugin's own agent links at its start. |
+| `VERTEX_SBX_N` | runtime tools | Internal counter of a sandboxed session. |
+| `GIT_TERMINAL_PROMPT` | git workspace | Set to `0` so git never waits for a password. |
+| `DSH_NODE_MODULES` | image (`/opt/dsh/node_modules`) | The node_modules folder that holds dsh, from npm or from a build of upstream's source (`DSH_SOURCE`). Read by `context-sync.mjs`, the untouched check and `lean-preset/build.mjs`; passed to each agent. |
+| `VERTEX_GATE_AUTH_SECRET`, `VERTEX_GATE_AUTH_LOGIN` | gate | The per-person key and login the gate-auth bundle checks the gate's signed requests with. The bundle removes them from its dsh's environment at load, so no command inherits them. |
+| `LEAN_DSH` | nobody (a by-hand override) | The `@deepseek-ai/dsh` package folder `lean-preset/build.mjs` reads the Standard preset from, in place of `DSH_NODE_MODULES` or the repository's `node_modules`. |

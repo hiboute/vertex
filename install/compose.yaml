@@ -1,0 +1,110 @@
+# Vertex Server on a machine of your own: the Vertex Server image behind
+# Caddy, which gets and renews the HTTPS certificate for PUBLIC_HOST by itself.
+#
+# Standalone: this file and a .env beside it are all it needs.
+#
+#   curl -fsSLo compose.yaml https://raw.githubusercontent.com/hiboute/vertex/main/install/compose.yaml
+#   curl -fsSLo .env https://raw.githubusercontent.com/hiboute/vertex/main/install/.env.example
+#   (edit .env)
+#   docker compose up -d
+#
+# Guide: docs/server/quick-start.md. Every setting: docs/server/configuration.md.
+#
+# Needs: Docker Engine with Compose 2.23 or later, ports 80 and 443 open, a
+# DNS name (PUBLIC_HOST) pointing at this machine, and pull access to the
+# image (see docs/server/README.md, "Image availability").
+
+# The project name: volumes are vertex_harness-data and so on, whatever the
+# folder is called.
+name: vertex
+
+services:
+  harness:
+    # A published tag: :latest (releases), :main (every merged change),
+    # :X.Y.Z (one release, recommended), :sha-<7> (one commit).
+    image: ${VERTEX_IMAGE:-ghcr.io/hiboute/vertex-harness:latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # The one model provider the server sets up for everyone: any
+      # OpenAI-compatible /v1 endpoint (OpenAI, OpenRouter, LiteLLM, vLLM, Ollama).
+      LITELLM_BASE_URL: ${LLM_BASE_URL:?set LLM_BASE_URL in .env}
+      LITELLM_API_KEY: ${LLM_API_KEY:-none}
+      LITELLM_MODEL: ${LLM_MODEL:?set LLM_MODEL in .env}
+      PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST in .env}
+      HARNESS_ADMINS: ${HARNESS_ADMINS:?set HARNESS_ADMINS (GitHub logins) in .env}
+      CONTEXT_WINDOW_CAP: ${CONTEXT_WINDOW_CAP:-0}
+      # Off on a new server; .env can turn it on (needs the Superagent plugin).
+      SUPERAGENT: ${SUPERAGENT:-off}
+    # Lets LLM_BASE_URL reach a model server on this machine (Ollama, vLLM).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - harness-data:/data
+    expose:
+      - "8080"
+    # A stop waits for answers in progress (DRAIN_MAX_MS, 10 minutes).
+    stop_grace_period: 11m
+    mem_limit: ${HARNESS_MEMORY:-4g}
+    pids_limit: 1024
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/__probe').then(r=>process.exit(r.status===404?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - harness
+
+  # Nightly encrypted off-site copy of the data volume (restic to any S3
+  # bucket). Opt-in: COMPOSE_PROFILES=backup in .env, and the four
+  # HARNESS_BACKUP_* values. It idles until all four are set. Built from the
+  # install/backup folder of github.com/hiboute/vertex (restic on Alpine).
+  backup:
+    profiles: ["backup"]
+    build: https://github.com/hiboute/vertex.git#main:install/backup
+    image: vertex-backup:local
+    restart: unless-stopped
+    environment:
+      AWS_ACCESS_KEY_ID: ${HARNESS_BACKUP_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${HARNESS_BACKUP_SECRET_ACCESS_KEY:-}
+      RESTIC_REPOSITORY: ${HARNESS_BACKUP_REPOSITORY:-}
+      RESTIC_PASSWORD: ${HARNESS_BACKUP_PASSWORD:-}
+      RESTIC_CACHE_DIR: /cache
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-22}
+    volumes:
+      - harness-data:/data
+      - backup-cache:/cache
+    mem_limit: 1g
+
+# HTTPS for PUBLIC_HOST, certificate from Let's Encrypt, renewed by Caddy.
+# flush_interval -1: answers stream token by token.
+configs:
+  caddyfile:
+    content: |
+      ${PUBLIC_HOST} {
+      	encode zstd gzip
+      	reverse_proxy harness:8080 {
+      		flush_interval -1
+      	}
+      }
+
+volumes:
+  harness-data:
+  backup-cache:
+  caddy-data:
+  caddy-config:

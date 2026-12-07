@@ -1,0 +1,43 @@
+# Apps: iPhone, iPad and Mac
+
+The Vertex apps are native clients of a Vertex Server. They hold no settings of their own: models, plugins and people all come from the server. One app signs in to one server at a time.
+
+## Getting the apps
+
+| App | Where | Notes |
+| --- | --- | --- |
+| Mac (`Vertex-X.Y.Z.dmg`, macOS 14 or later) | From the owner of Vertex (the GitHub releases of the Vertex Server repository, tags `apps-vX.Y.Z`) | Signed with a Developer ID and notarized. Drag it to Applications. The app checks the same releases for updates (`APP_RELEASES_REPO`). |
+| iPhone and iPad (iOS 17 or later) | TestFlight, by invitation of the owner | Not on the App Store. |
+
+The source of the apps and of Vertex Server is not in this repository, and the repository that holds it is private for now: ask its owner for the Mac app and for a TestFlight invitation. The browser works everywhere without an app: open `https://<PUBLIC_HOST>`, and on a phone use "Add to Home Screen" for an installed web app with notifications.
+
+## Connecting an app to your server
+
+1. Open the app. The first screen is **Connect to your server**.
+2. Type the address, the same as `PUBLIC_HOST`: `vertex.example.com` (no scheme means `https://`; a port works too: `vertex.example.com:8443`).
+3. The app asks `https://<address>/__harness/api/server` whether it is a Vertex server and whether sign-in is set up. It shows the server's name (`HARNESS_NAME`).
+4. Press **Sign in with GitHub**. The app opens the server's sign-in in a secure browser sheet; after GitHub, the server hands the session back to the app, encrypted for that device only (`harness://auth`).
+5. If an admin has not let you in yet, the app says so; once they do on the People page, sign in again.
+
+To move to another server: Settings, Server, **Change server**.
+
+## What the server must provide
+
+- **A valid HTTPS certificate** for `PUBLIC_HOST` (Caddy in the install compose gets one from Let's Encrypt). iOS and macOS refuse self-signed certificates.
+- **GitHub sign-in set up** ([GitHub sign-in](github-sign-in.md)). Until then the app says the server's GitHub sign-in isn't set up yet.
+- **The same address the server knows itself by.** The app must use `PUBLIC_HOST`, not an IP address or another name for the machine: the sign-in, its cookies and GitHub's callback are tied to that name.
+- **Notifications**: the apps notify locally while they run (approvals, questions, finished answers); the installed web app uses web push from the server. Nothing to set up on the server.
+
+## Admin-only views
+
+Some plugin views show in the apps for admins only, when the server is set up with them: the Steel browser panel (Steel browser plugin), the model servers' panel (Sparks plugin). Without those plugins the buttons are not shown.
+
+## Common problems
+
+| The app says | Meaning | Fix |
+| --- | --- | --- |
+| "Couldn't reach that server" | DNS, firewall, or the server is down. | Open `https://<address>` in Safari on the same device. Check `docker compose ps`. |
+| "That address answers, but it isn't a Vertex server" | Something else answers there (another site, a proxy page). | Check your reverse proxy sends `/__harness/*` to the harness. |
+| Sign-in loops back to the start | The address in the app differs from `PUBLIC_HOST`, or the GitHub App's callback URL is out of date. | Use exactly `PUBLIC_HOST`; see [GitHub sign-in](github-sign-in.md#changing-or-replacing-the-app). |
+
+More in [Troubleshooting](troubleshooting.md).
