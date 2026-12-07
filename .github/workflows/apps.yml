@@ -57,12 +57,16 @@ jobs:
           # Vertex and come and go on their own.
           before="$(pgrep -f '^/Applications/Vertex.app/Contents/MacOS/Vertex( |$)' | sort | tr '\n' ' ' || true)"
           set +e
+          mkdir -p build
           xcodebuild test -project Harness.xcodeproj -scheme VertexMac \
             -destination 'platform=macOS' -derivedDataPath build/DerivedData-mac-test \
             -disablePackageRepositoryCache \
             -only-testing:VertexMacTests VERTEX_MAC_BUNDLE_ID=dev.vertex.mac.cihost \
-            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= | tail -40
-          status="${PIPESTATUS[0]}"
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= > build/mac-test.log 2>&1
+          status=$?
+          tail -40 build/mac-test.log
+          # The failing assertions, which the tail above can miss.
+          grep -E 'error: |\) failed \(' build/mac-test.log | head -40 || true
           set -e
           for pid in $before; do
             kill -0 "$pid" 2>/dev/null || { echo "::error::The tests quit a running Vertex (pid $pid)"; exit 1; }
@@ -109,12 +113,17 @@ jobs:
                       print(dev["udid"]); sys.exit()
           ')"
           [ -n "$udid" ] || { echo "::error::No iPhone simulator available"; exit 1; }
+          mkdir -p build
+          set +e
           xcodebuild test -project Harness.xcodeproj -scheme Harness \
             -destination "id=$udid" -only-testing:HarnessTests \
             -derivedDataPath build/DerivedData-ios \
             -disablePackageRepositoryCache \
-            CODE_SIGNING_ALLOWED=NO | tail -40
-          exit "${PIPESTATUS[0]}"
+            CODE_SIGNING_ALLOWED=NO > build/ios-test.log 2>&1
+          status=$?
+          tail -40 build/ios-test.log
+          grep -E 'error: |\) failed \(' build/ios-test.log | head -40 || true
+          exit "$status"
       - name: Clean up
         if: always()
         run: rm -rf ios/build
