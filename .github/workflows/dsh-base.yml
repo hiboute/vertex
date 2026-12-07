@@ -1,10 +1,10 @@
-name: DeepSeek base (dsh-dist)
+name: DeepSeek base (vertex-dsh)
 # Builds the DeepSeek Harness npm tarballs from the fork hiboute/deepseek-harness
 # (public)
 # at the commit pinned in dsh-base.json, with upstream's own scripts and no
 # change to its files (the same steps as the `pack` job of upstream's
 # .github/workflows/release.yml), and pushes them as an image:
-#   ghcr.io/<owner>/dsh-dist:<sha>   FROM scratch, the tarballs in /dist
+#   ghcr.io/<owner>/vertex-dsh:<sha>   FROM scratch, the tarballs in /dist
 #     /dist/npm           the dsh family (every @deepseek-ai/dsh* package)
 #     /dist/npm-vendor    the vendored Cordis family
 #     /dist/npm-landlock  the @deepseek-ai/node-addon-system entry
@@ -93,6 +93,9 @@ jobs:
       # @deepseek-ai/dsh documentation tree that release:pack requires.
       - name: Build
         working-directory: dsh
+        env:
+          # Fewer parallel tsc programs: three at once can exceed a runner's memory.
+          DSH_GATE_CONCURRENCY: "2"
         run: pnpm run build:official
       - name: Pack release tarballs
         working-directory: dsh
@@ -112,9 +115,9 @@ jobs:
           git diff --exit-code --stat
       - name: Sign in to the registry
         run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-      - name: Build and push ghcr.io/<owner>/dsh-dist:${{ steps.pin.outputs.sha }}
+      - name: Build and push ghcr.io/<owner>/vertex-dsh:${{ steps.pin.outputs.sha }}
         env:
-          IMAGE: ghcr.io/${{ github.repository_owner }}/dsh-dist:${{ steps.pin.outputs.sha }}
+          IMAGE: ghcr.io/${{ github.repository_owner }}/vertex-dsh:${{ steps.pin.outputs.sha }}
         run: |
           ctx="${{ runner.temp }}/dsh-dist-ctx"
           rm -rf "$ctx" && mkdir -p "$ctx/dist"
@@ -133,5 +136,5 @@ jobs:
         if: always()
         run: |
           docker logout ghcr.io || true
-          docker image ls "ghcr.io/${{ github.repository_owner }}/dsh-dist" -q | sort -u | xargs -r docker image rm -f >/dev/null 2>&1 || true
+          docker image ls "ghcr.io/${{ github.repository_owner }}/vertex-dsh" -q | sort -u | xargs -r docker image rm -f >/dev/null 2>&1 || true
           rm -rf "${{ runner.temp }}/dsh-dist-ctx"

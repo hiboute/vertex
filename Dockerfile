@@ -13,7 +13,7 @@
 #                    --build-arg DSH_VERSION=0.2.3-alpha.4
 #   DSH_SOURCE=dist  the tarballs built from the fork hiboute/deepseek-harness
 #                    at DSH_BASE_SHA (= the sha of dsh-base.json) by the
-#                    dsh-base workflow, image ghcr.io/hiboute/dsh-dist:<sha>.
+#                    dsh-base workflow, image ghcr.io/hiboute/vertex-dsh:<sha>.
 #                    Every @deepseek-ai package then comes from those tarballs,
 #                    none from the registry (scripts/dsh-consumer.mjs checks it;
 #                    only the Landlock platform prebuilds, which that image does
@@ -22,7 +22,7 @@
 # Only the chosen source is pulled: needs BuildKit (Docker >= 23's default).
 ARG DSH_SOURCE=npm
 ARG DSH_BASE_SHA=da0d9842537f4ce472691d53ad9467eaa5a0b0a8
-FROM ghcr.io/hiboute/dsh-dist:${DSH_BASE_SHA} AS dsh-source-dist
+FROM ghcr.io/hiboute/vertex-dsh:${DSH_BASE_SHA} AS dsh-source-dist
 FROM node:24-bookworm-slim AS dsh-source-npm
 RUN mkdir -p /dist
 FROM dsh-source-${DSH_SOURCE} AS dsh-source
