@@ -1,0 +1,19 @@
+# vertex-brand: Vertex Harness in place of DeepSeek Harness. See README.md.
+#
+# dsh's own brand plugin (sidebar mark and name, new-session whale) is off;
+# this bundle's client half fills the same slots.
+- id: ui-brand-official
+  disabled: true
+# The agent's identity line: dsh's "powered by DeepSeek Harness" is off and the
+# host half registers the same section saying "Vertex Harness". A row patch
+# replaces the whole config, so personaPrefix repeats dsh-web-app's value.
+- id: system-prompt
+  config:
+    includeHarnessIdentity: false
+    personaPrefix: >-
+      You are a coding agent powered by the {{model}} model.
+# Config (optional): assetsDir (icon files, default the brand/ folder of this
+# bundle), manifestHref (default /__harness/manifest.webmanifest).
+- insert:
+    - id: vertex-brand
+      name: '@local/vertex-brand'

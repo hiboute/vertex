@@ -1,0 +1,22 @@
+{
+  "id": "chat",
+  "name": "Chat mode",
+  "description": "Plain conversations with the model, like the Claude app: a Chat / Code switcher in the sidebar, each chat its own session in a Chats space, with no repository, files, shell or sandbox, only web search.",
+  "bundles": [
+    "chat-mode"
+  ],
+  "switches": [
+    {
+      "id": "chat",
+      "name": "Chat mode",
+      "routes": [
+        "/api/chat-mode"
+      ],
+      "rows": [
+        "Chat mode"
+      ],
+      "does": "Hides the Chat / Code switcher (from the next load of the page) and refuses new chats.",
+      "doesNot": "Chats already started stay in the sidebar and can go on, still without tools other than web search (and the Steel browser tools where that plugin opens them to chats)."
+    }
+  ]
+}

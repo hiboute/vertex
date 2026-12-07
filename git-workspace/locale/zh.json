@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Git 工作区",
+    "description": "通过克隆 GitHub 仓库创建新工作区（支持 GitHub 登录以克隆私有仓库），或选择已有文件夹。"
+  }
+}

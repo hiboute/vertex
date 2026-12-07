@@ -1,0 +1,62 @@
+{
+  "name": "@local/artifacts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Claude-style artifacts: the agent publishes pages, documents, diagrams, code and files with versions; the person opens them in a viewer.",
+  "keywords": [
+    "dsh-plugin",
+    "dsh",
+    "deepseek-harness",
+    "vertex-harness"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hiboute/vertex.git",
+    "directory": "artifacts"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.2.3-beta"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "render.js",
+    "docs.js",
+    "doc-routes.js",
+    "kinds/*.js",
+    "connectors.js",
+    "pins.js",
+    "workspace.js",
+    "design-systems.js",
+    "xlsx.js",
+    "zip.js",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dependencies": {
+    "@local/vertex-kit": "^1.0.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": "^0.2.1-rc.5"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  }
+}

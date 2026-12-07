@@ -11,8 +11,11 @@
 # Guide: docs/server/quick-start.md. Every setting: docs/server/configuration.md.
 #
 # Needs: Docker Engine with Compose 2.23 or later, ports 80 and 443 open, a
-# DNS name (PUBLIC_HOST) pointing at this machine, and pull access to the
-# image (see docs/server/README.md, "Image availability").
+# DNS name (PUBLIC_HOST) pointing at this machine. The image is built from
+# this repository (docs/server/README.md, "Source and image"). From a
+# checkout, ./vertex.sh adds compose.checkout.yaml (backups built from
+# ./backup) and, with VERTEX_IMAGE empty, compose.source.yaml (the harness
+# built from source).
 
 # The project name: volumes are vertex_harness-data and so on, whatever the
 # folder is called.
@@ -22,7 +25,7 @@ services:
   harness:
     # A published tag: :latest (releases), :main (every merged change),
     # :X.Y.Z (one release, recommended), :sha-<7> (one commit).
-    image: ${VERTEX_IMAGE:-ghcr.io/hiboute/vertex-harness:latest}
+    image: ${VERTEX_IMAGE:-ghcr.io/hiboute/vertex:latest}
     restart: unless-stopped
     env_file: .env
     environment:

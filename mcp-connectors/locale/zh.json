@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MCP 连接器",
+    "description": "注册 MCP 服务器，让其工具和资源可供 agent 会话使用。"
+  }
+}

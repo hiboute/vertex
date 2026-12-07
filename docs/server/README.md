@@ -1,17 +1,14 @@
 # Vertex Server
 
-Vertex Server is one Docker image, `ghcr.io/hiboute/vertex-harness`, that runs the unmodified `dsh web` of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) for several people behind a GitHub sign-in (the gate): one agent, one set of folders and one Linux user per person, the iPhone, iPad and Mac apps, and a Plugins page.
+Vertex Server is one Docker image, `ghcr.io/hiboute/vertex`, that runs the unmodified `dsh web` of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) for several people behind a GitHub sign-in (the gate): one agent, one set of folders and one Linux user per person, the iPhone, iPad and Mac apps, and a Plugins page.
 
 For one person on their own machine you do not need it: see [Plugins without the server](../plugins-only.md).
 
-## Image availability
+## Source and image
 
-Read this first.
-
-- The image `ghcr.io/hiboute/vertex-harness` is built and published by the owner of Vertex from a separate repository. **The source of Vertex Server is not in this repository**, and that repository is private for now.
-- **The image may not be public yet.** The owner may make it public later. Until then, `docker compose pull` answers `denied` or `unauthorized`, and only accounts the owner gave access to can pull it (after `docker login ghcr.io` with a token that has `read:packages`).
-- Everything else here is public: the compose file, the settings template, the backup service and this documentation. When the image is public, the [Quick start](quick-start.md) works as written, with no account and no token.
-- The tags are listed on the [package page](https://github.com/users/hiboute/packages/container/package/vertex-harness).
+- The source of Vertex Server is in this repository: the gate (`gate.mjs`, `gate/`), the core bundles (one folder each at the root, such as `automations/`, `environments/`, `project-threads/`), the `Dockerfile`, and the iPhone, iPad and Mac apps (`ios/`). The repository [README](../../README.md#repository-layout) lists every folder.
+- The image `ghcr.io/hiboute/vertex` is built from this repository's `Dockerfile` by the [`publish` workflow](../../.github/workflows/publish.yml): `:main` on every push to `main`, `:sha-<7>` for each commit, and `:X.Y.Z` plus `:latest` for each `vX.Y.Z` tag. The tags are listed on the [package page](https://github.com/users/hiboute/packages/container/package/vertex).
+- You can also build it yourself: `docker build -t vertex:local .` at the root of a checkout, then set `VERTEX_IMAGE=vertex:local` in `.env` (or use `install/vertex.sh` with `VERTEX_IMAGE` empty, which builds from the checkout).
 
 ## Pages
 
@@ -21,10 +18,12 @@ Read this first.
 | [GitHub sign-in](github-sign-in.md) | The GitHub App the gate needs: the one-click setup, the exact settings and callback URLs, and how to create it by hand. |
 | [Configuration](configuration.md) | Every environment variable the server reads, grouped by feature, with defaults. |
 | [Models](models.md) | Connecting an OpenAI-compatible endpoint: OpenAI, OpenRouter, Ollama, vLLM, LiteLLM. |
+| [Model providers](model-providers.md) | The one provider the server seeds, and how people add their own in Settings -> Models. |
 | [Plugins](plugins.md) | Activating plugins on the Plugins page, the plugin catalog, and what each plugin needs. |
 | [Apps](apps.md) | Pointing the iPhone, iPad and Mac apps at your server. |
 | [Upgrading](upgrading.md) | Image tags, DeepSeek base bumps, backups, restore and rollback. |
 | [Troubleshooting](troubleshooting.md) | Symptoms, their causes and fixes. |
+| [Roadmap](roadmap.md) | The project-work features (missions, project memory, workbench, runners) and their current limits. |
 
 ## What runs where
 
@@ -33,7 +32,7 @@ Read this first.
           |  HTTPS (PUBLIC_HOST)
        Caddy  (certificate from Let's Encrypt)
           |
-   harness container (ghcr.io/hiboute/vertex-harness)
+   harness container (ghcr.io/hiboute/vertex)
      gate.mjs  -- GitHub sign-in, People page, Plugins page, Status
        |-- dsh web for person A (own Linux user, /data/users/a/)
        |-- dsh web for person B
@@ -44,4 +43,4 @@ Read this first.
 
 Everything people make (chats, files, repositories, settings) lives in one Docker volume, `harness-data`, mounted at `/data`. Updating the image never touches it.
 
-The install files live in [`install/`](../../install): `compose.yaml`, `.env.example`, and `backup/` (the optional nightly backup service). How Vertex stays a thin layer on upstream: [upstream alignment](../upstream-alignment.md).
+The install files live in [`install/`](../../install): `compose.yaml` (standalone), `.env.example`, `backup/` (the optional nightly backup service) and `vertex.sh` for an install from a checkout ([`install/README.md`](../../install/README.md)). How Vertex stays a thin layer on upstream: [upstream alignment](../upstream-alignment.md).

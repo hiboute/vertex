@@ -1,0 +1,37 @@
+{
+  "name": "@local/vertex-defaults",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Harness defaults for dsh and the catalog plugins, as bundle rows instead of edits to installed files: Verbose work details, no DeepSeek providers, writable ~/.local and ~/.cache, the Claude message layout and Cmd+K.",
+  "keywords": [
+    "dsh-plugin",
+    "dsh",
+    "deepseek-harness",
+    "vertex-harness"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hiboute/vertex.git",
+    "directory": "vertex-defaults"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.2.3-beta"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "page.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

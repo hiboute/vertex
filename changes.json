@@ -1,0 +1,896 @@
+[
+  {
+    "id": "2026-12-07-no-repo-auto-link",
+    "date": "2026-12-07",
+    "title": "A code session joins a project only when the project starts it",
+    "items": [
+      "A code session on a project's repository no longer joins the project by itself: only a session started from the project (its project chat, its Threads panel, New code session on the project page) or linked to it belongs to it.",
+      "Standalone code sessions stay in the side menu even when their repository is a pinned project's.",
+      "Remove from project in the thread menu (web, iPhone, iPad, Mac): the session leaves the project and stays a code session of its own."
+    ]
+  },
+  {
+    "id": "2026-12-06-pin-from-list",
+    "date": "2026-12-06",
+    "title": "Pin a project from anywhere it shows",
+    "items": [
+      "A pin button on each project card, and in the project chat's Threads panel and Project tab (web); Pin to the menu in the iPhone project menu.",
+      "Only a pinned project takes its code sessions out of the side menu; sessions of other projects stay where they were."
+    ]
+  },
+  {
+    "id": "2026-12-06-pinned-projects-sidebar",
+    "date": "2026-12-06",
+    "title": "Pinned projects head the side menu, as in the Claude app",
+    "items": [
+      "Pin a project from its page or its row in Projects: it shows under Pinned at the top of the side menu (web, iPhone, iPad, Mac) and opens the project in one tap.",
+      "In Code mode, the code sessions that belong to a project stay inside it: the side menu lists only the code sessions outside any project.",
+      "iPhone side menu as the Claude app: Pinned folds, Show more after five, Recents titles without type icons, and Settings, Search and New at the bottom."
+    ]
+  },
+  {
+    "id": "2026-12-06-native-today-more",
+    "date": "2026-12-06",
+    "title": "Today's other tabs and Foundry's New project are native on iPhone, iPad and Mac",
+    "items": [
+      "Today's Rooms, Links, Templates and Context tabs open as native screens instead of the web page.",
+      "Foundry's New project card is native: name, repository and first issue, started from the app."
+    ]
+  },
+  {
+    "id": "2026-12-06-project-memory-fill",
+    "date": "2026-12-06",
+    "title": "Project memories fill from code sessions too",
+    "items": [
+      "A session working on a project's linked repository belongs to the project: a clone of that repository, or a Coder sandbox started on it, even one started before today. It is listed on the project and gets its instructions, files and memories.",
+      "Quiet sessions of a project are read for memories up to 7 days back, and a code session with one long request counts. What they propose waits in Needs review; nothing is accepted without you."
+    ]
+  },
+  {
+    "id": "2026-12-06-project-code-sessions",
+    "date": "2026-12-06",
+    "title": "Code sessions started from a project stay with it",
+    "items": [
+      "A code session started from a project's New code session, even sandboxed in a Coder workspace, is linked to the project: its page lists it under Chats and code sessions on iPhone and iPad, under Code sessions on the Mac, and with a code tag on the web.",
+      "The session gets the project's instructions, files and memories from its first message, like a chat of the project.",
+      "The Projects list counts it with the project's sessions."
+    ]
+  },
+  {
+    "id": "2026-12-06-sandbox-progress",
+    "date": "2026-12-06",
+    "title": "See a Coder workspace being made, step by step",
+    "items": [
+      "A sandboxed code session shows its progress right above the composer on iPhone, iPad and Mac, and under the place chip on the web: each step done with the time it took, the step under way, the last line Coder logged, and the time so far.",
+      "The project's Coder workspace card shows the same while it starts: what it does now, Coder's last log line, and the time since the start (coder plugin 1.4.0)."
+    ]
+  },
+  {
+    "id": "2026-12-06-native-everywhere",
+    "date": "2026-12-06",
+    "title": "Every page native on iPhone, iPad and Mac",
+    "items": [
+      "Nod opens the app's own screen: the chat with its cards, questions and approvals, and Nod's computer, tasks and schedules.",
+      "Investigations opens the app's own screen: notebooks with sourced claims, open questions, retained evidence, revisions, export and delete.",
+      "Today opens the app's own screen: what needs you, what runs, reminders (done, later, stop repeating), bookmarks with notes, the inbox, capturing a task with files, and the journal.",
+      "Compute opens the app's own screen: the queue and its recovery, Compare of two models, evaluations with review, and branch experiments.",
+      "Red team opens the app's own screen: targets, attacks with a budget, campaigns, attempts with their trace and judge, and findings.",
+      "Foundry opens the app's own screen: work items waiting on you, projects and their switches, health, and each item with its stages, spec, plan, release and decisions."
+    ]
+  },
+  {
+    "id": "2026-12-06-native-knowledge",
+    "date": "2026-12-06",
+    "title": "Knowledge native on iPhone and iPad, repository picker fixed",
+    "items": [
+      "Knowledge opens the app's own screen: memories to review, accept, pin, correct or remove, a new memory, the project brief and its settings.",
+      "A project page has Memories, opening that project's knowledge.",
+      "Linking a repository on a project no longer closes the picker as soon as it opens.",
+      "Runners & previews and Capabilities open native screens too; the Mac project page edits details, instructions, memories and files."
+    ]
+  },
+  {
+    "id": "2026-12-06-native-project-editing",
+    "date": "2026-12-06",
+    "title": "Projects edited natively on iPhone and iPad",
+    "items": [
+      "Projects in the menu opens the app's own Projects screen, never the web page.",
+      "A project's page has Edit details (name, emoji, colour, description), its instructions, and its files: add, give to the chats or leave out, remove.",
+      "Remove project is in the page's menu."
+    ]
+  },
+  {
+    "id": "2026-12-06-project-repos",
+    "date": "2026-12-06",
+    "title": "Projects linked to a repository, Coder workspaces named after it",
+    "items": [
+      "A project can be linked to a GitHub repository: Code on the project page (iPhone, iPad, Mac), or the project's settings on the web.",
+      "New code session on a project starts from its repository, sandboxed in a Coder workspace of its own.",
+      "Coder workspaces are named after the repository: infra-5c9ce5d0 for a code session, infra-f64551 for a project's workspace card. Older ones keep their names."
+    ]
+  },
+  {
+    "id": "2026-11-20-projects",
+    "date": "2026-11-20",
+    "title": "Projects, like the Claude apps",
+    "items": [
+      "Projects in the sidebar: your projects as cards, with New project.",
+      "A project has its own instructions and files: every chat of the project reads them (text, code, CSV, PDF).",
+      "The project page has a composer to start a chat, the project's chats, its instructions, files and memories.",
+      "Projects are the Knowledge page's projects: memories and evidence stay there."
+    ]
+  },
+  {
+    "id": "2026-11-12-whole-day",
+    "date": "2026-11-12",
+    "title": "Fixes found by playing a whole day, and by reading the files of before the update",
+    "items": [
+      "Today: a reminder answered Done on its notification while your agent was stopped leaves the \"due\" list within seconds, on a page already open.",
+      "Reminders: Done on the first notification of a reminder you snoozed before this update is taken.",
+      "Notifications page left open while the device changes time zone: the times of the entries follow, like the day headings.",
+      "Download my data: the file says that reminders and kept notifications are not in it.",
+      "Admin, People on a phone: the page no longer scrolls sideways."
+    ]
+  },
+  {
+    "id": "2026-11-12-round16-hardening",
+    "date": "2026-11-12",
+    "title": "Fixes after round 16",
+    "items": [
+      "A Notifications page left open over a night: an entry of yesterday that is told again today moves up under \"Today\", and each day keeps one heading.",
+      "Reminder notifications, agent stopped: In an hour on two notifications of one reminder is taken once, and the second press no longer opens the app.",
+      "Remind window opened while the reminders could not be read: the sentence about UTC clocks appears once the list is read again.",
+      "Missions tab: \"Waiting for you\" and \"Quiet: answer here\" are two labels, also for a screen reader.",
+      "What changed: a long note is shown whole."
+    ]
+  },
+  {
+    "id": "2026-11-12-round16",
+    "date": "2026-11-12",
+    "title": "Round 16: reminder buttons before the hour, a gone run said everywhere",
+    "items": [
+      "Reminder notifications, agent stopped: after your agent took an In an hour, Done or In an hour on the first notification is taken before that hour too, with no app opening. With three notifications of one reminder, the middle one is answerable as well.",
+      "Remind window (\"Remind me of this chat\") on a device whose time zone is not known: it says that Tomorrow morning and Next week are on UTC clocks.",
+      "Missions: every action on a run that was removed says \"This run is gone.\" The Missions tab marks a quiet run that waits.",
+      "A Notifications page left open with a search or a filter on: an entry whose text changed and that now matches is shown.",
+      "A Notifications page that opens asks a slow agent once, together with the pages already open.",
+      "Admin, People: \"Last seen\" is no longer moved by a Notifications page left open.",
+      "Self-test (admins): a date of the release notes that is not a text is named."
+    ]
+  },
+  {
+    "id": "2026-11-12-round15-hardening",
+    "date": "2026-11-12",
+    "title": "Fixes after round 15",
+    "items": [
+      "A Notifications page left open says \"Moved by one hour at\" also when the hour was given elsewhere, and while your agent is not running. A slow agent is asked once, not at each reading.",
+      "After \"This run is gone.\" the entry is read, says so again after a reload, and a notification button pressed for such a run opens the Notifications page.",
+      "A page that was in the back while a wait was told once more and then answered shows the right text.",
+      "Reminder notifications, agent stopped: Done on an older notification no longer opens the app or starts the agent once the newer time was dealt with, and Done leaves no notification of that reminder unread.",
+      "Today: the tile \"Last update\" never reads \"Invalid Date\".",
+      "Self-test (admins): a date of the release notes followed by words is named; the intro names Foundry; the list of handed-over hours is checked."
+    ]
+  },
+  {
+    "id": "2026-11-12-round15",
+    "date": "2026-11-12",
+    "title": "Round 15: the Notifications page keeps up with waits answered elsewhere",
+    "items": [
+      "A Notifications page left open: a wait answered or ended elsewhere loses its buttons within about 20 seconds and says how it ended, and \"A mission waits for you\" becomes \"A mission wait ends soon\" without a reload.",
+      "Notifications: a wait given an hour more says when its limit was moved. An answer that reaches a run removed at that very moment says \"This run is gone.\"",
+      "Notifications, screen reader and keyboard: An hour more names its entry, and the focus stays on the entry when its buttons go.",
+      "Reminder notifications, agent stopped: Done on the first notification is taken also after its In an hour was handed to your agent.",
+      "A repeating reminder set with \"In an hour\" comes on the minute the first time too. On a device whose time zone is not known, the list says that Move counts on UTC clocks.",
+      "Missions, Runs: a quiet run that waits has the label \"Quiet: answer here\".",
+      "Settings, Account, Download my data: the sentence says which wait applied, 4 seconds for one question or 10 for the whole list.",
+      "Self-test (admins): a date of the release notes that is not a date is named and shown nowhere; the words about the files kept for notifications are exact."
+    ]
+  },
+  {
+    "id": "2026-11-12-round14-hardening",
+    "date": "2026-11-12",
+    "title": "Fixes after round 14",
+    "items": [
+      "Notifications: An hour more tapped just as a limit passes, or as an answer lands elsewhere, removes the buttons at once and says what happened.",
+      "A Notifications page left open keeps following after a lost connection, a slow reading no longer shows the old limit again, and An hour more does not come back after a failed Go.",
+      "Reminder notifications, agent stopped: after Done or In an hour on the newest notification, an older one of the same reminder does nothing more.",
+      "Reminders: a due repeating reminder set in another time zone says both hours in one bracket.",
+      "Missions: an answer sent while the run is still busy says so. The report of a run says when a limit was moved, and a moved limit that has passed reads \"the limit was\".",
+      "Download my data: after \"not read in time\", opening the page again reads again at once.",
+      "Status (admins): one entry only is marked live, and a date or title that is not a text is left empty."
+    ]
+  },
+  {
+    "id": "2026-11-12-round14",
+    "date": "2026-11-12",
+    "title": "Round 14: an open Notifications page keeps up, Move in the list of reminders, clearer waits",
+    "items": [
+      "Notifications: after \"An hour more\", the entry \"A mission waits for you\" names the new limit too. A page left open follows an hour asked from elsewhere within about 20 seconds.",
+      "Notifications: on a wait that is already over, the buttons go at once and the entry says so.",
+      "Today, Reminders, view List: Move on each row, with the same choice as in Next 7 days.",
+      "A repeating reminder set in another time zone shows your time, with the hour of its own zone beside it.",
+      "Reminder notifications, agent stopped: Done or In an hour on an old notification of a reminder that came due again opens the app on its chat and changes nothing.",
+      "Missions: a wait given an hour more says when its limit was moved. A quiet run that waits says that nobody is told. Go, Stop or An hour more in the very first moment of a wait goes through.",
+      "Settings, Account, Download my data: a kind the list could not read in time is named.",
+      "Status (admins): the last five entries of the release notes. Self-test (admins): a check of the files kept for notifications."
+    ]
+  },
+  {
+    "id": "2026-11-12-round13-hardening",
+    "date": "2026-11-12",
+    "title": "Fixes after round 13",
+    "items": [
+      "After a restart during which the missions could not be read for a moment, a wait that ran out in that moment is told, also with the app open. A step that started by itself is told once, not again 20 seconds later.",
+      "After \"An hour more\", Go and Stop of the \"ends soon\" entry read the new limit to a screen reader. Asked at the very moment a wait runs out, An hour more says that the wait is over.",
+      "Reminders, device in another time zone than the reminder: the day passed over is the day your device shows, and \"not today\" is said only when it is today for you.",
+      "Reminder notifications, agent stopped: after Done on the first notice, the icon no longer counts the notice of In an hour.",
+      "Download my data: a file whose making stopped in the middle no longer stays \"being made\".",
+      "Status (admins): an older release is no longer named as live when the id of the newest one reads \"null\" or \"undefined\"."
+    ]
+  },
+  {
+    "id": "2026-11-12-round13",
+    "date": "2026-11-12",
+    "title": "Round 13: clearer words on waits and moved reminders, a faster data summary",
+    "items": [
+      "Notifications: several steps of one mission that started by themselves during a downtime are each told. Right after a restart, reminders and approvals come at once even while the missions cannot be read.",
+      "After \"An hour more\", the entry \"A mission wait ends soon\" names the new limit. The button goes by itself once the limit has passed, and asked on a wait that is over it says so.",
+      "Missions, a run that waits with a limit: a line says when you will be told again before the end.",
+      "Reminders: a repeating one moved instead of one time says which day is passed over (\"not this Tuesday\"). Move, \"As one more time\" lists only the days that work.",
+      "Reminder notifications, agent stopped: Done on a second device wins over an earlier In an hour.",
+      "Settings, Account, Download my data: the list of what is inside comes within 10 seconds, also with a slow agent.",
+      "Status (admins): when the newest release note cannot be read, what is live is said as not known."
+    ]
+  },
+  {
+    "id": "2026-11-12-round12-hardening",
+    "date": "2026-11-12",
+    "title": "Fixes after round 12",
+    "items": [
+      "After a restart with many missions waiting, or a moment where the missions could not be read, every wait is told, also with the app open, and \"ends soon\" is not told twice. The number on the icon no longer comes back for a wait you already looked at.",
+      "An hour more, Go and Stop tapped at the same moment from several places: each hears what was done, and a limit moved just before it passed no longer ends the wait.",
+      "An entry answered with Go says \"started\" again once a run that ended without passing evidence was verified later.",
+      "Move instead of this time: with your agent stopped the replaced time is no longer told as well, a time you passed with Done cannot come back, and the notice names the right time.",
+      "Download my data: two tabs gather the list once, and it is always read again after a download.",
+      "Self-test (admins): release notes where no entry can be read fail the check."
+    ]
+  },
+  {
+    "id": "2026-11-12-round12",
+    "date": "2026-11-12",
+    "title": "Round 12: no wait is missed, Move means instead, an hour more on a wait",
+    "items": [
+      "Notifications: a mission that began to wait while the harness restarted or your agent was away is told when it is back. After a long downtime every wait that ended is told, a few at a time.",
+      "Notifications page: a moment where the missions could not be read no longer shows a wait as over.",
+      "A wait with a limit has \"An hour more\" beside Go and Stop, on the run and on the Notifications page, once per wait. A step can say how many minutes before its limit \"A mission wait ends soon\" comes.",
+      "An entry answered with Go also says when its run was interrupted, stopped at a step whose outcome is not known, or ended without passing evidence.",
+      "Next 7 days, Move: a due reminder can go to today while its hour is still ahead. On a repeating reminder Move is now instead of that time (\"As one more time\" keeps both), and it can go to a later day.",
+      "Reminder notifications: an In an hour pressed while your agent was stopped is told at its hour even if you open the app just before.",
+      "Settings, Account, Download my data: drafts show a size and project knowledge an exact one.",
+      "Self-test (admins): a check of the release notes names an entry that cannot be read, and a renamed check keeps its count of failing nights."
+    ]
+  },
+  {
+    "id": "2026-11-12-round11-hardening",
+    "date": "2026-11-12",
+    "title": "Fixes after round 11",
+    "items": [
+      "Notifications page: Go and Stop still answer on a page that was open before \"A mission wait ends soon\" arrived. An entry that said the run is paused or had a problem says \"started\" once the run goes on.",
+      "A wait that ended while the harness or your agent was away is told also when you have just opened the app. In quiet hours \"A mission wait ends soon\" stays in Notifications and is not part of the summary afterwards.",
+      "Languages written from the right: titles and sentences that wrap stay on the right.",
+      "Reminder notifications: after In an hour pressed while your agent was stopped, Done on the notification that comes an hour later works, and a reminder is not told a third time after a long absence.",
+      "Next 7 days, Move with the keyboard: the arrows choose a day, Enter moves, Escape gives up, and the choice keeps its place.",
+      "Numbers per mission: the 8 weeks CSV file is named with your own date.",
+      "Download my data: a part just over its limit is said as a little over it. Self-test and Status (admins): the wording for one failing night and for what is live is right."
+    ]
+  },
+  {
+    "id": "2026-11-12-sidebar-more",
+    "date": "2026-11-12",
+    "title": "A short sidebar: your pages, the rest under More",
+    "items": [
+      "The left sidebar keeps only Today, Missions and Automations by default; every other page waits under More, grouped as Work, Build and Lab with its icon, so Workspaces is back near the top.",
+      "More, Customize sidebar: set each page to Sidebar or More, or reset to the default. The choice is saved to your account, so your phone and laptop show the same list."
+    ]
+  },
+  {
+    "id": "2026-11-12-round11",
+    "date": "2026-11-12",
+    "title": "Round 11: the week's reminders move, waits tell before their limit, Status says what is live",
+    "items": [
+      "Notifications: a mission wait tells you once more shortly before its limit, with what happens then. A wait that ended by itself while the harness restarted is told when it is back.",
+      "Notifications page: the time left on a wait shows also while your agent is stopped. An entry you answered with Go says when its run paused, failed or was cancelled since. The list follows languages written from the right.",
+      "Reminder notifications: Done and In an hour work while your agent is stopped, without starting it.",
+      "Today, Reminders, Next 7 days: \"Move\" puts a reminder on another day at the same hour. Add on today never offers a time that has passed.",
+      "Missions, Numbers per mission: the last 8 weeks download as a CSV file that Excel opens.",
+      "Settings, Account, Download my data: a part too large for the file is listed as left out, with its size and the limit.",
+      "Status (admins): what is live, from the release notes, and since when the harness runs. Self-test (admins): a check of the push signing key with the number of devices, and how many nights in a row each failing check has failed."
+    ]
+  },
+  {
+    "id": "2026-11-12-round10-hardening",
+    "date": "2026-11-12",
+    "title": "Fixes after round 10",
+    "items": [
+      "Mark all read leaves unread what was told after the page was drawn, and an entry whose Go was said elsewhere stays unread until it is known.",
+      "Next 7 days, Add: a note or a Repeat set before choosing the chat is kept, and Escape works again right after the reminder window closes.",
+      "A step that started by itself no longer hides the next wait of the same run, in Notifications or on the device.",
+      "Turning notifications on just as a page finished loading can no longer switch them off again.",
+      "Many taps on Go at once get one answer together and no longer load the agent.",
+      "A self-test notice with very many failing checks ends with a count and stays whole. The Download my data button no longer waits for the list of what is inside.",
+      "Day headings: Georgian keeps its first letter, and an unknown language falls back to English."
+    ]
+  },
+  {
+    "id": "2026-11-12-round10",
+    "date": "2026-11-12",
+    "title": "Answer from the notification, time left on a wait, 8 weeks of numbers",
+    "items": [
+      "Notifications have buttons on browsers that show them: Done and In an hour on a reminder, Go and Stop on a mission step that waits. When a button cannot act (you are signed out, no network), the app opens.",
+      "A step that waits for Go shows the time left and what happens at the limit (the step starts by itself, or the run stops), on the run and beside Go and Stop in Notifications. When a limit starts a step by itself, you are told.",
+      "A second tap on Go right after the first says what is true: Go was already said, or the run is paused, was cancelled or ran into a problem.",
+      "Missions, Numbers per mission: Show the last 8 weeks, week by week (runs, share that ended verified, median time).",
+      "Reminders, Next 7 days: all seven days show, each with Add, which sets a reminder on a chat at 09:00 of that day (you can change the time).",
+      "Notifications: with a chip or a search on, Mark these read marks only what is shown. Today, Yesterday and the day names follow the language of your browser.",
+      "Signing a browser out from another one (any row of Signed-in browsers, or Sign out everywhere else) also stops notifications on it.",
+      "Settings, Account, Download my data: what is inside (count and size per kind), the total, and how many downloads are left this hour.",
+      "Admins: a self-test night that fails after a green one names what fails now and what still passes, in the notification and under Last 14 nights."
+    ]
+  },
+  {
+    "id": "2026-11-11-foundry",
+    "date": "2026-11-11",
+    "title": "Foundry: an issue you label becomes a spec you approve on GitHub (admins)",
+    "items": [
+      "New for admins: Foundry takes a GitHub issue you label foundry, sorts it, and writes a spec with criteria that can be tested into the issue. It does nothing until you create its GitHub App from the Foundry page and adopt a repository.",
+      "You decide on GitHub, in a comment: /approve, /changes with your words, /retry, /park, /resume, /lane or /cancel. Only a comment you typed yourself on the site counts, and a gate that waits on you shows in your Inbox.",
+      "With Write on GitHub off, a repository is a rehearsal: Foundry reads and thinks, writes nothing on GitHub, and puts nothing of it in your Inbox.",
+      "Only you change the spec. When somebody else changes the issue once the spec is in it (its author, or anybody who may write in the repository), Foundry puts its text back, says who did it, and asks for your /approve a second time.",
+      "This first part ends once you approve the spec: the plan, the code and the review come next. Admins can turn Foundry off under Feature switches."
+    ]
+  },
+  {
+    "id": "2026-11-11-step-model",
+    "date": "2026-11-11",
+    "title": "A mission step on another model no longer moves your new chats to it",
+    "items": [
+      "When a step of a mission ran on a model of its own, or was tried again on the cloud model, your next new chats started on that model too. The model of a step is now for that step only: your own choice comes back right after."
+    ]
+  },
+  {
+    "id": "2026-11-11-round9-hardening",
+    "date": "2026-11-11",
+    "title": "Fixes after a bug hunt in the week view, Go and sign out",
+    "items": [
+      "What came of Go stays true as the run moves on, and a Go by default that could not start says so instead of claiming the step started.",
+      "Later on a repeating reminder you already marked Done no longer jumps back in time. A reminder changed while the harness was reading the list is no longer lost at a restart.",
+      "Sign out on This one in Signed-in browsers also turns notifications off in that browser. The Notifications page never shows two Today headings, and follows the day over midnight.",
+      "Download my data keeps to its size limit as the file is really sent. For admins: the 14 nights follow a change of time zone."
+    ]
+  },
+  {
+    "id": "2026-11-11-round9",
+    "date": "2026-11-11",
+    "title": "The week ahead, a truthful Go, sign out forgets the device",
+    "items": [
+      "Reminders on Today have a Next 7 days view, day by day. Later on a repeating reminder moves this time only and never skips the next time of its series. A reminder changed just before a restart is still told on time.",
+      "After Go, you hear what happened: the step started, or the run is paused, was cancelled or ran into a problem. A wait with a limit can now end with Go by default, and the wait and its notification say until when.",
+      "Numbers per mission set this week against last week. The Notifications page groups entries under Today, Yesterday and dates.",
+      "Signing out also turns notifications off in that browser; your other devices keep theirs. Download my data writes each time in your own time zone too.",
+      "For admins: the Self-test page shows the last 14 nights, and a nightly run set to 00:00 catches up a missed night."
+    ]
+  },
+  {
+    "id": "2026-11-11-round8-hardening",
+    "date": "2026-11-11",
+    "title": "Fixes after a bug hunt in the newest reminders and notifications",
+    "items": [
+      "An open tab on a bad connection tells of a due reminder after a few seconds instead of staying silent. Done on a reminder that was stopped from another device says it is kept for one last time.",
+      "Go or Stop tapped again after the run was archived still says what your first tap did. At the hourly limit of Download my data, the real wait is said at once."
+    ]
+  },
+  {
+    "id": "2026-11-11-round8-limits",
+    "date": "2026-11-11",
+    "title": "Stop repeating keeps the reminder, quiet in open tabs, Go that is safe to tap twice",
+    "items": [
+      "Stop repeating keeps a reminder for its next time instead of removing it, and a repeating reminder says when it comes next, for example then every Tuesday at 09:00.",
+      "Quiet for a while also holds what an open tab would pop up. Tapping a summary of one notice opens it and marks it read, and a late Answer ready names its chat.",
+      "If Go or Stop from the Notifications page did not seem to go through, tap again: you hear what your first tap did. Runs per day follow your own time zone.",
+      "A nightly self-test that was missed is caught up the next morning."
+    ]
+  },
+  {
+    "id": "2026-11-11-round7-hardening",
+    "date": "2026-11-11",
+    "title": "Fixes after a bug hunt in reminders, quiet and missions",
+    "items": [
+      "Quiet for a while shows the right end time on a device whose clock is wrong. A repeating reminder set from a device that names no time zone is refused instead of falling on other days.",
+      "Runs per day gives the oldest day its own bar. A download of your data that never reached you no longer costs a minute of waiting, and Go from the inbox says to try again when your agent stops at that moment."
+    ]
+  },
+  {
+    "id": "2026-11-11-repeat-quiet-go",
+    "date": "2026-11-11",
+    "title": "Repeating reminders, quiet for a while, Go from the inbox",
+    "items": [
+      "A reminder can repeat every day, every week day or every week, and reaches your phone even when you have not opened the harness for hours.",
+      "The Notifications page has chips by kind, a search box and Quiet for 1, 4 or 8 hours. A mission that waits can be answered there with Go or Stop, and you are told at every wait.",
+      "Numbers per mission show runs per day, and the CSV opens in Excel with its accents. Admins choose the hour of the nightly self-test and see the last switch changes."
+    ]
+  },
+  {
+    "id": "2026-11-11-round6-hardening",
+    "date": "2026-11-11",
+    "title": "Fixes after a bug hunt in the newest features",
+    "items": [
+      "When more than five things happen at once, the ones beyond five are told a little later and no longer skipped. What happens just after you leave the app is told too.",
+      "Moving a reminder from another tab keeps its note, and an error after a network blip goes away by itself. A restart during the nightly self-test no longer loses that night."
+    ]
+  },
+  {
+    "id": "2026-11-11-reminders-inbox",
+    "date": "2026-11-11",
+    "title": "Reminders, a notification inbox, shortcuts on the icon",
+    "items": [
+      "Ask to be reminded of a chat in an hour, tomorrow, next week or at a time you choose; due reminders are on Today.",
+      "Settings, Account, Notifications lists what the harness told you in the last 14 days. The installed app's icon has shortcuts to New chat, Capture, Missions and Today, and its number is right after a restart."
+    ]
+  },
+  {
+    "id": "2026-11-11-missions-wait-numbers",
+    "date": "2026-11-11",
+    "title": "Missions: wait for me, numbers, chains after a merge",
+    "items": [
+      "A step can wait until you say Go, with an optional limit. A chain after a mission made from an issue now starts when its pull request is merged, or when you verify it by hand.",
+      "The Missions tab shows runs, share verified, time and tokens per mission over 30 days, with a CSV file."
+    ]
+  },
+  {
+    "id": "2026-11-11-bookmark-notes",
+    "date": "2026-11-11",
+    "title": "Bookmarks: notes and a Markdown file",
+    "items": [
+      "Add a note to a bookmark and find it by its words with bookmark: in Cmd+K. Download all bookmarks as one Markdown file."
+    ]
+  },
+  {
+    "id": "2026-11-11-mydata-nightly-selftest",
+    "date": "2026-11-11",
+    "title": "Download my data, a nightly self-test, switches with a return time",
+    "items": [
+      "Settings, Account, Download my data: one JSON file with what the harness keeps about you, no chats, no files, no secrets.",
+      "For admins: the self-test runs each night and tells you when a check starts to fail; a module can be switched off for an hour, a day or until a time you choose, and is then also gone from Cmd+K."
+    ]
+  },
+  {
+    "id": "2026-11-11-installed-app",
+    "date": "2026-11-11",
+    "title": "Installed app: badge, sharing, a calm page when away",
+    "items": [
+      "The icon of the installed app shows how many things wait for you, and on Android or desktop Chrome you can share text, links and files into a new Capture.",
+      "When the network or the harness is away, a quiet page waits and brings you back to where you were."
+    ]
+  },
+  {
+    "id": "2026-11-11-missions-gallery-chains",
+    "date": "2026-11-11",
+    "title": "Missions: ready-made, chained, compared",
+    "items": [
+      "Start from ten ready-made missions, and let a mission start by itself when another ends verified.",
+      "Compare two runs of a mission side by side, and download the comparison as Markdown."
+    ]
+  },
+  {
+    "id": "2026-11-11-bookmarks-drafts",
+    "date": "2026-11-11",
+    "title": "Bookmarks, drafts on every device, several chats at once",
+    "items": [
+      "Bookmark an answer and find it on Today or with bookmark: in Cmd+K. What you typed and did not send follows you to your other devices.",
+      "Tick several chats on Today to tag or archive them together, with Undo."
+    ]
+  },
+  {
+    "id": "2026-11-11-selftest-switches",
+    "date": "2026-11-11",
+    "title": "Admins: self-test and feature switches",
+    "items": [
+      "Status has a Self-test that checks the model, your agent, the disk, push, voice, the Sparks and the backups in one click.",
+      "Switches turn a module off or on for everyone without a deploy; each change is in the audit trail."
+    ]
+  },
+  {
+    "id": "2026-11-11-fixes-follow-up",
+    "date": "2026-11-11",
+    "title": "More fixes: schedules, notifications, sign-in",
+    "items": [
+      "A recurring mission no longer stops for good after an old chat is removed, and a mission that fails within seconds is now notified.",
+      "The Monday summary arrives at 08:00 in your own time zone, you stay signed in while you keep using the harness, and a long answer read aloud is no longer cut."
+    ]
+  },
+  {
+    "id": "2026-11-11-studio",
+    "date": "2026-11-11",
+    "title": "Images and videos from a chat",
+    "items": [
+      "Admins: ask a chat for a picture or a short video and it makes one on the Sparks, then shows it in the chat.",
+      "Starting the studio pauses the model on one Spark for a while; a smaller model may answer meanwhile. Your files are in the Studio row of the sidebar."
+    ]
+  },
+  {
+    "id": "2026-11-11-fixes-after-review",
+    "date": "2026-11-11",
+    "title": "Fixes after a review of this week's features",
+    "items": [
+      "Sign out now closes every open tab of that browser, and a mission that ended quickly is no longer missed by notifications.",
+      "Exports and stored errors remove more kinds of passwords and keys, and voice no longer refuses you after you pressed Stop."
+    ]
+  },
+  {
+    "id": "2026-11-11-project-knowledge",
+    "date": "2026-11-11",
+    "title": "Project knowledge: search, old memories, one file",
+    "items": [
+      "Cmd+K also finds the memories and artifacts of your projects, and opens the project at that entry.",
+      "A memory not confirmed for 60 days asks if it is still true, and a project's knowledge downloads as one Markdown file."
+    ]
+  },
+  {
+    "id": "2026-11-11-workbench-pins-blanks-journal",
+    "date": "2026-11-11",
+    "title": "Pinned chats, tags, template blanks and a journal",
+    "items": [
+      "Pin chats to keep them at the top of Today, tag them, and find them with tag:name in the search.",
+      "Templates can ask for values with {{name}} blanks, and the new Journal tab lists your last 14 days, ready to copy as Markdown."
+    ]
+  },
+  {
+    "id": "2026-11-11-missions-recurring-files-reports",
+    "date": "2026-11-11",
+    "title": "Missions: schedules, files and run reports",
+    "items": [
+      "A mission can start by itself every day or every week at a time you set. Turn it on under Schedule in the mission, which shows the next run.",
+      "Export a mission as a file and import it elsewhere as a draft, and download a finished run as a Markdown report."
+    ]
+  },
+  {
+    "id": "2026-11-11-accounts-usage",
+    "date": "2026-11-11",
+    "title": "Signed-in browsers, and usage per day and per model",
+    "items": [
+      "Settings, Account, Signed-in browsers: see where you are signed in and sign a browser out.",
+      "Usage: tokens per day as small charts, for all models and for each one, with a CSV download."
+    ]
+  },
+  {
+    "id": "2026-11-11-announcements-alerts",
+    "date": "2026-11-11",
+    "title": "Announcements, your week in short, and budget alerts",
+    "items": [
+      "Admins can post a banner for everyone from the Status page. You can dismiss it, and it stays dismissed.",
+      "Today shows your last 7 days, a Monday notification sums up your week, and you are told at 80% of your daily tokens. Both can be turned off in the notification settings."
+    ]
+  },
+  {
+    "id": "2026-11-11-voice",
+    "date": "2026-11-11",
+    "title": "Dictate a message, hear an answer",
+    "items": [
+      "A microphone in the composer and in Capture writes what you say, when the Sparks' speech model is on. Nothing is sent for you.",
+      "Read aloud under each answer reads it with the Spark voice. You can choose the voice and speed, or have answers read automatically."
+    ]
+  },
+  {
+    "id": "2026-11-11-missions-budgets-retry-issues",
+    "date": "2026-11-11",
+    "title": "Missions: budgets, a retry on the cloud model, drafts from GitHub issues",
+    "items": [
+      "A mission can have a budget in minutes or tokens: it warns at 80 percent, pauses before its next step at 100 percent, and goes on with \"Add budget and continue\". A mission can also retry a failed or rejected step once on the cloud model.",
+      "Issues labelled \"harness\" in the repositories you list become mission drafts, never started for you. Turn it on in Missions, under \"Drafts from GitHub issues\"."
+    ]
+  },
+  {
+    "id": "2026-11-11-search-export-shortcuts",
+    "date": "2026-11-11",
+    "title": "Search your chats, download one, see the shortcuts",
+    "items": [
+      "Cmd+K now searches the text of your chats, and a chat can be downloaded as a Markdown file from its menu or from Cmd+K.",
+      "Press ? to see the keyboard shortcuts."
+    ]
+  },
+  {
+    "id": "2026-11-11-notification-settings",
+    "date": "2026-11-11",
+    "title": "Notification settings, quiet hours and a webhook",
+    "items": [
+      "On Today, choose which events notify you and set quiet hours: pushes are held, then one summary arrives when they end.",
+      "Register one https webhook to receive the same events as signed JSON, with a test button and a visible paused state."
+    ]
+  },
+  {
+    "id": "2026-11-11-compare-and-limits",
+    "date": "2026-11-11",
+    "title": "Compare two models, and limits per person",
+    "items": [
+      "Compute has a Compare tab: one prompt, two models, both answers side by side with their times and speed, and a button to continue in a chat with the one you prefer.",
+      "Admins can set limits per person on the People page: answers at once and tokens per day, with the current use shown on each row."
+    ]
+  },
+  {
+    "id": "2026-11-11-ops-history-budget-export",
+    "date": "2026-11-11",
+    "title": "Status history, second model budget, audit export",
+    "items": [
+      "The Status page shows the last seven days as small charts, and what is left of the second model's budget (also in Usage).",
+      "Admins can download the audit trail for a range of days as a CSV file."
+    ]
+  },
+  {
+    "id": "2026-11-11-second-model-effort",
+    "date": "2026-11-11",
+    "title": "Reasoning effort for Claude Opus 5.5",
+    "items": [
+      "Claude Opus 5.5 now offers Low, Medium, High, Extra high and Max effort in the model picker, as the Spark model does. It always thinks a little, so it has no Off."
+    ]
+  },
+  {
+    "id": "2026-11-11-second-model",
+    "date": "2026-11-11",
+    "title": "A second model: Claude Opus 5.5",
+    "items": [
+      "A chat can switch to Claude Opus 5.5 for a hard step, from the line above the composer, and back to the Spark model.",
+      "It has a monthly budget shared by everyone and a daily limit per person; the Usage page shows the cloud tokens."
+    ]
+  },
+  {
+    "id": "2026-11-10-upkeep",
+    "date": "2026-11-10",
+    "title": "The harness can look after itself",
+    "items": [
+      "Admins: Status, \"Nightly upkeep\". When on, the harness checks itself every night and, with something to look at, starts a mission that opens a pull request for what it can fix.",
+      "It never merges and never deploys. What it found is in your Inbox the next morning."
+    ]
+  },
+  {
+    "id": "2026-11-10-crew",
+    "date": "2026-11-10",
+    "title": "A crew: plan, build, review, on two models",
+    "items": [
+      "A step of a workflow or a mission can have a role and a model of its own, so the model that reviews is not the one that wrote.",
+      "Missions, Workflows, New reusable workflow, \"Start from a crew\". A reviewer that rejects the work fails the run and says why."
+    ]
+  },
+  {
+    "id": "2026-11-10-chat-limits",
+    "date": "2026-11-10",
+    "title": "A runaway command no longer takes the harness down",
+    "items": [
+      "The commands of one chat may use 2 GB of memory and 256 processes. Above that they are stopped, and you find a note in your Inbox.",
+      "Builds and tests run at a lower priority than the page and the model stream, so the harness stays responsive while they run."
+    ]
+  },
+  {
+    "id": "2026-11-10-web-push",
+    "date": "2026-11-10",
+    "title": "Notifications when the tab is closed",
+    "items": [
+      "Today, \"Turn on notifications\": this device hears when an answer is ready, when a chat asks you something and when a mission ends, also with the tab closed.",
+      "On an iPhone, add the harness to the home screen first, then turn it on from there."
+    ]
+  },
+  {
+    "id": "2026-11-10-phone-layout",
+    "date": "2026-11-10",
+    "title": "The chat fits a phone",
+    "items": [
+      "On a phone the chat takes the whole screen. The sidebar opens from the button at the top left and closes once you pick a chat.",
+      "Capture has a Dictate button: speak the instructions instead of typing them (where the browser offers it)."
+    ]
+  },
+  {
+    "id": "2026-11-10-mcp-server",
+    "date": "2026-11-10",
+    "title": "Claude can hand work to the harness",
+    "items": [
+      "The harness is an MCP server: with a key, Claude in the app or Claude Code starts a chat here, sends it prompts and reads the result.",
+      "Make a key with Cmd+K, \"Connect an outside agent\". A key acts as you, and you can revoke it at any time."
+    ]
+  },
+  {
+    "id": "2026-11-10-share-links",
+    "date": "2026-11-10",
+    "title": "Read-only links for people outside",
+    "items": [
+      "Share one chat or one text with someone who has no account: Cmd+K, \"Share this chat with a link\", or Today, Rooms.",
+      "You read the text before the link exists. It shows a copy, lasts 1, 7 or 30 days, and you can withdraw it at any time."
+    ]
+  },
+  {
+    "id": "2026-11-10-project-overview",
+    "date": "2026-11-10",
+    "title": "A project in one place",
+    "items": [
+      "Knowledge opens on a project's Overview: its folders, chats, missions and knowledge together.",
+      "Pick the environment and capability profile a project's new chats start with. They are set on each new chat opened in the project."
+    ]
+  },
+  {
+    "id": "2026-11-10-vault",
+    "date": "2026-11-10",
+    "title": "Knowledge goes to your Obsidian vault",
+    "items": [
+      "With the Obsidian connector installed, Knowledge has \"Send to the vault\": what you accepted since the last time becomes one new note in the vault's inbox, with the project brief.",
+      "No existing note is changed, and nothing outside inbox/ is written.",
+      "A memory can cite a vault note as its source."
+    ]
+  },
+  {
+    "id": "2026-11-10-memory-proposals",
+    "date": "2026-11-10",
+    "title": "Knowledge that proposes itself",
+    "items": [
+      "When a chat of a Knowledge project has been quiet for 20 minutes, the model reads it once in the background and proposes what you decided in it.",
+      "Proposals wait in the Inbox as \"Remember this?\" with Accept and Reject. Nothing is kept without you, and a rejected one does not come back.",
+      "The switch is on the Knowledge page."
+    ]
+  },
+  {
+    "id": "2026-11-10-workflow-library",
+    "date": "2026-11-10",
+    "title": "Workflows keep score and can be shared",
+    "items": [
+      "A workflow shows its runs, how many ended verified and its last five runs.",
+      "\"Share in a room\" posts a workflow to a room. Others see its steps there and keep a copy with \"Add to my workflows\"."
+    ]
+  },
+  {
+    "id": "2026-11-10-issue-missions",
+    "date": "2026-11-10",
+    "title": "Missions from issues, and an Inbox that hears GitHub",
+    "items": [
+      "Missions has \"From a GitHub issue\": the issue's checklist becomes the mission's checks, and the mission completes by itself when the issue is closed by a merged pull request.",
+      "The Inbox now lists failed checks and new review comments on your chats' pull requests, with \"Start a fix\" that sends the instruction to the right chat.",
+      "Admins also see there the errors that appeared since the last update, and a nightly backup that failed."
+    ]
+  },
+  {
+    "id": "2026-11-10-night-queue",
+    "date": "2026-11-10",
+    "title": "Run it tonight",
+    "items": [
+      "A mission or a workflow has \"Run tonight\": it waits for the night window (22:00 to 07:00 by default) and starts when nobody is waiting for the model.",
+      "Night runs go one at a time and a chat always goes first. \"Start now\" skips the wait.",
+      "In the morning, Missions, Runs shows what the night runs came to."
+    ]
+  },
+  {
+    "id": "2026-11-10-test-set",
+    "date": "2026-11-10",
+    "title": "A test set from your own chats",
+    "items": [
+      "Cmd+K, Test set: tasks taken from real chats, asked again of the model the Sparks serve, with a score per model.",
+      "In Compute, a saved fixture has \"Add to the test set\" (admins).",
+      "After an overnight model update the set runs by itself; an update that scores worse twice in a row is rolled back in the next update window."
+    ]
+  },
+  {
+    "id": "2026-11-10-recovery-fixes",
+    "date": "2026-11-10",
+    "title": "Restarts and receipts, more exact",
+    "items": [
+      "After a restart, a mission step that had already finished is verified instead of being sent again, and one you had stopped stays stopped.",
+      "The receipt under an answer counts the model calls of that turn only, also when two messages follow each other quickly.",
+      "The Artifacts chip of a chat is back right after a restart."
+    ]
+  },
+  {
+    "id": "2026-11-10-usage",
+    "date": "2026-11-10",
+    "title": "A usage page",
+    "items": [
+      "Cmd+K, Usage: your tokens, model calls, time with the model and time waiting, per day and per chat.",
+      "Admins see the same for everyone."
+    ]
+  },
+  {
+    "id": "2026-11-10-model-picker",
+    "date": "2026-11-10",
+    "title": "The model picker says what is loaded",
+    "items": [
+      "The model in the composer is named after the model the Spark serves now, or says that one is loading.",
+      "When a second model is served, it appears in the picker by itself.",
+      "A model that cannot read images refuses them in the composer.",
+      "While a Spark switches models, new requests wait for it and the chat says so. Two loaded models no longer share the same slots."
+    ]
+  },
+  {
+    "id": "2026-11-10-prompt-reuse",
+    "date": "2026-11-10",
+    "title": "Shorter prompts for the Sparks",
+    "items": [
+      "After a turn, the line above the composer says how much of the prompt the model did not have to read again.",
+      "A project note is given to a chat once, not again on every turn.",
+      "Admins see the same figure for everyone on the Status page."
+    ]
+  },
+  {
+    "id": "2026-11-10-audit",
+    "date": "2026-11-10",
+    "title": "An audit trail for admins",
+    "items": [
+      "Admins have an Audit trail page (from Status, or Cmd+K): sign-ins, admin changes, commands and files written on remote machines, previews and capability profile changes, with who and when.",
+      "Once a week the newest agent runtime and plugins are tested against the harness, and the result is kept in one GitHub issue, so an upgrade is a known quantity."
+    ]
+  },
+  {
+    "id": "2026-11-10-lean",
+    "date": "2026-11-10",
+    "title": "Lean mode: shorter requests for the Sparks",
+    "items": [
+      "The mode picker of a new chat has a Lean mode: the Standard tools without scheduling, goals, workflows and forks. It sends 23 tool descriptions instead of 36, about 45% less text for the Spark to read before it answers.",
+      "In every mode, a chat no longer carries tools it cannot use: the SSH tools without an SSH environment, and connector discovery while no connector is installed."
+    ]
+  },
+  {
+    "id": "2026-11-10-handoff",
+    "date": "2026-11-10",
+    "title": "Hand a chat off, see its sub-agents, get told when you are needed",
+    "items": [
+      "Cmd+K, \"Continue this chat in a new one\": a new chat of the same workspace opens with a hand-off already written in the composer (what you asked, where the agent stopped). Useful when a chat has grown long.",
+      "A chat that started sub-agents shows a Sub-agents chip under the composer: the list, which ones still run, Open and Stop for each.",
+      "Today offers \"Turn on notifications\": a desktop notification for each approval or question while the tab is in the background. The tab title also counts what waits, with or without notifications."
+    ]
+  },
+  {
+    "id": "2026-11-10-restart",
+    "date": "2026-11-10",
+    "title": "Work survives a restart",
+    "items": [
+      "A chat whose turn was cut by a restart picks up again by itself, once, with a note telling the agent to check what was already done.",
+      "A mission run cut by a restart continues by itself: the step that was running is resumed once in its own session.",
+      "After each turn, the line above the composer says how many model calls it made, how long it waited for a slot and how long the model worked."
+    ]
+  },
+  {
+    "id": "2026-11-10-grouped",
+    "date": "2026-11-10",
+    "title": "A new look: Today, a grouped sidebar, one style for the panels",
+    "items": [
+      "Workbench is now Today: what needs you, what is running, what the Sparks serve and what changed, on one page. The old list is under Inbox.",
+      "The sidebar groups its rows under Work, Build and Lab, with counts beside Today and Missions and real icons everywhere.",
+      "The panels share one style for titles, tabs, buttons, fields and tables.",
+      "Shorter names: Automations, Knowledge, Compute."
+    ]
+  },
+  {
+    "id": "2026-11-10-links",
+    "date": "2026-11-10",
+    "title": "Templates, and chats linked to panels",
+    "items": [
+      "Session templates: save a first prompt with its environment and capability profile in Workbench, Templates. They appear above the composer of every new chat.",
+      "Under the composer, a chat shows its mission, the project notes its last turn was given and the artifacts captured from it. Click one to open the panel.",
+      "Compute lab request rows open their chat."
+    ]
+  },
+  {
+    "id": "2026-11-10-search",
+    "date": "2026-11-10",
+    "title": "Search everything with Cmd+K",
+    "items": [
+      "Cmd+K (Ctrl+K) now finds sessions, panels, missions, knowledge and what needs you, in one list.",
+      "Panels let you pick a session by its title instead of pasting an id.",
+      "Cmd+Shift+S still opens the session-only list."
+    ]
+  },
+  {
+    "id": "2026-11-10-reliability",
+    "date": "2026-11-10",
+    "title": "Safer updates and a status page",
+    "items": [
+      "An update now waits for running answers before it restarts the harness.",
+      "A line above the composer says what a running turn is waiting for.",
+      "Admins have a Status page in the account menu, with recent errors.",
+      "Everyone's data is backed up off the server every night."
+    ]
+  }
+]

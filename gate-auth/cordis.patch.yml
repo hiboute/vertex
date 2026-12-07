@@ -1,0 +1,5 @@
+# gate-auth: the gate's per-request HMAC sign-in (index.js). Inactive unless
+# the gate started this dsh with its secret in the environment.
+- insert:
+    - id: gate-auth
+      name: '@local/gate-auth'

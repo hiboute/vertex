@@ -1,0 +1,550 @@
+// People and their dsh processes.
+//
+// Everyone who may sign in has a record in /data/auth/users.json, keyed by
+// lowercase GitHub login, with their GitHub id once they first sign in (a
+// renamed or recreated account with the same login does not inherit access).
+// Admins (role `admin`) manage the list from /__harness/admin; the logins in
+// HARNESS_ADMINS are admins that the page cannot remove or demote.
+//
+// Each person gets their own dsh on their own loopback port, running as their
+// own Linux user, with their own DSH_HOME (sessions, settings, plugins) and
+// HOME (git config, repositories, workspace). Folders are 0700, so one
+// person's agent cannot read another's files or token. The first admin, named
+// by HARNESS_LEGACY_USER, keeps the layout the harness had before sign-in
+// existed (uid 1000, /data/dsh, /data/home, port 3080), so their sessions and
+// worktrees, which store absolute paths, stay where they are.
+//
+// A person's dsh starts on their first request after the gate starts, and
+// keeps running (agents finish their work with the tab closed). Removing a
+// person stops it.
+
+import { spawn, spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+
+import { readJson, writeJson } from './store.mjs'
+import { createDshAuth, untilSignIn } from './gate-auth.mjs'
+
+const env = process.env
+const log = (...a) => console.log(new Date().toISOString(), 'gate:', ...a)
+
+export const ADMINS = (env.HARNESS_ADMINS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
+const LEGACY = (env.HARNESS_LEGACY_USER || '').trim().toLowerCase()
+const USERS_ROOT = env.HARNESS_USERS_DIR || '/data/users'
+const LEGACY_HOME = env.HARNESS_LEGACY_HOME || '/data/home'
+const LEGACY_DSH = env.HARNESS_LEGACY_DSH_HOME || '/data/dsh'
+const LEGACY_UID = Number(env.HARNESS_LEGACY_UID || 1000)
+const FIRST_UID = 200001
+const FIRST_PORT = 3101
+const LEGACY_PORT = Number(env.DSH_PORT || 3080)
+const SETUP = env.HARNESS_PROFILE_SETUP || '/opt/harness/profile-setup.sh'
+const CONTEXT_SYNC = env.HARNESS_CONTEXT_SYNC || '/opt/harness/context-sync.mjs'
+const IS_ROOT = typeof process.getuid === 'function' && process.getuid() === 0
+
+// Gate-owned runtime capabilities are minted for each person. They grant only
+// that person's scheduler access and carry no human operator authority.
+let runtimeEnvironmentFor = () => ({})
+let revokeRuntime = () => {}
+export function configureRuntimeEnvironment(environmentFor, revoke = () => {}) {
+  if (typeof environmentFor !== 'function' || typeof revoke !== 'function') throw new TypeError('Runtime environment hooks must be functions')
+  runtimeEnvironmentFor = environmentFor
+  revokeRuntime = revoke
+}
+
+// Environment a person's dsh gets: the model route and nothing that belongs
+// to the deployment (no GitHub App key, no Access settings).
+const PASS_ENV = [
+  'PATH', 'LANG', 'LC_ALL', 'TZ', 'NODE_ENV',
+  'LITELLM_API_KEY', 'LITELLM_BASE_URL', 'LITELLM_PUBLIC_BASE_URL', 'LITELLM_MODEL',
+  'CONTEXT_WINDOW_CAP', 'CONTEXT_SYNC_SECONDS',
+  // Dictation in the composer (voice/index.js): the speech model's name, and
+  // its own route or key when the deployment sets them.
+  'VOICE_STT_MODEL', 'VOICE_BASE_URL', 'VOICE_API_KEY',
+  // The optional second model: its own LiteLLM key, limited to that model.
+  'SECOND_MODEL', 'SECOND_MODEL_API_KEY', 'SECOND_MODEL_NAME',
+  // The key of the `cloud` provider rows older images wrote into profiles
+  // (nothing creates them any more; other providers are added in Settings).
+  'SUBAGENT_API_KEY',
+  // fetch-timeouts.mjs (preloaded through NODE_OPTIONS) and the LiteLLM
+  // providers' timeouts that context-sync.mjs keeps.
+  'NODE_OPTIONS', 'FETCH_TIMEOUT_MS', 'STREAM_IDLE_TIMEOUT_MS',
+  // The node_modules folder that holds dsh (the Dockerfile: npm's global root
+  // or the fork's tarballs), where context-sync.mjs takes dsh's `yaml` from.
+  'DSH_NODE_MODULES',
+  // environments/bash-env.sh: exports the session environment's variables
+  // in every agent shell command.
+  'BASH_ENV',
+  // Where the plugins are (gate/plugins.mjs), so profile-setup.sh links the bundles of the same ones the gate loads.
+  'VERTEX_PLUGINS_DIR', 'VERTEX_PLUGINS_DATA_DIR',
+  // Which plugins a dsh installs from the gate's registry and where it listens (gate/plugin-registry.mjs),
+  // so profile-setup.sh installs those bundles and points the profile's .npmrc at it. Unset by default. For a
+  // person's dsh the gate replaces the first with the list as it is now, the admins' choices included (gate.mjs).
+  'VERTEX_NATIVE_PLUGINS', 'VERTEX_PLUGIN_REGISTRY_PORT',
+]
+
+// ------------------------------------------------------------------ registry
+let db = null
+function load() {
+  if (db) return db
+  db = readJson('users.json', { users: {}, nextUid: FIRST_UID, nextPort: FIRST_PORT })
+  let changed = false
+  for (const login of ADMINS) {
+    // Own entries only: an admin can be called `constructor`. `__proto__` is no GitHub login, and no key to write.
+    if (login === '__proto__') continue
+    const u = Object.hasOwn(db.users, login) ? db.users[login] : null
+    if (!u) {
+      db.users[login] = blank(login, 'admin', 'HARNESS_ADMINS')
+      changed = true
+    } else if (u.role !== 'admin') {
+      u.role = 'admin'
+      changed = true
+    }
+  }
+  for (const u of Object.values(db.users)) changed = place(u) || changed
+  if (changed) save()
+  return db
+}
+const save = () => writeJson('users.json', db)
+
+function blank(login, role, addedBy) {
+  return { login, id: null, name: login, avatar: null, role, addedBy, addedAt: new Date().toISOString(), lastSeen: null }
+}
+
+/** Give a record its uid, port and folders, once. */
+function place(u) {
+  if (u.uid) return false
+  if (u.login === LEGACY) {
+    Object.assign(u, { uid: LEGACY_UID, port: LEGACY_PORT, home: LEGACY_HOME, dshHome: LEGACY_DSH, legacy: true })
+  } else {
+    const root = path.join(USERS_ROOT, u.login)
+    Object.assign(u, { uid: db.nextUid++, port: db.nextPort++, home: path.join(root, 'home'), dshHome: path.join(root, 'dsh'), legacy: false })
+  }
+  return true
+}
+
+const publicView = (u) => ({
+  login: u.login, id: u.id, name: u.name, avatar: u.avatar, role: u.role,
+  addedBy: u.addedBy, addedAt: u.addedAt, lastSeen: u.lastSeen,
+  protected: ADMINS.includes(u.login), running: Boolean(procs.get(u.login)?.up),
+})
+
+export function listUsers() {
+  return Object.values(load().users).map(publicView).sort((a, b) => (a.role === b.role ? a.login.localeCompare(b.login) : a.role === 'admin' ? -1 : 1))
+}
+
+// Own entries only: `constructor` or `__proto__` as a login is nobody.
+export const getUser = (login) => { const key = String(login || '').toLowerCase(), all = load().users; return (Object.hasOwn(all, key) && all[key]) || null }
+
+/** The record a GitHub identity signs in as, or null when not allowed. */
+export function matchGithubUser(gh) {
+  const users = Object.values(load().users)
+  const byId = users.find((u) => u.id === gh.id)
+  if (byId) return byId
+  const byLogin = users.find((u) => u.login === gh.login.toLowerCase())
+  if (byLogin && (byLogin.id === null || byLogin.id === gh.id)) return byLogin
+  return null
+}
+
+/** Record what GitHub says about a person when they sign in. */
+export function recordSignIn(u, gh) {
+  const rec = load().users[u.login]
+  Object.assign(rec, { id: gh.id, name: gh.name, avatar: gh.avatar, lastSeen: new Date().toISOString() })
+  save()
+  return rec
+}
+
+export function touch(u) {
+  const now = Date.now()
+  if (u.lastSeen && now - Date.parse(u.lastSeen) < 10 * 60_000) return
+  u.lastSeen = new Date(now).toISOString()
+  save()
+}
+
+export function addUser(profile, role, addedBy) {
+  load()
+  const login = profile.login.toLowerCase()
+  if (getUser(login)) throw Object.assign(new Error(`@${profile.login} is already allowed`), { status: 409 })
+  const u = { ...blank(login, role === 'admin' ? 'admin' : 'member', addedBy), id: profile.id ?? null, name: profile.name || login, avatar: profile.avatar || null }
+  place(u)
+  db.users[login] = u
+  save()
+  dropRequest((r) => r.login === login || (u.id !== null && r.id === u.id))
+  return publicView(u)
+}
+
+// ----------------------------------------------------------- access requests
+// A GitHub account that signs in without being on the list leaves a request
+// (/data/auth/requests.json, keyed by GitHub id) that admins see on the People
+// page and can allow or dismiss. Only a real GitHub sign-in creates one, and
+// the list is capped, oldest first, so it cannot grow without bound.
+const MAX_REQUESTS = 50
+const REQUEST_DAYS = 30
+let reqs = null
+const loadRequests = () => (reqs ??= readJson('requests.json', {}))
+const saveRequests = () => writeJson('requests.json', reqs)
+
+function pruneRequests() {
+  const cutoff = Date.now() - REQUEST_DAYS * 86400_000
+  let changed = false
+  for (const [k, r] of Object.entries(reqs)) if (Date.parse(r.lastAt) < cutoff) (delete reqs[k], (changed = true))
+  const keys = Object.keys(reqs).sort((a, b) => Date.parse(reqs[b].lastAt) - Date.parse(reqs[a].lastAt))
+  for (const k of keys.slice(MAX_REQUESTS)) (delete reqs[k], (changed = true))
+  return changed
+}
+
+/** Remember a denied sign-in so admins can allow it from the People page. */
+export function recordRequest(gh) {
+  loadRequests()
+  const key = String(gh.id)
+  const now = new Date().toISOString()
+  const prev = reqs[key]
+  reqs[key] = {
+    id: gh.id, login: gh.login.toLowerCase(), name: gh.name || gh.login, avatar: gh.avatar || null,
+    firstAt: prev?.firstAt || now, lastAt: now, count: (prev?.count || 0) + 1,
+  }
+  pruneRequests()
+  saveRequests()
+}
+
+export function listRequests() {
+  loadRequests()
+  if (pruneRequests()) saveRequests()
+  return Object.values(reqs).sort((a, b) => Date.parse(b.lastAt) - Date.parse(a.lastAt))
+}
+
+function dropRequest(pred) {
+  loadRequests()
+  let changed = false
+  for (const [k, r] of Object.entries(reqs)) if (pred(r)) (delete reqs[k], (changed = true))
+  if (changed) saveRequests()
+  return changed
+}
+
+/** Allow a pending request, tied to the GitHub id that asked. */
+export function allowRequest(id, role, addedBy) {
+  const all = loadRequests(), r = Object.hasOwn(all, String(id)) ? all[String(id)] : null
+  if (!r) throw Object.assign(new Error('That request is gone.'), { status: 404 })
+  const taken = getUser(r.login)
+  if (taken) {
+    dropRequest((x) => x.id === r.id)
+    throw Object.assign(new Error(`@${r.login} is already on the list.`), { status: 409 })
+  }
+  return addUser(r, role, addedBy)
+}
+
+export function dismissRequest(id) {
+  if (!dropRequest((r) => String(r.id) === String(id))) throw Object.assign(new Error('That request is gone.'), { status: 404 })
+}
+
+/**
+ * The limits an admin set for one person (gate/limits.mjs checks the values):
+ * `{concurrent, dailyTokens}`, each a number or null for the default.
+ */
+export function setLimits(login, limits) {
+  const u = getUser(login)
+  if (!u) throw Object.assign(new Error('no such user'), { status: 404 })
+  const kept = Object.fromEntries(Object.entries(limits).filter(([, value]) => value !== null))
+  if (Object.keys(kept).length) u.limits = kept
+  else delete u.limits
+  save()
+  return publicView(u)
+}
+
+export function setRole(login, role) {
+  const u = getUser(login)
+  if (!u) throw Object.assign(new Error('no such user'), { status: 404 })
+  if (ADMINS.includes(u.login) && role !== 'admin') throw Object.assign(new Error(`@${u.login} is an admin from the deployment settings`), { status: 409 })
+  u.role = role === 'admin' ? 'admin' : 'member'
+  save()
+  return publicView(u)
+}
+
+/** Take someone off the list. Their folders stay unless deleteData. */
+export async function removeUser(login, { deleteData = false } = {}) {
+  const u = getUser(login)
+  if (!u) throw Object.assign(new Error('no such user'), { status: 404 })
+  if (ADMINS.includes(u.login)) throw Object.assign(new Error(`@${u.login} is an admin from the deployment settings`), { status: 409 })
+  await stopDsh(u)
+  delete db.users[u.login]
+  save()
+  if (deleteData && !u.legacy) fs.rmSync(path.join(USERS_ROOT, u.login), { recursive: true, force: true })
+  return u
+}
+
+// ------------------------------------------------------------- unix accounts
+function ensureAccount(u) {
+  if (!IS_ROOT || u.legacy) return
+  const name = `h${u.uid}`
+  const known = spawnSync('getent', ['passwd', String(u.uid)], { encoding: 'utf8' })
+  if (known.status !== 0) {
+    spawnSync('groupadd', ['-g', String(u.uid), name])
+    const r = spawnSync('useradd', ['-M', '-N', '-u', String(u.uid), '-g', String(u.uid), '-d', u.home, '-s', '/bin/bash', '-c', `harness ${u.login}`, name], { encoding: 'utf8' })
+    if (r.status !== 0 && !/already exists/.test(r.stderr)) throw new Error(`useradd ${name}: ${r.stderr.trim()}`)
+  }
+}
+
+function ensureDir(dir, uid, mode = 0o700) {
+  fs.mkdirSync(dir, { recursive: true })
+  if (IS_ROOT) fs.chownSync(dir, uid, uid)
+  fs.chmodSync(dir, mode)
+}
+
+function ensureFolders(u) {
+  if (!u.legacy) ensureDir(path.dirname(u.home), u.uid)
+  ensureDir(u.home, u.uid)
+  ensureDir(u.dshHome, u.uid)
+  ensureDir(path.join(u.home, 'workspace'), u.uid, 0o755)
+}
+
+const noreply = (u) => (u.id ? `${u.id}+${u.login}@users.noreply.github.com` : `${u.login}@users.noreply.github.com`)
+
+/** The deployment variables every dsh gets (the model route), for a plugin's own dsh too (gate/agent.mjs). */
+export function passEnv() {
+  const out = {}
+  for (const k of PASS_ENV) if (env[k] !== undefined) out[k] = env[k]
+  return out
+}
+
+function childEnv(u) {
+  const out = {}
+  for (const k of PASS_ENV) if (env[k] !== undefined) out[k] = env[k]
+  return {
+    ...out,
+    HOME: u.home,
+    DSH_HOME: u.dshHome,
+    USER: u.legacy ? 'node' : `h${u.uid}`,
+    LOGNAME: u.legacy ? 'node' : `h${u.uid}`,
+    SHELL: '/bin/bash',
+    HARNESS_USER: u.login,
+    // The compute broker's, and the plugins' (gate/plugins.mjs): a variable a plugin
+    // hands to admins only never reaches a member's dsh. Takes effect on that
+    // person's next dsh start after a role change.
+    ...runtimeEnvironmentFor(u),
+    // Only once GitHub told us who they are (first sign-in): profile-setup.sh
+    // sets an identity only where none exists, so no placeholder may stick.
+    ...(u.id ? { HARNESS_GIT_NAME: u.name || u.login, HARNESS_GIT_EMAIL: noreply(u) } : {}),
+  }
+}
+
+const asUser = (u) => (IS_ROOT ? { uid: u.uid, gid: u.uid } : {})
+
+/**
+ * Write the person's GitHub token where their git credential helper and the
+ * harness plugins look for it ($DSH_HOME/git-workspace/github.json), as their
+ * own 0600 file.
+ */
+export function writeGitToken(u, accessToken) {
+  const dir = path.join(u.dshHome, 'git-workspace')
+  ensureDir(dir, u.uid)
+  const file = path.join(dir, 'github.json')
+  const body = JSON.stringify({ token: accessToken, login: u.login, via: 'harness-sign-in', scopes: '', savedAt: new Date().toISOString() }, null, 2) + '\n'
+  try {
+    if (JSON.parse(fs.readFileSync(file, 'utf8')).token === accessToken) return false
+  } catch {}
+  const tmp = `${file}.gate.tmp`
+  fs.writeFileSync(tmp, body, { mode: 0o600 })
+  if (IS_ROOT) fs.chownSync(tmp, u.uid, u.uid)
+  fs.renameSync(tmp, file)
+  return true
+}
+
+// ------------------------------------------------------------ dsh processes
+const procs = new Map() // login -> { child, sync, token, auth, up, ready, startedAt }
+// How long after dsh printed its launch token the gate still waits for the gate-auth bundle, and how often it asks.
+const PROBE_GRACE_MS = 5_000
+const PROBE_EVERY_MS = 250
+let onErrorLine = () => {}
+/** The gate's error log reads each line of a dsh's error output (gate/status.mjs). */
+export function configureErrorLines(handler) { onErrorLine = handler }
+let onAuditLine = () => false
+/** The audit trail reads the `[audit] {…}` lines a dsh prints (gate/audit.mjs). */
+export function configureAuditLines(handler) { onAuditLine = handler }
+const relay = (u, stream, out, onToken) => {
+  let buf = ''
+  stream.on('data', (chunk) => {
+    buf += chunk.toString()
+    let i
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i)
+      buf = buf.slice(i + 1)
+      const m = line.match(/[?&]token=([A-Za-z0-9_\-]+)/)
+      if (m) {
+        onToken(m[1])
+        out.write(`[${u.login}] ${line.replace(m[1], '<masked>')}\n`)
+      } else {
+        out.write(`[${u.login}] ${line}\n`)
+        if (line.includes('[audit] ')) {
+          try { if (onAuditLine(u.login, line)) continue } catch { /* the audit trail must never stop a relay */ }
+        }
+        if (out === process.stderr) {
+          try { onErrorLine(u.login, line) } catch { /* the error log must never stop a relay */ }
+        }
+      }
+    }
+  })
+}
+
+/**
+ * The person's running dsh ({ port, token }), started if needed. Concurrent
+ * callers share one start.
+ */
+export function ensureDsh(u, publicHost) {
+  const have = procs.get(u.login)
+  if (have) return have.ready
+  // Once the gate stops (stopAll), nobody's dsh is started again: a request that still arrives would run a
+  // profile setup the exit then cuts midway, with the plugin registry already gone.
+  if (stopping) return Promise.reject(new Error('The harness is stopping: no agent is started now.'))
+  const p = { child: null, sync: null, token: null, startedAt: Date.now() }
+  procs.set(u.login, p)
+  p.ready = startDsh(u, publicHost, p).catch((e) => {
+    procs.delete(u.login)
+    throw e
+  })
+  return p.ready
+}
+
+async function startDsh(u, publicHost, p) {
+  ensureAccount(u)
+  ensureFolders(u)
+  const e = childEnv(u)
+  // Not spawnSync: the gate keeps serving everyone else while this runs.
+  const status = await new Promise((resolve) => {
+    const setup = spawn('/bin/sh', [SETUP], { env: e, cwd: u.home, stdio: ['ignore', 'pipe', 'pipe'], ...asUser(u) })
+    const timer = setTimeout(() => setup.kill('SIGKILL'), 180_000)
+    relay(u, setup.stdout, process.stdout, () => {})
+    relay(u, setup.stderr, process.stderr, () => {})
+    setup.on('error', () => resolve('error'))
+    setup.on('exit', (code, signal) => (clearTimeout(timer), resolve(code ?? signal)))
+  })
+  // The gate began to stop while the setup ran: its dsh is not started.
+  if (stopping) throw new Error(`the harness is stopping: no dsh for @${u.login}`)
+  if (status !== 0) throw new Error(`profile setup for @${u.login} failed (${status})`)
+
+  const args = [
+    '--profile', 'web', '--no-open',
+    '--host', '127.0.0.1', '--port', String(u.port),
+    '--public-url', `https://${publicHost}/`,
+    '--trusted-host', publicHost,
+  ]
+  // A new gate-auth secret for each start, in this dsh's environment only (not
+  // the setup's, not context-sync's), and in no log (gate/gate-auth.mjs).
+  const auth = createDshAuth({ login: u.login, port: u.port, log })
+  p.auth = auth
+  const child = spawn('dsh', args, { env: { ...e, ...auth.env() }, cwd: path.join(u.home, 'workspace'), stdio: ['ignore', 'pipe', 'pipe'], detached: true, ...asUser(u) })
+  p.child = child
+  log(`started dsh for @${u.login} (uid ${u.uid}, port ${u.port})`)
+  const handle = { port: u.port, get token() { return p.token }, generation: `${p.startedAt}:${child.pid}`, auth }
+  // Ready when the gate can sign in: the gate-auth bundle answered its probe,
+  // or dsh printed its launch token and the bundle did not answer within
+  // PROBE_GRACE_MS of it (no bundle: the launch-token path).
+  const ready = new Promise((resolve, reject) => {
+    let done = false, tokenAt = 0
+    const timer = setTimeout(() => finish(new Error(`dsh for @${u.login} did not start in 120 s`)), 120_000)
+    function finish(error) {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      if (error) return reject(error)
+      p.up = true
+      resolve(handle)
+    }
+    const onToken = (t) => {
+      p.token = t
+      tokenAt ||= Date.now()
+    }
+    untilSignIn({ auth, host: publicHost, tokenAt: () => tokenAt, stopped: () => done, graceMs: PROBE_GRACE_MS, everyMs: PROBE_EVERY_MS }).then((how) => {
+      if (how === 'token') log(`gate-auth: @${u.login}'s dsh has no active gate-auth bundle; signing in with its launch token`)
+      if (how) finish()
+    })
+    relay(u, child.stdout, process.stdout, onToken)
+    relay(u, child.stderr, process.stderr, onToken)
+    child.on('exit', (code, signal) => {
+      finish(new Error(`dsh for @${u.login} exited`))
+      log(`dsh for @${u.login} exited (code ${code}, signal ${signal})`)
+      if (procs.get(u.login) === p) {
+        procs.delete(u.login)
+        // It exited by itself (a crash, an out-of-memory kill): its model
+        // streams ended with it, so its scheduler leases are closed now
+        // instead of holding capacity. Not when another dsh already took its
+        // place: that one has its own credentials.
+        Promise.resolve(revokeRuntime(u)).catch((e) => log(`runtime revoke for @${u.login}: ${e.message}`))
+      }
+      try {
+        p.sync?.kill('SIGTERM')
+      } catch {}
+    })
+  })
+
+  // The LiteLLM models' context window follows LiteLLM, in this person's
+  // profile, written as them (see context-sync.mjs).
+  if (fs.existsSync(CONTEXT_SYNC) && env.LITELLM_BASE_URL) {
+    const sync = spawn(process.execPath, [CONTEXT_SYNC], { env: e, stdio: ['ignore', 'pipe', 'pipe'], ...asUser(u) })
+    relay(u, sync.stdout, process.stdout, () => {})
+    relay(u, sync.stderr, process.stderr, () => {})
+    p.sync = sync
+  }
+  return ready
+}
+
+function killGroup(child, sig) {
+  if (!child || child.exitCode !== null) return
+  try {
+    process.kill(-child.pid, sig)
+  } catch {
+    try {
+      child.kill(sig)
+    } catch {}
+  }
+}
+
+export async function stopDsh(u) {
+  await Promise.resolve(revokeRuntime(u)).catch((e) => log(`runtime revoke for @${u.login}: ${e.message}`))
+  const p = procs.get(u.login)
+  if (!p) return
+  procs.delete(u.login)
+  killGroup(p.child, 'SIGTERM')
+  try {
+    p.sync?.kill('SIGTERM')
+  } catch {}
+  await new Promise((r) => setTimeout(r, 300))
+  setTimeout(() => killGroup(p.child, 'SIGKILL'), 8000).unref()
+  log(`stopped dsh for @${u.login}`)
+}
+
+let stopping = false
+/** Whether stopAll was called: from then on ensureDsh starts nothing. */
+export const isStopping = () => stopping
+
+export function stopAll(sig = 'SIGTERM') {
+  stopping = true
+  for (const u of Object.values(load().users)) Promise.resolve(revokeRuntime(u)).catch((e) => log(`runtime revoke for @${u.login}: ${e.message}`))
+  for (const p of procs.values()) {
+    killGroup(p.child, sig)
+    try {
+      p.sync?.kill(sig)
+    } catch {}
+  }
+}
+
+/** Token of a running dsh, without starting it (for the iOS app handoff). */
+/** Since when a person's dsh has been running, or null (status page). */
+export const runningSince = (u) => {
+  const p = procs.get(u.login)
+  return p?.up && p.child?.exitCode === null ? p.startedAt : null
+}
+
+/** The folders that hold a person's data (their dsh state and their home). */
+export const dataDirs = (u) => {
+  const full = getUser(u.login)
+  return full ? [full.dshHome, full.home].filter(Boolean) : []
+}
+
+export const runningToken = (u) => procs.get(u.login)?.token || null
+
+/** Current process identity for short-lived preview grants; never starts dsh. */
+export const runningDsh = (u) => {
+  const p = procs.get(u.login)
+  return p?.up && p.child?.exitCode === null
+    ? { port: u.port, token: p.token, generation: `${p.startedAt}:${p.child.pid}`, auth: p.auth }
+    : null
+}

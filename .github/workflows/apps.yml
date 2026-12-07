@@ -1,0 +1,129 @@
+name: Apps
+# CI for the native apps in ios/ (Xcode project from ios/project.yml), on every
+# pull request and main push that touches ios/:
+#   mac  VertexMac tests, then a universal Release DMG, ad-hoc signed, kept as
+#        a workflow artifact (30 days) for testing.
+#   ios  Harness (iPhone and iPad): simulator build and the unit tests.
+# Signing, notarization and update feeds are not part of this workflow: see
+# ios/README.md for building a signed release with your own Apple team.
+#
+# Runner: GitHub's hosted macos-latest by default. The repository variable
+# APPS_RUNNER overrides it as JSON, e.g. '"macos-15"' or
+# '["self-hosted","macOS"]' for a Mac of your own.
+#
+# Every build product stays inside the checkout (-derivedDataPath build/...,
+# -disablePackageRepositoryCache), so CI writes nothing to the home folder.
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/apps.yml"]
+  pull_request:
+    paths: ["ios/**", ".github/workflows/apps.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  mac:
+    runs-on: ${{ fromJSON(vars.APPS_RUNNER || '"macos-latest"') }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          # A self-hosted runner started by launchd has a bare PATH: add Homebrew's.
+          for d in /opt/homebrew/bin /usr/local/bin; do [ -d "$d" ] && echo "$d" >> "$GITHUB_PATH" && export PATH="$d:$PATH"; done
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodebuild -version
+      - name: Version
+        id: v
+        run: |
+          base="$(sed -n 's/^ *MARKETING_VERSION: *"\{0,1\}\([^"]*\)"\{0,1\} *$/\1/p' ios/project.yml | head -1)"
+          sha="${{ github.event.pull_request.head.sha || github.sha }}"
+          echo "VERSION=$base" >> "$GITHUB_ENV"
+          echo "DMG_SUFFIX=-${sha::7}" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=${{ github.run_number }}" >> "$GITHUB_ENV"
+          echo "Version $base-${sha::7}, build ${{ github.run_number }}"
+      - name: Tests (VertexMac)
+        working-directory: ios
+        run: |
+          xcodegen generate --quiet
+          # On a self-hosted Mac someone uses, the test host gets its own bundle id
+          # (xcodebuild quits running apps with the host's id) and opens no window.
+          # Unit tests only: the UI tests drive a real Vertex window.
+          # Only the installed app counts: other builds' test hosts are also called
+          # Vertex and come and go on their own.
+          before="$(pgrep -f '^/Applications/Vertex.app/Contents/MacOS/Vertex( |$)' | sort | tr '\n' ' ' || true)"
+          set +e
+          mkdir -p build
+          xcodebuild test -project Harness.xcodeproj -scheme VertexMac \
+            -destination 'platform=macOS' -derivedDataPath build/DerivedData-mac-test \
+            -disablePackageRepositoryCache \
+            -only-testing:VertexMacTests VERTEX_MAC_BUNDLE_ID=dev.vertex.mac.cihost \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= > build/mac-test.log 2>&1
+          status=$?
+          tail -40 build/mac-test.log
+          # The failing assertions, which the tail above can miss.
+          grep -E 'error: |\) failed \(' build/mac-test.log | head -40 || true
+          set -e
+          for pid in $before; do
+            kill -0 "$pid" 2>/dev/null || { echo "::error::The tests quit a running Vertex (pid $pid)"; exit 1; }
+          done
+          exit "$status"
+      - name: Build DMG
+        id: dmg
+        run: OUT_DIR="$RUNNER_TEMP/dist" ios/scripts/build-mac-dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vertex-${{ env.VERSION }}${{ env.DMG_SUFFIX }}
+          path: |
+            ${{ runner.temp }}/dist/*.dmg
+            ${{ runner.temp }}/dist/*.sha256
+          retention-days: 30
+          if-no-files-found: error
+      - name: Clean up
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/dist" ios/build
+
+  ios:
+    runs-on: ${{ fromJSON(vars.APPS_RUNNER || '"macos-latest"') }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          for d in /opt/homebrew/bin /usr/local/bin; do [ -d "$d" ] && echo "$d" >> "$GITHUB_PATH" && export PATH="$d:$PATH"; done
+          command -v xcodegen >/dev/null || brew install xcodegen
+      - name: Build and unit tests (Harness, iPhone and iPad)
+        working-directory: ios
+        run: |
+          xcodegen generate --quiet
+          # The newest iPhone simulator this Xcode has.
+          udid="$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          d = json.load(sys.stdin)["devices"]
+          ios = sorted((k for k in d if "iOS" in k), key=lambda k: [int(x) for x in k.rsplit("iOS-", 1)[1].split("-")])
+          for k in reversed(ios):
+              for dev in d[k]:
+                  # Stock simulators only: a custom one such as
+                  # "iPhone 17 (Vertex blank)" belongs to other work.
+                  if re.fullmatch(r"iPhone [0-9]+[a-zA-Z ]*", dev["name"]):
+                      print(dev["udid"]); sys.exit()
+          ')"
+          [ -n "$udid" ] || { echo "::error::No iPhone simulator available"; exit 1; }
+          mkdir -p build
+          set +e
+          xcodebuild test -project Harness.xcodeproj -scheme Harness \
+            -destination "id=$udid" -only-testing:HarnessTests \
+            -derivedDataPath build/DerivedData-ios \
+            -disablePackageRepositoryCache \
+            CODE_SIGNING_ALLOWED=NO > build/ios-test.log 2>&1
+          status=$?
+          tail -40 build/ios-test.log
+          grep -E 'error: |\) failed \(' build/ios-test.log | head -40 || true
+          exit "$status"
+      - name: Clean up
+        if: always()
+        run: rm -rf ios/build

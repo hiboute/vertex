@@ -29,7 +29,7 @@ The Status page (`/__harness/status`, admins) shows the same, and "What changed"
 | `:main` | at every merged change | Trying changes early; may break. |
 | `:sha-<7>` | never | Pinning one exact commit, e.g. to roll back. |
 
-Tags are listed on the [package page](https://github.com/users/hiboute/packages/container/package/vertex-harness).
+Tags are listed on the [package page](https://github.com/users/hiboute/packages/container/package/vertex).
 
 ## Updating
 

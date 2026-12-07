@@ -1,0 +1,5 @@
+# Added to compose.yaml by ./vertex.sh, which runs from a checkout of this
+# repository: the backup image is built from ./backup instead of from GitHub.
+services:
+  backup:
+    build: ./backup

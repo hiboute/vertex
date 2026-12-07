@@ -1,0 +1,14 @@
+# llm-stream-retry: retries a model step whose response stream the gateway
+# dropped mid-answer, in the same open turn, instead of failing the turn and
+# stopping the chat. See README.md.
+#
+# The Host's child limit also drops from dsh's 8 to 3: one Spark asked for half
+# a dozen long streams at once is what ends those streams early. Settings ->
+# Subagent keeps winning over this row; it is a default, not a ceiling.
+- id: subagent
+  config:
+    maxActiveSubagents: 3
+
+- insert:
+    - id: llm-stream-retry
+      name: '@local/llm-stream-retry'

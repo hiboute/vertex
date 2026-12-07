@@ -1,0 +1,21 @@
+# git-workspace: the directory-flow occupant that replaces the shipped folder
+# picker with a combined "clone from GitHub / pick a folder" dialog.
+#
+# The Host half owns the clone subprocess and the Fetch routes the dialog
+# drives; the Client half fills both directory-flow holes. `defaultRoot` is the
+# directory cloned repositories are placed under (`~/repos` by default);
+# `depth` above zero makes every clone shallow (`--depth <n>`), zero keeps full
+# history. Private repositories sign in through the dialog's GitHub device
+# flow (stored under the Harness home), or use GITHUB_TOKEN / GH_TOKEN from the
+# Host process environment. `clientId` names the GitHub OAuth application the
+# device flow asks, and `scope` defaults to `repo`; the application must have
+# "Enable Device Flow" ticked in its GitHub settings, and its client secret is
+# not used (the device flow authenticates with the client id alone).
+- insert:
+    - id: git-workspace
+      name: '@local/git-workspace'
+      config:
+        defaultRoot: '~/repos'
+        depth: 0
+        clientId: 'Ov23liojf9VvpwyTAO4A'
+        scope: 'repo'

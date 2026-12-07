@@ -1,0 +1,48 @@
+name: Test
+# The server's suites on every pull request and main push:
+#   test   unit, browser (Chromium) and runtime suites (npm run test:all)
+#   image  the image as it runs: the Dockerfile, the real gate and dsh, a mock
+#          model (tests/image-smoke). Catches what the bundle tests cannot: a
+#          page error on load, a chat that gets no answer, and a chat that
+#          hangs after restarts mid-answer.
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # Chromium and its system packages; the font mirror is sometimes slow,
+      # so give it three minutes, then go on with Chromium alone.
+      - run: |
+          timeout 180 npx playwright install --with-deps chromium ||
+            npx playwright install chromium
+      - run: npm run test:all
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: |
+          timeout 180 npx playwright install --with-deps chromium ||
+            npx playwright install chromium
+      - run: npm run test:image

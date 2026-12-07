@@ -1,0 +1,7 @@
+# sidebar-more: a short left sidebar, the other pages under More, and a
+# Customize sidebar dialog. See README.md.
+#
+# No config keys.
+- insert:
+    - id: sidebar-more
+      name: '@local/sidebar-more'

@@ -1,0 +1,137 @@
+name: Harness
+options:
+  bundleIdPrefix: dev.vertex
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+  createIntermediateGroups: true
+packages:
+  # The Mac app's self-update (Mac/AppUpdater.swift). 2.9+ for markdown release notes.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: "2.9.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+targets:
+  Harness:
+    type: application
+    platform: iOS
+    sources:
+      - Harness
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.vertex.harness
+        INFOPLIST_FILE: Harness/Resources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # iPhone and iPad (the iPad gets a sidebar layout: PadRootView).
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+  # Native macOS app (AppKit, not Catalyst): the shared Core and screens, with
+  # its own window layout, Local/Cloud modes and the Steel browser panel (Mac/).
+  VertexMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: Harness
+        excludes:
+          - HarnessApp.swift
+          - Resources/Info.plist
+      - Mac
+    dependencies:
+      - package: Sparkle
+    settings:
+      base:
+        # Sparkle's EdDSA public key (SUPublicEDKey): updates must be signed by
+        # its private key (Sparkle's `generate_keys`). Set your own, here or as
+        # a build setting (build-mac-dmg.sh reads VERTEX_UPDATE_PUBLIC_KEY).
+        # Empty: the app does not update itself.
+        VERTEX_UPDATE_PUBLIC_KEY: ""
+        PRODUCT_NAME: Vertex
+        # CI tests override VERTEX_MAC_BUNDLE_ID: xcodebuild test quits any running
+        # app with the test host's bundle id, which would close the installed Vertex.
+        VERTEX_MAC_BUNDLE_ID: dev.vertex.mac
+        PRODUCT_BUNDLE_IDENTIFIER: "$(VERTEX_MAC_BUNDLE_ID)"
+        INFOPLIST_FILE: Mac/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: MacAppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+        # Local mode starts dsh and Docker, which the App Sandbox forbids.
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: YES
+        # Hardened Runtime blocks the microphone without this entitlement
+        # (Talk in the composer, voice cloning on the Voice page).
+        CODE_SIGN_ENTITLEMENTS: Mac/Vertex.entitlements
+        COMBINE_HIDPI_IMAGES: YES
+  VertexMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - MacTests
+    dependencies:
+      - target: VertexMac
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Vertex.app/Contents/MacOS/Vertex"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+  # Drives the Mac app's real UI in the offline demo (-HarnessDemo YES).
+  VertexMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - MacUITests
+    dependencies:
+      - target: VertexMac
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: VertexMac
+  HarnessTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - HarnessTests
+    dependencies:
+      - target: Harness
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+  HarnessUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - HarnessUITests
+    dependencies:
+      - target: Harness
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Harness
+schemes:
+  Harness:
+    build:
+      targets:
+        Harness: all
+        HarnessTests: [test]
+        HarnessUITests: [test]
+    test:
+      targets:
+        - HarnessTests
+        - HarnessUITests
+  VertexMac:
+    build:
+      targets:
+        VertexMac: all
+        VertexMacTests: [test]
+        VertexMacUITests: [test]
+    run:
+      config: Debug
+    test:
+      targets:
+        - VertexMacTests
+        - VertexMacUITests

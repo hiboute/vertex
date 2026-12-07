@@ -9,7 +9,7 @@ At the end of this page you have Vertex running at `https://<your address>`, you
 - **A DNS name** (for example `vertex.example.com`) with an `A` (and optionally `AAAA`) record pointing at the machine. Check with `dig +short vertex.example.com`.
 - **Ports 80 and 443 open** to the internet: Caddy, in the compose file, uses them to get and renew the HTTPS certificate. HTTPS is required: GitHub only sends people back to an `https://` address.
 - **A GitHub account** for each person who signs in. The first admin's account also owns the sign-in GitHub App (created in one click in step 5).
-- **Pull access to the image** `ghcr.io/hiboute/vertex-harness`: public once the owner makes it so, until then by invitation ([Image availability](README.md#image-availability)).
+- **The image** `ghcr.io/hiboute/vertex`, published from this repository ([Source and image](README.md#source-and-image)), or one you build yourself from a checkout.
 - **A model endpoint** that speaks the OpenAI API (`/v1/chat/completions`): OpenAI, OpenRouter, a LiteLLM gateway, vLLM, Ollama... and its key. See [Models](models.md).
 
 ## 2. Download the compose file and the settings template
@@ -21,11 +21,7 @@ curl -fsSLo .env https://raw.githubusercontent.com/hiboute/vertex/main/install/.
 chmod 600 .env
 ```
 
-If the image is not public yet (see [Image availability](README.md#image-availability)), sign this machine in to the registry with an account the owner gave access to, before step 4:
-
-```sh
-echo "$GHCR_TOKEN" | docker login ghcr.io -u <your-github-login> --password-stdin   # a token with read:packages
-```
+Prefer a checkout? `git clone https://github.com/hiboute/vertex.git && cd vertex/install && ./vertex.sh install` asks the same five questions, writes `.env` and starts everything (see [`install/README.md`](../../install/README.md)).
 
 ## 3. Fill the five required settings
 
@@ -39,7 +35,7 @@ Open `.env` and set the **Required** block:
 | `LLM_API_KEY` | (your key) | Its key. Leave empty for an endpoint without one (Ollama). |
 | `LLM_MODEL` | `gpt-5` | The model id everyone gets by default. |
 
-Pin the image to a release for predictable updates, for example `VERTEX_IMAGE=ghcr.io/hiboute/vertex-harness:0.1.0` (the tags are listed on the [package page](https://github.com/users/hiboute/packages/container/package/vertex-harness)). Everything else is optional: [Configuration](configuration.md).
+Pin the image to a release for predictable updates, for example `VERTEX_IMAGE=ghcr.io/hiboute/vertex:0.1.0` (the tags are listed on the [package page](https://github.com/users/hiboute/packages/container/package/vertex)). Everything else is optional: [Configuration](configuration.md).
 
 Check the file before starting:
 

@@ -1,0 +1,37 @@
+{
+  "name": "@local/gate-auth",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Signs the gate's person into their own dsh with a per-request HMAC header from loopback, through dsh's public authentication seams, instead of the printed launch token.",
+  "keywords": [
+    "dsh-plugin",
+    "dsh",
+    "deepseek-harness",
+    "vertex-harness"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hiboute/vertex.git",
+    "directory": "gate-auth"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.2.3-beta"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./protocol": "./protocol.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "protocol.js",
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

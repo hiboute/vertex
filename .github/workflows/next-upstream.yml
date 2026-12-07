@@ -1,0 +1,97 @@
+name: Next upstream
+# Every night: the whole product (main as it is) against the next DeepSeek
+# Harness, the version upstream tags `alpha` on npm, while main stays on
+# its pin. `npm run test:next` installs that dsh in a cache of its own and runs
+# the unit, browser and runtime suites on it (scripts/test-next.mjs); the image
+# smoke test builds the Dockerfile with DSH_SOURCE=npm DSH_VERSION=<alpha>.
+# The result goes into one comment of the "Runtime upgrade check" issue (the
+# one upgrade-check.yml writes), edited each night. No pin moves and no pull
+# request is opened: upgrade-check.yml and a person do that.
+on:
+  schedule:
+    - cron: "47 2 * * *"
+  workflow_dispatch:
+    inputs:
+      dsh:
+        description: "npm dist-tag or version of @deepseek-ai/dsh to test"
+        required: false
+        default: alpha
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: next-upstream
+  cancel-in-progress: true
+jobs:
+  next:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      DSH_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      # dsh 0.2.3 needs node ^24.22.3: the newest 24.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          check-latest: true
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Which dsh
+        id: dsh
+        env:
+          WANTED: ${{ inputs.dsh || 'alpha' }}
+        run: |
+          version="$(npm view "@deepseek-ai/dsh@$WANTED" version | tail -n1)"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Testing @deepseek-ai/dsh $WANTED = $version" >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare the pins with upstream
+        run: mkdir -p .upgrade-check && node scripts/upgrade-check.mjs plan
+      # Same as test.yml: fonts may not come; Chromium is what matters.
+      - run: |
+          timeout 180 npx playwright install --with-deps chromium ||
+            npx playwright install chromium
+      - name: The suites on the next dsh
+        env:
+          VERSION: ${{ steps.dsh.outputs.version }}
+          VERTEX_NEXT_CACHE: ${{ runner.temp }}/next-dsh
+        run: npm run test:next -- --dsh "$VERSION" --out .upgrade-check/next || true
+      - name: The image on the next dsh
+        env:
+          DSH_SOURCE: npm
+          DSH_VERSION: ${{ steps.dsh.outputs.version }}
+        run: |
+          if npm run test:image > .upgrade-check/next/image.log 2>&1; then echo passed; else echo failed; fi > .upgrade-check/next/image.status
+          echo "image: $(cat .upgrade-check/next/image.status)"
+          tail -n 40 .upgrade-check/next/image.log
+      - name: Write the result into the upgrade-check issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          node scripts/upgrade-check.mjs report-next .upgrade-check/next .upgrade-check > .upgrade-check/next/comment.md
+          cat .upgrade-check/next/comment.md
+          number="$(gh api "repos/$REPO/issues?state=open&per_page=100" --jq '[.[] | select(.pull_request == null and .title == "Runtime upgrade check")][0].number // empty')"
+          if [ -z "$number" ]; then echo "No open \"Runtime upgrade check\" issue (upgrade-check.yml opens it): nothing written." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          comment="$(gh api --paginate "repos/$REPO/issues/$number/comments" --jq '.[] | select(.body | startswith("<!-- next-upstream -->")) | .id' | head -n1)"
+          if [ -n "$comment" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$comment" -F body=@.upgrade-check/next/comment.md > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$number/comments" -F body=@.upgrade-check/next/comment.md > /dev/null
+          fi
+          echo "Written into #$number" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: next-upstream
+          path: .upgrade-check
+          include-hidden-files: true
+          retention-days: 14
+      - name: Fail the run when a suite failed
+        run: |
+          for id in unit browser runtime image; do
+            [ "$(cat ".upgrade-check/next/$id.status" 2>/dev/null)" = passed ] || { echo "$id did not pass on ${{ steps.dsh.outputs.version }}"; failed=1; }
+          done
+          exit "${failed:-0}"

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Git PR status",
+    "description": "Its own branch for each new session (picker in the composer), and a chip above the composer with the session's pull request, its live state, its merge conflicts, its CI checks, a merge with an explicit commit title and message, and Ready for review for a draft, like the Claude app."
+  }
+}

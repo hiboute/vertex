@@ -1,0 +1,7 @@
+- id: agent-default-model
+  config:
+    provider: spark-fixture
+    model: spark
+- insert:
+    - id: artifacts-runtime-test
+      name: '@local/artifacts-test'

@@ -8,9 +8,9 @@ Vertex is a set of additions to the official [DeepSeek Harness](https://github.c
 | --- | --- | --- |
 | **1. DeepSeek Harness, unmodified** | Upstream's `@deepseek-ai/dsh`, as published on npm. Vertex never edits its files. | [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) |
 | **2. Plugins (mods)** | Ordinary dsh plugins, each installing on a plain `dsh web` as well as on Vertex Server. You write your own, or take someone else's from their repository. | The rules and an example to copy are here: [Write your own mod](docs/write-your-own-mod.md), [`examples/hello-mod`](examples/hello-mod) |
-| **3. Vertex Server** | One Docker image, `ghcr.io/hiboute/vertex-harness`, that runs the unmodified `dsh web` for several people: GitHub sign-in, one agent and one set of folders per person, a Plugins page, and native iPhone, iPad and Mac apps. | The image; its install files and documentation are here ([`install/`](install), [`docs/server/`](docs/server/README.md)) |
+| **3. Vertex Server** | One Docker image, `ghcr.io/hiboute/vertex`, that runs the unmodified `dsh web` for several people: GitHub sign-in, one agent and one set of folders per person, a Plugins page, and native iPhone, iPad and Mac apps. | This repository: the source (below), the install files ([`install/`](install)) and the documentation ([`docs/server/`](docs/server/README.md)) |
 
-**About the image.** The source of Vertex Server is in a separate repository that is private for now, and the image `ghcr.io/hiboute/vertex-harness` may not be public yet: the owner may make it public later. Until then, pulling it needs access granted by the owner. The example mod, the install files and all the documentation in this repository are public and MIT-licensed. Details: [Image availability](docs/server/README.md#image-availability).
+**Source and image.** Everything is here, under the MIT license: the server's source (gate, core bundles, Dockerfile, native apps), the example mod, the install files and the documentation. The image is built from this repository's `Dockerfile` and published as `ghcr.io/hiboute/vertex` by [`publish.yml`](.github/workflows/publish.yml); you can also build it yourself ([Source and image](docs/server/README.md#source-and-image)).
 
 ## Two ways to use it
 
@@ -51,17 +51,34 @@ Then create the GitHub sign-in in one click and let people in: [Quick start](doc
 
 ```
 examples/hello-mod/          the smallest mod, to copy
-scripts/                     tests runner, plugin index builder
-install/                     Vertex Server: compose.yaml, .env.example, backup service
-docs/                        documentation
+docs/                        documentation (docs/server/ for Vertex Server)
+install/                     Vertex Server install: compose.yaml, .env.example, vertex.sh, backup service
+
+Dockerfile                   the Vertex Server image (dsh from npm or from dsh-dist, plus everything below)
+entrypoint.sh, profile-setup.sh   start-up: wires dsh, the gate and the bundles together
+gate.mjs, gate/              the gate: GitHub sign-in, one dsh per person, Plugins page, Status, admin
+gate-auth/, lib/, kit/       shared code of the gate and the bundles (kit is @local/vertex-kit)
+<bundle>/                    core dsh plugins of the server, one folder each: automations/,
+                             environments/, project-threads/, project-memory/, voice/, workbench/,
+                             today/, runtime-tools/, mcp-connectors/, vertex-brand/, ...
+plugins/                     plugin store client and plugin packaging (catalogs live elsewhere)
+lean-preset/                 the Lean preset, rebuilt from dsh's own prompts
+ios/                         native iPhone, iPad (Harness) and Mac (VertexMac) apps, XcodeGen project
+scripts/                     test runner, package and docs checks, upgrade check, plugin index builder
+tests/                       runtime suites and the image smoke test (tests/image-smoke)
+.github/workflows/           tests, image publish, plugin index, apps CI, upgrade checks
 ```
 
 ## Develop
 
 ```sh
-npm ci                 # Node 24
-npm test               # tests
-npm run index          # writes index.json for this checkout's HEAD
+npm ci                     # Node 24
+npm test                   # unit suites
+npm run test:browser       # browser suites (Chromium via Playwright)
+npm run test:runtime       # runtime suites (start real dsh processes)
+npm run test:all           # all three
+npm run test:image         # builds the Dockerfile and runs the image smoke test (Docker)
+npm run index              # writes index.json for this checkout's HEAD
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).

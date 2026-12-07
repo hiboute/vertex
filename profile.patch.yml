@@ -1,0 +1,52 @@
+# Seeded by entrypoint.sh on the first boot of a data volume; after that this
+# file belongs to Settings -> Models, which edits it in place.
+#
+# litellm: the LiteLLM gateway. `spark` is whatever model the Spark
+# Console has loaded on the DGX Sparks (the gateway's own config), so the id
+# stays `spark` when the loaded model changes. contextWindow is only the
+# starting value: context-sync.mjs (run by gate.mjs) rewrites it from
+# LiteLLM's /v1/models, which reports the context the Spark actually serves,
+# so it follows each Load, capped at CONTEXT_WINDOW_CAP when set (compose.yaml). maxTokens 32768 is the output cap. The Spark model accepts the
+# efforts low, medium and xhigh; LiteLLM's spark_effort.py also maps high to
+# xhigh, so "high" here is sent as xhigh directly.
+# input: the Spark models served so far take images (vLLM multimodal); without
+# `image` here the composer refuses attachments with "the current model does
+# not support images". A text-only model loaded later fails at the provider.
+# compat: LiteLLM passes the OpenAI shape through to vLLM, which knows
+# max_tokens and no developer role.
+- id: llm-pi-ai
+  config:
+    providers:
+      litellm:
+        displayName: DGX Spark (LiteLLM)
+        apiKeyEnv: LITELLM_API_KEY
+        api: openai-completions
+        baseURL: @BASE_URL@
+        # LiteLLM's stream_timeout for `spark`: a long prompt read from scratch
+        # or queued behind sub-agents is silent for minutes (context-sync.mjs).
+        streamIdleTimeoutMs: 1800000
+        timeoutMs: 1800000
+        compat:
+          supportsDeveloperRole: false
+          maxTokensField: max_tokens
+        models:
+          - id: @MODEL@
+            name: DGX Spark
+            contextWindow: 262144
+            maxTokens: 32768
+            input: [text, image]
+            reasoningEfforts:
+              off:
+              low: low
+              medium: medium
+              high: xhigh
+- id: agent-default-model
+  config:
+    provider: litellm
+    model: @MODEL@
+# plugin_manager installs bundles with pnpm, which the image provides through
+# corepack without a `pnpm` executable on PATH. profile-setup.sh writes the shim
+# under $DSH_HOME/bin; remove this row to go back to the default `pnpm` lookup.
+- id: plugin-manager
+  config:
+    pnpmCommand: !!js (process.env.DSH_HOME ?? '') + '/bin/pnpm'
