@@ -37,7 +37,8 @@ export async function apply(ctx) {
       const tools = (options.tools ?? []).map((t) => t.name);
       const messages = options.messages ?? [];
       const last = [...messages].reverse().find((m) => m.role === 'tool' || (m.role === 'user' && ['user', undefined].includes(m.source?.kind)));
-      calls.push({ tools, last: last?.role, lastText: text(last).slice(0, 4000) });
+      const runtime = messages.filter((m) => m.role === 'user' && m.source?.kind && m.source.kind !== 'user').map(text).join('\n');
+      calls.push({ tools, last: last?.role, lastText: text(last).slice(0, 4000), openHere: /This chat is open beside the [^\n]*\(id [^)]+\)/.exec(runtime)?.[0] ?? null });
       if (tools.includes('artifact') && last?.role === 'user' && text(last).includes('MAKE')) {
         yield { type: 'tool-call-delta', index: 0, id: 'call-make-1', name: 'artifact', argumentsDelta: JSON.stringify({ action: 'publish', title: 'Kerala trip', type: 'markdown', content: PAGE, description: 'Two days in Kerala' }) };
         yield { type: 'finish', reason: { kind: 'tool-calls' } };

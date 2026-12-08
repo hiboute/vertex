@@ -16,7 +16,8 @@
  * The one exception: the per-platform prebuilds of @deepseek-ai/node-addon-system
  * (the Landlock launcher), which upstream builds in a separate native workflow
  * and the dist image does not carry; they come from npm at the version the
- * entry names, and `check` lists them.
+ * entry names, and `check` lists them. The same holds for the few @deepseek-ai
+ * packages published outside the monorepo (EXTERNAL).
  */
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -26,6 +27,9 @@ import { fileURLToPath } from 'node:url';
 export const SCOPE = '@deepseek-ai/';
 /** Packages allowed from the registry: platform prebuilds the dist image does not hold. */
 export const PREBUILD = /^@deepseek-ai\/node-addon-system-[a-z0-9]+-[a-z0-9-]+$/;
+/** @deepseek-ai packages upstream publishes outside the monorepo (own repository and
+ * version line, so no tarball of the fork can hold them): taken from npm like any dependency. */
+export const EXTERNAL = /^@deepseek-ai\/libreoffice-kit(?:-[a-z0-9-]+)?$/;
 
 const NODE_OS = { linux: 'linux', darwin: 'darwin', win32: 'win32' };
 /** Does a package.json's os/cpu list allow this platform? (npm's rules: a `!x` entry excludes.) */
@@ -63,7 +67,7 @@ export function notFromTarballs(lock) {
     const name = at < 0 ? '' : path.slice(at + 'node_modules/'.length);
     if (!name.startsWith(SCOPE) || entry.link) continue;
     if (String(entry.resolved ?? '').startsWith('file:')) continue;
-    (PREBUILD.test(name) ? prebuilds : registry).push(`${name}@${entry.version} (${entry.resolved ?? 'no source recorded'})`);
+    (PREBUILD.test(name) || EXTERNAL.test(name) ? prebuilds : registry).push(`${name}@${entry.version} (${entry.resolved ?? 'no source recorded'})`);
   }
   return { registry, prebuilds };
 }
@@ -88,7 +92,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error(`dsh-consumer: ${found.length} tarballs`);
   } else if (command === 'check' && rest.length === 1) {
     const { registry, prebuilds } = notFromTarballs(JSON.parse(readFileSync(join(rest[0], '.package-lock.json'), 'utf8')));
-    for (const line of prebuilds) console.log(`from npm (platform prebuild, not in dsh-dist): ${line}`);
+    for (const line of prebuilds) console.log(`from npm (not in dsh-dist): ${line}`);
     if (registry.length) {
       console.error(`These @deepseek-ai packages came from the registry, not from the fork's tarballs:\n  ${registry.join('\n  ')}`);
       process.exit(1);

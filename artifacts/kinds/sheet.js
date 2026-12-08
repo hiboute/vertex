@@ -230,7 +230,9 @@ export class SheetError { constructor(code) { this.code = code; } toString() { r
 const E = (code) => new SheetError(code);
 const isErr = (v) => v instanceof SheetError;
 
-const FUNCTIONS = new Set(['SUM', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'COUNTA', 'IF', 'AND', 'OR', 'NOT', 'ROUND', 'ABS', 'CONCAT', 'CONCATENATE', 'LEN', 'UPPER', 'LOWER', 'TODAY', 'IFERROR', 'SUMIF', 'COUNTIF', 'VLOOKUP']);
+const FUNCTIONS = new Set(['SUM', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'COUNTA', 'IF', 'AND', 'OR', 'NOT', 'ROUND', 'ABS', 'CONCAT', 'CONCATENATE', 'LEN', 'UPPER', 'LOWER', 'TODAY', 'IFERROR', 'SUMIF', 'COUNTIF', 'VLOOKUP',
+  'SUMIFS', 'COUNTIFS', 'AVERAGEIF', 'AVERAGEIFS', 'MINIFS', 'MAXIFS', 'SUMPRODUCT', 'COUNTBLANK', 'MEDIAN',
+  'INDEX', 'MATCH', 'IFS', 'LEFT', 'RIGHT', 'MID', 'TRIM', 'INT', 'MOD', 'ROUNDUP', 'ROUNDDOWN']);
 export const FUNCTION_NAMES = [...FUNCTIONS].filter((f) => f !== 'CONCATENATE');
 
 /**
@@ -498,6 +500,49 @@ export function computeSheet(sheet) {
     if (v instanceof Range) { if (v.rows.length === 1 && v.rows[0].length === 1) return v.rows[0][0]; return E('#VALUE!'); }
     return v;
   };
+  function binOp(op, l, r) {
+    if (isErr(l)) return l;
+    if (isErr(r)) return r;
+    if (op === '&') return toStr(l) + toStr(r);
+    if (['=', '<>', '<', '>', '<=', '>='].includes(op)) {
+      const c = compare(l, r);
+      return op === '=' ? c === 0 : op === '<>' ? c !== 0 : op === '<' ? c < 0 : op === '>' ? c > 0 : op === '<=' ? c <= 0 : c >= 0;
+    }
+    const x = toNum(l), y = toNum(r);
+    if (isErr(x)) return x;
+    if (isErr(y)) return y;
+    let out;
+    if (op === '+') out = x + y;
+    else if (op === '-') out = x - y;
+    else if (op === '*') out = x * y;
+    else if (op === '/') { if (y === 0) return E('#DIV/0!'); out = x / y; }
+    else out = Math.pow(x, y);
+    return Number.isFinite(out) ? out : E('#NUM!');
+  }
+  // An argument of SUMPRODUCT, where operators work cell by cell on ranges: (A1:A5="x")*B1:B5.
+  function arrayOf(node, tab) {
+    if (node.k === 'bin') {
+      const l = arrayOf(node.l, tab), r = arrayOf(node.r, tab);
+      if (!(l instanceof Range) && !(r instanceof Range)) return binOp(node.op, l, r);
+      const lr = l instanceof Range ? l.rows : null, rr = r instanceof Range ? r.rows : null;
+      const h = Math.max(lr?.length ?? 1, rr?.length ?? 1), w = Math.max(lr?.[0]?.length ?? 1, rr?.[0]?.length ?? 1);
+      if ((lr && (lr.length !== h || lr[0].length !== w)) || (rr && (rr.length !== h || rr[0].length !== w))) return E('#VALUE!');
+      const rows = [];
+      for (let i = 0; i < h; i++) { const row = []; for (let j = 0; j < w; j++) row.push(binOp(node.op, lr ? lr[i][j] : l, rr ? rr[i][j] : r)); rows.push(row); }
+      return new Range(rows);
+    }
+    if (node.k === 'neg') {
+      const x = arrayOf(node.x, tab);
+      if (!(x instanceof Range)) { const n = toNum(x); return isErr(n) ? n : -n; }
+      return new Range(x.rows.map((row) => row.map((v) => { const n = toNum(v); return isErr(n) ? n : -n; })));
+    }
+    return evaluate(node, tab);
+  }
+  // A range argument: a single-cell reference is a one-cell range.
+  function rangeArg(node, tab) {
+    const v = evaluate(node, tab);
+    return node.k === 'ref' && !(v instanceof Range) && !(isErr(v) && v.code === '#REF!') ? new Range([[v]]) : v;
+  }
   function evaluate(node, tab) {
     switch (node.k) {
       case 'num': case 'str': case 'bool': return node.v;
@@ -514,27 +559,7 @@ export function computeSheet(sheet) {
       }
       case 'neg': { const x = toNum(scalar(evaluate(node.x, tab))); return isErr(x) ? x : -x; }
       case 'pct': { const x = toNum(scalar(evaluate(node.x, tab))); return isErr(x) ? x : x / 100; }
-      case 'bin': {
-        const l = scalar(evaluate(node.l, tab));
-        const r = scalar(evaluate(node.r, tab));
-        if (isErr(l)) return l;
-        if (isErr(r)) return r;
-        if (node.op === '&') return toStr(l) + toStr(r);
-        if (['=', '<>', '<', '>', '<=', '>='].includes(node.op)) {
-          const c = compare(l, r);
-          return node.op === '=' ? c === 0 : node.op === '<>' ? c !== 0 : node.op === '<' ? c < 0 : node.op === '>' ? c > 0 : node.op === '<=' ? c <= 0 : c >= 0;
-        }
-        const x = toNum(l), y = toNum(r);
-        if (isErr(x)) return x;
-        if (isErr(y)) return y;
-        let out;
-        if (node.op === '+') out = x + y;
-        else if (node.op === '-') out = x - y;
-        else if (node.op === '*') out = x * y;
-        else if (node.op === '/') { if (y === 0) return E('#DIV/0!'); out = x / y; }
-        else out = Math.pow(x, y);
-        return Number.isFinite(out) ? out : E('#NUM!');
-      }
+      case 'bin': return binOp(node.op, scalar(evaluate(node.l, tab)), scalar(evaluate(node.r, tab)));
       case 'fn': return call(node.name, node.args, tab);
       default: return E('#ERROR!');
     }
@@ -614,12 +639,12 @@ export function computeSheet(sheet) {
       }
       case 'SUMIF': case 'COUNTIF': {
         if (name === 'SUMIF' ? !need(2, 3) : !need(2, 2)) return E('#VALUE!');
-        const range = evaluate(args[0], tab);
+        const range = rangeArg(args[0], tab);
         if (!(range instanceof Range)) return isErr(range) ? range : E('#VALUE!');
         const test = criteria(arg(1));
         let sums = range;
         if (name === 'SUMIF' && args[2]) {
-          sums = evaluate(args[2], tab);
+          sums = rangeArg(args[2], tab);
           if (!(sums instanceof Range)) return isErr(sums) ? sums : E('#VALUE!');
         }
         let total = 0;
@@ -630,6 +655,183 @@ export function computeSheet(sheet) {
           if (typeof x === 'number') total += x;
         }));
         return total;
+      }
+      case 'SUMIFS': case 'COUNTIFS': case 'AVERAGEIF': case 'AVERAGEIFS': case 'MINIFS': case 'MAXIFS': {
+        // AVERAGEIF(range, criteria, [values]); the others take (values,) range, criteria pairs.
+        let target = null;
+        const pairs = [];
+        if (name === 'AVERAGEIF') {
+          if (!need(2, 3)) return E('#VALUE!');
+          pairs.push([args[0], args[1]]);
+          target = args[2] ?? args[0];
+        } else {
+          const lead = name === 'COUNTIFS' ? 0 : 1;
+          if (args.length < lead + 2 || (args.length - lead) % 2) return E('#VALUE!');
+          if (lead) target = args[0];
+          for (let i = lead; i < args.length; i += 2) pairs.push([args[i], args[i + 1]]);
+        }
+        const tests = [];
+        for (const [ra, ca] of pairs) {
+          const range = rangeArg(ra, tab);
+          if (!(range instanceof Range)) return isErr(range) ? range : E('#VALUE!');
+          tests.push([range, criteria(scalar(evaluate(ca, tab)))]);
+        }
+        const shape = tests[0][0];
+        const h = shape.rows.length, w = shape.rows[0]?.length ?? 0;
+        if (tests.some(([r]) => r.rows.length !== h || (r.rows[0]?.length ?? 0) !== w)) return E('#VALUE!');
+        let values = null;
+        if (target) {
+          values = rangeArg(target, tab);
+          if (!(values instanceof Range)) return isErr(values) ? values : E('#VALUE!');
+          if (name !== 'AVERAGEIF' && (values.rows.length !== h || (values.rows[0]?.length ?? 0) !== w)) return E('#VALUE!');
+        }
+        let count = 0, total = 0, lo = Infinity, hi = -Infinity;
+        for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) {
+          if (!tests.every(([r, t]) => t(r.rows[i][j]))) continue;
+          if (!values) { count++; continue; }
+          const x = values.rows[i]?.[j];
+          if (isErr(x)) return x;
+          if (typeof x !== 'number') continue;
+          count++; total += x; lo = Math.min(lo, x); hi = Math.max(hi, x);
+        }
+        if (name === 'COUNTIFS') return count;
+        if (name === 'SUMIFS') return total;
+        if (name === 'MINIFS') return count ? lo : 0;
+        if (name === 'MAXIFS') return count ? hi : 0;
+        return count ? total / count : E('#DIV/0!');
+      }
+      case 'SUMPRODUCT': {
+        if (!args.length) return E('#VALUE!');
+        const arrays = [];
+        for (const a of args) {
+          const v = arrayOf(a, tab);
+          if (isErr(v)) return v;
+          arrays.push(v instanceof Range ? v.rows : [[v]]);
+        }
+        const h = arrays[0].length, w = arrays[0][0]?.length ?? 0;
+        if (arrays.some((r) => r.length !== h || (r[0]?.length ?? 0) !== w)) return E('#VALUE!');
+        let total = 0;
+        for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) {
+          let p = 1;
+          for (const r of arrays) {
+            const x = r[i][j];
+            if (isErr(x)) return x;
+            p *= typeof x === 'number' ? x : typeof x === 'boolean' ? Number(x) : 0;
+          }
+          total += p;
+        }
+        return total;
+      }
+      case 'COUNTBLANK': {
+        if (!need(1, 1)) return E('#VALUE!');
+        const v = rangeArg(args[0], tab);
+        if (!(v instanceof Range)) return isErr(v) ? v : E('#VALUE!');
+        return v.flat().filter((x) => x === null || x === '').length;
+      }
+      case 'MEDIAN': {
+        const n = numbers(args, tab);
+        if (isErr(n)) return n;
+        if (!n.length) return E('#NUM!');
+        n.sort((a, b) => a - b);
+        const m = n.length >> 1;
+        return n.length % 2 ? n[m] : (n[m - 1] + n[m]) / 2;
+      }
+      case 'INDEX': {
+        if (!need(2, 3)) return E('#VALUE!');
+        const v = evaluate(args[0], tab);
+        if (isErr(v)) return v;
+        const rows = v instanceof Range ? v.rows : [[v]];
+        let r = toNum(arg(1)), c = args[2] ? toNum(arg(2)) : 0;
+        if (isErr(r)) return r;
+        if (isErr(c)) return c;
+        r = Math.trunc(r); c = Math.trunc(c);
+        if (rows.length === 1 && !args[2]) { c = r; r = 1; } else if ((rows[0]?.length ?? 0) === 1 && !args[2]) c = 1;
+        if (r < 0 || c < 0) return E('#VALUE!');
+        if (r > rows.length || c > (rows[0]?.length ?? 0) || (r === 0 && c === 0)) return E('#REF!');
+        if (r === 0 || c === 0) return E('#VALUE!');
+        return rows[r - 1][c - 1] ?? 0;
+      }
+      case 'MATCH': {
+        if (!need(2, 3)) return E('#VALUE!');
+        const key = arg(0);
+        if (isErr(key)) return key;
+        const v = rangeArg(args[1], tab);
+        if (!(v instanceof Range)) return isErr(v) ? v : E('#N/A');
+        const list = v.flat();
+        const type = args[2] ? toNum(arg(2)) : 1;
+        if (isErr(type)) return type;
+        if (type === 0) {
+          // Exact: same type, text case-insensitive with * ? ~ wildcards (no criteria operators).
+          let test = (x) => rank(x) === rank(key) && compare(x, key) === 0;
+          if (typeof key === 'string' && /[*?]/.test(key)) {
+            const re = new RegExp('^' + key.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/~\*/g, '\u0001').replace(/~\?/g, '\u0002').replace(/\*/g, '[\\s\\S]*').replace(/\?/g, '[\\s\\S]').replace(/\u0001/g, '\\*').replace(/\u0002/g, '\\?') + '$', 'i');
+            test = (x) => typeof x === 'string' && re.test(x);
+          }
+          const i = list.findIndex((x) => x !== null && test(x));
+          return i < 0 ? E('#N/A') : i + 1;
+        }
+        let found = -1;
+        for (let i = 0; i < list.length; i++) {
+          const x = list[i];
+          if (x === null || rank(x) !== rank(key)) continue;
+          const r = compare(x, key);
+          if (type > 0 ? r <= 0 : r >= 0) found = i; else break;
+        }
+        return found < 0 ? E('#N/A') : found + 1;
+      }
+      case 'IFS': {
+        if (args.length < 2 || args.length % 2) return E('#VALUE!');
+        for (let i = 0; i < args.length; i += 2) {
+          const c = toBool(arg(i));
+          if (isErr(c)) return c;
+          if (c) return arg(i + 1) ?? 0;
+        }
+        return E('#N/A');
+      }
+      case 'LEFT': case 'RIGHT': case 'MID': {
+        if (name === 'MID' ? !need(3, 3) : !need(1, 2)) return E('#VALUE!');
+        const v = arg(0);
+        if (isErr(v)) return v;
+        const s = toStr(v);
+        if (name === 'MID') {
+          const at = toNum(arg(1)), len = toNum(arg(2));
+          if (isErr(at)) return at;
+          if (isErr(len)) return len;
+          if (at < 1 || len < 0) return E('#VALUE!');
+          return s.substr(Math.trunc(at) - 1, Math.trunc(len));
+        }
+        const k = args[1] ? toNum(arg(1)) : 1;
+        if (isErr(k)) return k;
+        if (k < 0) return E('#VALUE!');
+        const n = Math.trunc(k);
+        return name === 'LEFT' ? s.slice(0, n) : n ? s.slice(-n) : '';
+      }
+      case 'TRIM': {
+        if (!need(1, 1)) return E('#VALUE!');
+        const v = arg(0);
+        return isErr(v) ? v : toStr(v).trim().replace(/ {2,}/g, ' ');
+      }
+      case 'INT': { if (!need(1, 1)) return E('#VALUE!'); const x = toNum(arg(0)); return isErr(x) ? x : Math.floor(x); }
+      case 'MOD': {
+        if (!need(2, 2)) return E('#VALUE!');
+        const x = toNum(arg(0)), d = toNum(arg(1));
+        if (isErr(x)) return x;
+        if (isErr(d)) return d;
+        if (d === 0) return E('#DIV/0!');
+        return x - d * Math.floor(x / d);
+      }
+      case 'ROUNDUP': case 'ROUNDDOWN': {
+        if (!need(1, 2)) return E('#VALUE!');
+        const x = toNum(arg(0)), d = toNum(arg(1));
+        if (isErr(x)) return x;
+        if (isErr(d)) return d;
+        // Scaled by the decimal exponent (2.341e2, not 2.341*100) so binary artifacts do not cross a boundary.
+        const k = Math.trunc(d);
+        const shift = (n, by) => { const [m, e = '0'] = String(n).split('e'); return Number(m + 'e' + (Number(e) + by)); };
+        const a = shift(Math.abs(x), k);
+        const r = name === 'ROUNDUP' ? Math.ceil(a) : Math.floor(a);
+        const out = Math.sign(x) * shift(r, -k);
+        return Number.isFinite(out) ? out : E('#NUM!');
       }
       case 'VLOOKUP': {
         if (!need(3, 4)) return E('#VALUE!');
@@ -1523,7 +1725,7 @@ export const SHEET_DESCRIPTION = 'Sheets, as Claude\'s Sheets: a live spreadshee
   + '{op: format, tab, range: "A1:D1", bold, italic, underline, color: "#rrggbb", fill: "#rrggbb", align: left|center|right, borders: all|outer|bottom|none, number: general|number|percent|currency|date|text, decimals, currency: "$", width (column width in px)}, '
   + '{op: set_type, tab, range, type: checkbox|date|person|dropdown|none, options: ["To do", "Done"] (dropdown)}: checkbox cells hold TRUE or FALSE (formulas read them as booleans), date cells hold YYYY-MM-DD (formulas read serial numbers), person cells hold a name shown as a chip, dropdown cells offer the options; '
   + '{op: add_chart, tab, range: "A1:C7", chart_type: bar|line|pie, title, anchor: "E2" (the top-left cell it sits on)}: the first row names the series when it is text, the first column names the categories; {op: delete_chart, tab, chart (its id, from read)}. '
-  + 'Formulas: + - * / ^ & (join text), = <> < > <= >=, A1, A1:B5, A:A, \'Tab name\'!A1, and SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, IF, AND, OR, NOT, ROUND, ABS, CONCAT, LEN, UPPER, LOWER, TODAY, IFERROR, SUMIF, COUNTIF, VLOOKUP. Errors: #REF!, #DIV/0!, #NAME?, #VALUE!, #CYCLE!, #N/A. Inserting or deleting rows and columns moves the references that point past them. Write 12% or $5 or 2026-01-31 to enter a percent, an amount or a date. '
+  + 'Formulas: + - * / ^ & (join text), = <> < > <= >=, A1, A1:B5, A:A, \'Tab name\'!A1, and SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, IF, AND, OR, NOT, ROUND, ABS, CONCAT, LEN, UPPER, LOWER, TODAY, IFERROR, SUMIF, COUNTIF, SUMIFS, COUNTIFS, AVERAGEIF, AVERAGEIFS, MINIFS, MAXIFS, SUMPRODUCT (also with conditions: SUMPRODUCT((A2:A9="x")*(B2:B9>5)*C2:C9)), COUNTBLANK, MEDIAN, INDEX, MATCH, IFS, LEFT, RIGHT, MID, TRIM, INT, MOD, ROUNDUP, ROUNDDOWN, VLOOKUP. Errors: #REF!, #DIV/0!, #NAME?, #VALUE!, #CYCLE!, #N/A, #NUM!. Inserting or deleting rows and columns moves the references that point past them. Write 12% or $5 or 2026-01-31 to enter a percent, an amount or a date. '
   + 'reply {id, comment, text, resolve} answers a comment thread (the person @mentions you in a comment on a cell); resolve true when it is done. Every edit is a version the person can go back to.';
 
 function sheetResult(view, extra = {}) {

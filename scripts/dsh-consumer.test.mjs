@@ -25,15 +25,16 @@ test('dsh-consumer: an @deepseek-ai package from the registry is found; platform
     'node_modules/@deepseek-ai/dsh': { version: '0.2.3-alpha.4', resolved: 'file:../tmp/dsh-dist/npm/deepseek-ai-dsh-0.2.3-alpha.4.tgz' },
     'node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-base': { version: '0.2.3-alpha.4', resolved: 'https://registry.npmjs.org/@deepseek-ai/dsh-base/-/dsh-base-0.2.3-alpha.4.tgz' },
     'node_modules/@deepseek-ai/node-addon-system-linux-x64': { version: '0.1.2', resolved: 'https://registry.npmjs.org/@deepseek-ai/node-addon-system-linux-x64/-/x.tgz' },
+    'node_modules/@deepseek-ai/libreoffice-kit': { version: '0.2.4', resolved: 'https://registry.npmjs.org/@deepseek-ai/libreoffice-kit/-/libreoffice-kit-0.2.4.tgz' },
     'node_modules/yaml': { version: '2.0.0', resolved: 'https://registry.npmjs.org/yaml/-/yaml-2.0.0.tgz' },
   } };
   const { registry, prebuilds } = notFromTarballs(lock);
   assert.equal(registry.length, 1);
   assert.match(registry[0], /^@deepseek-ai\/dsh-base@0\.2\.3-alpha\.4 /);
-  assert.deepEqual(prebuilds.map((line) => line.split('@0')[0]), ['@deepseek-ai/node-addon-system-linux-x64']);
+  assert.deepEqual(prebuilds.map((line) => line.split('@0')[0]), ['@deepseek-ai/node-addon-system-linux-x64', '@deepseek-ai/libreoffice-kit']);
 });
 
-test('dsh-consumer: production takes dsh from npm until DSH_SOURCE is switched', () => {
+test('dsh-consumer: production takes dsh from the fork build (DSH_SOURCE=dist)', () => {
   const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
-  assert.match(read('Dockerfile'), /^ARG DSH_SOURCE=npm$/m, 'production takes dsh from npm until the switch is made on purpose');
+  assert.match(read('Dockerfile'), /^ARG DSH_SOURCE=dist$/m, 'production takes dsh from the fork build');
 });

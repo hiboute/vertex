@@ -12,7 +12,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { canListTools, toolSchemas } from '@local/vertex-kit/tools';
 
-export const DEFAULT_VAULT = 'notes';
+export const DEFAULT_VAULT = process.env.PROJECT_MEMORY_VAULT || 'notes';
 const WRITE = /^mcp__(.+)__vault_write_note$/;
 
 /** The Obsidian connector among the registered tools, or null. */

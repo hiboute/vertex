@@ -240,6 +240,19 @@ test('artifacts in pinned dsh: publish, edit, card, viewer, project and Artifact
       await until('the tab closed', async () => (await page.locator('[data-testid="project-artifact-tab"]').count()) === 0);
       assert.deepEqual((await api(page, `/api/artifacts/pins?projectId=${project.id}`)).pins, []);
     });
+
+    await t.test('the chat beside an artifact knows which one is open', async () => {
+      const made = await api(page, '/api/artifacts/whiteboard/create', { title: 'Open board' });
+      const boardId = made.artifact?.id ?? made.id;
+      assert.ok(boardId, 'a whiteboard is made');
+      const { sessionId: chat } = await api(page, '/api/artifacts/chat', { id: boardId });
+      const before = (await fixture({ action: 'calls' })).calls.length;
+      await fixture({ action: 'session.prompt', sessionId: chat, text: 'draw something' });
+      const call = await until('the chat turn', async () => (await fixture({ action: 'calls' })).calls.slice(before).find((c) => c.lastText.includes('draw something')));
+      assert.match(call.openHere ?? '', new RegExp('whiteboard "Open board" \\(id ' + boardId + '\\)'));
+      // Another chat gets no such context.
+      assert.equal((await fixture({ action: 'calls' })).calls.slice(0, before).some((c) => c.openHere), false);
+    });
   } catch (error) {
     if (host) console.error(host.diagnostics());
     throw error;

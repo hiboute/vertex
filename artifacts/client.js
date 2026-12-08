@@ -1319,11 +1319,17 @@ window.__ModuleLoader__.load({
       data: 'Bring your numbers and choose a format',
       whiteboard: 'Brainstorm on a board',
     };
-    const START_CSS = '[class*="_heroWorkspaceRow"]:has(.vxa-start){flex-wrap:wrap}[class*="_heroOptions"]:has(.vxa-start){flex:1 1 100%;order:-1;min-width:0;flex-wrap:wrap;justify-content:center;margin-bottom:12px}[data-phase=hero]:has(.vxa-start) [class*="_headline"]{display:none}'
+    const START_FROM = {slides: 'Notes, a doc, a PDF, or a spreadsheet', doc: 'Notes, a doc, a PDF, or a draft', design: 'A brief, a doc, a PDF, or an image', whiteboard: 'Notes, a doc, or a list of ideas'};
+    // The chat look hides the hero's workspace row, where the options sit: shown again, options only.
+    const START_CSS = 'html [class*="_heroWorkspaceRow"]:has(.vxa-start){display:flex!important;flex-wrap:wrap}html [class*="_heroWorkspaceRow"]:has(.vxa-start)>:not([class*="_heroOptions"]){display:none!important}[class*="_heroOptions"]:has(.vxa-start){flex:1 1 100%;order:-1;min-width:0;flex-wrap:wrap;justify-content:center;margin-bottom:12px}[data-phase=hero]:has(.vxa-start) [class*="_headline"]{display:none}'
       + '.vxa-start{flex:1 1 100%;width:100%;order:-1;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:14px;margin:8px auto 4px;max-width:420px;text-align:center}'
       + '.vxa-start .vxw-tips{position:relative;inset:auto;gap:6px}.vxa-start .vxw-tips svg{width:170px;height:116px}.vxa-start .vxw-tip,.vxa-start .vxw-dots{display:none}'
       + '.vxa-start h2{margin:0;font:600 21px/1.3 ui-serif,Georgia,serif;color:var(--dsw-alias-label-primary,#222)}'
-      + '.vxa-start-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}';
+      + '.vxa-start-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%}'
+      + '.vxa-start-card{display:flex;align-items:center;gap:12px;width:100%;max-width:360px;padding:12px 14px;border-radius:14px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.28));background:var(--dsw-alias-bg-base,#fff);color:var(--dsw-alias-label-primary,#1f1f1f);font:inherit;text-align:left;cursor:pointer}'
+      + '.vxa-start-card:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.08))}.vxa-start-card:disabled{opacity:.6;cursor:default}'
+      + '.vxa-start-card-icon{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:rgba(128,128,128,.12);color:var(--dsw-alias-label-secondary,#555)}'
+      + '.vxa-start-card-text{display:flex;flex-direction:column;min-width:0}.vxa-start-card-text b{font-size:14px;font-weight:600}.vxa-start-card-text span{font-size:12.5px;color:var(--dsw-alias-label-tertiary,#8a8f98)}';
     function ArtifactStart({sessionId}) {
       const [a, setA] = useState(null);
       const [busy, setBusy] = useState(false);
@@ -1360,7 +1366,11 @@ window.__ModuleLoader__.load({
         h('div', {className: 'vxa-start-row'},
           h('input', {ref: fileRef, type: 'file', hidden: true, onChange: (e) => { upload(e.target.files?.[0]); e.target.value = ''; }}),
           a.type === 'data' ? h('button', {type: 'button', className: 'vxa-btn', disabled: busy, onClick: connector}, 'Use a connector') : null,
-          h('button', {type: 'button', className: 'vxa-btn', disabled: busy, onClick: () => fileRef.current?.click(), 'data-testid': 'artifact-start-file'}, a.type === 'data' || a.type === 'sheet' ? 'Import a file' : 'Start from a file')),
+          a.type === 'data' || a.type === 'sheet'
+            ? h('button', {type: 'button', className: 'vxa-btn', disabled: busy, onClick: () => fileRef.current?.click(), 'data-testid': 'artifact-start-file'}, 'Import a file')
+            : h('button', {type: 'button', className: 'vxa-start-card', disabled: busy, onClick: () => fileRef.current?.click(), 'data-testid': 'artifact-start-file'},
+              h('span', {className: 'vxa-start-card-icon', 'aria-hidden': 'true'}, h('svg', {width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round'}, h('path', {d: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'}), h('path', {d: 'M14 3v5h5M12 18v-6M9 15l3-3 3 3'}))),
+              h('span', {className: 'vxa-start-card-text'}, h('b', null, busy ? 'Reading the file\u2026' : 'Start from a file'), h('span', null, START_FROM[a.type] || 'Notes, a doc, a PDF, or a spreadsheet')))),
         ['slides', 'design', 'doc', 'data'].includes(a.type) ? h(DesignSystemPicker, {id: a.id}) : null,
         error ? h('p', {role: 'alert', className: 'vxa-sub'}, error) : null);
     }
@@ -5779,7 +5789,7 @@ window.__ModuleLoader__.load({
     function apply(ctx) {
       window.__vxOpenArtifact = openArtifact;
       window.__vxArtifactPane = mountPane;
-      openChat = (sessionId) => { try { ctx.uiWorkspace?.openSession?.(sessionId); } catch (e) { console.error('[artifacts] open chat', e?.message ?? String(e)); } };
+      openChat = (sessionId) => { try { (window.__vxArtifactChats ??= new Set()).add(sessionId); ctx.uiWorkspace?.openSession?.(sessionId); } catch (e) { console.error('[artifacts] open chat', e?.message ?? String(e)); } };
       ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({name: 'tool.call.toolview', key: 'artifact'}, ToolCard));
       // The editable kinds' tools (doc, sheet, slides...) leave the same card, naming their kind.
       for (const [tool, kind] of [['doc', 'doc'], ...KIND_TOOLS]) ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({name: 'tool.call.toolview', key: tool}, (props) => h(ToolCard, {...props, kind, toolName: tool})));

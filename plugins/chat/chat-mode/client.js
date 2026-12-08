@@ -326,6 +326,8 @@ html[${MODE_ATTR}=chat] [data-slot="sidebar.workspaces"] [class*="_sectionLabel"
 			useEffect(() => {
 				let live = true;
 				if (!blank || preset === PRESET || typeof cwd !== 'string') return undefined;
+				// An artifact's chat (made with this preset, whose projection may not be loaded yet) stays as it is.
+				if (typeof window !== 'undefined' && (window.__vxArtifactChats?.has?.(sessionId) || document.documentElement.hasAttribute('data-vx-art'))) return undefined;
 				chatsPath().then((path) => {
 					if (!live || cwd !== path || done.current.has(sessionId)) return;
 					done.current.add(sessionId);

@@ -7,20 +7,21 @@
 # per install on /__harness/plugins (gate/plugin-store.mjs, plugins/README.md).
 
 # Where dsh comes from (docs/upstream-alignment.md):
-#   DSH_SOURCE=npm   (default) `npm install -g @deepseek-ai/dsh@${DSH_VERSION}`
+#   DSH_SOURCE=npm   `npm install -g @deepseek-ai/dsh@${DSH_VERSION}`
 #                    from the public registry. DSH_VERSION takes any published
 #                    version, so a prerelease can be tried as it is on npm:
 #                    --build-arg DSH_VERSION=0.2.3-alpha.4
-#   DSH_SOURCE=dist  the tarballs built from the fork hiboute/deepseek-harness
+#   DSH_SOURCE=dist  (default) the tarballs built from the fork hiboute/deepseek-harness
 #                    at DSH_BASE_SHA (= the sha of dsh-base.json) by the
 #                    dsh-base workflow, image ghcr.io/hiboute/vertex-dsh:<sha>.
 #                    Every @deepseek-ai package then comes from those tarballs,
 #                    none from the registry (scripts/dsh-consumer.mjs checks it;
 #                    only the Landlock platform prebuilds, which that image does
 #                    not hold, still come from npm).
-# Switching to the fork's build is the one line DSH_SOURCE=npm -> dist.
+# The default is the fork's build (public image); --build-arg DSH_SOURCE=npm
+# takes the npm release instead.
 # Only the chosen source is pulled: needs BuildKit (Docker >= 23's default).
-ARG DSH_SOURCE=npm
+ARG DSH_SOURCE=dist
 ARG DSH_BASE_SHA=da0d9842537f4ce472691d53ad9467eaa5a0b0a8
 FROM ghcr.io/hiboute/vertex-dsh:${DSH_BASE_SHA} AS dsh-source-dist
 FROM node:24-bookworm-slim AS dsh-source-npm
