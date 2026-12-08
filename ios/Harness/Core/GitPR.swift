@@ -245,8 +245,20 @@ enum GitPR {
 
     // MARK: Calls
 
+    /// Without the Git PR status plugin (FeatureAvailability) nothing is asked:
+    /// the chip, the branch picker and the start screen's issues stay hidden.
     @MainActor static func session(_ rpc: RPCClient, sessionId: String, cwd: String) async throws -> Session {
-        Session(try await rpc.http("GET", "\(base)/session", query: ["sessionId": sessionId, "cwd": cwd]))
+        try await call(rpc) { Session(try await rpc.http("GET", "\(base)/session", query: ["sessionId": sessionId, "cwd": cwd])) }
+    }
+
+    /// `body` unless the plugin is known missing; a route found missing hides the feature.
+    @discardableResult
+    @MainActor private static func call<T>(_ rpc: RPCClient, _ body: () async throws -> T) async throws -> T {
+        try FeatureAvailability.shared.require(.gitPRStatus)
+        do { return try await body() } catch {
+            FeatureAvailability.shared.note(error, for: .gitPRStatus)
+            throw error
+        }
     }
 
     /// Pushes the branch and opens the pull request (or answers the existing one).
@@ -280,17 +292,17 @@ enum GitPR {
     }
 
     @MainActor static func branches(_ rpc: RPCClient, cwd: String) async throws -> Branches? {
-        Branches(try await rpc.http("GET", "\(base)/branches", query: ["cwd": cwd]))
+        try await call(rpc) { Branches(try await rpc.http("GET", "\(base)/branches", query: ["cwd": cwd])) }
     }
 
     @MainActor static func choose(_ rpc: RPCClient, sessionId: String, _ choice: Choice) async throws {
         var body = choice.body
         body["sessionId"] = .string(sessionId)
-        try await rpc.http("POST", "\(base)/choice", json: .object(body))
+        try await call(rpc) { try await rpc.http("POST", "\(base)/choice", json: .object(body)) }
     }
 
     @MainActor static func work(_ rpc: RPCClient, cwd: String, refresh: Bool = false) async throws -> Work? {
-        Work(try await rpc.http("GET", "\(base)/github", query: refresh ? ["cwd": cwd, "refresh": "1"] : ["cwd": cwd]))
+        try await call(rpc) { Work(try await rpc.http("GET", "\(base)/github", query: refresh ? ["cwd": cwd, "refresh": "1"] : ["cwd": cwd])) }
     }
 
     // MARK: Hidden chips (per device, per pull request)

@@ -11,7 +11,26 @@ struct RootView: View {
     @State private var webPanel: WebPanelLabel?
     struct WebPanelLabel: Identifiable { var label: String; var id: String { label } }
 
-    enum Sheet: String, Identifiable { case settings, workspaces, jobs, plugins, archived, connectors, automation, sparks, studio, voice, train, projects, artifacts, knowledge, runners, capabilities, nod, investigations, today, compute, redteam; var id: String { rawValue } }
+    enum Sheet: String, Identifiable {
+        case settings, workspaces, jobs, plugins, archived, connectors, automation, sparks, studio, voice, train, projects, artifacts, knowledge, runners, capabilities, nod, investigations, today, compute, redteam
+        var id: String { rawValue }
+
+        /// The optional plugin behind a page, nil for the pages every harness has.
+        var feature: ServerFeature? {
+            switch self {
+            case .projects, .knowledge, .capabilities: .projects
+            case .artifacts: .artifacts
+            case .automation: .automations
+            case .today: .workbench
+            default: nil
+            }
+        }
+
+        /// Whether the page may open: not when its plugin is known missing.
+        @MainActor func isOffered(_ availability: FeatureAvailability) -> Bool {
+            feature.map { availability.offers($0) } ?? true
+        }
+    }
 
     @State private var screenWidth: CGFloat = 440
     private var width: CGFloat { min(Size.drawerMaxWidth, screenWidth * Size.drawerWidthRatio) }
@@ -106,6 +125,10 @@ struct RootView: View {
             .dsSheet()
         }
         .overlay(alignment: .top) { ConnectionBanner() }
+        // A plugin removed since: its page closes.
+        .onChange(of: FeatureAvailability.shared.states) { _, _ in
+            if let s = sheet, !s.isOffered(FeatureAvailability.shared) { sheet = nil }
+        }
         .fullScreenCover(item: $webPanel) { p in WebPanelView(label: p.label) }
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { screenWidth = $0 }
         .onAppear {
@@ -170,7 +193,7 @@ struct RootView: View {
                     ChatView(controller: c, openDrawer: openDrawer, newSession: { store.closeCurrent() })
                         .id(c.sessionId)
                 } else {
-                switch tab {
+                switch PhoneTab.shown(tab, FeatureAvailability.shared) {
                 case .chat:
                     NewSessionView(openDrawer: openDrawer, style: .chat,
                                    project: chatProject, clearProject: { chatProject = nil })
@@ -215,6 +238,11 @@ struct RootView: View {
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+        }
+        // A plugin removed since: its tab goes, and the bar shows Chat.
+        .onChange(of: FeatureAvailability.shared.states) { _, _ in
+            let shown = PhoneTab.shown(tab, FeatureAvailability.shared)
+            if shown != tab { tab = shown }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             withAnimation(Motion.standard) { keyboardUp = true }
@@ -288,6 +316,7 @@ struct RootView: View {
     /// A drawer entry: Projects and Artifacts are the phone's tabs (native, never the web
     /// page), the rest are sheets.
     private func show(_ s: Sheet) {
+        guard s.isOffered(FeatureAvailability.shared) else { close(); return }
         #if os(iOS)
         if s == .projects || s == .artifacts {
             if store.current != nil { store.closeCurrent() }

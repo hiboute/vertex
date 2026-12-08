@@ -185,7 +185,8 @@ struct CommandPalette: View {
         }
         out.append(PaletteItem(id: "action:new-code", section: .actions, title: "New code session", subtitle: "\u{21E7}\u{2318}N",
                                icon: MacMode.code.icon, keywords: "start session", target: .newCode))
-        if store.current != nil {
+        // The hand-off is written by the workbench plugin.
+        if store.current != nil, FeatureAvailability.shared.offers(.workbench) {
             out.append(PaletteItem(id: "action:handoff", section: .actions, title: "Continue this chat in a new one",
                                    subtitle: "hand-off", icon: "arrow.triangle.branch", keywords: "handoff continue", target: .handoff))
         }
@@ -362,13 +363,13 @@ enum PaletteFetch {
 
     /// `GET /api/workbench/search?q=`
     @MainActor static func chats(_ rpc: RPCClient, _ q: String) async -> [WorkbenchHit]? {
-        guard let v = try? await rpc.http("GET", "api/workbench/search", query: ["q": q]) else { return nil }
+        guard FeatureAvailability.shared.offers(.workbench), let v = try? await rpc.http("GET", "api/workbench/search", query: ["q": q]) else { return nil }
         return WorkbenchHit.parse(v)
     }
 
     /// `GET /api/project-memory/search?q=`
     @MainActor static func knowledge(_ rpc: RPCClient, _ q: String) async -> [KnowledgeHit]? {
-        guard let v = try? await rpc.http("GET", "api/project-memory/search", query: ["q": q]) else { return nil }
+        guard FeatureAvailability.shared.offers(.projects), let v = try? await rpc.http("GET", "api/project-memory/search", query: ["q": q]) else { return nil }
         return KnowledgeHit.parse(v)
     }
 
@@ -380,7 +381,7 @@ enum PaletteFetch {
 
     /// `GET /api/workbench/state`
     @MainActor static func attention(_ rpc: RPCClient) async -> [AttentionRow]? {
-        guard let v = try? await rpc.http("GET", "api/workbench/state") else { return nil }
+        guard FeatureAvailability.shared.offers(.workbench), let v = try? await rpc.http("GET", "api/workbench/state") else { return nil }
         return AttentionRow.parse(v)
     }
 }

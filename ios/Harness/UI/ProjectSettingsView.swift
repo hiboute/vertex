@@ -1104,24 +1104,27 @@ private struct ProjectUsagePage: View {
                 } header: {
                     HStack { Text("Tokens"); Spacer(); Text(tokens == nil ? "…" : ProjectSettingsText.short(totals.total)) }
                 }
-                Section("Recurring") {
-                    if let recurring {
-                        if recurring.isEmpty {
-                            Text("No recurring task in this project. Ask the coordinator to schedule one.")
-                                .font(Typo.footnote).foregroundStyle(Theme.tertiary)
-                        }
-                        ForEach(recurring) { r in
-                            let n = u.spent(r)
-                            Toggle(isOn: Binding(get: { r.active }, set: { v in toggle(r, v) })) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(r.name).font(Typo.callout).foregroundStyle(Theme.ink)
-                                    Text(u.line(r.label, tokens: n))
-                                        .font(Typo.caption).foregroundStyle(Theme.tertiary)
+                // Recurring tasks are automations: only with that plugin.
+                if FeatureAvailability.shared.offers(.automations) {
+                    Section("Recurring") {
+                        if let recurring {
+                            if recurring.isEmpty {
+                                Text("No recurring task in this project. Ask the coordinator to schedule one.")
+                                    .font(Typo.footnote).foregroundStyle(Theme.tertiary)
+                            }
+                            ForEach(recurring) { r in
+                                let n = u.spent(r)
+                                Toggle(isOn: Binding(get: { r.active }, set: { v in toggle(r, v) })) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(r.name).font(Typo.callout).foregroundStyle(Theme.ink)
+                                        Text(u.line(r.label, tokens: n))
+                                            .font(Typo.caption).foregroundStyle(Theme.tertiary)
+                                    }
                                 }
                             }
+                        } else {
+                            ProgressView()
                         }
-                    } else {
-                        ProgressView()
                     }
                 }
                 Section("Threads") {

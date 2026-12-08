@@ -482,6 +482,8 @@ struct TodayView: View {
             for src in b["sources"]?.array ?? [] {
                 guard let sid = src["id"]?.string, let path = src["path"]?.string else { continue }
                 let rel = path.hasPrefix("/") ? String(path.dropFirst()) : path
+                // A source of a plugin this person does not have (Automations, Projects, PR status).
+                if let f = ServerFeature.of(path: rel), !FeatureAvailability.shared.offers(f) { continue }
                 guard let d = try? await store.rpc.http("GET", rel) else { continue }
                 rawNext[sid] = d
                 list += Self.sourceItems(sid, src, d).map { Self.with($0, ["id": .string("\(sid):\($0["id"]?.string ?? "")"), "source": .string(sid), "canAcknowledge": false]) }
@@ -490,7 +492,11 @@ struct TodayView: View {
             list = list.filter { seen.insert($0["id"]?.string ?? UUID().uuidString).inserted }
                 .sorted { ($0["updatedAt"]?.string ?? "") > ($1["updatedAt"]?.string ?? "") }
             base = b; items = list; raw = rawNext; error = nil
-        } catch let e { error = e.localizedDescription }
+        } catch let e {
+            // The workbench plugin is gone: the page closes (FeatureAvailability).
+            if FeatureAvailability.shared.note(e, for: .workbench) { return }
+            error = e.localizedDescription
+        }
         await loadReminders()
         await loadBookmarks()
     }

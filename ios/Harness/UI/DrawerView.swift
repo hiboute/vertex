@@ -145,7 +145,7 @@ struct DrawerView: View {
             .refreshable { await store.refresh() }
             .task { store.loadWebSidebar() }
             // Pinned projects and which sessions are in a project; again when sessions come and go.
-            .task(id: store.sessions.count) { await index.load(store) }
+            .task(id: "\(store.sessions.count)|\(FeatureAvailability.shared.offers(.projects))") { await index.load(store) }
             .task {
                 // A thread can start waiting on the person at any time: the dot follows.
                 while !Task.isCancelled {
@@ -154,7 +154,7 @@ struct DrawerView: View {
                 }
             }
             // Which threads each project chat started; again as sessions start and stop.
-            .task(id: "\(store.sessions.count)-\(store.running.count)") { await tree.load(store) }
+            .task(id: "\(store.sessions.count)-\(store.running.count)|\(FeatureAvailability.shared.offers(.projects))") { await tree.load(store) }
             .task(id: store.workspaces.count) { await loadEnvironments() }
             .overlay {
                 if query.isEmpty && store.sessions.values.allSatisfy(\.blank) && store.pending.isEmpty {

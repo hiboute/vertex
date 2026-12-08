@@ -223,7 +223,9 @@ struct VertexCommands: Commands {
             Button("Jobs…") { show(.jobs) }
             Button("Plugins…") { show(.plugins) }
             // The iPad's shortcuts for the same two pages.
-            Button("Automation Tasks…") { show(.automation) }.keyboardShortcut("1", modifiers: [.command, .shift])
+            if FeatureAvailability.shared.offers(.automations) {
+                Button("Automation Tasks…") { show(.automation) }.keyboardShortcut("1", modifiers: [.command, .shift])
+            }
             Button("Archived Sessions…") { show(.archived) }.keyboardShortcut("2", modifiers: [.command, .shift])
             Divider()
             // The iPhone's pull to refresh: sessions, workspaces and the sidebar read again.

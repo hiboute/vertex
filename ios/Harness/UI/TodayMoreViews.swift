@@ -127,7 +127,7 @@ struct TodayTemplatesView: View {
             templates = s["templates"]?.array ?? []; loaded = true; error = nil
         } catch let e { error = e.localizedDescription }
         if environments.isEmpty, let e = try? await store.rpc.http("GET", "api/environments/state") { environments = e["environments"]?.array ?? [] }
-        if profiles.isEmpty, let p = try? await store.rpc.http("GET", "api/capability-profiles/state") { profiles = p["profiles"]?.array ?? [] }
+        if profiles.isEmpty, FeatureAvailability.shared.offers(.projects), let p = try? await store.rpc.http("GET", "api/capability-profiles/state") { profiles = p["profiles"]?.array ?? [] }
     }
 
     private func save() async {
@@ -254,7 +254,9 @@ struct TodayContextView: View {
         loading = true; defer { loading = false }
         do {
             snapshot = try await store.rpc.http("GET", "api/workbench/context", query: ["sessionId": sessionId])
-            memory = (try? await store.rpc.http("GET", "api/project-memory/context", query: ["sessionId": sessionId]))?["context"]
+            if FeatureAvailability.shared.offers(.projects) {
+                memory = (try? await store.rpc.http("GET", "api/project-memory/context", query: ["sessionId": sessionId]))?["context"]
+            }
         } catch let e { error = e.localizedDescription }
     }
 }

@@ -32,14 +32,18 @@ extension HarnessStore {
     /// A harness without the chat plugin gets a plain session in the default workspace.
     func createChat(in workspaceId: String? = nil) async throws -> String {
         if let workspaceId { return try await createSession(in: workspaceId, agentPreset: ChatMode.preset) }
-        do {
-            let v = try await rpc.http("POST", "api/chat-mode/space", json: .object([:]), headers: ["x-harness": "1"])
-            if let w = v["workspaceId"]?.string {
-                await refresh()
-                return try await createSession(in: w, agentPreset: ChatMode.preset)
+        // Known without the chat plugin (FeatureAvailability): a plain session, nothing asked.
+        if FeatureAvailability.shared.offers(.chatMode) {
+            do {
+                let v = try await rpc.http("POST", "api/chat-mode/space", json: .object([:]), headers: ["x-harness": "1"])
+                if let w = v["workspaceId"]?.string {
+                    await refresh()
+                    return try await createSession(in: w, agentPreset: ChatMode.preset)
+                }
+            } catch HarnessError.remote(let code, let message) where code == "http-404" || code == "http-403" {
+                // No chat-mode plugin (404) or Chat mode turned off by an admin (403): a plain session.
+                FeatureAvailability.shared.note(HarnessError.remote(code: code, message: message), for: .chatMode)
             }
-        } catch HarnessError.remote(let code, _) where code == "http-404" || code == "http-403" {
-            // No chat-mode plugin (404) or Chat mode turned off by an admin (403): a plain session.
         }
         guard let w = defaultWorkspaceId else { throw HarnessError.badResponse("no workspace for a chat") }
         return try await createSession(in: w)

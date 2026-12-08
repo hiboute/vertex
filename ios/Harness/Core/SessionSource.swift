@@ -151,6 +151,8 @@ enum SessionSources {
     /// updated. A harness without `?repo=` answers no branches (the default branch is used).
     @MainActor static func branches(_ rpc: RPCClient, repo: String) async throws -> (defaultBranch: String?, branches: [RepoBranch]) {
         let v: JSONValue
+        // Without the Git PR status plugin: the default branch only.
+        guard FeatureAvailability.shared.offers(.gitPRStatus) else { return (nil, []) }
         do {
             v = try await rpc.http("GET", "\(GitPR.base)/branches", query: ["repo": repo])
         } catch HarnessError.remote(code: "http-404", _) {

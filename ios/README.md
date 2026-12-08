@@ -84,6 +84,7 @@ The full protocol notes live in `docs/dsh-api-map.md`. In short:
 | Streams | One WebSocket `/api/remote.mux`: `open`/`cancel` from the client, `item`/`end`/`error` from the server. Reopened with 0.5 to 10 s backoff. |
 | Live state | `$events` (running status, approvals and questions), `workspace/follow`, `session/control` (titles, model, permissions), `session/follow` per open chat. |
 | Approvals | `$events` waterfall items, answered with `$events/result` (`allowed-once` or `rejected`). Pending ones wait for any client, so opening the app shows what is blocked. |
+| Optional plugins | Projects, Artifacts, Automations, Workbench (Today), Chat mode and Git PR status are plugins each person installs or not (hiboute/vertex-plugins). `FeatureAvailability` asks one route of each (`ServerFeature.probePath`) per server and account, again on a refresh at most once a minute, and keeps the answers for the next launch. A plain 404 or an admin's `switchedOff` hides the feature's tabs, drawer and sidebar entries, pages, menu items and background calls; anything unclear keeps them. A feature call that later finds its route gone hides it too, and it comes back once a check finds the plugin. |
 
 ## What it does
 

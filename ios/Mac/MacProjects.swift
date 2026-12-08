@@ -135,6 +135,11 @@ struct MacProjectsView: View {
 
     private func load() async {
         do { projects = try await Projects.list(store.rpc); unavailable = nil; ProjectIndex.shared.apply(projects) }
+        catch let e as HarnessError where FeatureAvailability.isRouteMissing(e) {
+            // No Projects plugin for this person (any more): the tab or page goes away.
+            FeatureAvailability.shared.noteMissing(.projects)
+            unavailable = "Install the Projects plugin to get projects."
+        }
         catch HarnessError.remote(let code, _) where code == "http-404" { unavailable = "Update the harness to get projects with knowledge." }
         catch { store.report(error) }
         loaded = true
@@ -738,6 +743,11 @@ struct MacArtifactsView: View {
 
     private func load() async {
         do { files = try await ArtifactLibrary.list(store.rpc); unavailable = nil }
+        catch let e as HarnessError where FeatureAvailability.isRouteMissing(e) {
+            // No Artifacts plugin for this person (any more): the tab or page goes away.
+            FeatureAvailability.shared.noteMissing(.artifacts)
+            unavailable = "Install the Artifacts plugin to get artifacts."
+        }
         catch HarnessError.remote(let code, _) where code == "http-404" { unavailable = "Update the harness to get artifacts." }
         catch { store.report(error) }
         loaded = true

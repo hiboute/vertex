@@ -193,7 +193,9 @@ struct AutomationTasksView: View {
         do {
             state = try await Automations.state(store.rpc)
             error = nil
-        } catch HarnessError.remote(let code, _) where code == "http-404" {
+        } catch HarnessError.remote(let code, let message) where code == "http-404" {
+            // Without the Automations plugin the page closes (FeatureAvailability).
+            FeatureAvailability.shared.note(HarnessError.remote(code: code, message: message), for: .automations)
             unavailable = true
         } catch let e { if state == nil { error = "Could not load the tasks: \(e.localizedDescription)" } }
     }

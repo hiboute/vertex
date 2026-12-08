@@ -141,7 +141,8 @@ final class DraftSync {
         server = Config.baseURL.absoluteString
     }
 
-    private var isOff: Bool { off || Self.disabled.contains(server) }
+    /// Off for this chat, for this server, or while this person has no workbench plugin.
+    private var isOff: Bool { off || Self.disabled.contains(server) || !FeatureAvailability.shared.offers(.workbench) }
 
     /// Read the server's draft. `local` is the composer's text now; `apply`
     /// puts a text in the composer (adopt or clear).
@@ -309,7 +310,12 @@ final class DraftSync {
     /// or the server has no workbench plugin (drafts off for that server).
     private func stopIfAbsent(_ error: Error) -> Bool {
         guard case HarnessError.remote(let code, let message) = error, code == "http-404" else { return false }
-        if message.contains("not one of yours") { off = true } else { Self.disabled.insert(server) }
+        if message.contains("not one of yours") {
+            off = true
+        } else if !FeatureAvailability.shared.note(error, for: .workbench) {
+            // Not the plugin missing (FeatureAvailability then turns drafts back on with it).
+            Self.disabled.insert(server)
+        }
         pending?.cancel()
         pending = nil
         saveRetry?.cancel()

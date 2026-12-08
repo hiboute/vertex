@@ -17,6 +17,25 @@ enum PhoneTab: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The optional plugin behind a tab, nil for the tabs every harness has.
+    var feature: ServerFeature? {
+        switch self {
+        case .projects: .projects
+        case .artifacts: .artifacts
+        case .chat, .code: nil
+        }
+    }
+
+    /// The tabs the bar shows: without those of a plugin this person does not have.
+    @MainActor static func offered(_ availability: FeatureAvailability) -> [PhoneTab] {
+        allCases.filter { t in t.feature.map { availability.offers($0) } ?? true }
+    }
+
+    /// `tab`, or Chat when its plugin is gone.
+    @MainActor static func shown(_ tab: PhoneTab, _ availability: FeatureAvailability) -> PhoneTab {
+        offered(availability).contains(tab) ? tab : .chat
+    }
+
     var icon: String {
         switch self {
         case .chat: "bubble.left"
@@ -43,7 +62,7 @@ struct PhoneTabBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(PhoneTab.allCases) { t in
+            ForEach(PhoneTab.offered(FeatureAvailability.shared)) { t in
                 Button {
                     tapped(t)
                     if tab == t { reselect(t) } else { withAnimation(Motion.standard) { tab = t } }
@@ -283,6 +302,11 @@ struct ProjectsTabView: View {
 
     private func load() async {
         do { projects = try await Projects.list(store.rpc); unavailable = nil; ProjectIndex.shared.apply(projects) }
+        catch let e as HarnessError where FeatureAvailability.isRouteMissing(e) {
+            // No Projects plugin for this person (any more): the tab or page goes away.
+            FeatureAvailability.shared.noteMissing(.projects)
+            unavailable = "Install the Projects plugin to get projects."
+        }
         catch HarnessError.remote(let code, _) where code == "http-404" { unavailable = "Update the harness to get projects with knowledge." }
         catch { store.report(error) }
         loaded = true
@@ -762,6 +786,11 @@ struct ArtifactsTabView: View {
 
     private func load() async {
         do { files = try await ArtifactLibrary.list(store.rpc); unavailable = nil }
+        catch let e as HarnessError where FeatureAvailability.isRouteMissing(e) {
+            // No Artifacts plugin for this person (any more): the tab or page goes away.
+            FeatureAvailability.shared.noteMissing(.artifacts)
+            unavailable = "Install the Artifacts plugin to get artifacts."
+        }
         catch HarnessError.remote(let code, _) where code == "http-404" { unavailable = "Update the harness to get artifacts." }
         catch { store.report(error) }
         loaded = true

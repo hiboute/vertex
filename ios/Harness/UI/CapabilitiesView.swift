@@ -134,7 +134,10 @@ struct CapabilitiesView: View {
 
     private func load() async {
         do { state = try await store.rpc.http("GET", "api/capability-profiles/state"); error = nil }
-        catch HarnessError.remote(let code, _) where code == "http-404" { error = "Capability profiles are not on this harness." }
+        catch HarnessError.remote(let code, let message) where code == "http-404" {
+            FeatureAvailability.shared.note(HarnessError.remote(code: code, message: message), for: .projects)
+            error = "Capability profiles are not on this harness."
+        }
         catch { self.error = error.localizedDescription }
     }
 
