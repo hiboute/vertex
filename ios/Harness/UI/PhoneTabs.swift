@@ -35,6 +35,12 @@ enum PhoneTab: String, CaseIterable, Identifiable {
         allCases.filter { t in t.feature.map { availability.offers($0) } ?? true }
     }
 
+    /// Whether the bar shows: only with two tabs or more to choose from. With
+    /// Code alone (no plugin that adds a tab) the screen has no bar.
+    @MainActor static func showsBar(_ availability: FeatureAvailability) -> Bool {
+        offered(availability).count >= 2
+    }
+
     /// `tab`, or, when its plugin is gone, Chat where the chat plugin answers, else Code (every harness has it).
     @MainActor static func shown(_ tab: PhoneTab, _ availability: FeatureAvailability) -> PhoneTab {
         let tabs = offered(availability)

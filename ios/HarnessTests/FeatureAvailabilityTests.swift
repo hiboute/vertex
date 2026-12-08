@@ -145,6 +145,7 @@ final class FeatureAvailabilityTests: XCTestCase {
         // A tab left open on a plugin that went away shows Chat.
         XCTAssertEqual(PhoneTab.shown(.projects, a), .chat)
         XCTAssertEqual(PhoneTab.shown(.code, a), .code)
+        XCTAssertTrue(PhoneTab.showsBar(a))
     }
 
     @MainActor
@@ -155,6 +156,8 @@ final class FeatureAvailabilityTests: XCTestCase {
         XCTAssertEqual(PhoneTab.offered(a), [.code])
         // The tab the app opens on (Chat), or one left open, falls back to Code.
         for t in PhoneTab.allCases { XCTAssertEqual(PhoneTab.shown(t, a), .code, t.rawValue) }
+        // One tab is no choice: no bar.
+        XCTAssertFalse(PhoneTab.showsBar(a))
     }
 
     @MainActor

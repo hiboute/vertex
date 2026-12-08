@@ -181,6 +181,7 @@ struct RootView: View {
     @State private var tab: PhoneTab = .chat
     /// The Code tab's new session screen, and the environment it starts in.
     @State private var composingCode = false
+    private var showsTabBar: Bool { PhoneTab.showsBar(FeatureAvailability.shared) }
     @State private var codeEnvironment: HarnessEnvironment?
     /// A code session started from a project's page.
     @State private var codeStart: ProjectCodeStart?
@@ -228,9 +229,9 @@ struct RootView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             // Composers and lists end above the floating bar.
-            .safeAreaInset(edge: .bottom) { Color.clear.frame(height: keyboardUp ? 0 : TabMetrics.barHeight + TabMetrics.barBottom) }
+            .safeAreaInset(edge: .bottom) { Color.clear.frame(height: keyboardUp || !showsTabBar ? 0 : TabMetrics.barHeight + TabMetrics.barBottom) }
 
-            if !keyboardUp {
+            if !keyboardUp && showsTabBar {
                 PhoneTabBar(tab: $tab, tapped: { _ in
                     // Any tab leaves the open conversation for that tab's screen.
                     if store.current != nil { store.closeCurrent() }
