@@ -98,6 +98,8 @@ export function createScript({ container, root, image = DEFAULT_IMAGE, key }) {
   if (typeof root !== 'string' || !root.startsWith('/') || root === '/' || /[\n\0]/.test(root)) throw new Error('Invalid sandbox folder.');
   return [
     'set -eu',
+    // A container made again after an unarchive mounts the session's folder: it must still be there.
+    `[ -d ${quote(root)} ] || { echo ${quote(`The folder ${root} is no longer on this Mac.`)} >&2; exit 2; }`,
     dockerUp,
     `docker image inspect ${quote(image)} >/dev/null 2>&1 || docker pull -q ${quote(image)} >/dev/null`,
     `docker rm -f ${c} >/dev/null 2>&1 || true`,

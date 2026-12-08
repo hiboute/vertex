@@ -2,13 +2,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { cloneDirs, cloneScript, createSandboxes, UNBOUND_MS } from './sandboxes.js';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { cloneDirs, cloneScript, createSandboxes, gitOutcome, gitPlaceScript, UNBOUND_MS } from './sandboxes.js';
+import { restoredNote } from './index.js';
 import { containerName, createScript, removeScript } from '../runtime-tools/sandbox.js';
 
 const SSH = { host: 'coder-me-sbx-1', port: 2222, user: 'coder', root: '/home/coder/workspace', identityFile: '/home/node/.ssh/id_vertex_coder' };
 const runnerOf = (e) => (e.kind === 'ssh' ? { kind: 'ssh', ssh: e.ssh } : { kind: 'device', device: { id: e.device.id, name: e.device.name }, root: e.device.root, ...(e.sandbox?.container ? { sandbox: { container: e.sandbox.container } } : {}) });
 
-function fixture({ provider = true, operation, clock = { t: Date.parse('2026-12-01T00:00:00Z') } } = {}) {
+function fixture({ provider = true, operation, clock = { t: Date.parse('2026-12-01T00:00:00Z') }, isArchived } = {}) {
   const data = { environments: [], sessions: {} };
   const store = { load: async () => data, save: async () => {}, writeEnv: async () => {}, dropEnv: async () => {} };
   const calls = [];
@@ -28,7 +34,7 @@ function fixture({ provider = true, operation, clock = { t: Date.parse('2026-12-
     if (request.action === 'preflight') return { done: Promise.resolve({ ready: true, checks: [] }) };
     return { done: Promise.resolve({ status: 'done', exitCode: 0 }) };
   });
-  const sandboxes = createSandboxes({ store, operation: (r, q, o) => { const s = op(r, q, o); s.done.then((res) => { if (q.action === 'exec' && /ready/.test(q.command)) o?.onEvent?.({ text: 'ready\n' }); return res; }, () => {}); return s; }, runnerOf, providers, githubToken: async () => 'tok', ready: async (env) => ({ environment: { id: env.id, name: env.name }, path: `/control/${env.id}`, workspaceId: 'w1' }), scripts: () => ({ containerName, createScript, removeScript, image: () => 'node:22-bookworm' }), image: () => 'node:22-bookworm', log: () => {}, now: () => clock.t });
+  const sandboxes = createSandboxes({ store, operation: (r, q, o) => { const s = op(r, q, o); s.done.then((res) => { if (q.action === 'exec' && /ready/.test(q.command)) o?.onEvent?.({ text: 'ready\n' }); return res; }, () => {}); return s; }, runnerOf, providers, githubToken: async () => 'tok', ready: async (env) => ({ environment: { id: env.id, name: env.name }, path: `/control/${env.id}`, workspaceId: 'w1' }), scripts: () => ({ containerName, createScript, removeScript, image: () => 'node:22-bookworm' }), image: () => 'node:22-bookworm', ...(isArchived ? { isArchived } : {}), log: () => {}, now: () => clock.t });
   return { data, sandboxes, calls, ops, release, clock };
 }
 
@@ -244,4 +250,145 @@ test('progress: each step is kept once with its start time, the last log line go
   const done = await sandboxes.status(s.key);
   assert.equal(done.sandbox.state, 'ready');
   assert.equal(done.sandbox.detail, null);
+});
+
+// ------------------------------------------------------------ made again on unarchive
+
+test('unarchived: a Coder sandbox is made again under a new key, its pushed branch checked out again', async () => {
+  const ops = [];
+  const f = fixture({ operation: placing(ops) });
+  const s = await f.sandboxes.begin({ source: null, git: { repo: 'acme/app', branch: 'feat/x', newBranch: true, work: 'vertex/fix-login' }, waitMs: 0 });
+  f.release();
+  await f.sandboxes.jobs.get(s.sandbox.key);
+  const env = f.data.environments[0];
+  f.data.sessions.s1 = { envId: env.id, snapshot: structuredClone(env) };
+  await f.sandboxes.archived('s1');
+  assert.equal(env.sandbox.state, 'deleted');
+  assert.ok(f.calls.some((c) => c[0] === 'remove' && c[1] === s.sandbox.key));
+  assert.match(f.sandboxes.gone(env), /Unarchive the session to make it again/);
+
+  ops.length = 0;
+  const again = await f.sandboxes.restore('s1');
+  assert.equal(again.restored, true);
+  assert.notEqual(again.key, s.sandbox.key, 'a new key: the old workspace\'s name may not be free yet');
+  assert.equal(f.data.environments.length, 1, 'the same environment record, the one the session is bound to');
+  assert.equal(env.sandbox.state, 'creating');
+  assert.equal(env.sandbox.restoredFrom, s.sandbox.key);
+  assert.equal(env.sandbox.provider, 'coder');
+  assert.equal(env.ssh, null, 'the old workspace\'s address is dropped');
+  await f.sandboxes.jobs.get(again.key);
+  assert.equal(env.sandbox.state, 'ready');
+  assert.deepEqual(f.calls.filter((c) => c[0] === 'create').map((c) => c[1]), [s.sandbox.key, again.key]);
+  assert.deepEqual(f.calls.at(-1)[2], ['acme/app'], 'the provider gets the same repository');
+  const place = ops.find((o) => /VERTEX_GIT /.test(o.request.command ?? '')).request.command;
+  assert.match(place, /branch='feat\/x'; work='vertex\/fix-login'; mode=here; into=''; drop=''; keep=1/, 'the session\'s own branch, not a new name');
+  assert.equal(env.ssh.root, '/home/coder/workspace/app');
+  assert.equal(f.sandboxes.gone(env), undefined);
+  // Asked again (the unarchive and a command at once): the same sandbox.
+  assert.deepEqual(await f.sandboxes.restore('s1'), { key: again.key, restored: false });
+});
+
+test('unarchived: a Mac sandbox gets a new container over the session\'s kept folder, nothing cloned again', async () => {
+  const ops = [];
+  const f = fixture({ provider: false, operation: placing(ops) });
+  const s = await f.sandboxes.begin({ source: { id: 'm', kind: 'device', device: { id: 'mac1', name: 'Mac mini', root: '/Users/me' }, env: '', setup: '' }, git: { repo: 'acme/app', branch: null, newBranch: true, work: 'vertex/x' }, waitMs: 50 });
+  await f.sandboxes.jobs.get(s.sandbox.key);
+  const env = f.data.environments[0];
+  const own = env.device.root;
+  f.data.sessions.s1 = { envId: env.id };
+  await f.sandboxes.archived('s1');
+  assert.ok(ops.some((o) => /docker rm -f 'vertex-sbx-/.test(o.request.command ?? '')), 'the old container went');
+  ops.length = 0;
+  const again = await f.sandboxes.restore('s1');
+  await f.sandboxes.jobs.get(again.key);
+  assert.equal(env.sandbox.state, 'ready');
+  assert.equal(env.sandbox.container, `vertex-sbx-${again.key}`);
+  assert.equal(env.device.root, own, 'the same folder, with its changes');
+  const execs = ops.filter((o) => o.request.action === 'exec');
+  assert.equal(execs.length, 1, 'no clone: only the container');
+  assert.ok(execs[0].request.command.includes(`-v '${own}:${own}'`));
+  assert.match(execs[0].request.command, /is no longer on this Mac/, 'a folder removed meanwhile says so');
+  assert.equal(env.sandbox.git.workBranch, 'vertex/x');
+});
+
+test('an archive undone before its delete keeps the sandbox', async () => {
+  const f = fixture({ isArchived: async () => false });
+  const s = await f.sandboxes.begin({ source: null, waitMs: 0 });
+  f.release();
+  await f.sandboxes.jobs.get(s.sandbox.key);
+  f.data.sessions.s1 = { envId: f.data.environments[0].id };
+  await f.sandboxes.archived('s1');
+  assert.equal(f.data.environments[0].sandbox.state, 'ready');
+  assert.ok(!f.calls.some((c) => c[0] === 'remove'));
+});
+
+test('made again: a delete left to retry is done first, a failed making says it was after an unarchive', async () => {
+  const f = fixture();
+  const s = await f.sandboxes.begin({ source: null, waitMs: 0 });
+  f.release();
+  await f.sandboxes.jobs.get(s.sandbox.key);
+  const env = f.data.environments[0];
+  f.data.sessions.s1 = { envId: env.id };
+  // Its delete on archive failed (Coder did not answer) and was left to the sweep.
+  env.sandbox.state = 'deleting';
+  env.sandbox.removeError = 'Coder did not answer';
+  assert.equal(await f.sandboxes.restore('nobody'), null, 'a session without a sandbox: nothing to make');
+  assert.equal(await f.sandboxes.restore('s1').then((r) => r.restored), true, 'a delete that works now lets it go on');
+  assert.equal(env.sandbox.restoredFrom, s.sandbox.key);
+  // A making that fails (CODER_MAX_SANDBOXES, say): the session is told so.
+  env.sandbox.state = 'deleted';
+  env.sandbox.error = 'You already have 4 sandbox workspaces.';
+  assert.match(f.sandboxes.gone(env), /could not be made again after it was unarchived \(You already have 4 sandbox workspaces\.\)/);
+});
+
+test('made again: a delete that still cannot reach Coder keeps the old one and makes no new one', async () => {
+  const data = { environments: [], sessions: {} };
+  const store = { load: async () => data, save: async () => {}, writeEnv: async () => {}, dropEnv: async () => {} };
+  const providers = new Map([['coder', { create: async () => ({ ssh: SSH }), remove: async () => { throw new Error('Coder did not answer'); } }]]);
+  const sandboxes = createSandboxes({ store, operation: () => ({ done: Promise.resolve({ ready: true, checks: [], status: 'done', exitCode: 0 }) }), runnerOf, providers, githubToken: async () => '', ready: async () => ({}), scripts: () => ({ containerName, createScript, removeScript, image: () => 'x' }), image: () => 'x', log: () => {} });
+  const env = { id: 'e1', kind: 'ssh', ssh: SSH, folders: [], repos: [], env: '', setup: '', sandbox: { key: 'aaaaaaaaaaaa', via: 'coder', state: 'deleting', provider: 'coder', readyAt: '2026-12-01T00:00:00Z' } };
+  data.environments.push(env);
+  data.sessions.s1 = { envId: 'e1' };
+  await assert.rejects(sandboxes.restore('s1'), /could not be deleted yet \(Coder did not answer\)/);
+  assert.equal(env.sandbox.key, 'aaaaaaaaaaaa');
+});
+
+test('gitPlaceScript keep: a pushed session branch is checked out again, an unpushed one made again under its own name', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vertex-keep-'));
+  try {
+    const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'init.defaultBranch=main', ...args], { cwd, encoding: 'utf8' });
+    git(dir, 'init', '--quiet', '--bare', 'origin.git');
+    git(dir, 'clone', '--quiet', join(dir, 'origin.git'), 'seed');
+    const seed = join(dir, 'seed');
+    git(seed, 'commit', '--quiet', '--allow-empty', '-m', 'base');
+    git(seed, 'push', '--quiet', 'origin', 'HEAD:main');
+    git(seed, 'checkout', '--quiet', '-b', 'vertex/pushed');
+    git(seed, 'commit', '--quiet', '--allow-empty', '-m', 'session work');
+    git(seed, 'push', '--quiet', 'origin', 'vertex/pushed');
+    const work = git(seed, 'rev-parse', 'HEAD').trim();
+    // github.com/acme/app is the local bare repository.
+    const env = { ...process.env, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.${join(dir, 'origin.git')}.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/acme/app.git', GIT_CONFIG_NOSYSTEM: '1', HOME: dir };
+    const place = (into, opts) => execFileSync('bash', ['-c', gitPlaceScript({ dir: join(dir, into), repo: 'acme/app', branch: 'main', mode: 'here', keep: true, ...opts })], { env, encoding: 'utf8' });
+    execFileSync('git', ['clone', '--quiet', '--no-hardlinks', 'https://github.com/acme/app.git', join(dir, 'a')], { env });
+    const pushed = gitOutcome(place('a', { work: 'vertex/pushed' }));
+    assert.deepEqual(pushed, { branch: 'main', work: 'vertex/pushed', path: join(dir, 'a'), resumed: true });
+    assert.equal(git(join(dir, 'a'), 'rev-parse', 'HEAD').trim(), work, 'as last pushed');
+    assert.equal(git(join(dir, 'a'), 'rev-parse', '--abbrev-ref', '@{u}').trim(), 'origin/vertex/pushed', 'git push goes back to it');
+    execFileSync('git', ['clone', '--quiet', '--no-hardlinks', 'https://github.com/acme/app.git', join(dir, 'b')], { env });
+    const unpushed = gitOutcome(place('b', { work: 'vertex/never-pushed' }));
+    assert.deepEqual(unpushed, { branch: 'main', work: 'vertex/never-pushed', path: join(dir, 'b') });
+    // Without keep (a new session), a taken name gets a number.
+    execFileSync('git', ['clone', '--quiet', '--no-hardlinks', 'https://github.com/acme/app.git', join(dir, 'c')], { env });
+    assert.equal(gitOutcome(place('c', { work: 'vertex/pushed', keep: false })).work, 'vertex/pushed-2');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the note after a sandbox was made again says what came back and what was lost', () => {
+  const coder = restoredNote({ kind: 'ssh', ssh: { root: '/home/coder/workspace/app' }, sandbox: { git: { repo: 'acme/app', branch: 'main', workBranch: 'vertex/x', resumed: false } } }, { status: 'done' }, '2026-12-08T07:00:00Z');
+  assert.match(coder, /new Coder workspace was made for it, workspace \/home\/coder\/workspace\/app/);
+  assert.match(coder, /branch vertex\/x had never been pushed, so it was made again from main/);
+  assert.match(coder, /setup script ran again: done\./);
+  assert.match(restoredNote({ kind: 'ssh', ssh: { root: '/w' }, sandbox: { git: { repo: 'acme/app', branch: 'main', workBranch: 'vertex/x', resumed: true } } }, null, 'now'), /checked out from GitHub, as last pushed/);
+  const mac = restoredNote({ kind: 'device', device: { name: 'Mac mini', root: '/Users/me/w' }, sandbox: { image: 'node:22-bookworm' } }, null, 'now');
+  assert.match(mac, /same workspace \/Users\/me\/w\. The workspace's files are as they were/);
 });

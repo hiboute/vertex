@@ -449,8 +449,8 @@ export function contextNote(environment, folders, setup, platform) {
 		const mac = environment.kind === 'device' && /^(darwin|mac)/i.test(platform ?? '');
 		return [environment.kind === 'ssh' ? `This session targets SSH runner ${environment.ssh.user}@${environment.ssh.host}:${environment.ssh.port}, workspace ${environment.ssh.root}.` : `This session runs on the user's computer "${environment.device.name}" through Vertex for Mac, workspace ${environment.device.root} (a macOS file system). If it is offline, say so and ask the user to open Vertex on it.`,
 			environment.sandbox ? (environment.kind === 'device'
-				? `This is a sandboxed session: every command runs in a Docker container of its own (image ${environment.sandbox.image}, Linux, root user) that sees only this workspace, mounted at the same path. Files you read and write are the workspace's on the Mac; the rest of the Mac is out of reach. Install what you need in the container; it is deleted when the session is archived.`
-				: 'This is a sandboxed session: it runs in a Coder workspace of its own (Linux, with Docker), made for this session and deleted when the session is archived. Install what you need there. Push your work to GitHub (git push works there) before the session ends: anything left only in the workspace is lost.') : '',
+				? `This is a sandboxed session: every command runs in a Docker container of its own (image ${environment.sandbox.image}, Linux, root user) that sees only this workspace, mounted at the same path. Files you read and write are the workspace's on the Mac; the rest of the Mac is out of reach. Install what you need in the container; it is deleted when the session is archived (the workspace folder stays) and made again when it is unarchived.`
+				: 'This is a sandboxed session: it runs in a Coder workspace of its own (Linux, with Docker), made for this session and deleted when the session is archived (a new one is made, from GitHub, when it is unarchived). Install what you need there. Push your work to GitHub (git push works there) before the session ends: anything left only in the workspace is lost.') : '',
 			mac && !environment.sandbox ? 'Commands there run in bash (often /bin/bash 3.2) with macOS BSD tools: write sed -i \'\' and stat -f; timeout, grep -P, date -d, stat -c, mapfile and ${var,,} may be unavailable.' : '',
 			`read, write, edit, glob, grep and bash run there, in that workspace (relative paths resolve against it; absolute paths must stay inside it). remote_exec, remote_job and remote_files reach the same machine. PowerShell, read_image, apply_patch, persistent terminals and working-directory changes are unavailable. The browser, model and MCP connectors keep running on their configured services; the local session folder is only a control folder.`,
 			vars.length ? `Configured remote variable names: ${vars.map(([key]) => key).join(', ')}. Never print their values.` : '',
@@ -468,6 +468,28 @@ export function contextNote(environment, folders, setup, platform) {
 		if (setup.status === 'done') lines.push('The environment setup script ran successfully before this turn.');
 		else lines.push(`The environment setup script failed (${setup.timedOut ? 'timed out' : `exit code ${setup.exitCode}`}). Its last output:\n${setup.output.slice(-1500)}`);
 	}
+	return lines.join('\n');
+}
+
+/**
+ * The note the model gets on the next step of a session whose sandbox was made again after an
+ * unarchive (`at`): where it now works, what came back and what was lost.
+ */
+export function restoredNote(environment, setup, at) {
+	const s = environment.sandbox;
+	const g = s.git;
+	const lines = [];
+	if (environment.kind === 'device') {
+		lines.push(`This session was archived, which deleted its Docker container on ${environment.device.name}, then unarchived at ${at}: a new container (image ${s.image}) was made over the same workspace ${environment.device.root}. The workspace's files are as they were; anything installed in the old container outside the workspace is gone, install it again when needed.`);
+	} else {
+		lines.push(`This session was archived, which deleted its Coder workspace, then unarchived at ${at}: a new Coder workspace was made for it, workspace ${environment.ssh?.root ?? '(unknown)'}. Files of the old workspace that were not pushed to GitHub are gone, and so is anything installed there: install dependencies and rebuild again when needed.`);
+		if (g?.workBranch && g.resumed) lines.push(`${g.repo} was cloned again and its branch ${g.workBranch} checked out from GitHub, as last pushed.`);
+		else if (g?.workBranch) lines.push(`${g.repo} was cloned again. Its branch ${g.workBranch} had never been pushed, so it was made again from ${g.branch ?? 'the default branch'}: its earlier commits are gone. Tell the user before redoing lost work.`);
+		else if (g) lines.push(`${g.repo} was cloned again, on ${g.branch ?? 'its default branch'}.`);
+		else if (s.repos?.length) lines.push(`${s.repos.join(', ')} ${s.repos.length === 1 ? 'was' : 'were'} cloned again, on the default branch.`);
+	}
+	if (setup) lines.push(`The environment setup script ran again: ${setup.status}${setup.status !== 'done' ? ` (${String(setup.output ?? '').slice(-600)})` : '.'}`);
+	lines.push('Paths and command results in earlier messages refer to the old container; check the state again before relying on them.');
 	return lines.join('\n');
 }
 
@@ -698,7 +720,13 @@ export function apply(ctx, { hub: givenHub, operation: givenOperation } = {}) {
 		const id = runtime.environment?.id;
 		// A session's own workspace still being made (its first step was stopped meanwhile): wait for it.
 		if (runtime.environment?.sandbox) {
-			const live = (await store.load()).environments.find((e) => e.id === id);
+			const sid = header?.id ?? sessionId;
+			let live = (await store.load()).environments.find((e) => e.id === id);
+			// Deleted when its session was archived, which is unarchived now: made again before this command runs.
+			if (restorable(live?.sandbox) && !archivedNow(sid)) {
+				try { await restoreSandbox(sid); } catch (error) { console.error(`[environments] sandbox of ${sid} not made again: ${messageOf(error)}`); }
+				return runtimeForSession(sessionId, header);
+			}
 			const job = live?.sandbox?.state === 'creating' && sandboxes.jobs.get(live.sandbox.key);
 			if (!job) return runtime;
 			await job;
@@ -926,7 +954,54 @@ export function apply(ctx, { hub: givenHub, operation: givenOperation } = {}) {
 			if (!sandbox) throw new BadRequest('The runtime-tools bundle must be enabled for sandboxed sessions.');
 			return sandbox;
 		},
+		isArchived: async (sessionId) => archivedNow(sessionId),
 	});
+	const archivedNow = (sessionId) => {
+		try { return (optional('workspaceRegistry')?.archivedSessionIds ?? []).includes(sessionId); } catch { return false; }
+	};
+
+	/**
+	 * Makes the sandbox of an unarchived session again (sandboxes.restore), waits until it is made,
+	 * reruns the environment's setup script in it, and leaves the agent a note on what came back and
+	 * what was lost. One at a time per session; resolves once done (or failed: the sandbox keeps why).
+	 */
+	const restoring = new Map();
+	const restoreSandbox = (sessionId) => {
+		if (restoring.has(sessionId)) return restoring.get(sessionId);
+		const job = (async () => {
+			const begun = await sandboxes.restore(sessionId);
+			if (!begun) return;
+			let data = await store.load();
+			if (begun.restored && data.sessions[sessionId]) {
+				// The copy of the deleted sandbox (its old workspace or container) must not be used again.
+				delete data.sessions[sessionId].snapshot;
+				await store.save();
+			}
+			await sandboxes.jobs.get(begun.key)?.catch(() => {});
+			if (!begun.restored) return;
+			data = await store.load();
+			const record = data.sessions[sessionId];
+			const env = record && data.environments.find((e) => e.id === record.envId);
+			if (env?.sandbox?.state !== 'ready') return;
+			await snapshotSandbox(sessionId);
+			let setup = null;
+			if (env.setup?.trim()) {
+				setups.delete(sessionId);
+				setup = await runSetup(sessionId, env, null).finally(() => setups.delete(sessionId));
+			}
+			data = await store.load();
+			if (data.sessions[sessionId]) {
+				data.sessions[sessionId].note = restoredNote(env, setup, new Date().toISOString());
+				await store.save();
+			}
+		})().finally(() => restoring.delete(sessionId));
+		restoring.set(sessionId, job);
+		return job;
+	};
+	/** A deleted sandbox of a session that is not archived (now) is made again: once ready before, and not after a failed try under five minutes ago. */
+	const RESTORE_RETRY_MS = 5 * 60_000;
+	const restorable = (s) => Boolean(s) && (s.state === 'deleted' || s.state === 'deleting') && Boolean(s.readyAt || s.restoredFrom)
+		&& (!s.error || Date.now() - Date.parse(s.deletedAt ?? s.createdAt) > RESTORE_RETRY_MS);
 	const startSandbox = async (body) => {
 		if (!optional('vertexRuntime')) throw new BadRequest('The runtime-tools bundle must be enabled for sandboxed sessions.');
 		if (typeof body.sandbox === 'object' && body.sandbox !== null && body.sandbox.key !== undefined) {
@@ -1473,6 +1548,12 @@ export function apply(ctx, { hub: givenHub, operation: givenOperation } = {}) {
 	ctx.on('workspace/session-archived', ({ sessionId }) => {
 		if (typeof sessionId !== 'string') return;
 		void sandboxes.archived(sessionId).catch((error) => console.error(`[environments] sandbox of ${sessionId}: ${messageOf(error)}`));
+	});
+	// Unarchived: its sandbox is made again at once, in the background (a Coder workspace takes
+	// minutes, and the unarchive must not wait); a command sent meanwhile waits for it (readyForSession).
+	ctx.on('workspace/session-unarchiving', ({ sessionId }) => {
+		if (typeof sessionId !== 'string') return;
+		void restoreSandbox(sessionId).catch((error) => console.error(`[environments] sandbox of ${sessionId} not made again: ${messageOf(error)}`));
 	});
 	const sweepSandboxes = () => {
 		let archivedIds = new Set();
