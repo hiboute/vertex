@@ -61,7 +61,7 @@ test('a service is run as node on its entry, with a capped heap and an env of ex
   assert.equal(calls.length, 1)
   const { cmd, args, opts } = calls[0]
   assert.equal(cmd, '/usr/bin/node')
-  assert.deepEqual(args, [`--max-old-space-size=${HEAP_MB}`, '/opt/harness/plugins/steel/service.mjs'])
+  assert.deepEqual(args, ['--disable-sigusr1', `--max-old-space-size=${HEAP_MB}`, '/opt/harness/plugins/steel/service.mjs'])
   assert.equal(HEAP_MB, 256)
   assert.equal(opts.cwd, '/opt/harness/plugins/steel')
   assert.deepEqual(opts.stdio, ['ignore', 'pipe', 'pipe'])
@@ -315,7 +315,7 @@ test('a real program: it listens on its socket, has only its env and its user, c
   assert.deepEqual(Object.keys(said.env).sort(), ['NODE_ENV', 'PATH', 'STEEL_API_URL', 'TZ', 'VERTEX_ATTEST_KEY', 'VERTEX_SERVICE_ID', 'VERTEX_SERVICE_SOCKET'])
   assert.deepEqual([said.env.STEEL_API_URL, said.env.TZ, said.env.NODE_ENV, said.env.VERTEX_SERVICE_ID, said.env.VERTEX_SERVICE_SOCKET, said.env.VERTEX_ATTEST_KEY], ['http://steel:3000', 'UTC', 'test', 'steel', first.socketPath, first.key])
   assert.equal(fs.realpathSync(said.cwd), fs.realpathSync(plugin))
-  assert.deepEqual(said.execArgv, ['--max-old-space-size=256'])
+  assert.deepEqual(said.execArgv, ['--disable-sigusr1', '--max-old-space-size=256'])
   assert.equal(said.pid, services.status('steel').pid)
   // Its user: its own number as root, with no other group; the gate's own user otherwise.
   const uid = ROOT ? serviceUid('steel') : process.getuid()
