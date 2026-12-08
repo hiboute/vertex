@@ -2,6 +2,9 @@
  * harness-account, Client half: Settings -> Account and, for admins,
  * Settings -> User access.
  *
+ * Settings -> Brand (admins): the server's name and pictures
+ * (/__harness/api/brand, gate/brand.mjs).
+ *
  * Account shows who is signed in to the harness (from the gate's
  * /__harness/api/me) and Sign out. User access lists the people who may sign
  * in, their teams and their limits, through the gate's /__harness/api/users
@@ -324,7 +327,102 @@ window.__ModuleLoader__.load({
 			failed: '无法读取列表，请稍后再试。',
 		};
 		const USERS_NS = 'harness-users';
-		const DICTIONARIES = [['en', en, NS], ['zh', zh, NS], ['en', enUsers, USERS_NS], ['zh', zhUsers, USERS_NS]];
+		const enBrand = {
+			nav: 'Brand',
+			intro: 'The name, pictures, colors and fonts everyone sees on this server: the sidebar, the sign-in page, browser tabs and the installed app. An empty slot shows Vertex\'s own. Changes show for everyone on their next page load.',
+			name: 'Product name',
+			nameHint: 'Shown in window titles, on the installed app and in the agent\'s "powered by" line. Leave empty for Vertex.',
+			save: 'Save',
+			upload: 'Upload',
+			replace: 'Replace',
+			reset: 'Use Vertex\'s',
+			custom: 'Custom',
+			standard: 'Vertex',
+			none: 'None',
+			saved: 'Saved. Reload other open pages to see it.',
+			replaced: '{label} replaced.',
+			resetDone: '{label} is Vertex\'s again.',
+			nameSaved: 'The name is now {name}.',
+			loading: 'Loading…',
+			failed: 'The brand could not be read. Try again in a moment.',
+			appsNote: 'The iPhone, iPad and Mac apps keep their own icon and start screen.',
+			label_mark: 'Logo mark', hint_mark: 'Top of the sidebar and above "New session". SVG, PNG or WebP.',
+			'label_mark-dark': 'Logo mark, dark mode', 'hint_mark-dark': 'Leave empty to use the logo mark.',
+			label_wordmark: 'Name in the sidebar', hint_wordmark: 'Next to the logo mark, about 5 times as wide as high. SVG, PNG or WebP.',
+			'label_wordmark-dark': 'Name in the sidebar, dark mode', 'hint_wordmark-dark': 'Leave empty to use the light one.',
+			label_logo: 'Sign-in logo', hint_logo: 'Above "Sign in" on the sign-in page. SVG, PNG or WebP.',
+			'label_logo-dark': 'Sign-in logo, dark mode', 'hint_logo-dark': 'Leave empty to use the light one.',
+			label_background: 'Sign-in background', hint_background: 'Fills the sign-in page behind the card. JPEG, PNG or WebP, 5 MB at most.',
+			label_favicon: 'Browser tab icon', hint_favicon: 'The favicon. SVG, PNG or ICO.',
+			'label_favicon-dark': 'Browser tab icon, dark mode', 'hint_favicon-dark': 'Leave empty to use the light one.',
+			label_icon: 'App icon', hint_icon: 'Home screen and installed web app. A square PNG, 512 x 512 or larger.',
+			pictures: 'Pictures',
+			colorsTitle: 'Colors',
+			colorsHint: 'Write a color as #rrggbb, or pick one. Empty keeps Vertex\'s. Button text turns black or white by itself.',
+			color_accent: 'Accent', colorHint_accent: 'Links, focus rings, info buttons and highlights.',
+			color_accentDark: 'Accent, dark mode', colorHint_accentDark: 'Empty: the accent.',
+			color_primary: 'Primary', colorHint_primary: 'Main buttons and the brand text.',
+			color_primaryDark: 'Primary, dark mode', colorHint_primaryDark: 'Empty: Vertex\'s near white.',
+			fontsTitle: 'Fonts',
+			fontsHint: 'Comma-separated font names, before the usual fonts. A font someone chose in Settings > General still comes first for them.',
+			font_text: 'Text font', fontHint_text: 'Interface and chat text. Use a font everyone has, or upload the font file below.',
+			font_code: 'Code font', fontHint_code: 'Code blocks and the terminal.',
+			label_font: 'Font file', hint_font: 'Regular weight, or a variable font. WOFF2, WOFF, TTF or OTF, 2 MB at most. Used as the text font.',
+			'label_font-bold': 'Font file, bold', 'hint_font-bold': 'Optional. Leave empty when the file above is a variable font.',
+			saveLook: 'Save colors and fonts',
+			lookSaved: 'Colors and fonts saved.',
+			pick: 'Pick',
+			sameAsLight: 'Same as light',
+		};
+		const zhBrand = {
+			nav: '品牌',
+			intro: '此服务器上所有人看到的名称、图片、颜色和字体：侧边栏、登录页、浏览器标签页和已安装的应用。留空的位置显示 Vertex 自带的图片。更改在每个人下次加载页面时生效。',
+			name: '产品名称',
+			nameHint: '显示在窗口标题、已安装的应用和智能体的"powered by"一句中。留空则为 Vertex。',
+			save: '保存',
+			upload: '上传',
+			replace: '替换',
+			reset: '恢复 Vertex 的',
+			custom: '自定义',
+			standard: 'Vertex',
+			none: '无',
+			saved: '已保存。重新加载其他已打开的页面即可看到。',
+			replaced: '已替换{label}。',
+			resetDone: '{label}已恢复为 Vertex 的。',
+			nameSaved: '名称现在是 {name}。',
+			loading: '加载中…',
+			failed: '无法读取品牌设置，请稍后再试。',
+			appsNote: 'iPhone、iPad 和 Mac 应用保留它们自己的图标和启动画面。',
+			label_mark: '标志', hint_mark: '侧边栏顶部和"新会话"上方。SVG、PNG 或 WebP。',
+			'label_mark-dark': '标志（深色模式）', 'hint_mark-dark': '留空则使用标志。',
+			label_wordmark: '侧边栏中的名称', hint_wordmark: '在标志旁边，宽约为高的 5 倍。SVG、PNG 或 WebP。',
+			'label_wordmark-dark': '侧边栏中的名称（深色模式）', 'hint_wordmark-dark': '留空则使用浅色的。',
+			label_logo: '登录页标志', hint_logo: '登录页"登录"上方。SVG、PNG 或 WebP。',
+			'label_logo-dark': '登录页标志（深色模式）', 'hint_logo-dark': '留空则使用浅色的。',
+			label_background: '登录页背景', hint_background: '铺满登录页卡片后方。JPEG、PNG 或 WebP，最大 5 MB。',
+			label_favicon: '浏览器标签页图标', hint_favicon: '网站图标。SVG、PNG 或 ICO。',
+			'label_favicon-dark': '浏览器标签页图标（深色模式）', 'hint_favicon-dark': '留空则使用浅色的。',
+			label_icon: '应用图标', hint_icon: '主屏幕和已安装的网页应用。正方形 PNG，512 x 512 或更大。',
+			pictures: '图片',
+			colorsTitle: '颜色',
+			colorsHint: '以 #rrggbb 填写颜色，或选取一个。留空则保持 Vertex 的。按钮文字会自动变为黑色或白色。',
+			color_accent: '强调色', colorHint_accent: '链接、焦点框、信息按钮和高亮。',
+			color_accentDark: '强调色（深色模式）', colorHint_accentDark: '留空：使用强调色。',
+			color_primary: '主色', colorHint_primary: '主要按钮和品牌文字。',
+			color_primaryDark: '主色（深色模式）', colorHint_primaryDark: '留空：Vertex 的近白色。',
+			fontsTitle: '字体',
+			fontsHint: '以逗号分隔的字体名称，排在常用字体之前。某人在"设置 > 通用"中选择的字体对其本人仍然优先。',
+			font_text: '正文字体', fontHint_text: '界面和聊天文字。请使用每个人都有的字体，或在下方上传字体文件。',
+			font_code: '代码字体', fontHint_code: '代码块和终端。',
+			label_font: '字体文件', hint_font: '常规字重或可变字体。WOFF2、WOFF、TTF 或 OTF，最大 2 MB。用作正文字体。',
+			'label_font-bold': '字体文件（粗体）', 'hint_font-bold': '可选。上方文件为可变字体时留空。',
+			saveLook: '保存颜色和字体',
+			lookSaved: '颜色和字体已保存。',
+			pick: '选取',
+			sameAsLight: '同浅色',
+		};
+		const BRAND_NS = 'harness-brand';
+		const DICTIONARIES = [['en', en, NS], ['zh', zh, NS], ['en', enUsers, USERS_NS], ['zh', zhUsers, USERS_NS], ['en', enBrand, BRAND_NS], ['zh', zhBrand, BRAND_NS]];
 
 		const css = {
 			row: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '16px 0', borderTop: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.2))' },
@@ -777,6 +875,113 @@ window.__ModuleLoader__.load({
 						defaults && h('span', { 'data-defaults': '' }, ' ' + fill(t('defaults'), { concurrent: defaults.concurrent, daily: defaults.dailyTokens ? fill(t('defaultsDaily'), { n: num(defaults.dailyTokens) }) : t('defaultsNoDaily') })))));
 		}
 
+		// Settings > Brand (admins): the server's name and pictures (gate/brand.mjs).
+		const BRAND = '/__harness/api/brand';
+		async function uploadBrand(slot, file) {
+			const r = await fetch(at(BRAND, slot), { method: 'PUT', headers: { 'content-type': file.type || 'application/octet-stream', 'x-harness': '1' }, body: file });
+			const j = await r.json().catch(() => ({}));
+			if (!r.ok) throw Object.assign(new Error(j && typeof j.error === 'string' ? j.error : 'HTTP ' + r.status), { status: r.status });
+			return j;
+		}
+		// The page's own brand (vertex-brand) follows at once.
+		const announceBrand = (brand) => { try { dispatchEvent(new CustomEvent('vertex-brand:changed', { detail: brand })); } catch { /* an old browser: the next load shows it */ } };
+		const checker = 'repeating-conic-gradient(rgba(127,127,127,.18) 0% 25%, transparent 0% 50%) 50% / 12px 12px';
+		function BrandSlot({ t, slot, image, busy, run, light }) {
+			const input = React.useRef(null);
+			const dark = /-dark$/.test(slot);
+			const label = t('label_' + slot) || image.label;
+			return h('li', { style: { ...usersCss.item, display: 'flex', alignItems: 'center', gap: 14 }, 'data-brand-slot': slot },
+				h('div', { style: { width: 96, height: 56, flex: 'none', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+					background: (dark ? '#151517 ' : '#fff ') + checker, color: dark ? '#f9fafb' : '#0f1115', border: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.2))' } },
+					/^font/.test(slot) ? (image.custom ? h('span', { style: { fontFamily: '"Vertex Brand", sans-serif', fontSize: 26, fontWeight: slot === 'font-bold' ? 700 : 400 } }, 'Aa') : h('span', { style: css.hint }, t('none')))
+					: image.url ? h('img', { src: image.url, alt: '', style: { filter: dark && !image.custom && !(light && light.custom) && image.type === 'image/svg+xml' ? 'invert(1)' : undefined, maxWidth: slot === 'background' ? '100%' : 84, maxHeight: slot === 'background' ? '100%' : 44, objectFit: slot === 'background' ? 'cover' : 'contain', display: 'block' } })
+						: h('span', { style: css.hint }, t('none'))),
+				h('div', { style: { flex: 1, minWidth: 0 } },
+					h('div', { style: { fontSize: 14 } }, label, h('span', { style: image.custom ? css.chip : { ...css.chip, background: 'transparent', color: 'var(--dsw-alias-text-tertiary, #6b7280)' } }, image.custom ? t('custom') : light && light.custom ? t('sameAsLight') : t('standard'))),
+					h('div', { style: css.hint }, t('hint_' + slot) || image.hint)),
+				h('input', { ref: input, type: 'file', accept: (image.accept || []).join(','), style: { display: 'none' }, 'data-brand-file': slot, onChange: (event) => {
+					const file = event.target.files && event.target.files[0];
+					event.target.value = '';
+					if (file) run(() => uploadBrand(slot, file), () => fill(t('replaced'), { label }));
+				} }),
+				h('div', { style: { ...usersCss.line, flex: 'none' } },
+					h('button', { type: 'button', style: usersCss.small, disabled: busy, onClick: () => input.current && input.current.click() }, image.custom ? t('replace') : t('upload')),
+					image.custom && h('button', { type: 'button', style: usersCss.small, disabled: busy, 'data-brand-reset': slot, onClick: () => run(() => gateApi('DELETE', at(BRAND, slot)), () => fill(t('resetDone'), { label })) }, t('reset'))));
+		}
+		// Colors and fonts: one form, saved together; an empty field is Vertex's.
+		function BrandLook({ t, data, busy, run }) {
+			const colors = data.colors || {}, fonts = data.fonts || {};
+			const initial = () => Object.fromEntries([...Object.entries(colors).map(([k, v]) => ['c:' + k, v.value || '']), ...Object.entries(fonts).map(([k, v]) => ['f:' + k, v.value || ''])]);
+			const [draft, setDraft] = React.useState(initial);
+			const saved = JSON.stringify(initial());
+			React.useEffect(() => { setDraft(JSON.parse(saved)); }, [saved]);
+			const edit = (key) => (event) => { const value = event.target.value; setDraft((d) => ({ ...d, [key]: value })); };
+			const hex = /^#[0-9a-f]{6}$/i;
+			const colorRow = (key) => h('div', { key, style: { ...usersCss.line, padding: '8px 0' }, 'data-brand-color': key },
+				h('input', { type: 'color', value: hex.test(draft['c:' + key]) ? draft['c:' + key] : '#808080', 'aria-label': t('pick') + ' ' + t('color_' + key), onChange: edit('c:' + key), style: { width: 34, height: 34, padding: 2, border: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.3))', borderRadius: 8, background: 'transparent', flex: 'none', opacity: draft['c:' + key] ? 1 : 0.4 } }),
+				h('input', { value: draft['c:' + key], onChange: edit('c:' + key), placeholder: '#rrggbb', maxLength: 7, 'aria-label': t('color_' + key), style: { ...usersCss.input, width: 110, fontFamily: 'var(--ds-font-family-code, monospace)' } }),
+				h('div', { style: { flex: 1, minWidth: 140 } }, h('div', { style: { fontSize: 14 } }, t('color_' + key)), h('div', { style: css.hint }, t('colorHint_' + key))));
+			const fontRow = (key) => h('div', { key, style: { padding: '8px 0' }, 'data-brand-font': key },
+				h('div', { style: { fontSize: 14 } }, t('font_' + key)),
+				h('input', { value: draft['f:' + key], onChange: edit('f:' + key), placeholder: key === 'code' ? 'JetBrains Mono' : 'Inter', 'aria-label': t('font_' + key), style: { ...usersCss.input, width: '100%', marginTop: 4 } }),
+				h('div', { style: css.hint }, t('fontHint_' + key)));
+			return h('form', { 'data-brand-look': '', onSubmit: (event) => {
+				event.preventDefault();
+				const body = { colors: {}, fonts: {} };
+				for (const key of Object.keys(colors)) body.colors[key] = draft['c:' + key].trim();
+				for (const key of Object.keys(fonts)) body.fonts[key] = draft['f:' + key].trim();
+				run(() => gateApi('POST', BRAND, body), () => t('lookSaved'));
+			} },
+				h('div', { style: usersCss.heading }, t('colorsTitle')),
+				h('div', { style: css.hint }, t('colorsHint')),
+				Object.keys(colors).map(colorRow),
+				h('div', { style: usersCss.heading }, t('fontsTitle')),
+				h('div', { style: css.hint }, t('fontsHint')),
+				Object.keys(fonts).map(fontRow),
+				h('button', { type: 'submit', style: { ...css.btn, marginTop: 8 }, disabled: busy }, t('saveLook')));
+		}
+		function BrandSection({ t }) {
+			const [data, setData] = React.useState(null);
+			const [failed, setFailed] = React.useState(false);
+			const [note, setNote] = React.useState(null);
+			const [busy, setBusy] = React.useState(false);
+			const alive = React.useRef(true);
+			const refresh = React.useCallback(() => gateApi('GET', BRAND).then((j) => { if (alive.current) { setData(j); setFailed(false); } }, () => { if (alive.current) setFailed(true); }), []);
+			React.useEffect(() => { alive.current = true; refresh(); return () => { alive.current = false; }; }, [refresh]);
+			const run = (call, said) => {
+				setBusy(true);
+				return call().then((out) => {
+					announceBrand(out);
+					if (alive.current) { setData(out); setNote({ text: said(out) }); }
+					return true;
+				}, (error) => {
+					if (alive.current) setNote({ text: error.message, bad: true });
+					return false;
+				}).then((ok) => { if (alive.current) setBusy(false); return ok; });
+			};
+			if (failed && !data) return h('div', { style: css.hint, role: 'alert' }, t('failed'));
+			if (!data) return h('div', { style: css.hint }, t('loading'));
+			const images = data.images || {};
+			return h('div', { 'data-harness-brand': '' },
+				h('div', { style: { fontSize: 13, color: 'var(--dsw-alias-text-secondary, #6b7280)', lineHeight: 1.5, marginBottom: 12 } }, t('intro')),
+				h('form', { 'data-brand-name': '', onSubmit: (event) => {
+					event.preventDefault();
+					const value = event.currentTarget.elements.name.value.trim();
+					run(() => gateApi('POST', BRAND, { name: value }), (out) => fill(t('nameSaved'), { name: out.name }));
+				} },
+					h('div', { style: usersCss.heading }, t('name')),
+					h('div', { style: usersCss.line },
+						h('input', { name: 'name', defaultValue: data.customName ? data.name : '', key: data.name, placeholder: data.defaultName || 'Vertex', maxLength: 40, 'aria-label': t('name'), autoComplete: 'off', style: { ...usersCss.input, flex: '1 1 200px' } }),
+						h('button', { type: 'submit', style: css.btn, disabled: busy }, t('save'))),
+					h('div', { style: css.hint }, t('nameHint'))),
+				h('div', { role: note && note.bad ? 'alert' : 'status', 'data-note': '', style: { ...css.hint, minHeight: 18, marginTop: 8, ...(note && note.bad ? usersCss.danger : {}) } }, note ? note.text : ''),
+				h('div', { style: usersCss.heading }, t('pictures')),
+				h('ul', { style: { ...usersCss.list, marginTop: 8 } }, Object.entries(images).filter(([slot]) => !/^font/.test(slot)).map(([slot, image]) => h(BrandSlot, { key: slot, t, slot, image, busy, run, light: /-dark$/.test(slot) ? images[slot.slice(0, -5)] : null }))),
+				h(BrandLook, { t, data, busy, run }),
+				h('ul', { style: { ...usersCss.list, marginTop: 8 } }, Object.entries(images).filter(([slot]) => /^font/.test(slot)).map(([slot, image]) => h(BrandSlot, { key: slot, t, slot, image, busy, run }))),
+				h('div', { style: { ...css.hint, marginTop: 12 } }, t('appsNote')));
+		}
+
 		// A section asked for in the address (`/?settings=<id>`): taken out of the address at once,
 		// and opened by the launcher once it knows who is signed in.
 		let askedSection = null;
@@ -887,6 +1092,22 @@ window.__ModuleLoader__.load({
 						label: () => tUsers('nav'),
 						locale: USERS_NS,
 					}, Users);
+				});
+				return () => { live = false; if (typeof unregister === 'function') unregister(); };
+			});
+			// Brand: registered only for an admin, once /api/me says so.
+			const tBrand = ctx.locale.bind(BRAND_NS);
+			ctx.slots.inject('settings.section', () => {
+				let live = true, unregister = null;
+				loadMe().then((me) => {
+					if (!live || !me || me.role !== 'admin') return;
+					unregister = ctx.slots.register({
+						name: 'settings.section',
+						id: BRAND_NS,
+						order: 3,
+						label: () => tBrand('nav'),
+						locale: BRAND_NS,
+					}, () => h(BrandSection, { t: tBrand }));
 				});
 				return () => { live = false; if (typeof unregister === 'function') unregister(); };
 			});

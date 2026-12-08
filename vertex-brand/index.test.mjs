@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import vm from 'node:vm';
 import YAML from 'yaml';
-import { ASSETS, DEFAULT_ASSETS_DIR, IDENTITY, apply, brandIndex, resolveConfig } from './index.js';
+import { ASSETS, DEFAULT_ASSETS_DIR, IDENTITY, apply, brandIndex, brandName, resolveConfig } from './index.js';
 
 // dsh-web-frontend/dist/index.html of @deepseek-ai/dsh 0.2.2-rc.5 (head as shipped).
 const RC5_HEAD = `<!doctype html>
@@ -69,7 +69,7 @@ test('a page without the tags loads unchanged and says what it missed', () => {
 });
 
 test('config: defaults, and a wrong value fails the load', async () => {
-  assert.deepEqual(resolveConfig(undefined), { assetsDir: DEFAULT_ASSETS_DIR, manifestHref: '/__harness/manifest.webmanifest' });
+  assert.deepEqual(resolveConfig(undefined), { assetsDir: DEFAULT_ASSETS_DIR, manifestHref: '/__harness/manifest.webmanifest', brandDir: process.env.VERTEX_BRAND_DIR || '/data/brand' });
   assert.deepEqual(resolveConfig({ manifestHref: '/m.json' }).manifestHref, '/m.json');
   assert.throws(() => resolveConfig({ assetsDir: '' }), /assetsDir/);
   assert.throws(() => resolveConfig({ manifestHref: 3 }), /manifestHref/);
@@ -100,12 +100,30 @@ test('apply: icon routes from brand/, the page tap and the identity line', async
   }
   assert.equal(h.taps.length, 1);
   assert.equal(h.taps[0](RC5_HEAD), applyShOutput(RC5_HEAD));
-  assert.deepEqual(h.sections, [{ name: 'harness:identity', order: -1000, text: IDENTITY }]);
+  assert.deepEqual(h.sections.map(({ name, order }) => ({ name, order })), [{ name: 'harness:identity', order: -1000 }]);
+  assert.equal(h.sections[0].text(), IDENTITY);
   assert.equal(IDENTITY, 'You are an AI agent powered by Vertex.');
   h.dispose();
   assert.equal(h.routes.size, 0);
   assert.equal(h.taps.length, 0);
   assert.equal(h.sections.length, 0);
+});
+
+test('apply: the name an admin set reaches the title and the identity line', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'vertex-brand-name-'));
+  try {
+    const h = host();
+    apply(h.ctx, { brandDir: dir });
+    assert.equal(h.sections[0].text(), IDENTITY);
+    await writeFile(join(dir, 'brand.json'), JSON.stringify({ name: 'Acme Code' }));
+    assert.equal(h.sections[0].text(), 'You are an AI agent powered by Acme Code.');
+    assert.match(h.taps[0](RC5_HEAD), /<title>Acme Code<\/title>/);
+    assert.match(h.taps[0](RC5_HEAD), /<meta name="application-name" content="Acme Code" \/>/);
+    await writeFile(join(dir, 'brand.json'), JSON.stringify({ name: '<b>' }));
+    assert.equal(brandName(dir)(), 'b');
+    await rm(join(dir, 'brand.json'));
+    assert.equal(h.sections[0].text(), IDENTITY);
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
 test('apply: assetsDir serves another folder', async () => {
@@ -131,11 +149,28 @@ test('the patch turns dsh\'s brand and identity off and inserts the plugin', () 
 });
 
 /** Runs client.js against a page made of what it touches. */
-function client() {
+function client(answer = null) {
   let title = 'Vertex';
   class Document {}
   Object.defineProperty(Document.prototype, 'title', { configurable: true, get() { return title; }, set(v) { title = v; } });
   const document = new Document();
+  document.documentElement = { style: { colorScheme: 'light' } };
+  const head = [];
+  document.head = { append: (node) => { head.push(node); node.remove = () => head.splice(head.indexOf(node), 1); } };
+  document.createElement = (tag) => ({ tag, dataset: {}, textContent: '' });
+  document.styles = head;
+  const events = new Map();
+  const fetch = async (url) => {
+    assert.equal(url, '/__harness/api/brand');
+    return answer ? { ok: true, headers: { get: () => 'application/json' }, json: async () => answer } : { ok: false, status: 404, headers: { get: () => 'text/plain' } };
+  };
+  const page = {
+    fetch, document, console, Document,
+    addEventListener: (name, fn) => events.set(name, fn),
+    removeEventListener: (name) => events.delete(name),
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    MutationObserver: class { observe() {} disconnect() {} },
+  };
   const dicts = { 'pm:en': { safety: 'can damage DeepSeek Harness or leak {what}' } };
   const locale = {
     registered: [],
@@ -150,10 +185,11 @@ function client() {
     slots: { inject(_name, fn) { const r = fn(); if (r?.next) for (const _ of r); }, register(options) { slots.push(options.name); return () => {}; } },
   };
   let face;
-  const window = { __ModuleLoader__: { load({ id, factory }) { face = { id, ...factory(() => ({ jsx: () => null, jsxs: () => null })) }; } } };
-  vm.runInNewContext(readFileSync(new URL('./client.js', import.meta.url), 'utf8'), { window, Document, document, console });
+  const react = { useSyncExternalStore: (_subscribe, get) => get() };
+  const window = { __ModuleLoader__: { load({ id, factory }) { face = { id, ...factory((name) => name === 'react' ? react : { jsx: () => null, jsxs: () => null }) }; } } };
+  vm.runInNewContext(readFileSync(new URL('./client.js', import.meta.url), 'utf8'), { window, ...page });
   face.apply(ctx);
-  return { face, document, locale, slots, dispose: () => disposers.forEach((d) => d()) };
+  return { face, document, locale, slots, events, dispose: () => disposers.forEach((d) => d()) };
 }
 
 test('client: brand slots, window title and dsh strings', () => {
@@ -175,4 +211,26 @@ test('client: brand slots, window title and dsh strings', () => {
   c.document.title = 'DeepSeek Harness';
   assert.equal(c.document.title, 'DeepSeek Harness');
   assert.equal(c.locale.translate('pm', 'safety', { what: 'x' }), 'can damage DeepSeek Harness or leak x');
+});
+
+test('client: the server\'s brand name reaches the window title and dsh strings', async () => {
+  const images = { mark: { custom: true, url: '/__harness/brand/mark?v=1' } };
+  const c = client({ name: 'Acme Code', images, css: 'html body{--x:1}' });
+  c.document.title = 'Notes \u2014 DeepSeek Harness';
+  assert.equal(c.document.title, 'Notes \u2014 Vertex');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(c.document.title, 'Notes \u2014 Acme Code');
+  assert.equal(c.document.styles.length, 1);
+  assert.equal(c.document.styles[0].textContent, 'html body{--x:1}');
+  c.document.title = 'DeepSeek Harness';
+  assert.equal(c.document.title, 'Acme Code');
+  assert.equal(c.locale.translate('pm', 'safety', { what: 'x' }), 'can damage Acme Code or leak x');
+  assert.deepEqual(JSON.parse(JSON.stringify(c.locale.registered.at(-1))), ['vertex-brand-name', 'en', { name: 'Acme Code' }]);
+  // Settings > Brand tells the page of a change.
+  c.events.get('vertex-brand:changed')({ detail: { name: 'Vertex', images } });
+  assert.equal(c.document.title, 'Vertex');
+  assert.equal(c.document.styles[0].textContent, '');
+  c.dispose();
+  assert.equal(c.events.size, 0);
+  assert.equal(c.document.styles.length, 0);
 });

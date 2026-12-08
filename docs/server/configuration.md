@@ -49,6 +49,7 @@ Read by `install/compose.yaml`, not by the server.
 | Variable | Required | Default | What |
 | --- | --- | --- | --- |
 | `VERTEX_NAME` | no | `Vertex` | How the apps and pages name this server (shown before sign-in). |
+| `VERTEX_BRAND_DIR` | no | `/data/brand` | The brand folder: the product name and the pictures an admin set in Settings > Brand (logo, sidebar name, sign-in logo and background, favicon, app icon). A picture can also be copied in by hand as `<slot>.<svg\|png\|jpg\|webp\|ico>`; see [Brand](brand.md). |
 | `VERTEX_GITHUB_APP_NAME` | no | `Vertex (<PUBLIC_HOST>)` | Name proposed for the GitHub App the setup page creates. See [GitHub sign-in](github-sign-in.md). |
 | `SESSION_DAYS` | no | `365` | Days a browser or app sign-in lasts after its last use. |
 | `VERTEX_REFRESH_SECONDS` | no | `300` | How often the gate refreshes people's GitHub user tokens ahead of their expiry. |
