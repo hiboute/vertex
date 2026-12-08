@@ -31,8 +31,8 @@
 //   attention(login)                            items for the Inbox
 //   checks                                      self-test checks ({id, name, run, failed?})
 //   links(me)                                   addresses an app may open (/__harness/api/me)
-//   serving                                     what each model server serves ({read()}, compute-queue/identity.js)
-//   console()                                   the model server console client, or null (gate/testset.mjs)
+//   serving, console()                          kept for plugins of earlier releases; the gate reads neither:
+//                                               the Spark Console is its own (gate/spark-console.mjs)
 //   start(), stop()
 //
 // A plugin that cannot load is left out: the log and the Status page say why,

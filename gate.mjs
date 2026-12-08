@@ -103,6 +103,7 @@ import { createAlerts } from './gate/alerts.mjs'
 import { createVoiceGate, PATH as VOICE_PATH } from './gate/voice.mjs'
 import { createAppUpdates, PREFIX as APP_UPDATES_PATH } from './gate/app-updates.mjs'
 import { modelIdentity } from './compute-queue/identity.js'
+import { CORE_CHECK_ID, createCoreConsole } from './gate/spark-console.mjs'
 import { createRuntimeGate } from './runtime-tools/gate.mjs'
 import { declaredGateIds, declaredSwitches, findPlugins, findPluginsIn, loadPlugins } from './gate/plugins.mjs'
 import { createPluginStore, PluginError } from './gate/plugin-store.mjs'
@@ -159,9 +160,10 @@ function serverInfo() {
   }
 }
 // Addresses a signed-in app may open itself (GET /__harness/api/me `links`): only what this server is set up
-// with, as its plugins give them (gate/plugins.mjs `links`). The apps read these two; null when no plugin sets them.
+// with, as its plugins give them (gate/plugins.mjs `links`), and the Spark Console of admins, the harness's
+// own (gate/spark-console.mjs). The apps read these two; null when nothing sets them.
 function serverLinks(me) {
-  return { steelViewer: null, sparkConsole: null, ...(plugins?.links(me) ?? {}) }
+  return { steelViewer: null, sparkConsole: null, ...(plugins?.links(me) ?? {}), sparkConsole: sparkConsole.link(me) }
 }
 
 // The plugins of this deployment (gate/plugins.mjs): found now, their gate parts loaded once the
@@ -1257,15 +1259,18 @@ const COMPUTE_MAX_PER_USER = computeInt('COMPUTE_MAX_PER_USER', 2, COMPUTE_CAPAC
 const usage = createUsage({ authDir: store.AUTH_DIR, log: (...a) => log(...a) })
 // The test set behind /__harness/testset (gate/testset.mjs): asked of the model
 // route in the scheduler's background lane, and after a model update.
-// What each model server serves comes from a plugin (gate/plugins.mjs `serving`); without one, nothing is known.
-const sparkServing = modelIdentity(process.env, { source: () => plugins?.serving() ?? null })
+// What each model server serves, and the console the test set rolls a model update back with, come from
+// the Spark Console the harness reads itself, with the deployment's SPARK_CONSOLE_* variables
+// (gate/spark-console.mjs); without SPARK_CONSOLE_URL nothing is known. No plugin is asked.
+const sparkConsole = createCoreConsole({ env })
+const sparkServing = modelIdentity(process.env, { source: () => sparkConsole.serving() })
 const testset = createTestSet({
   authDir: store.AUTH_DIR,
   log: (...a) => log(...a),
   lease: (model) => computeBroker.lease(model),
   serving: () => sparkServing.serving(),
   busy: () => computeBroker.busy(),
-  consoleClient: () => plugins?.console() ?? null,
+  consoleClient: () => sparkConsole.console(),
   onEvent: (detail) => { audit.record({ who: 'harness', kind: 'admin', detail }); status.report('gate', detail) },
 })
 const TESTSET_EVERY_MS = /^\d+$/.test(process.env.TESTSET_EVERY_MS ?? '') ? Number(process.env.TESTSET_EVERY_MS) : 600_000
@@ -1287,7 +1292,7 @@ const personLimits = createLimits({
   tokensToday: (login) => usage.tokensToday(login),
   defaults: { capacity: COMPUTE_CAPACITY, concurrent: Math.min(COMPUTE_MAX_PER_USER, COMPUTE_CAPACITY), dailyTokens: /^\d{1,15}$/.test(process.env.PERSON_DAILY_TOKENS ?? '') ? Number(process.env.PERSON_DAILY_TOKENS) : 0 },
 })
-const computeBroker = await createComputeBroker({servingSource:()=>plugins?.serving()??null,limits:personLimits,second:SECOND_MODEL,testset,storagePath:path.join(store.AUTH_DIR,'compute.json'),onFinish:(login,request)=>usage.record(login,request),capacity:COMPUTE_CAPACITY,maxPerUser:Math.min(COMPUTE_MAX_PER_USER,COMPUTE_CAPACITY),onAdmin:(user,detail)=>audit.record({who:user?.login,kind:'admin',detail})})
+const computeBroker = await createComputeBroker({servingSource:()=>sparkConsole.serving(),limits:personLimits,second:SECOND_MODEL,testset,storagePath:path.join(store.AUTH_DIR,'compute.json'),onFinish:(login,request)=>usage.record(login,request),capacity:COMPUTE_CAPACITY,maxPerUser:Math.min(COMPUTE_MAX_PER_USER,COMPUTE_CAPACITY),onAdmin:(user,detail)=>audit.record({who:user?.login,kind:'admin',detail})})
 // Plugins (gate/plugins.mjs): what this deployment adds to Vertex, each from its folder under
 // VERTEX_PLUGINS_DIR. One that cannot load is left out: the log and the Status page say why.
 const pluginCtx = {
@@ -1496,9 +1501,11 @@ const selfTest = createSelfTest({
   signing: async (user) => { await pushGate.state(user); return store.readJson('push.json', null) },
   notes: () => NOTES,
   noticesDir: store.AUTH_DIR,
-  // The plugins' checks, after the built-in ones, and their secrets, never shown in a sentence.
-  extraChecks: () => plugins.checks(),
-  secretNames: () => plugins.secrets(),
+  // The Spark Console's check (the harness's own, while SPARK_CONSOLE_URL is set), then the plugins'
+  // checks, and their secrets, never shown in a sentence. A plugin's check with the id of the harness's
+  // own is left out: a Sparks plugin of an earlier release still brings one.
+  extraChecks: () => [...sparkConsole.checks(), ...plugins.checks().filter((c) => c?.id !== CORE_CHECK_ID)],
+  secretNames: () => [...sparkConsole.secrets, ...plugins.secrets()],
 })
 selfTest.start()
 // "Download my data" (gate/mydata.mjs): each part through the view its own module shows the person.
