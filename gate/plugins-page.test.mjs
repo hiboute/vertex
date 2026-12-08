@@ -761,3 +761,11 @@ http.createServer((req, res) => {
   const lines = Object.fromEntries((test_.json.checks ?? test_.json.run?.checks ?? []).map((c) => [c.id, c]))
   assert.deepEqual([lines['forge-check']?.name, lines['forge-check']?.state, lines['forge-check']?.says, lines['forge-service']?.state], ['Forge (work items)', 'ok', 'Forge answers in its own words.', 'ok'], test_.text.slice(0, 2000))
 })
+
+test('Steel\'s viewer for admins\' apps comes from STEEL_VIEWER_URL, with no plugin: admins get it, members do not', async (t) => {
+  const gate = await startGate(t, { env: { STEEL_VIEWER_URL: 'https://steel.example.test/' } })
+  assert.equal((await gate.ask(ADMIN, 'GET', '/__harness/api/me')).json.links.steelViewer, 'https://steel.example.test/')
+  assert.equal((await gate.ask(MEMBER, 'GET', '/__harness/api/me')).json.links.steelViewer, null)
+  const bare = await startGate(t, { env: { STEEL_VIEWER_URL: 'javascript:alert(1)' } })
+  assert.equal((await bare.ask(ADMIN, 'GET', '/__harness/api/me')).json.links.steelViewer, null, 'only an http(s) address')
+})

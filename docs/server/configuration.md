@@ -170,9 +170,8 @@ Only needed with the plugin active. They go in `.env` like the rest; the gate ha
 | Plugin | Variable | What |
 | --- | --- | --- |
 | Steel browser | `STEEL_API_URL` | The Steel server's API address. |
-| | `STEEL_VIEWER_URL` | Steel's own viewer page, linked from the tab and the apps. |
-| | `STEEL_OPERATOR_PROXY_SECRET` | **Secret.** Shared secret between the plugin's program and Steel. Gate only. |
-| | `STEEL_HUMAN_IDENTITIES` | **Secret.** JSON object of the people who may take control of the browser, as Steel knows them; malformed turns the controls off. Gate only. |
+| | `STEEL_VIEWER_URL` | Steel's own viewer page, linked from the tab and, for admins, from the apps (`/__harness/api/me` `links.steelViewer`, read by the server itself). |
+| | (none) | No Steel credential goes here: each person pastes their own Steel API key (role agent, which cannot approve reviews) in the plugin's settings, and their dsh calls Steel with it. |
 | Voice page (Voicebox) | `VOICEBOX_URL`, `VOICEBOX_TOKEN` | The Voicebox server and its token (**secret**). |
 | | `VOICEBOX_MCP_URL`, `VOICEBOX_MCP_KEY` | The Voicebox MCP for "Find a voice" and its key (**secret**). |
 | | `VOICE_RECIPE` | Model-server recipe that serves Voicebox, when a Spark Console powers it. |
