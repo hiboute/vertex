@@ -19,7 +19,7 @@ For one person on their own machine you do not need it: see [Plugins without the
 | [Configuration](configuration.md) | Every environment variable the server reads, grouped by feature, with defaults. |
 | [Models](models.md) | Connecting an OpenAI-compatible endpoint: OpenAI, OpenRouter, Ollama, vLLM, LiteLLM. |
 | [Model providers](model-providers.md) | The one provider the server seeds, and how people add their own in Settings -> Models. |
-| [Plugins](plugins.md) | Activating plugins on the Plugins page, the plugin catalog, and what each plugin needs. |
+| [Plugins](plugins.md) | The plugin indexes everyone installs plugins from, and what each plugin needs. |
 | [Apps](apps.md) | Pointing the iPhone, iPad and Mac apps at your server. |
 | [Upgrading](upgrading.md) | Image tags, DeepSeek base bumps, backups, restore and rollback. |
 | [Troubleshooting](troubleshooting.md) | Symptoms, their causes and fixes. |
@@ -33,7 +33,7 @@ For one person on their own machine you do not need it: see [Plugins without the
        Caddy  (certificate from Let's Encrypt)
           |
    harness container (ghcr.io/hiboute/vertex)
-     gate.mjs  -- GitHub sign-in, People page, Plugins page, Status
+     gate.mjs  -- GitHub sign-in, People page, Status
        |-- dsh web for person A (own Linux user, /data/users/a/)
        |-- dsh web for person B
        '-- plugin programs (optional)

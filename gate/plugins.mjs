@@ -39,8 +39,8 @@
 // and the rest of the harness goes on without it.
 //
 // A plugin whose bundle declares its gate part as a `vertex` block (gate/declared-gate.mjs) has
-// that block carried out, and its gate module not loaded at all, once an admin approved the block
-// (or when it is on VERTEX_DECLARED_GATE): loadPlugins decides at each start. A block gives `route`
+// that block carried out, and its gate module not loaded at all, when it is on VERTEX_DECLARED_GATE
+// (or `declared.approved` names its block's hash): loadPlugins decides at each start. A block gives `route`
 // (its mount, or the address of a proxy "at"), `links`, and with a "console" `serving`, `console()`
 // and `checks`, from the harness's own client (gate/spark-console.mjs). A proxy "at" an address under
 // /__harness gives `harnessRoute`, and "public" addresses give `publicRoute`. A program's "inbox" gives
@@ -118,29 +118,10 @@ export function findPlugins(dir = process.env.VERTEX_PLUGINS_DIR || DEFAULT_DIR)
   return { found, broken }
 }
 
-/** The folders plugins are found in: the image's own (VERTEX_PLUGINS_DIR), then the ones activated on the Plugins page (gate/plugin-store.mjs). */
-export const ACTIVE_DIR = '/data/plugins/active'
-export function pluginDirs(env = process.env, builtin = env.VERTEX_PLUGINS_DIR || DEFAULT_DIR) {
-  return [builtin, env.VERTEX_PLUGINS_DATA_DIR ? path.join(env.VERTEX_PLUGINS_DATA_DIR, 'active') : ACTIVE_DIR]
-}
-
-/**
- * The plugins whose bundles a person's dsh installs as packages from the gate's own registry
- * (gate/plugin-registry.mjs) and not as links: VERTEX_NATIVE_PLUGINS, ids, comma separated. In the
- * gate's env it is the deployment's own list, to which the plugin store adds the admins' choices
- * (gate/plugin-store.mjs nativeIds); in a person's env it is the two together, as the gate hands
- * them to each dsh start. Empty, as it is by default, every bundle is linked. The gate (what the
- * registry serves) and install-roadmap.mjs (what it installs and leaves unlinked) read it here, so
- * a bundle is never shipped both ways.
- */
-export function nativePluginIds(env = process.env) {
-  return new Set(String(env.VERTEX_NATIVE_PLUGINS || '').split(',').map((s) => s.trim()).filter((s) => ID.test(s)))
-}
-
 /**
  * The plugins the deployment itself puts on their declared `vertex` block (gate/declared-gate.mjs):
  * VERTEX_DECLARED_GATE, ids, comma separated. Their gate module is never loaded, approved block or
- * not. Empty, as it is by default, the admins' approvals alone decide (gate/plugin-store.mjs).
+ * not. Empty, as it is by default, no block runs, except the block of a plugin that ships no gate module.
  */
 export function declaredGateIds(env = process.env) {
   return new Set(String(env.VERTEX_DECLARED_GATE || '').split(',').map((s) => s.trim()).filter((s) => ID.test(s)))

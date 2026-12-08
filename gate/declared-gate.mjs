@@ -2,9 +2,8 @@
 //
 // A plugin whose gate part is small says what it needs in a `vertex` block of one of its bundles'
 // package.json, and the code here carries it out: the plugin ships no code that runs in the gate.
-// A plugin goes this way once an admin approved its block on the Plugins page (or when the
-// deployment lists it in VERTEX_DECLARED_GATE); until then it keeps its gate.mjs, as before
-// (gate/plugins.mjs loadPlugins decides at each start of the gate).
+// A plugin the image ships goes this way when the deployment lists it in VERTEX_DECLARED_GATE;
+// otherwise it keeps its gate.mjs (gate/plugins.mjs loadPlugins decides at each start of the gate).
 //
 //   "vertex": {
 //     "schema": 1,
@@ -110,10 +109,10 @@
 // the attested proxy did: a block without them reads as before, to the letter), or with a new number. The variables a person's dsh gets are not the block's to say: they
 // are plugin.json's `env`, handed out the same way whichever way the gate part runs.
 //
-// A block runs when three things hold: its plugin is active, an admin approved this very block
-// (its hash, kept by gate/plugin-store.mjs), and the variables it requires are set. A block that
-// changed waits for a new approval: until then the plugin's gate.mjs runs again if it ships one,
-// and the Plugins page says why.
+// A block runs when three things hold: its plugin is in the image, the deployment lists it in
+// VERTEX_DECLARED_GATE or `approved()` gives this very block's hash, and the variables it requires
+// are set. A block that changed waits for a new approval: until then the plugin's gate.mjs runs
+// again if it ships one, and the Status page says why.
 
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -675,7 +674,7 @@ const under = (root, file) => file === root || file.startsWith(root + path.sep)
 
 /**
  * The gate part of one plugin, carried out from its checked block. `approved()` is the hash an
- * admin approved for it, as it is now (gate/plugin-store.mjs): an approval applies at once.
+ * admin approved for it, as it is now (null when nothing approves blocks): an approval applies at once.
  * `stripped(name)`: the gate's own test for a header a browser may not pass on (its list, with what
  * the loaded plugins add); the harness's `x-harness-` headers never reach a service either way.
  * `handle(req, res, {user, access, origin})` answers what is under the mount, or "at" an address of

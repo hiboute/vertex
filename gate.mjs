@@ -105,10 +105,9 @@ import { createAppUpdates, PREFIX as APP_UPDATES_PATH } from './gate/app-updates
 import { modelIdentity } from './compute-queue/identity.js'
 import { CORE_CHECK_ID, createCoreConsole } from './gate/spark-console.mjs'
 import { createRuntimeGate } from './runtime-tools/gate.mjs'
-import { declaredGateIds, declaredSwitches, findPlugins, findPluginsIn, loadPlugins } from './gate/plugins.mjs'
-import { createPluginStore, PluginError } from './gate/plugin-store.mjs'
-import { createPluginRegistry } from './gate/plugin-registry.mjs'
+import { declaredGateIds, declaredSwitches, findPlugins, loadPlugins } from './gate/plugins.mjs'
 import { createServices } from './gate/services.mjs'
+import { readDeclared } from './gate/declared-gate.mjs'
 import { createDoors } from './gate/service-doors.mjs'
 import { dataBase } from './gate/service-data.mjs'
 
@@ -173,24 +172,15 @@ function steelViewerLink(me) {
   return me?.role === 'admin' && /^https?:\/\/\S+$/.test(url) ? url : null
 }
 
-// The plugins of this deployment (gate/plugins.mjs): found now, their gate parts loaded once the
-// compute broker exists (below). `plugins` stays null until then.
-// The image's own plugins (VERTEX_PLUGINS_DIR), then the ones an admin activated on the Plugins page
-// (gate/plugin-store.mjs, fetched from the plugin catalog before anything is found).
+// The plugins the image itself ships (gate/plugins.mjs, VERTEX_PLUGINS_DIR): found now, their gate parts
+// loaded once the compute broker exists (below). `plugins` stays null until then. Every other plugin is
+// a native dsh plugin, installed by each person's own dsh from a plugin index (VERTEX_PLUGIN_INDEXES,
+// install-roadmap.mjs): it has no part in the gate.
 const PLUGINS_IMAGE_DIR = env.VERTEX_PLUGINS_DIR || fileURLToPath(new URL('./plugins', import.meta.url))
-// The registry a person's dsh installs the native plugins from (gate/plugin-registry.mjs): the ones of
-// VERTEX_NATIVE_PLUGINS and the ones an admin made native on the Plugins page. Nothing listens while
-// there is none, as by default. It follows the store: its links and its native choices.
-let pluginRegistry = null
-const pluginStore = createPluginStore({ env, authDir: store.AUTH_DIR, log: (...a) => log(...a), onSync: () => { pluginRegistry?.follow() } })
-await pluginStore.ensure()
-const PLUGINS_FOUND = findPluginsIn([PLUGINS_IMAGE_DIR, pluginStore.activeDir])
-pluginStore.markLoaded(PLUGINS_FOUND.found)
-pluginRegistry = createPluginRegistry({ env, native: () => pluginStore.nativeIds({ builtin: findPlugins(PLUGINS_IMAGE_DIR).found }), pluginsDir: [PLUGINS_IMAGE_DIR, pluginStore.activeDir], kitDir: fileURLToPath(new URL('./kit', import.meta.url)), hold: true, log: (...a) => log(...a) })
-await pluginRegistry.start()
+const PLUGINS_FOUND = findPlugins(PLUGINS_IMAGE_DIR)
 let plugins = null
 // How a gate part that is declared runs (gate/declared-gate.mjs, gate/plugins.mjs loadPlugins): from its
-// block once an admin approved it on the Plugins page, or for the ids of VERTEX_DECLARED_GATE.
+// block, for the image plugins on VERTEX_DECLARED_GATE, which approves the block as the image ships it.
 // A block may declare the plugin's own program ("service"): the gate runs it beside itself, as a user of
 // its own, and reaches it over a unix socket under /run/vertex/services (gate/services.mjs;
 // VERTEX_SERVICES_DIR names another folder, for a gate that is not root). `boot` names this start of the
@@ -203,7 +193,10 @@ const pluginServices = createServices({ env, log: (...a) => log(...a), ...(env.V
 // The doors from a person's dsh to such a program (gate/service-doors.mjs): one loopback listener for all of
 // them, started only once a block that declares a door runs.
 const pluginDoors = createDoors({ log: (...a) => log(...a) })
-const DECLARED_GATES = { ids: declaredGateIds(env), approved: (id) => pluginStore.approvedHash(id), env, stripped: (name) => stripped(name), services: pluginServices, doors: pluginDoors, boot: crypto.randomBytes(8).toString('hex') }
+// The deployment's own list is the approval: a block of a plugin on VERTEX_DECLARED_GATE runs as it is in the image.
+const DECLARED_IDS = declaredGateIds(env)
+const declaredHash = (id) => { const m = DECLARED_IDS.has(id) && PLUGINS_FOUND.found.find((p) => p.id === id); return m ? readDeclared(m).hash ?? null : null }
+const DECLARED_GATES = { ids: DECLARED_IDS, approved: declaredHash, env, stripped: (name) => stripped(name), services: pluginServices, doors: pluginDoors, boot: crypto.randomBytes(8).toString('hex') }
 
 store.ensureAuthDir()
 let app = store.readJson('github-app.json', null)
@@ -829,64 +822,10 @@ async function harnessRoute(req, res, access, url) {
     } catch (e) { return json(res, e.status || 500, { error: e.status ? e.message : 'The switch could not be changed.' }) }
   }
 
-  // Plugins (gate/plugin-store.mjs): what the catalog offers, which are active, activate, deactivate,
-  // update, linked or native, the approval of a declared part in the gate and its withdrawal, and the restart that applies them.
+  // The Plugins page of earlier releases: plugins are dsh's own now (its Plugins page, Installed and Discover).
   if (p === '/__harness/plugins' || p === '/__harness/api/plugins') {
-    if (!me || access.service) return wantsHtml(req) ? redirect(res, `/__harness/login?next=${encodeURIComponent('/__harness/plugins')}`) : json(res, 401, { error: 'signed out' })
-    if (me.role !== 'admin') return wantsHtml(req) ? html(res, 403, pages.messagePage('Admins only', 'The Plugins page is for admins.')) : json(res, 403, { error: 'admins only' })
-    if (p === '/__harness/plugins') return html(res, 200, pages.pluginsPage())
-    const builtin = findPlugins(PLUGINS_IMAGE_DIR).found
-    if (req.method === 'GET') return json(res, 200, await pluginStore.list({ builtin }))
-    if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' })
-    if (!sameOrigin(req, true)) return json(res, 403, { error: 'cross-site request refused' })
-    try {
-      const body = await readBody(req, 1024)
-      const id = typeof body?.id === 'string' ? body.id : ''
-      if (body?.action === 'restart') {
-        log(`@${me.login} restarts the harness to apply the plugins`)
-        audit.record({ who: me.login, kind: 'admin', detail: 'Restarted the harness to apply the plugins' })
-        json(res, 202, { restarting: true })
-        setTimeout(() => process.kill(process.pid, 'SIGTERM'), 300).unref()
-        return
-      }
-      if (body?.action === 'activate' || body?.action === 'update') {
-        const out = await pluginStore.activate(id, me.login)
-        const what = out.from && out.from !== out.version ? `Updated the plugin ${out.name} from ${out.from} to ${out.version}` : `Activated the plugin ${out.name} ${out.version}`
-        log(`@${me.login}: ${what}`); audit.record({ who: me.login, kind: 'admin', detail: what })
-      } else if (body?.action === 'deactivate') {
-        const out = pluginStore.deactivate(id, me.login)
-        const what = `Deactivated the plugin ${out.name} ${out.version} (its data is kept)`
-        log(`@${me.login}: ${what}`); audit.record({ who: me.login, kind: 'admin', detail: what })
-      } else if (body?.action === 'native') {
-        const out = pluginStore.setNative(id, body.native, me.login, { builtin })
-        if (out.changed) {
-          const what = out.native ? `Made the plugin ${out.name} native: each agent installs it from the harness registry at its next start` : `Made the plugin ${out.name} linked again: each agent gets it linked at its next start`
-          log(`@${me.login}: ${what}`); audit.record({ who: me.login, kind: 'admin', detail: what })
-        }
-        // The registry starts or stops with the choice: what it could not do is said with the answer.
-        await pluginRegistry.follow()
-        return json(res, 200, { ...(await pluginStore.list({ builtin })), registryProblems: pluginRegistry.problems() })
-      } else if (body?.action === 'approve-gate' || body?.action === 'withdraw-gate') {
-        const out = body.action === 'approve-gate' ? pluginStore.approveDeclared(id, body.hash, me.login, { builtin }) : pluginStore.withdrawDeclared(id, me.login, { builtin })
-        if (out.changed) {
-          const what = body.action === 'approve-gate'
-            ? `Approved the declared part in the harness of the plugin ${out.name} (block ${out.hash.slice(0, 12)}, ${out.applies === 'now' ? 'in use at once' : 'used from the next restart'}): ${out.asks.join(' ')}`
-            : `Withdrew the approval of the declared part in the harness of the plugin ${out.name} (block ${out.hash.slice(0, 12)})`
-          log(`@${me.login}: ${what}`); audit.record({ who: me.login, kind: 'admin', detail: what })
-        }
-        // A plugin's own program follows its block at once: started with an approval that applies now, stopped with a withdrawal.
-        for (const part of plugins?.declared() ?? []) part.sync()
-        // An approval decides whether the plugin has gate code, so whether it can be native: the registry
-        // follows at once, and what it could not do is said with the answer, as for the native choice.
-        await pluginRegistry.follow()
-        // When the choice is used (now, or from the next restart) is said with it too.
-        return json(res, 200, { ...(await pluginStore.list({ builtin })), registryProblems: pluginRegistry.problems(), gateChange: { id: out.id, action: body.action, applies: out.applies, message: out.message } })
-      } else return json(res, 400, { error: 'Unknown action.' })
-      return json(res, 200, await pluginStore.list({ builtin }))
-    } catch (e) {
-      if (!(e instanceof PluginError)) log(`plugins: ${e.stack || e.message}`)
-      return json(res, e.status || 500, { error: e instanceof PluginError ? e.message : 'The plugin could not be changed.' })
-    }
+    if (p === '/__harness/plugins') return redirect(res, '/')
+    return json(res, 410, { error: 'Plugins are installed from dsh\'s own Plugins page (Discover).' })
   }
 
   if (p === '/__harness/admin' || p.startsWith('/__harness/api/users')) {
@@ -1315,18 +1254,8 @@ for (const { dir, why } of PLUGINS_FOUND.broken) {
   log(`plugin in ${dir} left out: ${why}`)
   status.report('gate', `A plugin was left out: ${why}`, { detail: dir })
 }
-for (const why of pluginStore.problems()) status.report('gate', why, { detail: 'Plugins page: /__harness/plugins' })
-// What an agent's setup installs from the registry: nothing unless this gate itself holds the
-// registry's port. The setup trusts whoever answers there, and every agent shares this loopback:
-// were the port another process's (one an agent started), it would hand its own code to everyone.
-// Without it the bundles are linked, as for a linked plugin.
-function nativeForAgents() {
-  if (!pluginRegistry.listening()) return ''
-  return [...pluginStore.nativeIds({ builtin: findPlugins(PLUGINS_IMAGE_DIR).found })].sort().join(',')
-}
-for (const why of pluginRegistry.problems()) status.report('gate', why, { detail: 'Native plugins: plugins/README.md' })
-// A plugin whose declared block an admin approved has its part carried out from that block
-// (gate/declared-gate.mjs) and its gate module is not loaded; the others load their module, as before.
+// A plugin of VERTEX_DECLARED_GATE has its part carried out from its declared block
+// (gate/declared-gate.mjs) and its gate module is not loaded; the others load their module.
 // What a plugin's own program may ask for over its gate socket, each part only when its approved block
 // lists it (gate/service-asks.mjs): the people, the audit trail, the Status page, its own switches, and a
 // call into the dsh of an admin, made as the gate makes its own. No session, secret, token or port is in it.
@@ -1338,16 +1267,14 @@ DECLARED_GATES.core = {
   dsh: { running: (user) => users.runningDsh(user), ensure: (user) => users.ensureDsh(user, PUBLIC_HOST), request: (dsh, request) => hooks.dshRequest(dsh, PUBLIC_HOST, request) },
 }
 plugins = await loadPlugins({ manifests: PLUGINS_FOUND.found, ctx: pluginCtx, onError: pluginReport, declared: DECLARED_GATES })
-pluginStore.markGates(plugins.gates())
 for (const name of plugins.cookies()) OWN_COOKIES.add(name)
 for (const prefix of plugins.stripHeaders()) STRIPPED_HEADERS.push(prefix)
 if (plugins.ids().length) log(`plugins: ${plugins.ids().join(', ')}`)
 
 users.configureRuntimeEnvironment(
-  // A person's dsh gets the compute broker's variables, then the plugins' (their deployment env, and what each adds).
-  // Last, what the profile setup reads before each start (install-roadmap.mjs): the native plugins as they are now,
-  // the deployment's list and the admins' choices together, so a choice applies at the person's next dsh start.
-  (user) => ({ ...computeBroker.environmentFor(user), ...plugins.env(user), VERTEX_NATIVE_PLUGINS: nativeForAgents() }),
+  // A person's dsh gets the compute broker's variables, then the image plugins' (their deployment env, and what each
+  // adds). What the plugins installed from an index read is gate/users.mjs ADMIN_ENV.
+  (user) => ({ ...computeBroker.environmentFor(user), ...plugins.env(user) }),
   (user) => { plugins.revoke(user); return computeBroker.revoke(user) },
 )
 const roomsGate = createRoomsGate({storagePath:path.join(store.AUTH_DIR,'rooms.json'),users:()=>users.listUsers()})
@@ -1716,7 +1643,6 @@ async function shutdown(reason) {
   // The plugins first: what they keep is written, and they stop asking the agents they are about to lose.
   // Their own programs end with them (gate/services.mjs), whichever part started them.
   const programsGone = Promise.resolve().then(() => plugins.stop()).catch((e) => log(`plugins shutdown: ${e.message}`)).then(() => pluginServices.stopAll()).catch((e) => log(`services shutdown: ${e.message}`))
-  pluginRegistry.stop()
   Promise.resolve(pluginDoors.close()).catch((e) => log(`doors shutdown: ${e.message}`))
   users.stopAll('SIGTERM')
   Promise.resolve(computeBroker.close()).catch((e)=>log(`compute shutdown: ${e.message}`))
@@ -1728,50 +1654,6 @@ async function shutdown(reason) {
   // Not before the plugins' programs are gone: one that is slow to end gets its 5 s, then is killed (gate/services.mjs).
   server.close(() => programsGone.then(() => setTimeout(() => process.exit(0), 1500)))
 }
-// Plugin auto-update: every VERTEX_PLUGINS_AUTO_UPDATE_MS (15 min by default, 0 turns it off) the
-// active plugins are brought to the catalog's version, as an admin's Update would
-// (pluginStore.autoUpdate: one whose part in the harness would change without an admin's approval
-// waits for them). An update applies at a restart: once one is staged, the harness restarts by
-// itself at the first check where nothing runs (no model request, no Mac or SSH operation), with
-// the usual drain. VERTEX_PLUGINS_AUTO_RESTART=0 leaves the restart to an admin. A new version whose
-// declared part in the harness changed is approved by itself too (by 'auto', audited with what it
-// asks); VERTEX_PLUGINS_AUTO_APPROVE=0 holds it for an admin instead.
-const AUTO_UPDATE_MS = msEnv('VERTEX_PLUGINS_AUTO_UPDATE_MS', 15 * 60_000)
-const AUTO_RESTART = env.VERTEX_PLUGINS_AUTO_RESTART !== '0'
-const AUTO_APPROVE = env.VERTEX_PLUGINS_AUTO_APPROVE !== '0'
-const AUTO_IDLE_CHECK_MS = 60_000
-let autoStaged = false
-const autoHeld = new Map()
-async function autoUpdatePlugins() {
-  if (draining) return
-  try {
-    const { updated, held } = await pluginStore.autoUpdate({ builtin: findPlugins(PLUGINS_IMAGE_DIR).found, approve: AUTO_APPROVE })
-    for (const u of updated) {
-      const what = `Updated the plugin ${u.name} from ${u.from} to ${u.version} by itself (applies at the next restart)${u.approved ? `, approving its new declared part in the harness: ${u.approved.join(' ')}` : ''}`
-      log(`plugins: ${what}`); audit.record({ who: 'auto', kind: 'admin', detail: what })
-    }
-    for (const h of held) {
-      const key = `${h.id}@${h.version}`
-      if (autoHeld.get(h.id) !== key) { autoHeld.set(h.id, key); log(`plugins: ${h.name} ${h.version} is not updated by itself: ${h.why}`) }
-    }
-    if (updated.length) autoStaged = true
-  } catch (e) { log(`plugins: auto-update: ${e.message}`) }
-}
-async function autoRestartWhenIdle() {
-  if (!AUTO_RESTART || !autoStaged || draining) return
-  let busy = 0
-  try { busy = (await computeBroker.busy()) + (await runtimeBusy()) } catch (e) { log(`plugins: auto-restart: ${e.message}`); return }
-  if (busy > 0 || draining) return
-  log('plugins: restarting the harness by itself to apply the plugin updates (nothing is running)')
-  audit.record({ who: 'auto', kind: 'admin', detail: 'Restarted the harness to apply the plugin updates' })
-  process.kill(process.pid, 'SIGTERM')
-}
-if (AUTO_UPDATE_MS > 0) {
-  setTimeout(autoUpdatePlugins, 60_000).unref()
-  setInterval(autoUpdatePlugins, AUTO_UPDATE_MS).unref()
-  setInterval(() => { autoRestartWhenIdle().catch((e) => log(`plugins: auto-restart: ${e.message}`)) }, AUTO_IDLE_CHECK_MS).unref()
-}
-
 for (const sig of ['SIGTERM', 'SIGINT']) {
   process.on(sig, async () => {
     if (draining || DRAIN_MAX_MS === 0) return shutdown(draining ? `${sig} again` : sig)

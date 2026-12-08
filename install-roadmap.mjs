@@ -1,16 +1,16 @@
-import { readFileSync, writeFileSync, mkdirSync, symlinkSync, lstatSync, readlinkSync, unlinkSync, renameSync, realpathSync, existsSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, symlinkSync, lstatSync, readlinkSync, unlinkSync, renameSync, realpathSync, existsSync, rmSync } from 'node:fs';
 import { join, resolve, dirname, basename } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { findPluginsIn, nativePluginIds, pluginDirs } from './gate/plugins.mjs';
-import { registryPort, registryUrl, writeMarketIndex, writeRegistryNpmrc } from './gate/plugin-registry.mjs';
+import { findPluginsIn } from './gate/plugins.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 /**
  * The bundles plugins bring (gate/plugins.mjs): [{name, directory}], directories absolute. `pluginsDir`
- * is a folder or a list of folders (the image's, then the activated ones: gate/plugin-store.mjs).
+ * is a folder or a list of folders: the image's own plugins (VERTEX_PLUGINS_DIR).
  */
 export function pluginBundles(pluginsDir) {
   const out = [];
@@ -26,27 +26,23 @@ export function pluginBundles(pluginsDir) {
 /**
  * Link shipped bundles into a profile without overwriting user dependencies:
  * the ones listed in roadmap-bundles.json under `root`, then the bundles of the
- * plugins under `pluginsDir`. A Vertex bundle that is no longer shipped (a
- * plugin taken out of the image) is taken out of the profile too, so its dsh
- * never looks for a folder that is gone.
+ * plugins the image ships under `pluginsDir`, then the kit. A `@local` link
+ * whose folder is gone (a plugin taken out of the image, or the plugin store of
+ * earlier releases emptied) is taken out of the profile too, so its dsh never
+ * looks for a folder that is gone.
  *
- * Two things are left to dsh's own plugin manager. A bundle of a plugin in `native` (the ids of
- * VERTEX_NATIVE_PLUGINS and the admins' choices, as the gate hands them to each dsh) is not linked
- * here: it is installed from the gate's registry (gate/plugin-registry.mjs) by setupProfile below,
- * which also turns a link an earlier start made into an installed copy; it is never shipped both
- * ways. And a `@local` dependency the profile already holds with a spec that is not `link:`
- * (installed from that registry) is not touched here at all. `linkAnyway` names bundles of native
- * plugins that are linked all the same: the ones a start could not install (setupProfile).
+ * Every other plugin is the person's dsh's own: installed from a plugin index
+ * (Discover, `dsh plugin add`), so a `@local` dependency the profile holds with
+ * a spec that is not `link:` is never touched here, even when the image ships a
+ * bundle of the same name.
  */
-export function installRoadmap(profile, root = HERE, pluginsDir = pluginDirs(process.env, process.env.VERTEX_PLUGINS_DIR || join(root, 'plugins')), native = nativePluginIds(process.env), linkAnyway = new Set()) {
+export function installRoadmap(profile, root = HERE, pluginsDir = process.env.VERTEX_PLUGINS_DIR || join(root, 'plugins')) {
   const listed = JSON.parse(readFileSync(join(root, 'roadmap-bundles.json'), 'utf8'))
     .map(({ name, directory }) => ({ name, directory: resolve(root, directory) }));
-  // A plugin bundle named like one of the core's takes its place: a part of the
-  // core that became a plugin (vertex-plugins) can be activated while the image
-  // still ships the old copy, and the move needs no step at the same moment.
+  // A plugin bundle named like one of the core's takes its place.
   const plugged = pluginBundles(pluginsDir);
   const replaced = new Set(plugged.map((p) => p.name));
-  const packages = [...listed.filter((p) => !replaced.has(p.name)), ...plugged.filter((p) => !native.has(p.plugin) || linkAnyway.has(p.name))];
+  const packages = [...listed.filter((p) => !replaced.has(p.name)), ...plugged];
   const file = join(profile, 'package.json');
   const pkg = JSON.parse(readFileSync(file, 'utf8'));
   pkg.dependencies ??= {};
@@ -58,8 +54,7 @@ export function installRoadmap(profile, root = HERE, pluginsDir = pluginDirs(pro
   for (const { name, directory: target } of packages) {
     if (names.has(name)) throw new Error(`Two shipped bundles are named ${name}`);
     names.add(name);
-    // Installed by the person's dsh as a package (a version, not a link): pnpm owns that folder
-    // and that line, and the list of bundles around it.
+    // Installed by the person's dsh as a package: pnpm owns that folder and that line.
     const spec = pkg.dependencies[name];
     if (name.startsWith('@local/') && typeof spec === 'string' && !spec.startsWith('link:')) continue;
     linked.push(name);
@@ -80,7 +75,7 @@ export function installRoadmap(profile, root = HERE, pluginsDir = pluginDirs(pro
   }
   // The kit (kit/, @local/vertex-kit): what the bundles of the plugins import in place of the
   // core's files. It is a dependency of the profile, not one of its bundles, so a plugin
-  // installed there as a package finds it like one linked from the image or from /data/plugins.
+  // installed there from an index finds it (they declare it as a peer).
   const kit = resolve(root, 'kit');
   if (existsSync(join(kit, 'package.json'))) {
     const { name } = JSON.parse(readFileSync(join(kit, 'package.json'), 'utf8'));
@@ -105,117 +100,207 @@ export function installRoadmap(profile, root = HERE, pluginsDir = pluginDirs(pro
     const dest = join(profile, 'node_modules', name);
     try { if (lstatSync(dest).isSymbolicLink()) unlinkSync(dest); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   }
-  const content = JSON.stringify(pkg, null, 2) + '\n';
-  if (readFileSync(file, 'utf8') !== content) {
-    const tmp = `${file}.roadmap.${process.pid}.tmp`;
-    writeFileSync(tmp, content, { mode: 0o600 });
-    renameSync(tmp, file);
-  }
+  writeJsonIfChanged(file, pkg);
   return linked;
 }
 
-// ---------------------------------------------------------------- native plugins
+function writeJsonIfChanged(file, value) {
+  const content = JSON.stringify(value, null, 2) + '\n';
+  let before = null;
+  try { before = readFileSync(file, 'utf8'); } catch { /* none yet */ }
+  if (before === content) return false;
+  const tmp = `${file}.roadmap.${process.pid}.tmp`;
+  writeFileSync(tmp, content, { mode: 0o600 });
+  renameSync(tmp, file);
+  return true;
+}
+
+// ---------------------------------------------------------------- plugin indexes
 //
-// The bundles of the native plugins are the harness's defaults, installed the way a person's dsh
-// installs any plugin: before each dsh start (profile-setup.sh, as the person, their dsh stopped)
-// a profile that lacks one gets it from the gate's registry, one held as a link is turned into an
-// installed copy, one at another version than the active one is brought to it, and an installed
-// copy of a plugin that is no longer native (linked again, or deactivated) is taken out, so nobody
-// keeps running what an admin turned off.
+// Every plugin besides the image's own is a native dsh plugin: listed in a plugin index, shown by
+// dsh's Discover tab (the plugin-market bundle) and installed by the person's own dsh, which reads a
+// private git index and clones a private plugin with the person's own GitHub token (the git
+// credential helper profile-setup.sh configures before this runs).
+
+/** The bundle that adds dsh's Discover tab (dsh-plugin-market). */
+export const MARKET_BUNDLE = '@deepseek-ai/dsh-experimental-plugin-market-bundle';
+/** The profile entry of dsh-plugin-market, whose `indexes` Discover lists. */
+export const MARKET_ENTRY = 'plugin-market';
+/** The index of the gate's own registry, which earlier releases listed: http://127.0.0.1:<port>/index.json. */
+const OLD_REGISTRY_INDEX = /^http:\/\/127\.0\.0\.1:\d+\/index\.json$/;
+
+/** VERTEX_PLUGIN_INDEXES: the deployment's plugin indexes, comma separated, in order. */
+export function indexSources(env = process.env) {
+  return [...new Set(String(env.VERTEX_PLUGIN_INDEXES || '').split(',').map((s) => s.trim()).filter((s) => /^(?:https?|git\+https):\/\/\S+$/.test(s)))];
+}
+
+/**
+ * Discover in the profile in `profileDir`: MARKET_BUNDLE among the profile's bundles, once (a person
+ * who turns Discover off later keeps it off: `record.market` remembers that it was turned on), and
+ * `urls` in the `indexes` of the plugin-market entry of the profile's cordis.patch.yml, after the
+ * indexes the person added, which are never removed. The old gate registry's index is taken out.
+ * While the bundle is off, the deployment's indexes are taken out of the entry instead, and the
+ * entry when nothing else is left in it: dsh refuses a patch row for an entry the profile does not
+ * load. The rest of the file (comments, other entries, what Settings or Discover wrote) stays as it
+ * is. `YAML` is the yaml package. Returns what changed: {enabled, added: [], removed: []}.
+ */
+export function writeMarketIndexes(profileDir, urls, YAML, record = {}) {
+  const out = { enabled: false, added: [], removed: [] };
+  const pkgFile = join(profileDir, 'package.json');
+  const pkg = JSON.parse(readFileSync(pkgFile, 'utf8'));
+  pkg.dsh ??= {};
+  pkg.dsh.profile ??= {};
+  if (!Array.isArray(pkg.dsh.profile.bundles)) pkg.dsh.profile.bundles = [];
+  if (!record.market && !pkg.dsh.profile.bundles.includes(MARKET_BUNDLE)) {
+    pkg.dsh.profile.bundles.push(MARKET_BUNDLE);
+    writeJsonIfChanged(pkgFile, pkg);
+    out.enabled = true;
+  }
+  record.market = true;
+  const on = pkg.dsh.profile.bundles.includes(MARKET_BUNDLE);
+
+  const file = join(profileDir, 'cordis.patch.yml');
+  let before = '';
+  try { before = readFileSync(file, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  const doc = YAML.parseDocument(before);
+  if (doc.errors.length) throw new Error(`${file} is not valid YAML: ${doc.errors[0].message}`);
+  if (doc.contents === null || doc.contents === undefined) doc.contents = doc.createNode([]);
+  if (!YAML.isSeq(doc.contents)) throw new Error(`${file} is not a list of patch entries`);
+  const items = doc.contents.items;
+  let at = items.findIndex((item) => YAML.isMap(item) && item.get('id') === MARKET_ENTRY);
+  const valueOf = (n) => (YAML.isScalar(n) ? n.value : n);
+  let indexes = at === -1 ? null : items[at].getIn(['config', 'indexes']);
+  if (indexes && !YAML.isSeq(indexes)) throw new Error(`${file}: the indexes of ${MARKET_ENTRY} are not a list`);
+  const gone = (url) => OLD_REGISTRY_INDEX.test(url) || (!on && urls.includes(url));
+  if (indexes) {
+    const keep = indexes.items.filter((n) => !gone(valueOf(n)));
+    out.removed = indexes.items.filter((n) => gone(valueOf(n))).map(valueOf);
+    indexes.items = keep;
+  }
+  if (on) {
+    const have = new Set((indexes?.items ?? []).map(valueOf));
+    const missing = urls.filter((u) => !have.has(u));
+    if (missing.length) {
+      if (at === -1) {
+        doc.contents.flow = false;
+        items.push(doc.createNode({ id: MARKET_ENTRY, config: { indexes: missing } }));
+        at = items.length - 1;
+      } else if (indexes) for (const u of missing) indexes.items.push(doc.createNode(u));
+      else items[at].setIn(['config', 'indexes'], doc.createNode(missing));
+      out.added = missing;
+    }
+  }
+  // An entry left with nothing but an empty list of indexes goes, as it came.
+  if (at !== -1 && out.removed.length && !out.added.length) {
+    const config = items[at].get('config');
+    const list = items[at].getIn(['config', 'indexes']);
+    if (YAML.isSeq(list) && !list.items.length && YAML.isMap(config) && config.items.length === 1) {
+      if (items[at].items.length === 2) items.splice(at, 1);
+      else items[at].delete('config');
+    }
+  }
+  if (out.added.length || out.removed.length) writeFileSync(file, String(doc), { mode: 0o600 });
+  return out;
+}
+
+/**
+ * Reads one plugin index: an http(s) address with fetch, a `git+https://…?path=…&ref=…` address
+ * (dsh's own form) with git, as the person, so their credential helper answers for a private
+ * repository. Returns the parsed document; throws with a sentence when it cannot be read.
+ */
+export async function readIndex(url, { fetchImpl = fetch, git = runGit, timeoutMs = 30_000 } = {}) {
+  if (!url.startsWith('git+')) {
+    const res = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!res.ok) throw new Error(`${url} answered ${res.status}`);
+    return await res.json();
+  }
+  const remote = new URL(url.slice(4));
+  const path = remote.searchParams.get('path') || 'index.json';
+  const ref = remote.searchParams.get('ref') || 'HEAD';
+  remote.search = '';
+  const dir = mkdtempSync(join(tmpdir(), 'vertex-index-'));
+  try {
+    await git(['init', '-q', '--bare', dir], { timeoutMs });
+    await git(['-C', dir, 'fetch', '-q', '--depth', '1', '--no-tags', remote.href, ref], { timeoutMs });
+    return JSON.parse(await git(['-C', dir, 'show', `FETCH_HEAD:${path}`], { timeoutMs }));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+function runGit(args, { timeoutMs }) {
+  return new Promise((done, fail) => {
+    execFile('git', args, { timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }, (e, stdout, stderr) => {
+      if (e) fail(new Error(String(stderr || e.message).trim().split('\n').slice(-2).join(' | ')));
+      else done(stdout);
+    });
+  });
+}
+
+/** What `dsh plugin add` takes for one index version (dsh-plugin-market-index marketInstallTarget). */
+export function installTarget(name, source) {
+  if (source?.type === 'npm') return `${name}@${source.version ?? ''}`.replace(/@$/, '');
+  if (source?.type !== 'git' || typeof source.url !== 'string' || !/^[0-9a-f]{40}$/i.test(source.commit ?? '')) return null;
+  const url = source.url.endsWith('.git') ? source.url : `${source.url}.git`;
+  return `git+${url}#${source.commit}${source.path ? `&path:/${source.path}` : ''}`;
+}
+
+/** {name: {version, target}} of the newest version of each entry of the indexes, the first index winning a name. */
+export function indexTargets(docs) {
+  const out = {};
+  for (const doc of docs) {
+    for (const entry of Array.isArray(doc?.plugins) ? doc.plugins : []) {
+      if (typeof entry?.name !== 'string' || out[entry.name]) continue;
+      const version = (Array.isArray(entry.versions) ? entry.versions : []).find((v) => (entry.defaultVersion ? v.version === entry.defaultVersion : true));
+      const target = version && installTarget(entry.name, version.source);
+      if (target) out[entry.name] = { version: version.version, target };
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- one-time migration
 //
-// `dsh plugin --profile <name> add|remove` does the installs and not pnpm run from here: it is the
-// command the migration was proven with, it takes dsh's own lock on the profile's package.json,
-// refuses a version whose `engines.dsh` this dsh does not satisfy, keeps `dsh.profile.bundles`
-// and writes its own diagnostics. Only the link side is edited here, as installRoadmap always did.
+// Earlier releases gave the plugins of the catalog to each profile from the gate: linked from the
+// plugin store (/data/plugins/active/…) or installed from the gate's own `@local` registry. Once,
+// each of those that an index lists is replaced by the same bundle installed from that index, the
+// way a person's dsh installs any plugin, keeping its place among the bundles and whether it was
+// on or off. The record <profile>/.vertex-native.json says it was done ({version: 2, migrated}):
 //
-// A person's own choice is kept in <profile>/.vertex-native.json:
+//   { "version": 2, "migrated": "<ISO date>" | null, "market": true }
 //
-//   { "version": 1,
-//     "installed": { "<bundle>": { "plugin", "version" } },   what the profile held installed, last start
-//     "removed":   { "<bundle>": { "plugin" } },              defaults this person uninstalled
-//     "going":     { "<bundle>": { "plugin" } } }             only while a start takes installed copies out
-//
-// A bundle that was installed at the last start and is no longer a dependency of the profile was
-// uninstalled by the person (dsh's Plugins page, or `dsh plugin remove`): it goes to `removed` and
-// is not installed again while its plugin stays native. Installing it again themselves (the
-// Discover tab) clears that, and so does the plugin leaving the native set. A bundle the person
-// only disabled is still a dependency: it is left disabled, and stays so through an update.
+// A bundle that cannot be replaced (no index answers, dsh refuses it) keeps its old install, and
+// the next start tries again: `migrated` is set only once nothing is left to replace.
 
 export const NATIVE_RECORD = '.vertex-native.json';
 
-/** The record as written, checked: anything unreadable is an empty record. */
+/** The record as written: `{migrated, market}`; anything unreadable (or version 1's) is an empty record. */
 export function readNativeRecord(profile) {
-  const out = { installed: {}, removed: {} };
+  const out = { migrated: null, market: false };
   try {
     const raw = JSON.parse(readFileSync(join(profile, NATIVE_RECORD), 'utf8'));
-    for (const key of ['installed', 'removed']) {
-      for (const [name, v] of Object.entries(raw?.[key] ?? {})) {
-        if (name.startsWith('@local/') && v && typeof v === 'object') out[key][name] = { plugin: typeof v.plugin === 'string' ? v.plugin : null, ...(key === 'installed' ? { version: typeof v.version === 'string' ? v.version : null } : {}) };
-      }
-    }
-    // What a start was taking out when it wrote the record (setupProfile): there only while that start did not end.
-    const going = {};
-    for (const [name, v] of Object.entries(raw?.going ?? {})) if (name.startsWith('@local/') && v && typeof v === 'object') going[name] = { plugin: typeof v.plugin === 'string' ? v.plugin : null };
-    if (Object.keys(going).length) out.going = going;
+    if (typeof raw?.migrated === 'string') out.migrated = raw.migrated;
+    if (raw?.market === true) out.market = true;
   } catch { /* no record yet, or one that cannot be read: nothing is known */ }
   return out;
 }
 
-const isLink = (spec) => typeof spec === 'string' && spec.startsWith('link:');
-const isInstalledSpec = (spec) => typeof spec === 'string' && !spec.startsWith('link:');
-
 /**
- * What one start does about the native bundles of one profile, decided from what is there and
- * nothing else (no file is read here):
- *
- *   dependencies  the profile's package.json dependencies
- *   held          {name: version} of the `@local` packages installed in its node_modules (null: unreadable)
- *   wanted        [{name, version, plugin}] the bundles of the native plugins, at their active version
- *   linkable      names the harness links when they are not installed (the core's and the linked plugins')
- *   record        readNativeRecord()
- *
- * Returns `actions` in the order they run and `record`, the record once every action succeeded:
- *
- *   {do: 'remove', name}                 an installed copy whose plugin is gone: taken out
- *   {do: 'relink', name}                 an installed copy the harness links again: taken out, then linked
- *   {do: 'migrate', name, version}       a link turned into an installed copy
- *   {do: 'install', name, version}       a default the profile lacks
- *   {do: 'update', name, version, from}  an installed copy at another version than the active one
- *
- * and `kept`: [{name, why}] the wanted bundles it leaves alone ('current', or 'removed' by the person).
+ * The bundles of the profile that came from the old catalog and that an index lists:
+ * [{name, target, at}], `at` its place among the bundles (-1: off). From the catalog: a `link:`
+ * into `catalogDir` (the plugin store's folder), or a `@local` package installed from the gate's
+ * registry (a version spec: no other registry serves `@local`), never a git install or a link the
+ * image makes.
  */
-export function nativePlan({ dependencies = {}, held = {}, wanted = [], linkable = [], record = { installed: {}, removed: {} } }) {
-  const actions = [], kept = [];
-  const next = { installed: {}, removed: {} };
-  const wantedNames = new Set(wanted.map((w) => w.name));
-  const links = new Set(linkable);
+export function migrationPlan({ dependencies = {}, bundles = [], targets = {}, catalogDir = '/data/plugins' }) {
+  const plan = [];
+  const under = resolve(catalogDir) + '/';
   for (const [name, spec] of Object.entries(dependencies)) {
-    if (!name.startsWith('@local/') || wantedNames.has(name) || !isInstalledSpec(spec)) continue;
-    // Only what the harness knows as its own: a package the person installed from elsewhere stays.
-    if (links.has(name)) actions.push({ do: 'relink', name });
-    // `going`: a start that was cut while it took it out. It is still the harness's to take out.
-    else if (record.installed[name] || record.going?.[name]) actions.push({ do: 'remove', name });
+    if (!name.startsWith('@local/') || typeof spec !== 'string' || !targets[name]) continue;
+    const linked = spec.startsWith('link:') && resolve(spec.slice(5)).startsWith(under);
+    // The gate's registry wrote a version (`1.2.0`, `^1.2.0`); pnpm writes a git source as `github:…` or `git+…`.
+    const fromRegistry = /^[\^~]?\d/.test(spec);
+    if (linked || fromRegistry) plan.push({ name, target: targets[name].target, version: targets[name].version, at: bundles.indexOf(name) });
   }
-  for (const { name, version, plugin } of wanted) {
-    const spec = dependencies[name];
-    if (isLink(spec)) {
-      actions.push({ do: 'migrate', name, version });
-      next.installed[name] = { plugin, version };
-    } else if (isInstalledSpec(spec)) {
-      // Held, by this setup or by the person's own install: theirs to keep, at the active version.
-      if (held[name] === version) kept.push({ name, why: 'current' });
-      else actions.push({ do: 'update', name, version, from: held[name] ?? null });
-      next.installed[name] = { plugin, version };
-    } else if ((record.installed[name] || record.removed[name]) && !record.going?.[name]) {
-      // It was installed and is gone, or was already known as removed: the person's choice.
-      next.removed[name] = { plugin };
-      kept.push({ name, why: 'removed' });
-    } else {
-      actions.push({ do: 'install', name, version });
-      next.installed[name] = { plugin, version };
-    }
-  }
-  return { actions, kept, record: next };
+  return plan;
 }
 
 /** Runs `dsh plugin --profile <name> <args>` for the profile; `{ok, output}`. Never throws. */
@@ -226,10 +311,9 @@ function runDshPlugin({ dshHome, name, args, timeoutMs, command = 'dsh' }) {
     let child;
     try {
       // Its own process group: a command that takes too long is stopped with the pnpm it started.
-      // <DSH_HOME>/bin first on PATH: the image has pnpm only through corepack, and profile-setup.sh
-      // puts its `pnpm` there (the one plugin-manager's pnpmCommand names); the dsh CLI looks on PATH.
+      // <DSH_HOME>/bin first on PATH: profile-setup.sh puts its `pnpm` there.
       child = spawn(command, ['plugin', '--profile', name, ...args], {
-        cwd: dshHome, env: { ...process.env, DSH_HOME: dshHome, PATH: `${join(dshHome, 'bin')}:${process.env.PATH ?? ''}`, NO_COLOR: '1', CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
+        cwd: dshHome, env: { ...process.env, DSH_HOME: dshHome, PATH: `${join(dshHome, 'bin')}:${process.env.PATH ?? ''}`, NO_COLOR: '1', CI: '1', GIT_TERMINAL_PROMPT: '0' }, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
       });
     } catch (e) { return done({ ok: false, output: e.message }); }
     const timer = setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch {} } finish(false, `\nstopped after ${Math.round(timeoutMs / 1000)} s`); }, timeoutMs);
@@ -241,196 +325,108 @@ function runDshPlugin({ dshHome, name, args, timeoutMs, command = 'dsh' }) {
   });
 }
 
-/** Whether the registry serves `name` at `version` now: true, or a sentence that says why not. */
-async function registryServes(url, name, version, fetchImpl) {
-  try {
-    const res = await fetchImpl(`${url}${name.replace('/', '%2f')}`, { signal: AbortSignal.timeout(3000) });
-    if (!res.ok) return `the plugin registry at ${url} does not serve ${name} (${res.status})`;
-    const doc = await res.json();
-    return doc?.versions?.[version] ? true : `the plugin registry at ${url} does not serve ${name} ${version}`;
-  } catch (e) { return `the plugin registry at ${url} does not answer (${e.cause?.code || e.name || e.message})`; }
-}
-
 /**
- * The whole setup of one profile's Vertex bundles, as the CLI below runs it before each dsh start:
- * the installed copies that must go are taken out, installRoadmap links what is linked, then the
- * native bundles are installed, migrated or updated (nativePlan). Nothing native runs when the plan
- * is empty: no dsh, no pnpm, no request.
+ * The whole setup of one profile, as the CLI below runs it before each dsh start, with the person's
+ * dsh stopped: installRoadmap links the core's bundles, the image's plugins and the kit; Discover is
+ * turned on with the deployment's indexes (writeMarketIndexes); then, until it is done once, the
+ * bundles of the old catalog are replaced by their installs from those indexes.
  *
- * A native step that fails (the registry does not answer, dsh refuses the version, pnpm is
- * missing, it takes too long) is said in one line and never leaves a half state: the profile's
- * package.json is put back as it was, and a bundle that could not be installed is linked from the
- * plugin's folder, as before this start or as a linked plugin's would be, so the dsh loads it.
- * Only what installRoadmap itself throws is thrown.
+ * A step of the migration that fails is said in one line and never leaves a half state: the
+ * profile's package.json and the bundle's old folder or link are put back as they were. Only what
+ * installRoadmap itself throws is thrown.
  *
- * `options`: `port` (the registry's), `run` (runs one dsh plugin command), `fetchImpl`, `log`,
- * `budgetMs` (all the native commands of one start together; profile-setup has 180 s in all).
- * Returns `{linked, native: {done, failed, kept}}`.
+ * `options`: `env`, `run` (runs one dsh plugin command), `read` (reads one index), `log`, `yaml`,
+ * `budgetMs` (all the dsh commands of one start together; profile-setup has 180 s in all).
+ * Returns `{linked, market, migration: {done, failed, skipped}}`.
  */
-export async function setupProfile(profile, root = HERE, pluginsDir = pluginDirs(process.env, process.env.VERTEX_PLUGINS_DIR || join(root, 'plugins')), native = nativePluginIds(process.env), options = {}) {
-  const { port = registryPort(process.env), run = runDshPlugin, fetchImpl = fetch, log = () => {}, budgetMs = 90_000 } = options;
+export async function setupProfile(profile, root = HERE, pluginsDir, options = {}) {
+  const { env = process.env, run = runDshPlugin, read = readIndex, log = () => {}, budgetMs = 120_000 } = options;
+  const linked = installRoadmap(profile, root, pluginsDir ?? (env.VERTEX_PLUGINS_DIR || join(root, 'plugins')));
+  const record = readNativeRecord(profile);
+  const urls = indexSources(env);
+  const migration = { done: [], failed: [], skipped: null };
+
+  let market = null;
+  try {
+    market = writeMarketIndexes(profile, urls, options.yaml ?? loadYaml(), record);
+    if (market.enabled) log('Discover is turned on');
+    if (market.added.length) log(`Discover lists ${market.added.join(', ')}`);
+    if (market.removed.length) log(`Discover no longer lists ${market.removed.join(', ')}`);
+  } catch (e) { log(`Discover's list of plugin indexes was left as it is: ${e.message}`); }
+
   const file = join(profile, 'package.json');
   const readPkg = () => JSON.parse(readFileSync(file, 'utf8'));
-  const writePkg = (pkg) => {
-    const content = JSON.stringify(pkg, null, 2) + '\n';
-    if (readFileSync(file, 'utf8') === content) return;
-    const tmp = `${file}.roadmap.${process.pid}.tmp`;
-    writeFileSync(tmp, content, { mode: 0o600 });
-    renameSync(tmp, file);
-  };
-  const moduleDir = (name) => join(profile, 'node_modules', name);
-  const heldVersion = (name) => { try { return JSON.parse(readFileSync(join(moduleDir(name), 'package.json'), 'utf8')).version ?? null; } catch { return null; } };
-  /** Takes away what is at node_modules/<name>, a link or an installed folder. */
-  const clearModule = (name) => {
-    try {
-      if (lstatSync(moduleDir(name)).isSymbolicLink()) unlinkSync(moduleDir(name));
-      else rmSync(moduleDir(name), { recursive: true, force: true });
-    } catch (e) { if (e.code !== 'ENOENT') throw e; }
-  };
   const bundlesOf = (pkg) => (Array.isArray(pkg.dsh?.profile?.bundles) ? pkg.dsh.profile.bundles : []);
-  /** Puts `name` back where it was in the list of bundles (`at`; -1: it was not a bundle, so not one now). */
-  const place = (name, at) => {
-    const pkg = readPkg();
-    const list = bundlesOf(pkg);
-    if (list.indexOf(name) === at) return;
-    const rest = list.filter((b) => b !== name);
-    if (at >= 0) rest.splice(Math.min(at, rest.length), 0, name);
-    pkg.dsh.profile.bundles = rest;
-    writePkg(pkg);
-  };
-  /** The profile without `name`: no dependency, no bundle, nothing in node_modules. */
-  const drop = (name) => {
-    const pkg = readPkg();
-    if (pkg.dependencies) delete pkg.dependencies[name];
-    if (pkg.dsh?.profile?.bundles) pkg.dsh.profile.bundles = bundlesOf(pkg).filter((b) => b !== name);
-    writePkg(pkg);
-    clearModule(name);
-  };
 
-  // What is shipped, as installRoadmap reads it, and what the profile holds.
-  const plugged = pluginBundles(pluginsDir);
-  const wanted = plugged.filter((p) => native.has(p.plugin) && typeof p.name === 'string' && p.name.startsWith('@local/') && typeof p.version === 'string');
-  const listed = JSON.parse(readFileSync(join(root, 'roadmap-bundles.json'), 'utf8')).map((b) => b.name);
-  const linkable = [...listed, ...plugged.filter((p) => !native.has(p.plugin)).map((p) => p.name)];
-  const before = readPkg();
-  const dependencies = before.dependencies ?? {};
-  const held = {};
-  for (const [name, spec] of Object.entries(dependencies)) if (name.startsWith('@local/') && isInstalledSpec(spec)) held[name] = heldVersion(name);
-  const record = readNativeRecord(profile);
-  const plan = nativePlan({ dependencies, held, wanted, linkable, record });
-  const done = [], failed = [];
-  const nextRecord = plan.record;
-  const position = new Map(Object.keys(dependencies).map((name) => [name, bundlesOf(before).indexOf(name)]));
-
-  // The dsh CLI names a profile, not a folder: <DSH_HOME>/profiles/<name>.
-  const name = basename(resolve(profile)), dshHome = resolve(profile, '..', '..');
-  const layout = basename(resolve(profile, '..')) === 'profiles';
-  const deadline = Date.now() + budgetMs;
-  const dsh = async (args) => {
-    if (!layout) return { ok: false, output: `${profile} is not a profile folder of a dsh home` };
-    const left = deadline - Date.now();
-    if (left < 5000) return { ok: false, output: 'no time left in this start' };
-    try { return await run({ dshHome, name, args, timeoutMs: Math.min(60_000, left) }); } catch (e) { return { ok: false, output: e.message }; }
-  };
-  const lastLine = (text) => String(text || '').split('\n').map((l) => l.trim()).filter(Boolean).slice(-3).join(' | ').slice(0, 400);
-
-  // 1. Installed copies that must go, before the links are made: a bundle linked again needs its place free.
-  // The record says first that they are going. A start cut after this point (the harness stopping, a
-  // kill) can leave a bundle that is neither installed nor linked: with the record still naming it
-  // installed, the next start would read that as the person's own uninstall and never install it
-  // again. And a copy the cut start did not reach is still known as the harness's to take out.
-  const going = plan.actions.filter((a) => a.do === 'remove' || a.do === 'relink').map((a) => a.name).filter((n) => record.installed[n] || record.going?.[n]);
-  if (going.length) {
-    const pending = { version: 1, installed: { ...record.installed }, removed: record.removed, going: {} };
-    for (const n of going) { pending.going[n] = { plugin: record.installed[n]?.plugin ?? record.going?.[n]?.plugin ?? null }; delete pending.installed[n]; }
-    const tmp = `${join(profile, NATIVE_RECORD)}.${process.pid}.tmp`;
-    writeFileSync(tmp, JSON.stringify(pending, null, 2) + '\n', { mode: 0o600 });
-    renameSync(tmp, join(profile, NATIVE_RECORD));
-  }
-  for (const action of plan.actions.filter((a) => a.do === 'remove' || a.do === 'relink')) {
-    const out = await dsh(['remove', action.name]);
-    // And by hand whatever dsh left, or all of it when dsh could not: what an admin turned off is never left running.
-    drop(action.name);
-    done.push(action);
-    log(`${action.name} is no longer installed from the plugin registry${action.do === 'relink' ? ': it is linked again' : ''}${out.ok ? '' : ` (taken out by hand: ${lastLine(out.output)})`}`);
-  }
-
-  // 2. The links: the core's bundles and the linked plugins'.
-  let linked = installRoadmap(profile, root, pluginsDir, native);
-  for (const action of plan.actions.filter((a) => a.do === 'relink')) place(action.name, position.get(action.name) ?? -1);
-
-  // 3. The native bundles: installed, migrated from a link, or brought to the active version.
-  const adds = plan.actions.filter((a) => a.do === 'install' || a.do === 'migrate' || a.do === 'update');
-  const fallback = new Set();
-  if (adds.length || wanted.length) {
-    try { if (writeRegistryNpmrc(profile, port)) log(`${join(profile, '.npmrc')} names the plugin registry`); } catch (e) { log(`the profile's .npmrc could not be written: ${e.message}`); }
-  }
-  let down = null;
-  for (const action of adds) {
-    const { name: bundle, version } = action;
-    const snapshot = readFileSync(file, 'utf8');
-    const at = position.has(bundle) ? position.get(bundle) : null;
-    let why = down, tried = false;
-    if (!why) {
-      const serves = await registryServes(registryUrl(port), bundle, version, fetchImpl);
-      if (serves !== true) { why = serves; if (/does not answer/.test(serves)) down = serves; }
+  if (record.migrated) migration.skipped = 'done';
+  else if (!urls.length) migration.skipped = 'no index';
+  else {
+    const docs = [];
+    for (const url of urls) {
+      try { docs.push(await read(url)); } catch (e) { log(`the plugin index ${url} could not be read: ${e.message}`); }
     }
-    if (!why) {
-      // A link is taken out first: `add` over a link changes nothing.
-      if (action.do === 'migrate') drop(bundle);
-      tried = true;
-      const out = await dsh(['add', `${bundle}@${version}`]);
-      const now = readPkg();
-      if (out.ok && isInstalledSpec(now.dependencies?.[bundle]) && heldVersion(bundle) === version) {
-        // Where it was among the bundles, and still disabled when the person had disabled it.
-        if (at !== null) place(bundle, at);
-        done.push(action);
-        log(`${bundle} ${version} ${action.do === 'update' ? `replaces ${action.from ?? 'a copy that could not be read'}` : action.do === 'migrate' ? 'is installed from the plugin registry in place of its link' : 'is installed from the plugin registry'}`);
-        continue;
+    const before = readPkg();
+    const plan = migrationPlan({ dependencies: before.dependencies ?? {}, bundles: bundlesOf(before), targets: indexTargets(docs), catalogDir: env.VERTEX_PLUGINS_DATA_DIR || '/data/plugins' });
+    if (!docs.length) migration.skipped = 'no index answered';
+    else {
+      const name = basename(resolve(profile)), dshHome = resolve(profile, '..', '..');
+      const layout = basename(resolve(profile, '..')) === 'profiles';
+      const deadline = Date.now() + budgetMs;
+      const dsh = async (args) => {
+        if (!layout) return { ok: false, output: `${profile} is not a profile folder of a dsh home` };
+        const left = deadline - Date.now();
+        if (left < 5000) return { ok: false, output: 'no time left in this start' };
+        try { return await run({ dshHome, name, args, timeoutMs: Math.min(90_000, left) }); } catch (e) { return { ok: false, output: e.message }; }
+      };
+      const lastLine = (text) => String(text || '').split('\n').map((l) => l.trim()).filter(Boolean).slice(-3).join(' | ').slice(0, 400);
+      const moduleDir = (bundle) => join(profile, 'node_modules', bundle);
+      const aside = join(profile, '.vertex-migrating');
+      for (const step of plan) {
+        const snapshot = readFileSync(file, 'utf8');
+        const kept = join(aside, step.name.replace('/', '__'));
+        // The old install is set aside, not deleted: it comes back if the new one cannot be made.
+        rmSync(kept, { recursive: true, force: true });
+        mkdirSync(aside, { recursive: true });
+        let had = false;
+        try { lstatSync(moduleDir(step.name)); renameSync(moduleDir(step.name), kept); had = true; } catch (e) { if (e.code !== 'ENOENT') { migration.failed.push({ ...step, why: e.message }); continue; } }
+        await dsh(['remove', step.name]);
+        const pkg = readPkg();
+        if (pkg.dependencies) delete pkg.dependencies[step.name];
+        if (pkg.dsh?.profile?.bundles) pkg.dsh.profile.bundles = bundlesOf(pkg).filter((b) => b !== step.name);
+        writeJsonIfChanged(file, pkg);
+        const out = await dsh(['add', step.target]);
+        const now = readPkg();
+        // pnpm writes the spec its own way (`github:owner/repo#<commit>&path:/…` for a GitHub source).
+        const spec = now.dependencies?.[step.name];
+        if (out.ok && typeof spec === 'string' && !spec.startsWith('link:') && existsSync(join(moduleDir(step.name), 'package.json'))) {
+          // Where it was among the bundles, and still off when it was off.
+          const rest = bundlesOf(now).filter((b) => b !== step.name);
+          if (step.at >= 0) rest.splice(Math.min(step.at, rest.length), 0, step.name);
+          now.dsh.profile.bundles = rest;
+          writeJsonIfChanged(file, now);
+          rmSync(kept, { recursive: true, force: true });
+          migration.done.push(step);
+          log(`${step.name} ${step.version} is installed from its plugin index in place of the old catalog's copy`);
+          continue;
+        }
+        // As it was before this step, whatever the commands left.
+        writeFileSync(file, snapshot, { mode: 0o600 });
+        rmSync(moduleDir(step.name), { recursive: true, force: true });
+        if (had) { mkdirSync(dirname(moduleDir(step.name)), { recursive: true }); renameSync(kept, moduleDir(step.name)); }
+        const why = lastLine(out.output) || 'the profile does not hold it afterwards';
+        migration.failed.push({ ...step, why });
+        log(`${step.name} keeps the old catalog's copy until the next start: ${why}`);
       }
-      why = `dsh could not install it: ${lastLine(out.output) || 'the profile does not hold it afterwards'}`;
-      // As it was before this step, whatever the command left.
-      writeFileSync(file, snapshot, { mode: 0o600 });
+      rmSync(aside, { recursive: true, force: true });
+      // Done once every bundle an index answered for is replaced. Bundles no index lists are left
+      // as they are (the store's folder stays on the volume): there is nothing to replace them with.
+      if (!migration.failed.length && docs.length === urls.length) record.migrated = new Date().toISOString();
     }
-    failed.push({ ...action, why });
-    if (action.do === 'update' && heldVersion(bundle) !== null) {
-      // The copy it had still loads: it stays, and the next start tries again.
-      nextRecord.installed[bundle] = { plugin: nextRecord.installed[bundle]?.plugin ?? null, version: heldVersion(bundle) };
-      log(`${bundle} stays at ${heldVersion(bundle)}, not ${version}: ${why}`);
-      continue;
-    }
-    delete nextRecord.installed[bundle];
-    // An installed copy that cannot be read goes, and so does whatever the command left in
-    // node_modules: package.json is already as it was, and the link is made (again) below.
-    if (action.do === 'update') drop(bundle);
-    else if (tried) clearModule(bundle);
-    fallback.add(bundle);
-    log(`${bundle} ${version} is linked, not installed from the plugin registry: ${why}`);
-  }
-  // 4. What could not be installed is linked from its plugin's folder, as a linked plugin's bundle is.
-  if (fallback.size) {
-    linked = installRoadmap(profile, root, pluginsDir, native, fallback);
-    // Where it was, and still disabled when the person had disabled their installed copy (-1): a
-    // link the harness makes is otherwise always a bundle.
-    for (const bundle of fallback) if (position.has(bundle) && (position.get(bundle) >= 0 || isInstalledSpec(dependencies[bundle]))) place(bundle, position.get(bundle));
   }
 
-  const content = JSON.stringify({ version: 1, ...nextRecord }, null, 2) + '\n';
-  const recordFile = join(profile, NATIVE_RECORD);
-  let had = null;
-  try { had = readFileSync(recordFile, 'utf8'); } catch { /* none yet */ }
-  const empty = !Object.keys(nextRecord.installed).length && !Object.keys(nextRecord.removed).length;
-  if (had !== content && !(had === null && empty)) {
-    const tmp = `${recordFile}.${process.pid}.tmp`;
-    writeFileSync(tmp, content, { mode: 0o600 });
-    renameSync(tmp, recordFile);
-  }
-  // Discover lists the registry's index while there is something native to install from it.
-  try {
-    const changed = writeMarketIndex(profile, port, wanted.length > 0, options.yaml ?? loadYaml());
-    if (changed) log(`Discover ${changed === 'added' ? 'lists' : 'no longer lists'} the plugin registry's index`);
-  } catch (e) { log(`Discover's list of plugin indexes was left as it is: ${e.message}`); }
-  return { linked, native: { done, failed, kept: plan.kept } };
+  const content = { version: 2, migrated: record.migrated, market: record.market };
+  try { writeJsonIfChanged(join(profile, NATIVE_RECORD), content); } catch (e) { log(`${NATIVE_RECORD} could not be written: ${e.message}`); }
+  return { linked, market, migration };
 }
 
 /** The yaml package dsh ships (the one context-sync.mjs uses), else this folder's. */
@@ -448,11 +444,11 @@ if (process.argv[1] && realpath(process.argv[1]) === realpath(fileURLToPath(impo
   const say = (line) => console.log(`Vertex bundles: ${line}`);
   let out;
   try {
-    out = await setupProfile(process.argv[2], process.argv[3], process.argv[4], nativePluginIds(process.env), { log: say });
+    out = await setupProfile(process.argv[2], process.argv[3] || HERE, process.argv[4], { log: say });
   } catch (e) {
-    // The native part never keeps the links from being made: once more, links only.
-    say(`the native plugins were left as they are: ${e.message}`);
-    out = { linked: installRoadmap(process.argv[2], process.argv[3], process.argv[4]), native: { done: [], failed: [], kept: [] } };
+    // Discover and the migration never keep the links from being made: once more, links only.
+    say(`the plugin indexes were left as they are: ${e.message}`);
+    out = { linked: installRoadmap(process.argv[2], process.argv[3] || HERE, process.argv[4]) };
   }
   say(out.linked.join(', '));
 }

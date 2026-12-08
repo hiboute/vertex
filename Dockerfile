@@ -2,9 +2,9 @@
 # Web UI, from the published npm package or the fork's build (DSH_SOURCE), rebranded (vertex-brand/), behind gate.mjs.
 # See install/compose.yaml and docs/server/.
 #
-# Optional plugins (Steel, Studio, Voicebox...) are not in
-# this image: they come from a plugin catalog (VERTEX_PLUGINS_REPO), activated
-# per install on /__harness/plugins (gate/plugin-store.mjs, plugins/README.md).
+# Optional plugins (Steel, Studio, Voicebox...) are not in this image: they are
+# native dsh plugins, listed in the plugin indexes of VERTEX_PLUGIN_INDEXES and
+# installed by each person's dsh from Discover (install-roadmap.mjs, plugins/README.md).
 
 # Where dsh comes from (docs/upstream-alignment.md):
 #   DSH_SOURCE=npm   `npm install -g @deepseek-ai/dsh@${DSH_VERSION}`
@@ -253,13 +253,12 @@ RUN cd /opt/harness && npm install --no-save --no-package-lock --no-audit --no-f
  && node --import /opt/harness/fetch-timeouts.mjs -e 0
 COPY gate /opt/harness/gate
 # Plugins (gate/plugins.mjs, plugins/README.md): the image ships the core's own (chat mode);
-# the others come from the catalog into /data/plugins. They import the core as
-# `vertex-core/...`: node_modules/vertex-core is the core itself. The code a
+# the others are installed by each person's dsh from a plugin index. A gate part imports
+# the core as `vertex-core/...`: node_modules/vertex-core is the core itself. The code a
 # bundle runs in a person's dsh (the core's and a plugin's) imports
-# `@local/vertex-kit/...` instead (kit/), linked beside it: the core's bundles
-# find it from /opt/harness, and /data/plugins/node_modules is a link to this
-# folder (gate/plugin-store.mjs), so a plugin from the catalog finds both. The
-# link is made after the npm install of undici above, which would drop it.
+# `@local/vertex-kit/...` instead (kit/), which install-roadmap.mjs links into every
+# profile, so a plugin installed from an index finds it as a peer. The link is made
+# after the npm install of undici above, which would drop it.
 COPY plugins /opt/harness/plugins
 RUN mkdir -p /opt/harness/node_modules/@local && ln -sfn /opt/harness /opt/harness/node_modules/vertex-core \
  && ln -sfn /opt/harness/kit /opt/harness/node_modules/@local/vertex-kit

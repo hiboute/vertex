@@ -14,7 +14,7 @@ Never put secret values in a file you commit. Variables marked **secret** hold k
 - [Compute, limits and shutdown](#compute-limits-and-shutdown)
 - [Voice](#voice)
 - [Agent features (core bundles)](#agent-features-core-bundles)
-- [Plugins and the plugin catalog](#plugins-and-the-plugin-catalog)
+- [Plugins](#plugins)
 - [Plugin variables](#plugin-variables)
 - [Maintenance, updates and error reports](#maintenance-updates-and-error-reports)
 - [Backups](#backups)
@@ -141,30 +141,21 @@ Read inside each person's agent by the bundles Vertex ships.
 | `CHAT_MODE_DIR` | no | `~/chats` | Folder of the Chat mode plugin's chats in each person's HOME. |
 | `LEAN_PRESET` | no | on | `0` leaves the Lean mode (the Standard preset without schedules, goals, workflows and forks) out of each person's web profile. |
 
-## Plugins and the plugin catalog
+## Plugins
 
 See [Plugins](plugins.md).
 
 | Variable | Required | Default | What |
 | --- | --- | --- | --- |
-| `VERTEX_PLUGINS_REPO` | no | unset (no catalog) | The GitHub repository (`owner/name`) whose newest release carries the catalog (`index.json` and one archive per plugin). |
-| `VERTEX_PLUGINS_TOKEN` | no | unset | **Secret.** Read-only token for a private catalog repository. |
-| `VERTEX_PLUGINS_RELEASE` | no | newest release | Pins the catalog to one release tag. |
-| `VERTEX_PLUGINS_SEED` | no | unset | Plugin ids, comma-separated, active at the first start (each id is brought in once). |
-| `VERTEX_PLUGINS_API` | no | `https://api.github.com` | API address the catalog is read from. |
-| `VERTEX_PLUGINS_AUTO_UPDATE_MS` | no | `900000` | How often active plugins are brought to the catalog's version, in ms. `0` turns it off. |
-| `VERTEX_PLUGINS_AUTO_RESTART` | no | on | `0` leaves the restart that applies a plugin update to an admin. |
-| `VERTEX_PLUGINS_AUTO_APPROVE` | no | on | `0` holds a plugin update that changes its declared part in the gate until an admin approves it. |
-| `VERTEX_NATIVE_PLUGINS` | no | unset | Plugin ids each agent installs from the gate's local registry instead of having them linked. |
-| `VERTEX_PLUGIN_REGISTRY_PORT` | no | `4873` | Loopback port of that registry. |
-| `VERTEX_DECLARED_GATE` | no | unset | Plugin ids whose coded gate module never loads; only their approved declared block runs. |
+| `VERTEX_PLUGIN_INDEXES` | no | unset | Plugin indexes, comma separated, that every person's Discover tab lists after their own: `https://…/index.json` or `git+https://<repository>.git?path=<file>&ref=<branch>`. A private git index is read with each person's own GitHub sign-in. |
+| `VERTEX_DECLARED_GATE` | no | unset | Ids of plugins built into the image whose coded gate module never loads; their declared block runs instead. |
 | `VERTEX_PLUGINS_DIR` | no | `/opt/harness/plugins` | Folder of the plugins built into the image. |
-| `VERTEX_PLUGINS_DATA_DIR` | no | `/data/plugins` | Where activated plugins and their data are kept. |
+| `VERTEX_PLUGINS_DATA_DIR` | no | `/data/plugins` | Where the plugin programs keep their data, and where earlier releases kept the plugin catalog. |
 | `VERTEX_SERVICES_DIR` | no | `/run/vertex/services` | Folder of the plugin programs' sockets. |
 
 ## Plugin variables
 
-Only needed with the plugin active. They go in `.env` like the rest; the gate hands each one to the audience its `plugin.json` names (admins' agents, everyone's, or the plugin's own program only), never to anyone else. None has a useful default: leave a plugin's variables empty and that plugin stays off.
+Only needed for the plugins people install. They go in `.env` like the rest; the gate hands each one to admins' agents only (`gate/users.mjs` `ADMIN_ENV`, a fixed list), never to a member's. None has a useful default: leave a plugin's variables empty and that plugin stays off.
 
 | Plugin | Variable | What |
 | --- | --- | --- |
@@ -180,7 +171,6 @@ Only needed with the plugin active. They go in `.env` like the rest; the gate ha
 | | `STUDIO_COMFY_URL`, `STUDIO_COMFY_PAIR_URL`, `STUDIO_PAIR` | ComfyUI addresses; `off` hides a link. |
 | | `STUDIO_MAX_GB` | Gallery size per person, oldest removed first. |
 | Nod | `NOD_URL`, `NOD_PUBLIC_HOST`, `NOD_AUTH_TOKEN` | A Nod server, the host it answers for, and its token (**secret**). |
-| Coder dev box | `CODER_URL`, `CODER_TOKEN`, `CODER_USERS`, `CODER_MAX_SANDBOXES` | A Coder server, its token (**secret**), an optional JSON map GitHub login to Coder user, and a sandbox limit. Program only. |
 
 ## Maintenance, updates and error reports
 

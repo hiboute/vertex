@@ -44,7 +44,7 @@ export const DEFAULT_BASE = '/data/plugins/data'
  * tokens, and the secret the sessions are signed with). No plugin takes them over, whatever its id.
  */
 export const CORE_NAMES = Object.freeze(['tokens', 'secret'])
-/** Where the programs' folders are: beside the plugins an admin activated (gate/plugin-store.mjs). */
+/** Where the programs' folders are: <VERTEX_PLUGINS_DATA_DIR or /data/plugins>/data. */
 export const dataBase = (env = process.env) => path.join(env.VERTEX_PLUGINS_DATA_DIR || path.dirname(DEFAULT_BASE), path.basename(DEFAULT_BASE))
 
 const kindOf = (file) => {

@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-08-native-plugins",
+    "date": "2026-12-08",
+    "title": "Plugins are installed from Discover, like any dsh plugin",
+    "items": [
+      "Vertex's plugins (Steel, Studio, Voicebox, Sparks and the others) are installed from the Discover tab of your own Plugins page, which lists the harness's plugin index: you choose which ones you use, and update or remove them yourself.",
+      "The Vertex tab of the Plugins page and the harness's own plugin page are gone. The plugins you had are replaced once by the same plugins installed from the index, where they were and on or off as they were."
+    ]
+  },
+  {
     "id": "2026-12-08-no-superagent-foundry",
     "date": "2026-12-08",
     "title": "Superagent and Foundry are gone",
