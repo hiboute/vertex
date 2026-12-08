@@ -1,6 +1,6 @@
 # Brand
 
-An admin can give the server its own name and pictures: the logo in the sidebar, the sign-in page, the browser tab icon and the icon of the installed web app. Nothing is rebuilt and nobody restarts: each person sees the change on their next page load.
+An admin can give the server its own name, pictures, colors and fonts: the logo in the sidebar, the sign-in page, the browser tab icon, the icon of the installed web app, the accent and button colors and the text and code fonts. Nothing is rebuilt and nobody restarts: each person sees the change on their next page load.
 
 ## In Settings
 
@@ -22,6 +22,20 @@ Settings > **Brand** is in the Settings menu of every admin. It has:
 | `favicon-dark` | The browser tab icon in dark mode (empty: `favicon`) | SVG, PNG or ICO, 512 KB |
 | `icon` | Home screen icon and installed web app icon | square PNG, 512 x 512 or larger, 2 MB |
 
+## Colors and fonts
+
+| Setting | What it changes |
+| --- | --- |
+| Accent | Links, focus rings, info buttons, highlights (dsh's `--dsw-alias-state-business-primary` and friends), and the links of the server's own pages |
+| Accent, dark mode | The same in dark mode (empty: the accent) |
+| Primary | Main buttons and the brand text (`--dsw-alias-brand-primary`), and the sign-in button. Text on it turns black or white by itself |
+| Primary, dark mode | The same in dark mode (empty: Vertex's near white) |
+| Text font | Interface and chat text: font names, comma-separated, before the usual fonts |
+| Code font | Code blocks and the terminal |
+| Font file, Font file bold (`font`, `font-bold` slots) | A font of your own (WOFF2, WOFF, TTF or OTF, 2 MB each), used first as the text font. One file of a variable font is enough |
+
+Colors are written `#rrggbb`. A font a person chose for themselves in Settings > General still comes first for them: the brand replaces only the default list.
+
 The server checks what a file really is from its content, not its name. An SVG with a script, event handlers, embedded HTML or a link to another site is refused, and every picture is served sandboxed. Each change is written to the audit trail.
 
 Vertex's own mark and name follow the light and dark theme by themselves (they are drawn in the text colour). An uploaded picture keeps its own colours, so upload a dark-mode version when the light one does not read on a dark background.
@@ -32,13 +46,13 @@ The brand lives in one folder, `VERTEX_BRAND_DIR` (default `/data/brand`, inside
 
 ```
 /data/brand/
-  brand.json        {"name": "Acme Code"}
+  brand.json        {"name": "Acme Code", "colors": {"accent": "#ff6600"}, "fonts": {"text": "Inter"}}
   mark.svg
   wordmark-dark.png
   icon.png
 ```
 
-A file is named after its slot, with the extension of its type: `svg`, `png`, `jpg`, `webp` or `ico`. The server reads the folder again when it changes; a file it refuses (wrong type for its slot, unsafe SVG) is left out and named in the log. Keep the folder readable by everyone (0755, files 0644): each person's agent reads the name from `brand.json`.
+A file is named after its slot, with the extension of its type: `svg`, `png`, `jpg`, `webp`, `ico`, or for the font slots `woff2`, `woff`, `ttf`, `otf`. In `brand.json`, `colors` takes `accent`, `accentDark`, `primary`, `primaryDark` and `fonts` takes `text`, `code`; a value that does not pass the same checks as Settings is left out. The server reads the folder again when it changes; a file it refuses (wrong type for its slot, unsafe SVG) is left out and named in the log. Keep the folder readable by everyone (0755, files 0644): each person's agent reads the name from `brand.json`.
 
 ## What it does not change
 

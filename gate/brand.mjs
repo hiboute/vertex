@@ -20,7 +20,13 @@
 // For admins (same origin, `x-harness: 1`; gate.mjs checks the role):
 //   PUT    /__harness/api/brand/<slot>   the body is the picture
 //   DELETE /__harness/api/brand/<slot>   back to Vertex's own picture
-//   POST   /__harness/api/brand          {name}: the product name ('' for Vertex)
+//   POST   /__harness/api/brand          {name?, colors?, fonts?}: what it names changes ('' for Vertex's)
+//
+// Colors and fonts: four colors (accent and primary, each with a dark-mode
+// version) and two font lists (text, code), plus up to two font files of the
+// admin's (`font`, `font-bold`, shown as the family "Vertex Brand"). `info().css`
+// is the stylesheet that applies them over dsh's tokens (vertex-brand puts it
+// in the page); the gate's own pages take the same values.
 
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -35,8 +41,47 @@ const PNG = 'image/png'
 const JPEG = 'image/jpeg'
 const WEBP = 'image/webp'
 const ICO = 'image/x-icon'
-const EXT = { [SVG]: 'svg', [PNG]: 'png', [JPEG]: 'jpg', [WEBP]: 'webp', [ICO]: 'ico' }
-const TYPE_OF_EXT = { svg: SVG, png: PNG, jpg: JPEG, jpeg: JPEG, webp: WEBP, ico: ICO }
+const WOFF2 = 'font/woff2'
+const WOFF = 'font/woff'
+const TTF = 'font/ttf'
+const OTF = 'font/otf'
+const FONTS = [WOFF2, WOFF, TTF, OTF]
+const EXT = { [SVG]: 'svg', [PNG]: 'png', [JPEG]: 'jpg', [WEBP]: 'webp', [ICO]: 'ico', [WOFF2]: 'woff2', [WOFF]: 'woff', [TTF]: 'ttf', [OTF]: 'otf' }
+const TYPE_OF_EXT = { svg: SVG, png: PNG, jpg: JPEG, jpeg: JPEG, webp: WEBP, ico: ICO, woff2: WOFF2, woff: WOFF, ttf: TTF, otf: OTF }
+
+/** The colors an admin may set: dsh tokens each one replaces (body, and body[data-ds-dark-theme] for the dark ones). */
+export const COLORS = {
+  accent: { label: 'Accent', hint: 'Links, focus rings, info buttons and highlights.' },
+  accentDark: { label: 'Accent, dark mode', hint: 'Leave empty to use the accent.' },
+  primary: { label: 'Primary', hint: 'Main buttons and the brand text. Black in Vertex\'s light mode.' },
+  primaryDark: { label: 'Primary, dark mode', hint: 'Leave empty for Vertex\'s (near white).' },
+}
+/** The font lists an admin may set: comma-separated family names, before dsh's own stack. */
+export const FONT_LISTS = {
+  text: { label: 'Text font', hint: 'Interface and chat text. A font everyone has installed, or the font file uploaded below.' },
+  code: { label: 'Code font', hint: 'Code blocks and the terminal.' },
+}
+/** The family name of the admin's uploaded font files. */
+export const FONT_FAMILY = 'Vertex Brand'
+const HEX = /^#[0-9a-f]{6}$/i
+const FONT_NAME = /^[\p{L}\p{N} _.-]{1,60}$/u
+const TEXT_STACK = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', Roboto, 'Helvetica Neue', Helvetica, Arial, sans-serif"
+const CODE_STACK = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace"
+const GENERIC = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded'])
+
+/** A font list as the admin typed it, checked: names of letters, digits, spaces, dots, dashes. */
+export function fontList(value) {
+  const names = String(value ?? '').split(',').map((name) => name.replace(/["']/g, '').trim()).filter(Boolean)
+  if (names.length > 6) throw Object.assign(new Error('Six fonts at most'), { status: 400 })
+  for (const name of names) if (!FONT_NAME.test(name)) throw Object.assign(new Error(`"${name.slice(0, 60)}" is not a font name`), { status: 400 })
+  return names.join(', ')
+}
+/** Black or white, whichever reads better on a #rrggbb color (WCAG relative luminance). */
+export function onColor(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#0f1115' : '#ffffff'
+}
+const cssFonts = (list) => list.split(',').map((name) => name.trim()).filter(Boolean).map((name) => GENERIC.has(name) ? name : `"${name}"`).join(', ')
 
 /**
  * The slots, in the order Settings shows them. `types`: what an upload may be;
@@ -54,6 +99,8 @@ export const SLOTS = {
   favicon: { label: 'Browser tab icon', hint: 'The favicon. SVG, PNG or ICO.', types: [SVG, PNG, ICO], max: 512 << 10, file: 'favicon.svg' },
   'favicon-dark': { label: 'Browser tab icon, dark mode', hint: 'Leave empty to use the light one.', types: [SVG, PNG, ICO], max: 512 << 10, file: 'favicon-dark.svg', fallback: 'favicon' },
   icon: { label: 'App icon', hint: 'Home screen and installed app. A square PNG, 512 x 512 or larger.', types: [PNG], max: 2 << 20, file: 'icon-512.png' },
+  font: { label: 'Font file', hint: 'Regular weight, or a variable font. WOFF2, WOFF, TTF or OTF, 2 MB at most.', types: FONTS, max: 2 << 20, font: true },
+  'font-bold': { label: 'Font file, bold', hint: 'Optional. Leave empty when the font file above is a variable font.', types: FONTS, max: 2 << 20, font: true },
 }
 
 /**
@@ -66,6 +113,10 @@ export function sniff(body) {
   if (body.length >= 3 && body[0] === 0xff && body[1] === 0xd8 && body[2] === 0xff) return JPEG
   if (body.length >= 12 && body.toString('latin1', 0, 4) === 'RIFF' && body.toString('latin1', 8, 12) === 'WEBP') return WEBP
   if (body.length >= 4 && body[0] === 0 && body[1] === 0 && body[2] === 1 && body[3] === 0) return ICO
+  if (body.length >= 4 && body.toString('latin1', 0, 4) === 'wOF2') return WOFF2
+  if (body.length >= 4 && body.toString('latin1', 0, 4) === 'wOFF') return WOFF
+  if (body.length >= 4 && body.toString('latin1', 0, 4) === 'OTTO') return OTF
+  if (body.length >= 4 && (body.readUInt32BE(0) === 0x00010000 || body.toString('latin1', 0, 4) === 'true')) return TTF
   const head = body.subarray(0, 4096).toString('utf8').replace(/^﻿/, '')
   if (/^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*|<!DOCTYPE[^>]*>\s*)*<svg[\s>]/i.test(head)) return SVG
   return null
@@ -109,7 +160,7 @@ export function createBrand({ dir = process.env.VERTEX_BRAND_DIR || '/data/brand
     defaults.set(slot, { body, type: TYPE_OF_EXT[def.file.split('.').pop()], hash: hashOf(body), custom: false })
   }
   let seen = null
-  let state = { name: '', files: new Map() }
+  let state = { name: '', colors: {}, fonts: {}, files: new Map() }
 
   function ensureDir() {
     fs.mkdirSync(dir, { recursive: true, mode: 0o755 })
@@ -129,7 +180,7 @@ export function createBrand({ dir = process.env.VERTEX_BRAND_DIR || '/data/brand
     let names = []
     try { names = fs.readdirSync(dir) } catch { /* no folder yet: everything is Vertex's own */ }
     for (const file of names) {
-      const m = /^([a-z-]+)\.([a-z]+)$/.exec(file)
+      const m = /^([a-z-]+)\.([a-z0-9]+)$/.exec(file)
       if (!m || !Object.hasOwn(SLOTS, m[1]) || !TYPE_OF_EXT[m[2]]) continue
       try {
         const body = fs.readFileSync(path.join(dir, file))
@@ -139,9 +190,15 @@ export function createBrand({ dir = process.env.VERTEX_BRAND_DIR || '/data/brand
         files.set(m[1], { body, type, hash: hashOf(body), custom: true, file })
       } catch (e) { log(`brand: could not read ${file}: ${e.message}`) }
     }
-    let name = ''
-    try { name = String(JSON.parse(fs.readFileSync(path.join(dir, 'brand.json'), 'utf8')).name ?? '').trim().slice(0, NAME_MAX) } catch { /* no name set */ }
-    state = { name, files }
+    let saved = {}
+    try { saved = JSON.parse(fs.readFileSync(path.join(dir, 'brand.json'), 'utf8')) ?? {} } catch { /* nothing set */ }
+    const name = typeof saved.name === 'string' && !/[<>]/.test(saved.name) ? saved.name.trim().slice(0, NAME_MAX) : ''
+    // A value written by hand that does not pass is left out, as a refused file is.
+    const colors = {}
+    for (const key of Object.keys(COLORS)) if (typeof saved.colors?.[key] === 'string' && HEX.test(saved.colors[key])) colors[key] = saved.colors[key].toLowerCase()
+    const fonts = {}
+    for (const key of Object.keys(FONT_LISTS)) { try { const list = fontList(saved.fonts?.[key]); if (list) fonts[key] = list } catch (e) { log(`brand: font list ${key} left out: ${e.message}`) } }
+    state = { name, colors, fonts, files }
     return state
   }
 
@@ -172,7 +229,66 @@ export function createBrand({ dir = process.env.VERTEX_BRAND_DIR || '/data/brand
         type: shown?.type ?? null,
       }
     }
-    return { name: name(), customName: Boolean(load().name), defaultName: DEFAULT_NAME, images }
+    const { colors, fonts } = load()
+    return {
+      name: name(), customName: Boolean(load().name), defaultName: DEFAULT_NAME, images,
+      colors: Object.fromEntries(Object.entries(COLORS).map(([key, def]) => [key, { ...def, value: colors[key] ?? '' }])),
+      fonts: Object.fromEntries(Object.entries(FONT_LISTS).map(([key, def]) => [key, { ...def, value: fonts[key] ?? '' }])),
+      fontFamily: FONT_FAMILY,
+      css: css(),
+    }
+  }
+
+  /** The admin's font files, as @font-face rules of the family "Vertex Brand". */
+  function fontFaces() {
+    const regular = picture('font'), bold = picture('font-bold')
+    const face = (shown, slot, weight) => `@font-face{font-family:"${FONT_FAMILY}";src:url("/__harness/brand/${slot}?v=${shown.hash}") format("${{ [WOFF2]: 'woff2', [WOFF]: 'woff', [TTF]: 'truetype', [OTF]: 'opentype' }[shown.type]}");font-weight:${weight};font-style:normal;font-display:swap}`
+    return [regular && face(regular, 'font', bold ? '400' : '100 900'), bold && face(bold, 'font-bold', '700')].filter(Boolean)
+  }
+
+  /** The text font list of this brand, before the stack: the uploaded family first, then the admin's names. */
+  function textFonts() {
+    const { fonts } = load()
+    return [picture('font') || picture('font-bold') ? `"${FONT_FAMILY}"` : '', fonts.text ? cssFonts(fonts.text) : ''].filter(Boolean).join(', ')
+  }
+
+  /**
+   * The stylesheet that puts this brand over dsh's tokens, or '' when nothing
+   * is set. The selectors outrank dsh's own (body, body[data-ds-dark-theme],
+   * :root), and the font lists replace dsh's built-in stacks only, so a font a
+   * person chose in Settings > General still comes first.
+   */
+  function css() {
+    const { colors, fonts } = load()
+    const rules = [...fontFaces()]
+    const text = textFonts()
+    const root = []
+    if (text) root.push(`--dsh-font-family-text-default:${text}, ${TEXT_STACK}`, `--dsw-font-family-brand:${text}, ${TEXT_STACK}`)
+    if (fonts.code) root.push(`--dsh-font-family-code-default:${cssFonts(fonts.code)}, ${CODE_STACK}`)
+    if (root.length) rules.push(`html:root{${root.join(';')}}`)
+    const tokens = (accent, primary) => [
+      ...(accent ? [`--dsw-alias-state-business-primary:${accent}`, `--dsw-alias-button-info-fill:${accent}`, `--dsw-alias-brand-primary-new-colorprimary-new-color:${accent}`] : []),
+      ...(primary ? [`--dsw-alias-brand-primary-invert:${onColor(primary)}`, `--dsw-alias-brand-primary:${primary}`, `--dsw-alias-button-primary-fill:${primary}`, `--dsw-alias-button-primary-hover:color-mix(in srgb, ${primary} 85%, #808080)`, `--dsw-alias-brand-text:${primary}`] : []),
+    ]
+    const light = tokens(colors.accent, colors.primary)
+    const dark = tokens(colors.accentDark || colors.accent, colors.primaryDark)
+    if (light.length) rules.push(`html body:not([data-ds-dark-theme]){${light.join(';')}}`)
+    if (dark.length) rules.push(`html body[data-ds-dark-theme]{${dark.join(';')}}`)
+    return rules.join('\n')
+  }
+
+  /** The same brand for the gate's own pages (their --blue, --btn and font). */
+  function pageCss() {
+    const { colors } = load()
+    const rules = [...fontFaces()]
+    const text = textFonts()
+    const button = (color) => color ? [`--btn:${color}`, `--btnfg:${onColor(color)}`] : []
+    const light = [colors.accent && `--blue:${colors.accent}`, ...button(colors.primary)].filter(Boolean)
+    const dark = [(colors.accentDark || colors.accent) && `--blue:${colors.accentDark || colors.accent}`, ...button(colors.primaryDark)].filter(Boolean)
+    if (light.length) rules.push(`@media not (prefers-color-scheme:dark){:root{${light.join(';')}}}`)
+    if (dark.length) rules.push(`@media (prefers-color-scheme:dark){:root{${dark.join(';')}}}`)
+    if (text) rules.push(`body{font-family:${text}, ${TEXT_STACK}}`)
+    return rules.join('')
   }
 
   /** Is the slot showing an admin's picture (its own or its fallback's)? */
@@ -211,18 +327,42 @@ export function createBrand({ dir = process.env.VERTEX_BRAND_DIR || '/data/brand
     return info()
   }
 
-  function setName(value) {
-    const text = String(value ?? '').replace(/\s+/g, ' ').trim()
-    if (text.length > NAME_MAX) throw fail(400, `The name takes ${NAME_MAX} characters at most`)
-    if (/[<>]/.test(text)) throw fail(400, 'The name cannot hold < or >')
+  /**
+   * Change the name, colors or fonts. Only the fields given change; '' puts one back to Vertex's.
+   * @param {{name?: string, colors?: Record<string, string>, fonts?: Record<string, string>}} change
+   */
+  function set(change = {}) {
+    const now = load()
+    const next = { name: now.name, colors: { ...now.colors }, fonts: { ...now.fonts } }
+    if (change.name !== undefined) {
+      const text = String(change.name ?? '').replace(/\s+/g, ' ').trim()
+      if (text.length > NAME_MAX) throw fail(400, `The name takes ${NAME_MAX} characters at most`)
+      if (/[<>]/.test(text)) throw fail(400, 'The name cannot hold < or >')
+      next.name = text
+    }
+    for (const [key, value] of Object.entries(change.colors ?? {})) {
+      if (!COLORS[key]) throw fail(400, `No color ${key}`)
+      const text = String(value ?? '').trim()
+      if (text && !HEX.test(text)) throw fail(400, `${COLORS[key].label}: write a color as #rrggbb`)
+      if (text) next.colors[key] = text.toLowerCase()
+      else delete next.colors[key]
+    }
+    for (const [key, value] of Object.entries(change.fonts ?? {})) {
+      if (!FONT_LISTS[key]) throw fail(400, `No font ${key}`)
+      let list
+      try { list = fontList(value) } catch (e) { throw fail(400, `${FONT_LISTS[key].label}: ${e.message}`) }
+      if (list) next.fonts[key] = list
+      else delete next.fonts[key]
+    }
     ensureDir()
     const file = path.join(dir, 'brand.json')
     const tmp = `${file}.${process.pid}.tmp`
-    fs.writeFileSync(tmp, JSON.stringify({ name: text }, null, 2) + '\n', { mode: 0o644 })
+    fs.writeFileSync(tmp, JSON.stringify(next, null, 2) + '\n', { mode: 0o644 })
     fs.renameSync(tmp, file)
     seen = null
     return info()
   }
+  const setName = (value) => set({ name: value })
 
   /**
    * Answer a picture: never sniffed, never run, cacheable when its hash is asked.
@@ -280,5 +420,5 @@ export function createBrand({ dir = process.env.VERTEX_BRAND_DIR || '/data/brand
     return JSON.stringify(value, null, 2)
   }
 
-  return { info, name, picture, custom, put, remove, setName, serve, serveReplaced, manifest, dir }
+  return { info, name, picture, custom, put, remove, set, setName, serve, serveReplaced, manifest, css, pageCss, dir }
 }

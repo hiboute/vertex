@@ -57,7 +57,7 @@ a{color:inherit}
 
 /** One page in the look of the gate: other modules that draw their own page use it too. */
 export const page = (title, body, extra = '') =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(String(title).replace(/ · Vertex$/, ` · ${productName()}`))}</title><link rel="icon" type="image/svg+xml" href="/__harness/favicon.svg" media="(prefers-color-scheme: light)"><link rel="icon" type="image/svg+xml" href="/__harness/favicon-dark.svg" media="(prefers-color-scheme: dark)"><meta name="robots" content="noindex"><style>${CSS}${backdrop()}${extra}</style></head><body>${body}</body></html>`
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(String(title).replace(/ · Vertex$/, ` · ${productName()}`))}</title><link rel="icon" type="image/svg+xml" href="/__harness/favicon.svg" media="(prefers-color-scheme: light)"><link rel="icon" type="image/svg+xml" href="/__harness/favicon-dark.svg" media="(prefers-color-scheme: dark)"><meta name="robots" content="noindex"><style>${CSS}${brand?.pageCss() ?? ''}${backdrop()}${extra}</style></head><body>${body}</body></html>`
 
 // The pages of a signed-in person also show the announcements (gate/announce.mjs),
 // and report their own errors to the error log (gate/client-errors.mjs). The

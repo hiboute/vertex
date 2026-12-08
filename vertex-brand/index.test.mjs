@@ -155,6 +155,10 @@ function client(answer = null) {
   Object.defineProperty(Document.prototype, 'title', { configurable: true, get() { return title; }, set(v) { title = v; } });
   const document = new Document();
   document.documentElement = { style: { colorScheme: 'light' } };
+  const head = [];
+  document.head = { append: (node) => { head.push(node); node.remove = () => head.splice(head.indexOf(node), 1); } };
+  document.createElement = (tag) => ({ tag, dataset: {}, textContent: '' });
+  document.styles = head;
   const events = new Map();
   const fetch = async (url) => {
     assert.equal(url, '/__harness/api/brand');
@@ -211,11 +215,13 @@ test('client: brand slots, window title and dsh strings', () => {
 
 test('client: the server\'s brand name reaches the window title and dsh strings', async () => {
   const images = { mark: { custom: true, url: '/__harness/brand/mark?v=1' } };
-  const c = client({ name: 'Acme Code', images });
+  const c = client({ name: 'Acme Code', images, css: 'html body{--x:1}' });
   c.document.title = 'Notes \u2014 DeepSeek Harness';
   assert.equal(c.document.title, 'Notes \u2014 Vertex');
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(c.document.title, 'Notes \u2014 Acme Code');
+  assert.equal(c.document.styles.length, 1);
+  assert.equal(c.document.styles[0].textContent, 'html body{--x:1}');
   c.document.title = 'DeepSeek Harness';
   assert.equal(c.document.title, 'Acme Code');
   assert.equal(c.locale.translate('pm', 'safety', { what: 'x' }), 'can damage Acme Code or leak x');
@@ -223,6 +229,8 @@ test('client: the server\'s brand name reaches the window title and dsh strings'
   // Settings > Brand tells the page of a change.
   c.events.get('vertex-brand:changed')({ detail: { name: 'Vertex', images } });
   assert.equal(c.document.title, 'Vertex');
+  assert.equal(c.document.styles[0].textContent, '');
   c.dispose();
   assert.equal(c.events.size, 0);
+  assert.equal(c.document.styles.length, 0);
 });

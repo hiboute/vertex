@@ -117,9 +117,14 @@ window.__ModuleLoader__.load({
 			let stopped = false;
 			let shown = DEFAULT_NAME;
 			let unregister = () => {};
+			// The admin's colors and fonts (gate/brand.mjs `css`): one stylesheet, replaced on each change.
+			let style = null;
 			const take = (brand) => {
 				if (stopped || !brand || typeof brand !== "object" || !brand.images) return;
 				update({ brand });
+				const css = typeof brand.css === "string" ? brand.css : "";
+				if (css && !style) { style = document.createElement("style"); style.dataset.vertexBrand = ""; document.head.append(style); }
+				if (style) style.textContent = css;
 				const name = productName();
 				if (name !== shown) {
 					// The window title already says the old name; strings re-render on a locale change.
@@ -142,7 +147,7 @@ window.__ModuleLoader__.load({
 			const onMedia = () => update({ dark: isDark() });
 			media.addEventListener("change", onMedia);
 			update({ dark: isDark() });
-			return () => { stopped = true; unregister(); removeEventListener("vertex-brand:changed", changed); observer.disconnect(); media.removeEventListener("change", onMedia); };
+			return () => { stopped = true; style?.remove(); unregister(); removeEventListener("vertex-brand:changed", changed); observer.disconnect(); media.removeEventListener("change", onMedia); };
 		}
 		const inject = ["slots", "locale"];
 		function apply(ctx) {

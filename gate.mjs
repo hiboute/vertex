@@ -462,8 +462,16 @@ async function brandRoute(req, res, url, me, access) {
   const said = (detail) => { log(`@${me.login}: ${detail}`); audit.record({ who: me.login, kind: 'admin', detail }) }
   try {
     if (!slot && req.method === 'POST') {
-      const out = brand.setName((await readBody(req)).name)
-      said(out.customName ? `Named the server "${out.name}" (Brand)` : 'Put the server name back to Vertex (Brand)')
+      const body = await readBody(req)
+      const before = brand.info()
+      const out = brand.set({ name: body.name, colors: body.colors, fonts: body.fonts })
+      if (body.name !== undefined && out.name !== before.name) said(out.customName ? `Named the server "${out.name}" (Brand)` : 'Put the server name back to Vertex (Brand)')
+      for (const kind of ['colors', 'fonts']) {
+        for (const key of Object.keys(body[kind] ?? {})) {
+          const was = before[kind][key].value, now = out[kind][key].value
+          if (was !== now) said(`${now ? `Set ${out[kind][key].label} to ${now}` : `Put ${out[kind][key].label} back to Vertex's`} (Brand)`)
+        }
+      }
       return json(res, 200, out)
     }
     if (slot && req.method === 'PUT') {

@@ -2,9 +2,9 @@
   {
     "id": "2026-12-08-brand",
     "date": "2026-12-08",
-    "title": "Admins can give the server its own name and pictures",
+    "title": "Admins can give the server its own name, pictures, colors and fonts",
     "items": [
-      "A new Brand section of Settings, for admins: replace the logo in the sidebar, the sign-in logo and background, the browser tab icon and the app icon, each with a dark-mode version where it matters, and set the product name. An empty slot keeps Vertex's own.",
+      "A new Brand section of Settings, for admins: replace the logo in the sidebar, the sign-in logo and background, the browser tab icon and the app icon, each with a dark-mode version where it matters, set the product name, the accent and button colors, and the text and code fonts (or upload a font file). An empty slot keeps Vertex's own.",
       "Everyone sees the change on their next page load. The iPhone, iPad and Mac apps keep their own icon."
     ]
   },
