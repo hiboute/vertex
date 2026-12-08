@@ -9,7 +9,7 @@ Styling uses the `--dsw-alias-*` theme tokens, so it follows the active theme.
 The GitHub account signed in to the harness (avatar, name, @login, role),
 Notifications, Quiet for a while, Signed-in browsers, Download my data and
 **Sign out** (POST `/__harness/logout`), from `GET /__harness/api/me`. Admins
-also get **User access** (it opens the section below) and **Status**.
+also get **Status**. User access is its own entry in the Settings menu.
 
 ## User access (admins only)
 
@@ -53,7 +53,6 @@ change is written to the audit trail.
 
 ### Getting there
 
-The Account section's **User access** button opens Settings at this section.
 The gate's old People page address, `/__harness/admin`, now sends an admin to
 `/?settings=harness-users`: this bundle reads `settings=<section id>` from the
 address once, takes it out of the address, and opens Settings at that section.

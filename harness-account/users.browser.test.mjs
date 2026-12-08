@@ -278,16 +278,14 @@ test('User access: limits, roles, signing out everywhere and removing someone wi
   assert.deepEqual(errors, []);
 });
 
-test('User access: Account opens it, the old address lands on it, and a member has neither', async () => {
+test('User access: the old address lands on it, Account has no button for it, and a member has neither', async () => {
   const {page, errors} = await open('/?settings=harness-users&x=1#here');
   await page.locator('#root [data-harness-users]').waitFor();
   await page.waitForFunction(() => window.__opened.length === 1);
   assert.deepEqual(await page.evaluate(() => window.__opened), ['harness-users']);
   // The address no longer asks: a reload does not open Settings again.
   assert.equal(new URL(page.url()).search + new URL(page.url()).hash, '?x=1#here');
-  await page.locator('[data-testid=account-users]').click();
-  assert.deepEqual(await page.evaluate(() => window.__opened), ['harness-users', 'harness-users']);
-  assert.match(await page.locator('#account').textContent(), /User accessAllow and remove people, make admins, set limits and group people in teams\./);
+  assert.equal(await page.locator('[data-testid=account-users]').count(), 0);
   assert.deepEqual(errors, []);
   world.role = 'member';
   try {

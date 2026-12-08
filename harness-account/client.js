@@ -22,8 +22,6 @@ window.__ModuleLoader__.load({
 			intro: 'You are signed in to the harness with GitHub. Your sessions, repositories and workspace belong to this account, and git clones and pushes as you.',
 			admin: 'Admin',
 			member: 'Member',
-			people: 'User access',
-			peopleHint: 'Allow and remove people, make admins, set limits and group people in teams.',
 			status: 'Status',
 			statusHint: 'The harness, the model route, disk use and recent errors.',
 			notifications: 'Notifications',
@@ -95,8 +93,6 @@ window.__ModuleLoader__.load({
 			intro: '你已通过 GitHub 登录。会话、仓库和工作区都属于此账户，git 以你的身份克隆和推送。',
 			admin: '管理员',
 			member: '成员',
-			people: '用户访问',
-			peopleHint: '允许或移除成员、设置管理员、设置限额，并将成员分组到团队。',
 			status: '状态',
 			statusHint: '服务、模型线路、磁盘用量和最近的错误。',
 			notifications: '通知',
@@ -530,9 +526,6 @@ window.__ModuleLoader__.load({
 						h('div', { style: { fontWeight: 500 } }, me.name || me.login, h('span', { style: css.chip }, t(me.role === 'admin' ? 'admin' : 'member'))),
 						h('div', { style: css.hint }, '@' + me.login))),
 				me.role === 'admin' && h('div', { style: css.row },
-					h('div', null, h('div', null, t('people')), h('div', { style: css.hint }, t('peopleHint'))),
-					h('button', { type: 'button', style: css.btn, 'data-testid': 'account-users', onClick: openUserAccess }, t('people'))),
-				me.role === 'admin' && h('div', { style: css.row },
 					h('div', null, h('div', null, t('status')), h('div', { style: css.hint }, t('statusHint'))),
 					h('button', { type: 'button', style: css.btn, onClick: () => { location.href = '/__harness/status'; } }, t('status'))),
 				h('div', { style: css.row },
@@ -784,12 +777,6 @@ window.__ModuleLoader__.load({
 						defaults && h('span', { 'data-defaults': '' }, ' ' + fill(t('defaults'), { concurrent: defaults.concurrent, daily: defaults.dailyTokens ? fill(t('defaultsDaily'), { n: num(defaults.dailyTokens) }) : t('defaultsNoDaily') })))));
 		}
 
-		// Account's "User access" button, and the gate's old /__harness/admin address
-		// (`?settings=harness-users`, read once below): Settings opened at that section.
-		const openUserAccess = () => {
-			if (typeof window.__vertexOpenSettings === 'function') window.__vertexOpenSettings(USERS_NS);
-			else location.href = '/?settings=' + USERS_NS;
-		};
 		// A section asked for in the address (`/?settings=<id>`): taken out of the address at once,
 		// and opened by the launcher once it knows who is signed in.
 		let askedSection = null;
