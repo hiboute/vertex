@@ -160,10 +160,17 @@ function serverInfo() {
   }
 }
 // Addresses a signed-in app may open itself (GET /__harness/api/me `links`): only what this server is set up
-// with, as its plugins give them (gate/plugins.mjs `links`), and the Spark Console of admins, the harness's
-// own (gate/spark-console.mjs). The apps read these two; null when nothing sets them.
+// with, as its plugins give them (gate/plugins.mjs `links`), Steel's own viewer for admins, read here from
+// the deployment's STEEL_VIEWER_URL (the Steel plugin has no part in the server: each person's dsh calls Steel
+// with their own key), and the Spark Console of admins, the harness's own (gate/spark-console.mjs). The apps
+// read these two; null when nothing sets them.
 function serverLinks(me) {
-  return { steelViewer: null, sparkConsole: null, ...(plugins?.links(me) ?? {}), sparkConsole: sparkConsole.link(me) }
+  return { steelViewer: steelViewerLink(me), sparkConsole: null, ...(plugins?.links(me) ?? {}), sparkConsole: sparkConsole.link(me) }
+}
+/** STEEL_VIEWER_URL for an admin, when it is an http(s) address; null otherwise. */
+function steelViewerLink(me) {
+  const url = (env.STEEL_VIEWER_URL ?? '').trim()
+  return me?.role === 'admin' && /^https?:\/\/\S+$/.test(url) ? url : null
 }
 
 // The plugins of this deployment (gate/plugins.mjs): found now, their gate parts loaded once the
