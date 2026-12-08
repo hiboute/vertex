@@ -13,9 +13,8 @@
 # re-seed, delete $DSH_HOME/profiles/web/cordis.patch.yml and restart.
 #
 # It links the harness bundles shipped under /opt/harness (vertex-brand,
-# vertex-defaults, gate-auth, git-workspace, harness-account,
-# environments) and points git at the harness credential helper,
-# which answers with the person's own GitHub token (gate.mjs keeps it fresh in
+# vertex-defaults, gate-auth, git-workspace, harness-account) and points git
+# at the harness credential helper, which answers with the person's own GitHub token (gate.mjs keeps it fresh in
 # $DSH_HOME/git-workspace/github.json). HARNESS_GIT_NAME / HARNESS_GIT_EMAIL
 # become the git identity when none is set yet.
 
@@ -223,39 +222,6 @@ if [ -d /opt/harness/vertex-brand ] && [ -f "$VB_PROFILE/package.json" ]; then
   ' "$VB_PROFILE/package.json"
 fi
 
-# The environments bundle, shipped at /opt/harness/environments: link it into
-# the web profile and list it as a bundle. It adds the environment picker to a
-# new session (server folders or GitHub repositories, with variables and a
-# setup script); environments live in $DSH_HOME/environments/. Idempotent; see
-# environments/README.md.
-EN_PROFILE="$DSH_HOME/profiles/web"
-if [ -d /opt/harness/environments ] && [ -f "$EN_PROFILE/package.json" ]; then
-  mkdir -p "$EN_PROFILE/node_modules/@local"
-  ln -sfn /opt/harness/environments "$EN_PROFILE/node_modules/@local/environments"
-  node -e '
-    const fs = require("fs");
-    const file = process.argv[1];
-    const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-    pkg.dependencies = pkg.dependencies ?? {};
-    pkg.dsh = pkg.dsh ?? {};
-    pkg.dsh.profile = pkg.dsh.profile ?? {};
-    pkg.dsh.profile.bundles = pkg.dsh.profile.bundles ?? [];
-    let changed = false;
-    if (pkg.dependencies["@local/environments"] !== "link:/opt/harness/environments") {
-      pkg.dependencies["@local/environments"] = "link:/opt/harness/environments";
-      changed = true;
-    }
-    if (!pkg.dsh.profile.bundles.includes("@local/environments")) {
-      pkg.dsh.profile.bundles.push("@local/environments");
-      changed = true;
-    }
-    if (changed) {
-      fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
-      console.log("entrypoint: enabled bundle @local/environments");
-    }
-  ' "$EN_PROFILE/package.json"
-fi
-
 # The warm-theme bundle (PR #559) was removed: the harness keeps dsh's own
 # DeepSeek look. Unlist it from a profile that still names it, so dsh does not
 # try to load a bundle the image no longer ships.
@@ -295,12 +261,13 @@ if [ -f /opt/harness/git-workspace/git-credential.mjs ]; then
     "!/opt/harness/git-workspace/git-credential.mjs --dsh-home '$DSH_HOME'"
 fi
 
-# The bundles listed in roadmap-bundles.json (runners, the model queue), then
-# the bundles of the plugins under /opt/harness/plugins (gate/plugins.mjs) and
-# the kit: link them into the web profile and list them as bundles
+# The bundles listed in roadmap-bundles.json (the model queue), then the
+# bundles of the plugins under /opt/harness/plugins (gate/plugins.mjs) and the
+# kit: link them into the web profile and list them as bundles
 # (install-roadmap.mjs). A link the image made to a folder it no longer ships
-# (the project, workbench, voice, sidebar... bundles, the Lean mode and the
-# catalog's community plugins of earlier images) is taken out of the profile
+# (the project, workbench, voice, sidebar, runners and environments... bundles,
+# the Lean mode and the catalog's community plugins of earlier images) is
+# taken out of the profile
 # there, so dsh does not look for it. Every other plugin is a native dsh plugin
 # that the person installs, or not, from an index they add to Discover
 # themselves; install-roadmap.mjs only takes the old gate registry's index out

@@ -10,10 +10,10 @@ Each row is a usable first release with its own API, interface, and regression c
 | Unified attention inbox for agent work | `workbench` (a plugin of hiboute/vertex-plugins, not in this repository) |
 | Shared Spark-aware inference scheduling | `compute-lab` (a plugin of the plugin catalog, not in this repository) |
 | Evaluate models and presets on representative real tasks | `compute-lab` (a plugin of the plugin catalog, not in this repository) |
-| Execute sessions on configured remote machines | [runtime-tools](../../runtime-tools/README.md) |
+| Execute sessions on configured remote machines | `runtime-tools` (the runners plugin of hiboute/vertex-plugins, not in this repository) |
 | Enforce per-session capability profiles | `capability-profiles` (the projects plugin of hiboute/vertex-plugins, not in this repository) |
 | Discover connector tools on demand | `capability-profiles` (the projects plugin of hiboute/vertex-plugins, not in this repository) |
-| Check environment and connector readiness before work | [runtime-tools](../../runtime-tools/README.md) |
+| Check environment and connector readiness before work | `runtime-tools` (the runners plugin of hiboute/vertex-plugins, not in this repository) |
 | Recover interrupted and uncertain automation runs | `missions` (a plugin of the plugin catalog, not in this repository) |
 | Versioned artifact library across sessions | `project-memory` (the projects plugin of hiboute/vertex-plugins, not in this repository) |
 | Inspect the context used for agent work | `workbench` (a plugin of hiboute/vertex-plugins, not in this repository) |
@@ -21,7 +21,7 @@ Each row is a usable first release with its own API, interface, and regression c
 | Turn human browser demonstrations into procedures | `investigation-lab` (a plugin of the plugin catalog, not in this repository) |
 | Compare bounded implementation approaches | `compute-lab` (a plugin of the plugin catalog, not in this repository) |
 | Coordinate changes across repositories | `missions` (a plugin of the plugin catalog, not in this repository) |
-| Run previews from task worktrees | [runtime-tools](../../runtime-tools/README.md) |
+| Run previews from task worktrees | `runtime-tools` (the runners plugin of hiboute/vertex-plugins, not in this repository) |
 | Create evidence-linked incident workspaces | `missions` (a plugin of the plugin catalog, not in this repository) |
 | Propose infrastructure drift reconciliation | `missions` (a plugin of the plugin catalog, not in this repository) |
 | Isolate reverse-engineering investigations and evidence | `investigation-lab` (a plugin of the plugin catalog, not in this repository) |
@@ -75,6 +75,6 @@ See the Steel browser plugin (plugin catalog) for the verified upstream revision
 
 ## Deployment wiring
 
-`roadmap-bundles.json` is the list of shipped additions (runtime-tools and compute-queue; the others are plugins of hiboute/vertex-plugins each person installs). `install-roadmap.mjs` links those bundles into each web profile while preserving user settings, and takes out of the profile a link to a folder the image no longer ships. The Docker image copies them; `profile-setup.sh` installs them before dsh starts. Existing gate users, data paths, volume names, and production deployment names remain unchanged.
+`roadmap-bundles.json` is the list of shipped additions (compute-queue; the others, runtime-tools and environments included, are plugins of hiboute/vertex-plugins each person installs; the gate keeps the preview door, gate/preview.mjs). `install-roadmap.mjs` links those bundles into each web profile while preserving user settings, and takes out of the profile a link to a folder the image no longer ships. The Docker image copies them; `profile-setup.sh` installs them before dsh starts. Existing gate users, data paths, volume names, and production deployment names remain unchanged.
 
 New state lives under each user's DSH_HOME. Shared rooms and scheduler state live under the root-only authentication directory. Account removal revokes scheduling credentials and preview access. Production rollout follows the existing repository deployment process; the implementation PR does not itself deploy.

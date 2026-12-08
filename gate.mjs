@@ -104,7 +104,7 @@ import { createVoiceGate, PATH as VOICE_PATH } from './gate/voice.mjs'
 import { createAppUpdates, PREFIX as APP_UPDATES_PATH } from './gate/app-updates.mjs'
 import { modelIdentity } from './compute-queue/identity.js'
 import { CORE_CHECK_ID, createCoreConsole } from './gate/spark-console.mjs'
-import { createRuntimeGate } from './runtime-tools/gate.mjs'
+import { createRuntimeGate } from './gate/preview.mjs'
 import { declaredGateIds, declaredSwitches, findPlugins, loadPlugins } from './gate/plugins.mjs'
 import { createServices } from './gate/services.mjs'
 import { readDeclared } from './gate/declared-gate.mjs'
@@ -1429,8 +1429,8 @@ const selfTest = createSelfTest({
   // The nightly run: as the first admin, told to every admin when a check starts to fail.
   admins: () => users.listUsers().filter((person) => person.role === 'admin').flatMap((person) => users.getUser(person.login) ?? []),
   notify: (user, notice) => pushGate.notify(user, notice),
-  // A route of runtime-tools, a bundle of the core every profile has: the workbench plugin may not be installed.
-  agent: async (user) => ({ status: (await hooks.dshRequest(await users.ensureDsh(user, PUBLIC_HOST), PUBLIC_HOST, { path: '/api/runtime-tools/busy' })).status }),
+  // dsh's own page (its web app, served by dsh itself to the signed-in gate): every dsh answers it, whatever plugins it has.
+  agent: async (user) => ({ status: (await hooks.dshRequest(await users.ensureDsh(user, PUBLIC_HOST), PUBLIC_HOST, { path: '/' })).status }),
   push: (user) => pushGate.state(user),
   // What push.json keeps, once the keys exist: the self-test signs with them and counts the devices, and sends nothing.
   signing: async (user) => { await pushGate.state(user); return store.readJson('push.json', null) },
@@ -1613,7 +1613,8 @@ server.on('upgrade', async (req, socket, head) => {
 // A stop (a deploy replaces the container) waits for model requests in flight,
 // and for Mac and SSH work a turn waits on (each running dsh's
 // /api/runtime-tools/busy: routed commands and file operations, never
-// background jobs): the gate keeps serving until both have been 0 for
+// background jobs; a dsh without the runners plugin answers 404 there, which
+// counts as nothing busy): the gate keeps serving until both have been 0 for
 // DRAIN_QUIET_MS, or DRAIN_MAX_MS has passed, and only then stops every
 // dsh. install/compose.yaml's stop_grace_period must cover DRAIN_MAX_MS. A second
 // signal stops at once. DRAIN_MAX_MS=0 turns the wait off.
@@ -1624,7 +1625,7 @@ const msEnv = (name, fallback) => {
 const DRAIN_MAX_MS = msEnv('DRAIN_MAX_MS', 600_000)
 const DRAIN_QUIET_MS = msEnv('DRAIN_QUIET_MS', 20_000)
 let draining = null
-/** Mac and SSH operations in flight in every running dsh; one that does not answer in 3 s counts 0. */
+/** Mac and SSH operations in flight in every running dsh; one that does not answer 200 in 3 s (no runners plugin: 404) counts 0. */
 async function runtimeBusy() {
   const counts = await Promise.all(users.listUsers().map(async ({ login }) => {
     const user = users.getUser(login), dsh = user && users.runningDsh(user)

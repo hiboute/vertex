@@ -58,9 +58,10 @@ Dockerfile                   the Vertex Server image (dsh from npm or from dsh-d
 entrypoint.sh, profile-setup.sh   start-up: wires dsh, the gate and the bundles together
 gate.mjs, gate/              the gate: GitHub sign-in, one dsh per person, Plugins page, Status, admin
 gate-auth/, lib/, kit/       shared code of the gate and the bundles (kit is @local/vertex-kit)
-<bundle>/                    core dsh plugins of the server, one folder each: environments/,
-                             runtime-tools/, compute-queue/, git-workspace/,
-                             harness-account/, vertex-brand/, vertex-defaults/, gate-auth/
+<bundle>/                    core dsh plugins of the server, one folder each: compute-queue/,
+                             git-workspace/, harness-account/, vertex-brand/, vertex-defaults/,
+                             gate-auth/
+shell/                       BASH_ENV and the ~/.local install paths of every agent shell and terminal
 plugins/                     where a deployment's own plugins go (empty in the image); every optional
                              feature is a native dsh plugin of hiboute/vertex-plugins
 ios/                         native iPhone, iPad (Harness) and Mac (VertexMac) apps, XcodeGen project

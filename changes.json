@@ -5,6 +5,7 @@
     "title": "Projects, Today, voice and the other extras are plugins you install",
     "items": [
       "Projects, artifacts, automations, Today and the workbench, voice, chat mode, the sidebar and composer extras, sub-agent models, MCP connectors and the Lean mode are no longer part of the server: each is a plugin of the harness's plugin index, which you install, or not, from the Discover tab of your own Plugins page.",
+      "Runners & previews (commands and files on your Macs and dev boxes, previews of the apps you build) and the environment picker of a new session are the Runners & environments plugin: install it to keep them. Without it, every session works on the server, and Vertex for Mac cannot run work for the harness.",
       "Your data stays where it was: once you install a plugin again, its pages show what they showed before.",
       "The community plugins the server used to add for everyone (file review, message edit, notify me, shortcut extensions) are in the Awesome DSH index: install the ones you want from Discover."
     ]

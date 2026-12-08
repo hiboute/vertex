@@ -32,7 +32,6 @@ test('the core exports the kit under its old paths: one source', async () => {
   await same('../lib/search.js', search);
   await same('../lib/markdown.js', markdown);
   assert.equal((await import('../lib/markdown.js')).markdownFilename, markdownFilename);
-  await same('../runtime-tools/runner.js', runners);
   await same('../lib/reminders.js', await import('./reminders.js'));
   await same('../lib/speech.js', await import('./speech.js'));
   await same('../lib/voice-text.js', await import('./voice-text.js'));

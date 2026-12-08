@@ -157,6 +157,8 @@ test('a bundle, plugin or community plugin the image no longer ships leaves the 
     '@local/workbench': `link:${join(source, 'workbench')}`, // a roadmap bundle taken out of the image
     '@local/chat-mode': `link:${join(plugins, 'chat/chat-mode')}`, // a bundle of a plugin the image no longer ships
     '@local/lean-preset': `link:${join(source, 'lean-preset')}`, // linked by an earlier profile-setup.sh
+    '@local/runtime-tools': `link:${join(source, 'runtime-tools')}`, // runners: now the runners plugin of hiboute/vertex-plugins
+    '@local/environments': `link:${join(source, 'environments')}`, // linked by an earlier profile-setup.sh, now the runners plugin
     'dsh-file-review': `link:${join(source, 'catalog/dsh-file-review')}`, // a community plugin of catalog/
     '@someone/dsh-notify': `link:${join(source, 'catalog/@someone/dsh-notify')}`,
   };

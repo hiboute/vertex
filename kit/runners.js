@@ -1,6 +1,7 @@
 /**
  * kit/runners.js: the checks of where a command runs, shared by the bundles that
- * name a runner (environments) and the one that runs on it (runtime-tools).
+ * name a runner (environments) and the one that runs on it (runtime-tools), both
+ * of the runners plugin (hiboute/vertex-plugins plugins/runners).
  * Plain checks that keep nothing: the running itself, and the hub of the Macs
  * that poll for work, are the `vertexRuntime` service of runtime-tools.
  *

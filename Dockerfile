@@ -39,7 +39,8 @@ FROM node:24-bookworm-slim
 # with it).
 # For Code-mode work: a C/C++ toolchain and pkg-config (native npm and pip
 # packages build from source), jq, zip and xz. Docker is not here on purpose:
-# it lives on a dev box reached as an SSH environment (environments/README.md).
+# it lives on a dev box reached as an SSH environment (the runners plugin of
+# hiboute/vertex-plugins).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       build-essential ca-certificates curl git jq less openssh-client pkg-config poppler-utils procps \
@@ -83,7 +84,7 @@ ENV DSH_NODE_MODULES=/opt/dsh/node_modules
 # the build so any edit to DeepSeek's files shows up.
 RUN node /opt/harness/scripts/verify-dsh-untouched.mjs write "$DSH_NODE_MODULES" /opt/harness/dsh-manifest.sha256
 
-# The GitHub CLI, in every agent's shell (environments/README.md). Pinned with its
+# The GitHub CLI, in every agent's shell. Pinned with its
 # checksum.
 ARG GH_VERSION=2.89.0
 RUN set -eu; arch="$(dpkg --print-architecture)"; \
@@ -134,14 +135,14 @@ COPY vertex-defaults /opt/harness/vertex-defaults
 # profile-setup.sh links it in.
 COPY gate-auth /opt/harness/gate-auth
 
-# The environments bundle: the environment picker of a new session (server
-# folders or GitHub repositories, variables, setup script). BASH_ENV below
-# makes every agent shell export the session environment's variables.
-# profile-setup.sh links it in; see environments/README.md.
-COPY environments /opt/harness/environments
+# The shell setup of every agent (shell/): BASH_ENV below makes every agent
+# command take the per-person install paths (~/.local) and export the
+# variables of the session's environment, when the environments bundle (the
+# runners plugin of hiboute/vertex-plugins) gave it one.
+COPY shell /opt/harness/shell
 # Terminals are interactive shells, which skip BASH_ENV: they read the same
 # per-person install paths (~/.local) from /etc/bash.bashrc.
-RUN printf '\n# Vertex Harness: per-person installs in ~/.local (environments/user-tools.sh)\n[ -r /opt/harness/environments/user-tools.sh ] && . /opt/harness/environments/user-tools.sh\n' >>/etc/bash.bashrc
+RUN printf '\n# Vertex Harness: per-person installs in ~/.local (shell/user-tools.sh)\n[ -r /opt/harness/shell/user-tools.sh ] && . /opt/harness/shell/user-tools.sh\n' >>/etc/bash.bashrc
 
 # The kit (kit/, @local/vertex-kit): the one library the gate, the core
 # bundles and the plugins share (storage, redaction, chat search, Markdown,
@@ -155,14 +156,14 @@ COPY dsh-compat /opt/harness/dsh-compat
 COPY lib /opt/harness/lib
 COPY kit /opt/harness/kit
 
-# Execution runners (runtime-tools/) and the model queue (compute-queue/): every
-# model request waits for a slot of the shared scheduler, and the line above the
-# composer says what a chat waits for. install-roadmap.mjs links the two
-# (roadmap-bundles.json) into every profile.
-COPY runtime-tools /opt/harness/runtime-tools
+# The model queue (compute-queue/): every model request waits for a slot of the
+# shared scheduler, and the line above the composer says what a chat waits for.
+# install-roadmap.mjs links it (roadmap-bundles.json) into every profile.
+# Runners, previews and environments are the runners plugin of
+# hiboute/vertex-plugins; the gate keeps its preview door (gate/preview.mjs).
 COPY compute-queue /opt/harness/compute-queue
 COPY roadmap-bundles.json install-roadmap.mjs /opt/harness/
-RUN chmod -R a+rX /opt/harness/dsh-compat /opt/harness/lib /opt/harness/runtime-tools /opt/harness/compute-queue \
+RUN chmod -R a+rX /opt/harness/dsh-compat /opt/harness/lib /opt/harness/compute-queue \
     /opt/harness/roadmap-bundles.json /opt/harness/install-roadmap.mjs
 
 COPY gate.mjs changes.json context-sync.mjs fetch-timeouts.mjs entrypoint.sh profile-setup.sh profile.patch.yml /opt/harness/
@@ -188,7 +189,7 @@ RUN chmod 0755 /opt/harness/entrypoint.sh /opt/harness/profile-setup.sh \
  && chmod -R a+rX /opt/harness/git-workspace \
  && chmod -R a+rX /opt/harness/vertex-defaults \
  && chmod -R a+rX /opt/harness/gate-auth \
- && chmod -R a+rX /opt/harness/environments \
+ && chmod -R a+rX /opt/harness/shell \
  && chmod -R a+rX /opt/harness/plugins /opt/harness/kit \
  && mkdir -p /data/dsh /data/home/workspace /data/users /data/auth \
  && chown -R node:node /data/dsh /data/home
@@ -211,8 +212,8 @@ ENV NODE_ENV=production
 ENV NODE_OPTIONS=--import=/opt/harness/fetch-timeouts.mjs
 # Every non-interactive bash (the agent's shell commands) sources this first:
 # it exports the variables of the session's environment, if any
-# (environments/bash-env.sh). The gate passes it to each dsh.
-ENV BASH_ENV=/opt/harness/environments/bash-env.sh
+# (shell/bash-env.sh). The gate passes it to each dsh.
+ENV BASH_ENV=/opt/harness/shell/bash-env.sh
 WORKDIR /data
 EXPOSE 8080
 

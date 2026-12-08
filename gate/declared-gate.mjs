@@ -133,7 +133,7 @@ const ENV_NAME = /^[A-Z][A-Z0-9_]{0,79}$/
 const MOUNT = /^\/__[a-z0-9][a-z0-9-]{0,39}$/
 // The addresses that are answered before a plugin's route is asked, or that a core page of the dsh
 // answers: never a plugin's. gate.mjs: /__harness, /__probe, /__mcp (gate/mcp.mjs), /__hooks, /__app;
-// runtime-tools/gate.mjs: /__preview; mcp-connectors/index.js (in each dsh): /__mcp-connectors.
+// gate/preview.mjs: /__preview; mcp-connectors/index.js (in each dsh): /__mcp-connectors.
 const RESERVED = new Set(['/__harness', '/__hooks', '/__app', '/__mcp', '/__probe', '/__preview', '/__mcp-connectors'])
 // A path below the mount, as written in a block: "/" or plain segments. No dot segment can be written.
 const SUBPATH = /^(?:\/|(?:\/[A-Za-z0-9][A-Za-z0-9._-]*)+)$/

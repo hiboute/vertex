@@ -1,4 +1,3 @@
 [
-  { "name": "@local/runtime-tools", "directory": "runtime-tools" },
   { "name": "@local/compute-queue", "directory": "compute-queue" }
 ]

@@ -73,8 +73,8 @@ const PASS_ENV = [
   'DSH_NODE_MODULES',
   // project-memory/vault.js: the Obsidian vault a project's knowledge goes to by default.
   'PROJECT_MEMORY_VAULT',
-  // environments/bash-env.sh: exports the session environment's variables
-  // in every agent shell command.
+  // shell/bash-env.sh: per-person install paths, and the variables of the session's
+  // environment (the environments bundle of the runners plugin), in every agent shell command.
   'BASH_ENV',
   // Where the image's own plugins are (gate/plugins.mjs), so profile-setup.sh links the bundles of the same ones
   // the gate loads.

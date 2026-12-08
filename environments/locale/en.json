@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Environments",
-    "description": "Pick where a new session runs: harness server folders or GitHub repositories, with environment variables and a setup script."
-  }
-}

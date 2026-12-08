@@ -14,6 +14,8 @@
 import { createStore, InputError } from '../lib/store.js';
 
 const DAY = 24 * 3_600_000;
+/** What tells that the admin's dsh answers: its own page, which every dsh serves whatever plugins it has (not JSON: `ask` gives {}). */
+export const DSH_ALIVE_PATH = '/';
 
 /** The hour (0 to 23) and the date in a time zone, for "is it time" and "did it run today". */
 export function clockIn(timeZone, at) {
@@ -101,7 +103,7 @@ export function createUpkeep({storagePath, repo = 'hiboute/vertex', check, agent
       const record = {at, by: user.login, manual, found: [], mission: null, note: null};
       const probe = {};
       let ask = null;
-      try { ({ask} = await agent(user)); await ask({path: '/api/runtime-tools/busy'}); probe.dsh = {ok: true}; } catch (error) { probe.dsh = {ok: false, error: String(error?.message ?? error)}; }
+      try { ({ask} = await agent(user)); await ask({path: DSH_ALIVE_PATH}); probe.dsh = {ok: true}; } catch (error) { probe.dsh = {ok: false, error: String(error?.message ?? error)}; }
       const {snapshot, errors, stopped} = await check();
       record.found = findings({snapshot, errors, stopped, probe, since: data.lastAt, now: now()});
       if (!record.found.length) record.note = 'Nothing to look at.';

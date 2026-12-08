@@ -1,4 +1,4 @@
-/** Root-only preview capabilities keep opaque iframe assets independent of login cookies. */
+/** The gate's preview door (/__preview): root-only preview capabilities keep opaque iframe assets independent of login cookies. It forwards to /api/runtime-tools/preview in the person's dsh, which only the runners plugin (hiboute/vertex-plugins) answers: without it the door answers that dsh's 404. */
 import { randomBytes } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';

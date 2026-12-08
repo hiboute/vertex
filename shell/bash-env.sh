@@ -1,7 +1,8 @@
 # BASH_ENV of the harness (set in the Dockerfile, passed by the gate): every
 # non-interactive bash, which is how dsh runs the agent's shell commands,
 # sources this first. A session started in an environment gets
-# DSH_ENVIRONMENT_FILE from the environments bundle; its variables are
+# DSH_ENVIRONMENT_FILE from the environments bundle (the runners plugin of
+# hiboute/vertex-plugins); its variables are
 # exported here. Anything else (no environment, file gone) is a no-op.
 # A command of a chat runs below the harness itself: the page, the gate and
 # the model stream stay responsive during a build (gate/guard.mjs).
