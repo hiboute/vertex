@@ -4,6 +4,7 @@
 //   github-app.json   the sign-in GitHub App (see github.mjs)
 //   users.json        who may sign in: GitHub login, id, role, uid, port, folders
 //   requests.json     GitHub accounts that tried to sign in and are not allowed
+//   teams.json        the teams admins group people in (gate/users.mjs)
 //   sessions.json     harness sign-in sessions, by SHA-256 of the cookie value
 //   tokens/<id>.json  each user's GitHub token and refresh token
 //

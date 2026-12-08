@@ -25,7 +25,7 @@ Never put secret values in a file you commit. Variables marked **secret** hold k
 | Variable | Required | Default | What |
 | --- | --- | --- | --- |
 | `PUBLIC_HOST` | yes | none (the gate falls back to `localhost` and logs a warning) | The address people and the apps open, `host` or `host:port`, without `https://`. The GitHub callback URL, the cookie origin, the setup page and Caddy's certificate are built from it. |
-| `HARNESS_ADMINS` | yes | none (the gate exits) | GitHub logins of the admins, comma-separated, case-insensitive. They are admins from the first start and cannot be removed or demoted on the People page. |
+| `HARNESS_ADMINS` | yes | none (the gate exits) | GitHub logins of the admins, comma-separated, case-insensitive. They are admins from the first start and cannot be removed or demoted in Settings > User access. |
 | `LLM_BASE_URL` | yes (install compose) | none | The model endpoint, OpenAI-compatible, ending in `/v1`. `install/compose.yaml` passes it to the harness as `LITELLM_BASE_URL`. |
 | `LLM_API_KEY` | no | `none` | **Secret.** The endpoint's key, passed as `LITELLM_API_KEY`. |
 | `LLM_MODEL` | yes (install compose) | none | The model id everyone gets by default, passed as `LITELLM_MODEL`. |
@@ -101,7 +101,7 @@ See [Models](models.md) for endpoint examples.
 | --- | --- | --- | --- |
 | `COMPUTE_CAPACITY` | no | `3` (1 to 64) | Model requests in flight at once, for the whole server. Others wait in a queue shown above the composer. |
 | `COMPUTE_MAX_PER_USER` | no | `2` in code; `3` in `.env.example` | Model requests in flight at once for one person (at most `COMPUTE_CAPACITY`). Below the capacity it keeps a slot free for others. |
-| `PERSON_DAILY_TOKENS` | no | `0` (none) | Default daily token cap for members. Admins set each person's own on the People page. |
+| `PERSON_DAILY_TOKENS` | no | `0` (none) | Default daily token cap for members. Admins set each person's own in Settings > User access. |
 | `SESSION_MEMORY_MB` | no | `2048` | Memory one chat's commands may use before they are stopped. |
 | `SESSION_MAX_PROCESSES` | no | `256` | Processes one chat's commands may run at once. |
 | `SESSION_CPU_MINUTES` | no | `10` | CPU minutes after which a chat's commands get a lower priority. |

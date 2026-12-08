@@ -44,8 +44,9 @@ Sign-in is GitHub only. When the install ends it prints a one-time link,
 the sign-in app in one click (its keys stay on the server, in the data
 volume). Lost the link? `./vertex.sh setup-link`.
 
-Then sign in as one of the admins. Other people sign in too and wait on the
-People page (`/__harness/admin`) until an admin lets them in.
+Then sign in as one of the admins. Other people sign in too and wait until an
+admin lets them in from Settings > User access (the old `/__harness/admin`
+address opens it).
 
 ## 3. Apps
 

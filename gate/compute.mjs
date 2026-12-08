@@ -332,7 +332,7 @@ export async function createComputeBroker({
         await give(status);
       };
     },
-    /** Model requests running now, per person: `{login: count}` (the People page). */
+    /** Model requests running now, per person: `{login: count}` (Settings, User access). */
     async holding() {
       const out = {};
       for (const [owner, count] of Object.entries(await scheduler.holding())) {

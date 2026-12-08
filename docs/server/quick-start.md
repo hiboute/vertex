@@ -68,8 +68,9 @@ After the first sign-in GitHub asks you to **install** the app on your account (
 
 ## 6. Add people and admins
 
-- **Admins** are the logins in `HARNESS_ADMINS`, plus anyone an admin promotes on the People page. Admins in `HARNESS_ADMINS` cannot be removed from the page; to change that list, edit `.env` and run `docker compose up -d`.
-- **Everyone else** signs in at `https://<PUBLIC_HOST>` and waits on the People page (`/__harness/admin`) until an admin lets them in. Each person gets their own agent, folders and Linux user.
+- **Admins** are the logins in `HARNESS_ADMINS`, plus anyone an admin promotes in **Settings > User access**. Admins in `HARNESS_ADMINS` cannot be removed or demoted there; to change that list, edit `.env` and run `docker compose up -d`.
+- **Everyone else** signs in at `https://<PUBLIC_HOST>` and waits until an admin lets them in: their request shows in **Settings > User access** under "Waiting for access" (the old `/__harness/admin` address opens that section). An admin can also allow a GitHub username before the person signs in. Each person gets their own agent, folders and Linux user.
+- **Teams** group people in User access: an admin creates, renames and deletes them and puts people in them, and a person can be in several. Teams organize the list (each person shows theirs, and the list can show one team); they give no rights and set no limits.
 
 ## 7. Next steps
 

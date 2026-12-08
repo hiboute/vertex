@@ -74,7 +74,7 @@ test('Last seen: only the reading itself is left out; a tap, another value of th
     req.end(body ?? undefined)
   })
   try { await until(() => ask(ADMIN, 'GET', '/__harness/api/me').then((r) => r.status === 200, () => false), 'the gate to answer') } catch (e) { throw new Error(`${e.message}\n${output}`) }
-  // What admins see: the People page reads this list.
+  // What admins see: User access reads this list.
   const seen = async (login) => (await ask(ADMIN, 'GET', '/__harness/api/users')).json.users.find((u) => u.login === login).lastSeen
   const signIn = (sid) => JSON.parse(fs.readFileSync(path.join(auth, 'sessions.json'), 'utf8'))[hash(sid)]
   const follow = { 'x-harness-waits': '1' }

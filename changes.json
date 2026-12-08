@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-08-user-access",
+    "date": "2026-12-08",
+    "title": "People are managed in Settings, User access, with teams",
+    "items": [
+      "Admins allow, promote, limit and remove people in a new User access section of Settings, next to Account, instead of a separate page. The Account section's User access button opens it, and the old People page address does too.",
+      "Teams: admins create, rename and delete teams and put people in them; a person can be in several. Each person shows their teams, and the list can show one team or the people in no team. Teams organize the list only: they give no rights and set no limits."
+    ]
+  },
+  {
     "id": "2026-12-08-features-are-plugins",
     "date": "2026-12-08",
     "title": "Projects, Today, voice and the other extras are plugins you install",

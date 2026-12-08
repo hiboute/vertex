@@ -33,7 +33,7 @@ For one person on their own machine you do not need it: see [Plugins without the
        Caddy  (certificate from Let's Encrypt)
           |
    harness container (ghcr.io/hiboute/vertex)
-     gate.mjs  -- GitHub sign-in, People page, Status
+     gate.mjs  -- GitHub sign-in, people and teams API, Status
        |-- dsh web for person A (own Linux user, /data/users/a/)
        |-- dsh web for person B
        '-- plugin programs (optional)

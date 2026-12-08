@@ -159,7 +159,7 @@ const HARNESS_AT = /^\/__harness\/(api|setup)\/([a-z0-9][a-z0-9-]{0,39})$/
 export const CORE_HARNESS = {
   api: new Set([
     'announcements', 'apps', 'attention', 'audit', 'badge', 'browsers', 'client-error', 'inbox', 'mcp', 'me', 'missions', 'my-data',
-    'plugins', 'push', 'selftest', 'server', 'share', 'status', 'switches', 'testset', 'upkeep', 'usage', 'users', 'voice', 'week',
+    'plugins', 'push', 'selftest', 'server', 'share', 'status', 'switches', 'teams', 'testset', 'upkeep', 'usage', 'users', 'voice', 'week',
   ]),
   setup: new Set(['done']),
 }

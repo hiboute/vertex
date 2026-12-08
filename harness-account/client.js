@@ -1,9 +1,13 @@
 /**
- * harness-account, Client half: Settings -> Account.
+ * harness-account, Client half: Settings -> Account and, for admins,
+ * Settings -> User access.
  *
- * Shows who is signed in to the harness (from the gate's /__harness/api/me),
- * a People button for admins and Sign out. Registered into the
- * `settings.section` slot like the other Settings sections.
+ * Account shows who is signed in to the harness (from the gate's
+ * /__harness/api/me) and Sign out. User access lists the people who may sign
+ * in, their teams and their limits, through the gate's /__harness/api/users
+ * and /__harness/api/teams. Both are registered into the `settings.section`
+ * slot like the other Settings sections; User access only once /api/me says
+ * the person is an admin (the gate checks it again on every call).
  */
 window.__ModuleLoader__.load({
 	id: '@local/harness-account',
@@ -18,8 +22,8 @@ window.__ModuleLoader__.load({
 			intro: 'You are signed in to the harness with GitHub. Your sessions, repositories and workspace belong to this account, and git clones and pushes as you.',
 			admin: 'Admin',
 			member: 'Member',
-			people: 'People',
-			peopleHint: 'Allow, promote and remove the people who can sign in.',
+			people: 'User access',
+			peopleHint: 'Allow and remove people, make admins, set limits and group people in teams.',
 			status: 'Status',
 			statusHint: 'The harness, the model route, disk use and recent errors.',
 			notifications: 'Notifications',
@@ -91,8 +95,8 @@ window.__ModuleLoader__.load({
 			intro: '你已通过 GitHub 登录。会话、仓库和工作区都属于此账户，git 以你的身份克隆和推送。',
 			admin: '管理员',
 			member: '成员',
-			people: '成员管理',
-			peopleHint: '允许、提升或移除可以登录的人。',
+			people: '用户访问',
+			peopleHint: '允许或移除成员、设置管理员、设置限额，并将成员分组到团队。',
 			status: '状态',
 			statusHint: '服务、模型线路、磁盘用量和最近的错误。',
 			notifications: '通知',
@@ -158,7 +162,173 @@ window.__ModuleLoader__.load({
 			failed: '无法读取账户信息。',
 			openSettings: '设置',
 		};
-		const DICTIONARIES = [['en', en], ['zh', zh]];
+		// Settings -> User access (admins only).
+		const enUsers = {
+			nav: 'User access',
+			intro: 'Who can sign in to the harness. Removing someone signs them out at once and stops their agent; their files are kept unless you also delete them.',
+			loginPlaceholder: 'GitHub username',
+			allow: 'Allow',
+			checking: 'Checking @{login} on GitHub…',
+			allowed: '@{login} can now sign in.',
+			requests: 'Waiting for access',
+			requestsHint: 'These GitHub accounts tried to sign in but are not on the list.',
+			dismiss: 'Dismiss',
+			dismissed: 'Request from @{login} dismissed.',
+			tries: '{n} tries',
+			justNow: 'Just now',
+			teams: 'Teams',
+			teamsHint: 'Teams group people so the list is easier to read. A person can be in several teams. A team gives no rights and sets no limits.',
+			noTeams: 'No team yet.',
+			teamName: 'Team name',
+			newTeam: 'New team name',
+			createTeam: 'Create team',
+			teamCreated: 'Team {name} created.',
+			teamRenamed: 'Team renamed to {name}.',
+			teamDeleted: 'Team {name} deleted. The people in it stay on the list.',
+			teamSize0: 'Nobody yet',
+			teamSize1: '1 person',
+			teamSizeN: '{n} people',
+			rename: 'Rename',
+			save: 'Save',
+			cancel: 'Cancel',
+			deleteTeam: 'Delete',
+			deleteTeamAsk: 'Delete the team {name}? The people in it stay on the list.',
+			people: 'People',
+			show: 'Show',
+			everyone: 'Everyone ({n})',
+			inNoTeam: 'In no team ({n})',
+			inTeam: '{name} ({n})',
+			nobodyHere: 'Nobody here.',
+			admin: 'Admin',
+			member: 'Member',
+			you: 'You',
+			deployment: 'Admin from the deployment settings',
+			activeNow: 'Active now',
+			minutesAgo: 'Last seen {n} min ago',
+			hoursAgo: 'Last seen {n} h ago',
+			daysAgo: 'Last seen {n} days ago',
+			never: 'Never signed in',
+			week: '{chats} chats and {tokens} tokens in the last seven days',
+			weekOne: '1 chat and {tokens} tokens in the last seven days',
+			weekNone: 'Nothing asked of a model in the last seven days',
+			addToTeam: 'Add to a team…',
+			addToTeamFor: 'Add @{login} to a team',
+			takeOut: 'Take @{login} out of {name}',
+			makeAdmin: 'Make admin',
+			makeMember: 'Make member',
+			signOut: 'Sign out everywhere',
+			signOutAsk: 'Sign @{login} out of every browser? They sign in with GitHub again. Their agent keeps running.',
+			signedOut1: '@{login} is signed out everywhere (1 browser).',
+			signedOutN: '@{login} is signed out everywhere ({n} browsers).',
+			remove: 'Remove',
+			removeAsk: 'Remove @{login}? They are signed out and their agent stops.',
+			removeFiles: 'Also delete their files (sessions, repositories, workspace). This cannot be undone.',
+			removed: '@{login} removed; their files are kept.',
+			removedFiles: '@{login} removed and their files deleted.',
+			limits: 'Limits',
+			limitsLine: 'Answers at once: {running} running, limit {limit} ({from})',
+			own: 'own limit',
+			byDefault: 'default',
+			daily: '{used} of {limit} tokens today ({from})',
+			dailyNone: '{used} tokens today, no daily limit',
+			dailyExempt: '{used} tokens today, no daily limit (admins are not held by the default)',
+			stopped: 'Stopped until midnight UTC',
+			concurrentField: 'Answers at once (1 to {max})',
+			dailyField: 'Tokens per day',
+			placeholderDefault: 'default',
+			limitsSaved: 'Limits of @{login} saved.',
+			limitsTitle: 'Limits per person',
+			limitsHelp: 'Answers at once is how many model requests of a person run at the same time (a chat that is answering uses one, its sub-agents use more); over it, the next request waits its turn. Tokens per day counts the tokens read and written by their model requests since midnight UTC, as on the Usage page; at the limit a new request is refused with a message that says why. Leave a field empty for the default. Admins are not held by the default daily limit, only by one set for them, and this section stays reachable to raise it.',
+			defaults: 'The default: {concurrent} answers at once, {daily}.',
+			defaultsDaily: '{n} tokens per day',
+			defaultsNoDaily: 'no daily limit',
+			loading: 'Loading…',
+			failed: 'The list could not be read. Try again in a moment.',
+		};
+		const zhUsers = {
+			nav: '用户访问',
+			intro: '可以登录的人。移除某人会立即让其退出登录并停止其 Agent；除非同时删除，其文件会保留。',
+			loginPlaceholder: 'GitHub 用户名',
+			allow: '允许',
+			checking: '正在 GitHub 上查找 @{login}…',
+			allowed: '@{login} 现在可以登录了。',
+			requests: '等待访问',
+			requestsHint: '这些 GitHub 账户尝试登录，但不在列表中。',
+			dismiss: '忽略',
+			dismissed: '已忽略 @{login} 的请求。',
+			tries: '{n} 次尝试',
+			justNow: '刚刚',
+			teams: '团队',
+			teamsHint: '团队用于给成员分组，让列表更易阅读。一个人可以属于多个团队。团队不授予任何权限，也不设置限额。',
+			noTeams: '还没有团队。',
+			teamName: '团队名称',
+			newTeam: '新团队名称',
+			createTeam: '创建团队',
+			teamCreated: '已创建团队 {name}。',
+			teamRenamed: '团队已重命名为 {name}。',
+			teamDeleted: '已删除团队 {name}，其中的成员仍在列表中。',
+			teamSize0: '暂无成员',
+			teamSize1: '1 人',
+			teamSizeN: '{n} 人',
+			rename: '重命名',
+			save: '保存',
+			cancel: '取消',
+			deleteTeam: '删除',
+			deleteTeamAsk: '删除团队 {name}？其中的成员仍在列表中。',
+			people: '成员',
+			show: '显示',
+			everyone: '所有人（{n}）',
+			inNoTeam: '不在任何团队（{n}）',
+			inTeam: '{name}（{n}）',
+			nobodyHere: '这里没有人。',
+			admin: '管理员',
+			member: '成员',
+			you: '你',
+			deployment: '部署设置中的管理员',
+			activeNow: '当前活跃',
+			minutesAgo: '{n} 分钟前活跃',
+			hoursAgo: '{n} 小时前活跃',
+			daysAgo: '{n} 天前活跃',
+			never: '从未登录',
+			week: '最近七天 {chats} 个对话，{tokens} tokens',
+			weekOne: '最近七天 1 个对话，{tokens} tokens',
+			weekNone: '最近七天没有调用模型',
+			addToTeam: '加入团队…',
+			addToTeamFor: '将 @{login} 加入团队',
+			takeOut: '将 @{login} 移出 {name}',
+			makeAdmin: '设为管理员',
+			makeMember: '设为成员',
+			signOut: '退出所有浏览器',
+			signOutAsk: '让 @{login} 退出所有浏览器？其需要重新用 GitHub 登录，Agent 会继续运行。',
+			signedOut1: '@{login} 已退出所有浏览器（1 个）。',
+			signedOutN: '@{login} 已退出所有浏览器（{n} 个）。',
+			remove: '移除',
+			removeAsk: '移除 @{login}？其将退出登录，Agent 会停止。',
+			removeFiles: '同时删除其文件（会话、仓库、工作区）。此操作无法撤销。',
+			removed: '已移除 @{login}，其文件已保留。',
+			removedFiles: '已移除 @{login} 并删除其文件。',
+			limits: '限额',
+			limitsLine: '同时回答：{running} 个运行中，上限 {limit}（{from}）',
+			own: '单独设置',
+			byDefault: '默认',
+			daily: '今天 {used} / {limit} tokens（{from}）',
+			dailyNone: '今天 {used} tokens，无每日上限',
+			dailyExempt: '今天 {used} tokens，无每日上限（默认上限不约束管理员）',
+			stopped: '已暂停，UTC 午夜恢复',
+			concurrentField: '同时回答（1 到 {max}）',
+			dailyField: '每日 tokens',
+			placeholderDefault: '默认',
+			limitsSaved: '已保存 @{login} 的限额。',
+			limitsTitle: '每人限额',
+			limitsHelp: '同时回答是一个人同时运行的模型请求数（正在回答的对话占一个，其子 Agent 占更多）；超过时，下一个请求排队等待。每日 tokens 统计自 UTC 午夜以来其模型请求读写的 tokens，与用量页面一致；达到上限时，新请求会被拒绝并说明原因。留空即使用默认值。默认的每日上限不约束管理员，只有为其单独设置的上限才生效，且此页面始终可用来提高上限。',
+			defaults: '默认：同时回答 {concurrent} 个，{daily}。',
+			defaultsDaily: '每日 {n} tokens',
+			defaultsNoDaily: '无每日上限',
+			loading: '加载中…',
+			failed: '无法读取列表，请稍后再试。',
+		};
+		const USERS_NS = 'harness-users';
+		const DICTIONARIES = [['en', en, NS], ['zh', zh, NS], ['en', enUsers, USERS_NS], ['zh', zhUsers, USERS_NS]];
 
 		const css = {
 			row: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '16px 0', borderTop: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.2))' },
@@ -361,7 +531,7 @@ window.__ModuleLoader__.load({
 						h('div', { style: css.hint }, '@' + me.login))),
 				me.role === 'admin' && h('div', { style: css.row },
 					h('div', null, h('div', null, t('people')), h('div', { style: css.hint }, t('peopleHint'))),
-					h('button', { type: 'button', style: css.btn, onClick: () => { location.href = '/__harness/admin'; } }, t('people'))),
+					h('button', { type: 'button', style: css.btn, 'data-testid': 'account-users', onClick: openUserAccess }, t('people'))),
 				me.role === 'admin' && h('div', { style: css.row },
 					h('div', null, h('div', null, t('status')), h('div', { style: css.hint }, t('statusHint'))),
 					h('button', { type: 'button', style: css.btn, onClick: () => { location.href = '/__harness/status'; } }, t('status'))),
@@ -378,6 +548,260 @@ window.__ModuleLoader__.load({
 					h('form', { method: 'post', action: '/__harness/logout', style: { margin: 0 }, onSubmit: signOut },
 						h('button', { type: 'submit', style: { ...css.btn, color: 'var(--dsw-alias-text-danger, #dc2626)' } }, t('signOut')))));
 		}
+
+		// ------------------------------------------------------------ User access
+		// Settings -> User access, for admins: the people who may sign in, the GitHub accounts waiting
+		// for access, the teams, and each person's limits. Everything goes through the gate's JSON API
+		// (gate.mjs `usersApi` and `teamsApi`), which checks on every call that the caller is an admin.
+		const fill = (text, vars) => Object.entries(vars).reduce((out, [key, value]) => out.split('{' + key + '}').join(String(value)), text);
+		const num = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1) + ' B' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' M' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + ' k' : String(n));
+		async function gateApi(method, path, body) {
+			const r = await fetch(path, { method, headers: { 'content-type': 'application/json', 'x-harness': '1' }, body: body === undefined ? undefined : JSON.stringify(body) });
+			const j = await r.json().catch(() => ({}));
+			if (!r.ok) throw Object.assign(new Error(j && typeof j.error === 'string' ? j.error : 'HTTP ' + r.status), { status: r.status });
+			return j;
+		}
+		const USERS = '/__harness/api/users', TEAMS = '/__harness/api/teams';
+		const at = (path, ...parts) => path + parts.map((part) => '/' + encodeURIComponent(part)).join('');
+		const seenWords = (t, iso) => {
+			if (!iso) return t('never');
+			const minutes = Math.round((Date.now() - Date.parse(iso)) / 60000);
+			if (minutes < 15) return t('activeNow');
+			if (minutes < 60) return fill(t('minutesAgo'), { n: minutes });
+			const hours = Math.round(minutes / 60);
+			return hours < 48 ? fill(t('hoursAgo'), { n: hours }) : fill(t('daysAgo'), { n: Math.round(hours / 24) });
+		};
+		const usersCss = {
+			input: { height: 34, minWidth: 0, borderRadius: 10, border: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.3))', background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 14, padding: '0 12px', boxSizing: 'border-box' },
+			small: { height: 28, padding: '0 10px', borderRadius: 8, border: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.3))', background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' },
+			heading: { fontSize: 14, fontWeight: 600, margin: '20px 0 4px' },
+			list: { listStyle: 'none', margin: 0, padding: 0 },
+			item: { padding: '14px 0', borderTop: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.2))' },
+			line: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+			team: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, padding: '2px 4px 2px 8px', borderRadius: 999, border: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.3))' },
+			x: { border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer', padding: '0 4px', fontSize: 13, lineHeight: 1 },
+			ask: { marginTop: 10, padding: 12, borderRadius: 10, background: 'var(--dsw-alias-bg-secondary, rgba(127,127,127,.08))', fontSize: 13 },
+			danger: { color: 'var(--dsw-alias-text-danger, #dc2626)' },
+		};
+		function Face({ person, size }) {
+			const pic = person.avatar ? person.avatar + (person.avatar.includes('?') ? '&' : '?') + 's=' + size * 2 : null;
+			return pic
+				? h('img', { src: pic, alt: '', width: size, height: size, referrerPolicy: 'no-referrer', style: { borderRadius: '50%', flex: 'none', display: 'block' } })
+				: h('div', { 'aria-hidden': true, style: { width: size, height: size, borderRadius: '50%', flex: 'none', background: '#4d6bfe', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: Math.round(size * 0.4) } }, String(person.login || '?')[0].toUpperCase());
+		}
+		function Who({ person, extra }) {
+			return h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: '1 1 220px' } },
+				h(Face, { person, size: 32 }),
+				h('div', { style: { minWidth: 0 } },
+					h('div', { style: { fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, person.name || person.login, extra),
+					h('div', { style: css.hint }, '@' + person.login)));
+		}
+
+		function LimitsLine({ t, person, editing, capacity, onEdit, onSave, busy }) {
+			const l = person.limits;
+			if (!l) return null;
+			const daily = l.daily.limit === null
+				? fill(t(l.daily.exempt ? 'dailyExempt' : 'dailyNone'), { used: num(l.daily.used) })
+				: fill(t('daily'), { used: num(l.daily.used), limit: num(l.daily.limit), from: t(l.daily.own ? 'own' : 'byDefault') });
+			const stopped = l.daily.limit !== null && l.daily.used >= l.daily.limit;
+			if (!editing) {
+				return h('div', { style: { ...usersCss.line, justifyContent: 'space-between', marginTop: 8 }, 'data-limits': person.login },
+					h('span', { style: css.hint }, fill(t('limitsLine'), { running: l.concurrent.running, limit: l.concurrent.limit, from: t(l.concurrent.own ? 'own' : 'byDefault') }) + ' · ' + daily,
+						stopped && h('span', { style: usersCss.danger }, ' · ' + t('stopped'))),
+					h('button', { type: 'button', style: usersCss.small, disabled: busy, onClick: onEdit }, t('limits')));
+			}
+			return h('form', { style: { ...usersCss.line, alignItems: 'flex-end', gap: 12, marginTop: 8 }, 'data-limits-form': person.login, onSubmit: (event) => {
+				event.preventDefault();
+				const form = event.currentTarget;
+				onSave({ concurrent: form.elements.concurrent.value.trim(), dailyTokens: form.elements.dailyTokens.value.trim() });
+			} },
+				h('label', { style: { fontSize: 12 } }, fill(t('concurrentField'), { max: capacity }), h('br'),
+					h('input', { name: 'concurrent', inputMode: 'numeric', pattern: '[0-9]*', maxLength: 3, placeholder: t('placeholderDefault'), defaultValue: l.own.concurrent ?? '', style: { ...usersCss.input, width: 130 } })),
+				h('label', { style: { fontSize: 12 } }, t('dailyField'), h('br'),
+					h('input', { name: 'dailyTokens', inputMode: 'numeric', pattern: '[0-9]*', maxLength: 12, placeholder: t('placeholderDefault'), defaultValue: l.own.dailyTokens ?? '', style: { ...usersCss.input, width: 130 } })),
+				h('button', { type: 'submit', style: css.btn, disabled: busy }, t('save')),
+				h('button', { type: 'button', style: css.btn, onClick: () => onEdit(false) }, t('cancel')));
+		}
+
+		function Person({ t, me, person, teams, capacity, state, run }) {
+			const { editing, asking, busy } = state;
+			const mine = person.login === me.login;
+			const theirs = teams.filter((team) => (person.teams || []).includes(team.id));
+			const others = teams.filter((team) => !(person.teams || []).includes(team.id));
+			const a = person.activity;
+			const week = !a ? '' : a.calls ? fill(t(a.chats === 1 ? 'weekOne' : 'week'), { chats: a.chats, tokens: num(a.tokens) }) : t('weekNone');
+			const seen = seenWords(t, person.lastSeen);
+			let seenTitle;
+			if (person.lastSeen) try { seenTitle = new Date(person.lastSeen).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { seenTitle = person.lastSeen; }
+			const ask = asking && asking.login === person.login ? asking : null;
+			const login = person.login;
+			return h('li', { style: usersCss.item, 'data-person': login },
+				h('div', { style: { ...usersCss.line, justifyContent: 'space-between' } },
+					h(Who, { person, extra: h('span', { style: person.role === 'admin' ? css.chip : { ...css.chip, background: 'transparent', color: 'inherit', border: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.3))' } }, t(person.role === 'admin' ? 'admin' : 'member')) }),
+					h('div', { style: { ...usersCss.line, justifyContent: 'flex-end' } },
+						mine ? h('span', { style: css.hint }, t('you')) : [
+							h('button', { key: 'out', type: 'button', style: usersCss.small, disabled: busy, onClick: () => state.setAsking({ login, kind: 'signout' }) }, t('signOut')),
+							person.protected
+								? h('span', { key: 'set', style: css.hint }, t('deployment'))
+								: [
+									h('button', { key: 'role', type: 'button', style: usersCss.small, disabled: busy, onClick: () => run(() => gateApi('POST', at(USERS, login, 'role'), { role: person.role === 'admin' ? 'member' : 'admin' })) }, t(person.role === 'admin' ? 'makeMember' : 'makeAdmin')),
+									h('button', { key: 'remove', type: 'button', style: { ...usersCss.small, ...usersCss.danger }, disabled: busy, onClick: () => state.setAsking({ login, kind: 'remove', wipe: false }) }, t('remove')),
+								],
+						])),
+				h('div', { style: { ...css.hint, marginTop: 6 }, title: seenTitle }, seen + (week ? ' · ' + week : '')),
+				(theirs.length > 0 || others.length > 0) && h('div', { style: { ...usersCss.line, marginTop: 8 }, 'data-person-teams': login },
+					theirs.map((team) => h('span', { key: team.id, style: usersCss.team, 'data-team': team.id }, team.name,
+						h('button', { type: 'button', style: usersCss.x, disabled: busy, 'aria-label': fill(t('takeOut'), { login, name: team.name }), title: fill(t('takeOut'), { login, name: team.name }), onClick: () => run(() => gateApi('DELETE', at(TEAMS, team.id, 'members', login))) }, '×'))),
+					others.length > 0 && h('select', { value: '', disabled: busy, 'aria-label': fill(t('addToTeamFor'), { login }), style: { ...usersCss.small, paddingRight: 4 }, onChange: (event) => { const id = event.target.value; if (id) run(() => gateApi('POST', at(TEAMS, id, 'members'), { login })); } },
+						h('option', { value: '' }, t('addToTeam')),
+						others.map((team) => h('option', { key: team.id, value: team.id }, team.name)))),
+				h(LimitsLine, { t, person, capacity, busy, editing: editing === login, onEdit: (on) => state.setEditing(on === false ? '' : login),
+					onSave: (limits) => run(() => gateApi('POST', at(USERS, login, 'limits'), limits), () => fill(t('limitsSaved'), { login })).then((ok) => { if (ok) state.setEditing(''); }) }),
+				ask && h('div', { style: usersCss.ask, role: 'group', 'data-ask': ask.kind },
+					h('div', null, fill(t(ask.kind === 'remove' ? 'removeAsk' : 'signOutAsk'), { login })),
+					ask.kind === 'remove' && h('label', { style: { display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 8 } },
+						h('input', { type: 'checkbox', name: 'wipe', checked: ask.wipe, onChange: (event) => state.setAsking({ ...ask, wipe: event.target.checked }) }),
+						h('span', null, t('removeFiles'))),
+					h('div', { style: { ...usersCss.line, marginTop: 10 } },
+						h('button', { type: 'button', style: { ...css.btn, ...usersCss.danger }, disabled: busy, onClick: () => {
+							const done = ask.kind === 'remove'
+								? run(() => gateApi('DELETE', at(USERS, login) + (ask.wipe ? '?deleteData=1' : '')), (out) => fill(t(out.deletedData ? 'removedFiles' : 'removed'), { login }))
+								: run(() => gateApi('POST', at(USERS, login, 'signout')), (out) => fill(t(out.count === 1 ? 'signedOut1' : 'signedOutN'), { login, n: out.count }));
+							done.then(() => state.setAsking(null));
+						} }, t(ask.kind === 'remove' ? 'remove' : 'signOut')),
+						h('button', { type: 'button', style: css.btn, onClick: () => state.setAsking(null) }, t('cancel')))));
+		}
+
+		function Teams({ t, teams, busy, run }) {
+			const [renaming, setRenaming] = React.useState('');
+			const [deleting, setDeleting] = React.useState('');
+			const size = (n) => (n === 0 ? t('teamSize0') : n === 1 ? t('teamSize1') : fill(t('teamSizeN'), { n }));
+			return h('section', { 'data-teams': '' },
+				h('div', { style: usersCss.heading }, t('teams')),
+				h('div', { style: css.hint }, t('teamsHint')),
+				h('form', { style: { ...usersCss.line, marginTop: 10 }, onSubmit: (event) => {
+					event.preventDefault();
+					const field = event.currentTarget.elements.team, name = field.value.trim();
+					if (name) run(() => gateApi('POST', TEAMS, { name }), (made) => fill(t('teamCreated'), { name: made.name })).then((ok) => { if (ok) field.value = ''; });
+				} },
+					h('input', { name: 'team', placeholder: t('newTeam'), 'aria-label': t('newTeam'), maxLength: 60, autoComplete: 'off', style: { ...usersCss.input, flex: '1 1 200px' } }),
+					h('button', { type: 'submit', style: css.btn, disabled: busy }, t('createTeam'))),
+				teams.length === 0
+					? h('div', { style: { ...css.hint, marginTop: 8 } }, t('noTeams'))
+					: h('ul', { style: { ...usersCss.list, marginTop: 6 } }, teams.map((team) => h('li', { key: team.id, 'data-team-row': team.id, style: { ...usersCss.item, padding: '10px 0' } },
+						renaming === team.id
+							? h('form', { style: usersCss.line, onSubmit: (event) => {
+								event.preventDefault();
+								const name = event.currentTarget.elements.name.value.trim();
+								if (name) run(() => gateApi('POST', at(TEAMS, team.id), { name }), (out) => fill(t('teamRenamed'), { name: out.name })).then((ok) => { if (ok) setRenaming(''); });
+							} },
+								h('input', { name: 'name', defaultValue: team.name, 'aria-label': t('teamName'), maxLength: 60, autoFocus: true, style: { ...usersCss.input, flex: '1 1 200px' } }),
+								h('button', { type: 'submit', style: css.btn, disabled: busy }, t('save')),
+								h('button', { type: 'button', style: css.btn, onClick: () => setRenaming('') }, t('cancel')))
+							: h('div', { style: { ...usersCss.line, justifyContent: 'space-between' } },
+								h('div', null, h('span', { style: { fontWeight: 500 } }, team.name), h('span', { style: { ...css.hint, marginLeft: 8 } }, size(team.members.length))),
+								h('div', { style: usersCss.line },
+									h('button', { type: 'button', style: usersCss.small, disabled: busy, onClick: () => { setDeleting(''); setRenaming(team.id); } }, t('rename')),
+									h('button', { type: 'button', style: { ...usersCss.small, ...usersCss.danger }, disabled: busy, onClick: () => { setRenaming(''); setDeleting(team.id); } }, t('deleteTeam')))),
+						deleting === team.id && h('div', { style: usersCss.ask, role: 'group', 'data-ask': 'delete-team' },
+							h('div', null, fill(t('deleteTeamAsk'), { name: team.name })),
+							h('div', { style: { ...usersCss.line, marginTop: 10 } },
+								h('button', { type: 'button', style: { ...css.btn, ...usersCss.danger }, disabled: busy, onClick: () => run(() => gateApi('DELETE', at(TEAMS, team.id)), () => fill(t('teamDeleted'), { name: team.name })).then(() => setDeleting('')) }, t('deleteTeam')),
+								h('button', { type: 'button', style: css.btn, onClick: () => setDeleting('') }, t('cancel'))))))));
+		}
+
+		function UsersSection({ t, me }) {
+			const [data, setData] = React.useState(null);
+			const [failed, setFailed] = React.useState(false);
+			const [note, setNote] = React.useState(null);
+			const [busy, setBusy] = React.useState(false);
+			const [editing, setEditing] = React.useState('');
+			const [asking, setAsking] = React.useState(null);
+			// '' everyone, '-' people in no team, or a team id.
+			const [filter, setFilter] = React.useState('');
+			const alive = React.useRef(true);
+			const refresh = React.useCallback(() => gateApi('GET', USERS).then((j) => { if (alive.current) { setData(j); setFailed(false); } }, () => { if (alive.current) setFailed(true); }), []);
+			React.useEffect(() => { alive.current = true; refresh(); return () => { alive.current = false; }; }, [refresh]);
+			// One change at a time: says what happened (or the gate's reason), then reads the list again. Resolves to true when it worked.
+			const run = (call, said) => {
+				setBusy(true);
+				return call().then((out) => {
+					if (alive.current) setNote(said ? { text: said(out) } : null);
+					return true;
+				}, (error) => {
+					if (alive.current) setNote({ text: error.message, bad: true });
+					return false;
+				}).then((ok) => refresh().then(() => { if (alive.current) setBusy(false); return ok; }));
+			};
+			if (failed && !data) return h('div', { style: css.hint, role: 'alert' }, t('failed'));
+			if (!data) return h('div', { style: css.hint }, t('loading'));
+			const people = Array.isArray(data.users) ? data.users : [], requests = Array.isArray(data.requests) ? data.requests : [], teams = Array.isArray(data.teams) ? data.teams : [];
+			// A team deleted elsewhere: the list shows everyone again.
+			const shown = filter === '' || (filter !== '-' && !teams.some((team) => team.id === filter)) ? people
+				: filter === '-' ? people.filter((person) => !(person.teams || []).length) : people.filter((person) => (person.teams || []).includes(filter));
+			const defaults = data.limitDefaults;
+			const capacity = defaults && defaults.capacity ? defaults.capacity : 64;
+			const state = { editing, setEditing, asking, setAsking, busy };
+			return h('div', { 'data-harness-users': '' },
+				h('div', { style: { fontSize: 13, color: 'var(--dsw-alias-text-secondary, #6b7280)', lineHeight: 1.5, marginBottom: 12 } }, t('intro')),
+				h('form', { style: usersCss.line, 'data-allow': '', onSubmit: (event) => {
+					event.preventDefault();
+					const field = event.currentTarget.elements.login, login = field.value.trim().replace(/^@/, '');
+					if (!login) return;
+					setNote({ text: fill(t('checking'), { login }) });
+					run(() => gateApi('POST', USERS, { login }), (added) => fill(t('allowed'), { login: added.login })).then((ok) => { if (ok) field.value = ''; });
+				} },
+					h('input', { name: 'login', placeholder: t('loginPlaceholder'), 'aria-label': t('loginPlaceholder'), autoComplete: 'off', required: true, style: { ...usersCss.input, flex: '1 1 200px' } }),
+					h('button', { type: 'submit', style: css.btn, disabled: busy }, t('allow'))),
+				h('div', { role: note && note.bad ? 'alert' : 'status', 'data-note': '', style: { ...css.hint, minHeight: 18, marginTop: 6, ...(note && note.bad ? usersCss.danger : {}) } }, note ? note.text : ''),
+				requests.length > 0 && h('section', { 'data-requests': '' },
+					h('div', { style: usersCss.heading }, t('requests')),
+					h('div', { style: css.hint }, t('requestsHint')),
+					h('ul', { style: { ...usersCss.list, marginTop: 6 } }, requests.map((request) => {
+						const tried = seenWords(t, request.lastAt);
+						return h('li', { key: request.id, style: { ...usersCss.item, ...usersCss.line, justifyContent: 'space-between' }, 'data-request': request.login },
+							h(Who, { person: request }),
+							h('span', { style: css.hint }, (tried === t('activeNow') ? t('justNow') : tried) + (request.count > 1 ? ' · ' + fill(t('tries'), { n: request.count }) : '')),
+							h('div', { style: usersCss.line },
+								h('button', { type: 'button', style: usersCss.small, disabled: busy, onClick: () => run(() => gateApi('POST', at(USERS, 'requests', String(request.id))), (added) => fill(t('allowed'), { login: added.login })) }, t('allow')),
+								h('button', { type: 'button', style: usersCss.small, disabled: busy, onClick: () => run(() => gateApi('DELETE', at(USERS, 'requests', String(request.id))), () => fill(t('dismissed'), { login: request.login })) }, t('dismiss'))));
+					}))),
+				h(Teams, { t, teams, busy, run }),
+				h('section', { 'data-people': '' },
+					h('div', { style: { ...usersCss.line, justifyContent: 'space-between', margin: '20px 0 4px' } },
+						h('div', { style: { ...usersCss.heading, margin: 0 } }, t('people')),
+						teams.length > 0 && h('label', { style: { ...usersCss.line, fontSize: 12 } }, t('show'),
+							h('select', { value: filter, 'data-filter': '', onChange: (event) => setFilter(event.target.value), style: { ...usersCss.small, paddingRight: 4 } },
+								h('option', { value: '' }, fill(t('everyone'), { n: people.length })),
+								teams.map((team) => h('option', { key: team.id, value: team.id }, fill(t('inTeam'), { name: team.name, n: people.filter((person) => (person.teams || []).includes(team.id)).length }))),
+								h('option', { value: '-' }, fill(t('inNoTeam'), { n: people.filter((person) => !(person.teams || []).length).length }))))),
+					shown.length === 0
+						? h('div', { style: { ...css.hint, marginTop: 8 } }, t('nobodyHere'))
+						: h('ul', { style: usersCss.list }, shown.map((person) => h(Person, { key: person.login, t, me, person, teams, capacity, state, run })))),
+				h('section', { style: { marginTop: 20 } },
+					h('div', { style: usersCss.heading }, t('limitsTitle')),
+					h('div', { style: { ...css.hint, lineHeight: 1.6 } }, t('limitsHelp'),
+						defaults && h('span', { 'data-defaults': '' }, ' ' + fill(t('defaults'), { concurrent: defaults.concurrent, daily: defaults.dailyTokens ? fill(t('defaultsDaily'), { n: num(defaults.dailyTokens) }) : t('defaultsNoDaily') })))));
+		}
+
+		// Account's "User access" button, and the gate's old /__harness/admin address
+		// (`?settings=harness-users`, read once below): Settings opened at that section.
+		const openUserAccess = () => {
+			if (typeof window.__vertexOpenSettings === 'function') window.__vertexOpenSettings(USERS_NS);
+			else location.href = '/?settings=' + USERS_NS;
+		};
+		// A section asked for in the address (`/?settings=<id>`): taken out of the address at once,
+		// and opened by the launcher once it knows who is signed in.
+		let askedSection = null;
+		try {
+			const params = new URLSearchParams(location.search), asked = params.get('settings');
+			if (asked !== null) {
+				params.delete('settings');
+				if (/^[a-z0-9-]{1,64}$/.test(asked)) askedSection = asked;
+				const query = params.toString();
+				history.replaceState(history.state, '', location.pathname + (query ? '?' + query : '') + location.hash);
+			}
+		} catch { /* no address to read: Settings opens as usual */ }
 
 		// The sidebar-foot launcher, in place of dsh's "More" menu: your GitHub
 		// photo and @login, one click to Settings (the shell passes openSettings).
@@ -409,6 +833,13 @@ window.__ModuleLoader__.load({
 				loadMe().then((j) => { if (j && !zoneTold) { zoneTold = true; tellZone(j); } if (live) setMe(j); });
 				return () => { live = false; };
 			}, []);
+			// The section the address asked for (see `askedSection`), once: User access registers when /api/me is read.
+			React.useEffect(() => {
+				if (!me || !askedSection) return;
+				const id = askedSection;
+				askedSection = null;
+				openSettings(id);
+			}, [me, openSettings]);
 			// Lets other bundles (the Steel panel's connector banner) open Settings at a section.
 			React.useEffect(() => {
 				if (typeof window === 'undefined') return undefined;
@@ -443,7 +874,7 @@ window.__ModuleLoader__.load({
 		function apply(ctx) {
 			ctx.effect(() => {
 				const disposers = [];
-				for (const [locale, dict] of DICTIONARIES) disposers.push(ctx.locale.register(NS, locale, dict));
+				for (const [locale, dict, ns] of DICTIONARIES) disposers.push(ctx.locale.register(ns, locale, dict));
 				return () => { for (const dispose of disposers) dispose(); };
 			}, 'harness-account: dictionaries');
 			const t = ctx.locale.bind(NS);
@@ -455,6 +886,23 @@ window.__ModuleLoader__.load({
 				label: () => t('nav'),
 				locale: NS,
 			}, Section));
+			// User access: registered only for an admin, once /api/me says so.
+			const tUsers = ctx.locale.bind(USERS_NS);
+			ctx.slots.inject('settings.section', () => {
+				let live = true, unregister = null;
+				loadMe().then((me) => {
+					if (!live || !me || me.role !== 'admin') return;
+					const Users = () => h(UsersSection, { t: tUsers, me });
+					unregister = ctx.slots.register({
+						name: 'settings.section',
+						id: USERS_NS,
+						order: 2,
+						label: () => tUsers('nav'),
+						locale: USERS_NS,
+					}, Users);
+				});
+				return () => { live = false; if (typeof unregister === 'function') unregister(); };
+			});
 			const Seat = (props) => h(Launcher, { ...props, t });
 			ctx.slots.inject('settings.launcher', () => ctx.slots.register({
 				name: 'settings.launcher',

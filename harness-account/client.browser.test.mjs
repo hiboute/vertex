@@ -17,8 +17,8 @@ const bundle = (await build({stdin: {contents: `import React from 'react';import
 const dictionaries={};
 window.__ModuleLoader__={load(def){def.factory((name)=>{if(name==='react')return React;throw Error(name)}).apply({
  effect(run){run()},
- locale:{register(ns,locale,dict){dictionaries[locale]=dict;return()=>{}},bind:()=>(key)=>(dictionaries[new URLSearchParams(location.search).get('lang')||'en']||{})[key]??key},
- slots:{inject(name,fn){return fn()},register(slot,Component){if(slot.name==='settings.section')createRoot(document.getElementById('root')).render(React.createElement(Component))}}})}};
+ locale:{register(ns,locale,dict){dictionaries[ns+':'+locale]=dict;return()=>{}},bind:(ns)=>(key)=>(dictionaries[ns+':'+(new URLSearchParams(location.search).get('lang')||'en')]||{})[key]??key},
+ slots:{inject(name,fn){return fn()},register(slot,Component){if(slot.name==='settings.section'&&slot.id==='harness-account')createRoot(document.getElementById('root')).render(React.createElement(Component));return()=>{}}}})}};
 ${client}`, resolveDir: tmpdir()}, bundle: true, write: false, format: 'iife', nodePaths: [modules], define: {'process.env.NODE_ENV': '"production"'}})).outputFiles[0].text;
 
 const world = {fail: false, asked: [], signOuts: []};

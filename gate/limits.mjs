@@ -1,5 +1,5 @@
 /**
- * Limits per person, set by an admin on the People page.
+ * Limits per person, set by an admin in Settings, User access.
  *
  * Two limits, both on what the gate really measures (the model requests that
  * pass its scheduler, gate/compute.mjs):
@@ -14,7 +14,7 @@
  * Empty means the default of the deployment (COMPUTE_MAX_PER_USER and
  * PERSON_DAILY_TOKENS). Admins are not held by the default daily cap, so a
  * default can never lock the people who can change it; a cap an admin sets on
- * an admin's own row does apply. The People page itself needs no model, so it
+ * an admin's own row does apply. User access itself needs no model, so it
  * stays reachable to raise a cap.
  */
 export const MAX_DAILY_TOKENS = 100_000_000_000;
@@ -71,7 +71,7 @@ export function decide(limits, tokensToday) {
   if (limits.dailyTokens === null || tokensToday < limits.dailyTokens) return { allowed: true };
   return {
     allowed: false,
-    message: `You reached your limit of ${limits.dailyTokens.toLocaleString('en-US')} tokens for today on this harness (${Math.round(tokensToday).toLocaleString('en-US')} counted). It starts again at midnight UTC. An admin can raise it on the People page.`,
+    message: `You reached your limit of ${limits.dailyTokens.toLocaleString('en-US')} tokens for today on this harness (${Math.round(tokensToday).toLocaleString('en-US')} counted). It starts again at midnight UTC. An admin can raise it in Settings, User access.`,
   };
 }
 
@@ -90,7 +90,7 @@ export function createLimits({ getUser, tokensToday, defaults }) {
       if (typeof login !== 'string' || !getUser(login)) return { allowed: true };
       return decide(of(login), tokensToday(login));
     },
-    /** What the People page shows on one row: each limit, where it comes from, and the use against it. */
+    /** What User access shows for one person: each limit, where it comes from, and the use against it. */
     view(login, running = 0) {
       const limits = of(login);
       return {

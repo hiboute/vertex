@@ -51,7 +51,7 @@ test('the daily cap stops a request at the limit, with a message that says why',
   assert.equal(stopped.allowed, false);
   assert.match(stopped.message, /50,000 tokens for today/);
   assert.match(stopped.message, /midnight UTC/);
-  assert.match(stopped.message, /People page/);
+  assert.match(stopped.message, /Settings, User access/);
   assert.equal(stopped.message.includes('\u2014'), false);
   assert.deepEqual(decide(effective({ role: 'member' }, defaults), 1e12), { allowed: true });
 });

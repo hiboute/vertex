@@ -237,7 +237,7 @@ export function createUsage({ authDir, now = Date.now, keepDays = 120, saveMs = 
     },
     /**
      * What each person did in the last `days` days (today included), for the
-     * People page: `{<login>: {chats, tokens, calls}}`. A chat counts when one
+     * User access: `{<login>: {chats, tokens, calls}}`. A chat counts when one
      * of its model requests finished in those days; requests outside a chat,
      * and the chats past the 300 kept per day, add tokens but no chat.
      */

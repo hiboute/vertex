@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Settings -> Account: who is signed in to the harness, People for admins, and Sign out.",
+  "description": "Settings -> Account (who is signed in to the harness, Sign out) and, for admins, Settings -> User access (people, teams and limits).",
   "keywords": [
     "dsh-plugin",
     "dsh",

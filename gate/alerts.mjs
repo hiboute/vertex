@@ -45,7 +45,7 @@ export function budgetNotice(budget, step, period) {
 
 /** What a person reads when they pass a threshold of their own daily limit. */
 export function dailyNotice(used, limit, step, day) {
-  return {kind: 'budget', title: `You used ${step}% of your tokens for today`, body: `${whole(used)} of ${whole(limit)} tokens. At the limit new requests are refused until midnight UTC. An admin can raise it on the People page.`, tag: `limit:${step}:${day}`};
+  return {kind: 'budget', title: `You used ${step}% of your tokens for today`, body: `${whole(used)} of ${whole(limit)} tokens. At the limit new requests are refused until midnight UTC. An admin can raise it in Settings, User access.`, tag: `limit:${step}:${day}`};
 }
 
 /**
