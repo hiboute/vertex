@@ -71,7 +71,7 @@ export function decide(limits, tokensToday) {
   if (limits.dailyTokens === null || tokensToday < limits.dailyTokens) return { allowed: true };
   return {
     allowed: false,
-    message: `You reached your limit of ${limits.dailyTokens.toLocaleString('en-US')} tokens for today on this harness (${Math.round(tokensToday).toLocaleString('en-US')} counted). It starts again at midnight UTC. An admin can raise it in Settings, User access.`,
+    message: `You reached your limit of ${limits.dailyTokens.toLocaleString('en-US')} tokens for today on this server (${Math.round(tokensToday).toLocaleString('en-US')} counted). It starts again at midnight UTC. An admin can raise it in Settings, User access.`,
   };
 }
 

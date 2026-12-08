@@ -183,7 +183,7 @@ test('the second model: off without it, half set, and a key that does not reach 
 
 test('your agent: a bad answer, and one that never comes', async (t) => {
   let { by } = await rig(t, { agent: async () => ({ status: 500 }) }).run()
-  assert.deepEqual([by.agent.state, by.agent.says], ['fail', 'Your agent runs but answered HTTP 500 to the harness.']);
+  assert.deepEqual([by.agent.state, by.agent.says], ['fail', 'Your agent runs but answered HTTP 500 to the server.']);
 
   ({ by } = await rig(t, { agent: async () => { throw new Error('dsh for @ada did not start') } }).run())
   assert.equal(by.agent.says, 'This check failed: dsh for @ada did not start.')
@@ -201,12 +201,12 @@ test('the data volume: not writable, almost full, little room', async (t) => {
     fs.chmodSync(locked.authDir, 0o500)
     const { by } = await locked.run()
     assert.equal(by.volume.state, 'fail')
-    assert.equal(by.volume.says, 'The harness cannot write on the data volume (EACCES).')
+    assert.equal(by.volume.says, 'The server cannot write on the data volume (EACCES).')
     assert.match(by.volume.todo, /mounted, writable, not full/)
   }
   const missing = rig(t)
   fs.rmSync(missing.authDir, { recursive: true })
-  assert.equal((await missing.run()).by.volume.says, 'The harness cannot write on the data volume (ENOENT).')
+  assert.equal((await missing.run()).by.volume.says, 'The server cannot write on the data volume (ENOENT).')
 
   const GB = 1024 ** 3
   let { by } = await rig(t, { volume: { total: 100 * GB, free: 2 * GB } }).run()
@@ -226,7 +226,7 @@ test('the data volume: not writable, almost full, little room', async (t) => {
 
 test('push: keys that are not keys, and nobody subscribed', async (t) => {
   let { by } = await rig(t, { push: async () => ({ publicKey: 'short', devices: [] }) }).run()
-  assert.deepEqual([by.push.state, by.push.says], ['fail', 'The push keys of the harness are missing or damaged.']);
+  assert.deepEqual([by.push.state, by.push.says], ['fail', 'The push keys of the server are missing or damaged.']);
 
   ({ by } = await rig(t, { push: async () => ({ publicKey: newKeys().publicKey, devices: [] }) }).run())
   assert.deepEqual([by.push.state, by.push.says], ['ok', 'The push keys are present. None of your devices is subscribed.'])
@@ -513,7 +513,7 @@ test('a restart in the middle of the nightly run does not lose that night', asyn
   await going
 })
 
-test('a file that is not what the harness wrote: nothing in it is trusted, and what is shown stays bounded', async (t) => {
+test('a file that is not what the server wrote: nothing in it is trusted, and what is shown stays bounded', async (t) => {
   const clock = { at: Date.parse('2026-11-11T02:00:00Z') }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'selftest-file-'))
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
@@ -548,7 +548,7 @@ test('the hour and the time zone of the nightly run: checked, and a local day is
   assert.deepEqual(nightOf({ hour: 0, timeZone: 'UTC' }), { hour: 0, timeZone: 'UTC' })
   assert.deepEqual(nightOf({ hour: 23, timeZone: 'america/new_york', extra: 1 }), { hour: 23, timeZone: 'America/New_York' })
   for (const hour of [-1, 24, 3.5, '4', null, undefined, NaN, Infinity]) assert.throws(() => nightOf({ hour, timeZone: 'UTC' }), (e) => e.status === 400 && e.message === 'Choose an hour from 0 to 23.', String(hour))
-  for (const timeZone of ['Mars/Olympus', '', '   ', 'x'.repeat(65), 'Europe/Paris<b>', '../etc', 7, null, undefined, ['UTC'], '+01:00']) assert.throws(() => nightOf({ hour: 3, timeZone }), (e) => e.status === 400 && /^This is not a time zone the harness knows\. Write it like Europe\/Paris, or UTC\.$/.test(e.message), String(timeZone))
+  for (const timeZone of ['Mars/Olympus', '', '   ', 'x'.repeat(65), 'Europe/Paris<b>', '../etc', 7, null, undefined, ['UTC'], '+01:00']) assert.throws(() => nightOf({ hour: 3, timeZone }), (e) => e.status === 400 && /^This is not a time zone the server knows\. Write it like Europe\/Paris, or UTC\.$/.test(e.message), String(timeZone))
   for (const odd of [null, undefined, 'night', 7, []]) assert.throws(() => nightOf(odd), (e) => e.status === 400)
   assert.equal(nightWords({ hour: 4, timeZone: 'Europe/Paris' }), '04:00 Europe/Paris')
   assert.deepEqual(localAt(Date.parse('2026-11-11T23:30:00Z'), 'UTC'), { day: '2026-11-11', hour: 23 })
@@ -643,7 +643,7 @@ test('the nightly run tries "Your agent" once more after a short wait before it 
   calls.length = 0; waited.length = 0
   answers = [{ status: 502 }, { status: 502 }]
   result = await selfTest.tick()
-  assert.deepEqual([agentOf(result).state, agentOf(result).says, result.nowFails], ['fail', 'Your agent runs but answered HTTP 502 to the harness. It was tried twice, 20 seconds apart.', ['agent']])
+  assert.deepEqual([agentOf(result).state, agentOf(result).says, result.nowFails], ['fail', 'Your agent runs but answered HTTP 502 to the server. It was tried twice, 20 seconds apart.', ['agent']])
   assert.deepEqual([calls.length, waited, told.map((entry) => entry.notice.title)], [2, [RETRY_WAIT_MS], ['Self-test: Your agent (dsh) now fails']])
   // A check that passes is asked once, and so are the checks that are not about a cold start.
   clock.at += 86_400_000
@@ -654,7 +654,7 @@ test('the nightly run tries "Your agent" once more after a short wait before it 
   // By hand, an admin wants the answer of now: one try, no wait.
   answers = [{ status: 500 }]
   result = await selfTest.run(admin)
-  assert.deepEqual([agentOf(result).state, agentOf(result).says, calls.length, waited], ['fail', 'Your agent runs but answered HTTP 500 to the harness.', 2, []])
+  assert.deepEqual([agentOf(result).state, agentOf(result).says, calls.length, waited], ['fail', 'Your agent runs but answered HTTP 500 to the server.', 2, []])
   // Only the agent is tried again: a backup that fails in the night fails at once.
   const other = rig(t, { clock, backup: { at: new Date(clock.at - 3600_000).toISOString(), ok: false, message: 'no space' }, more: { wait: async (ms) => { waited.push(ms) } } })
   result = await other.selfTest.tick()
@@ -699,9 +699,9 @@ test('the page: the hour and the time zone of the nightly run, saved from a smal
   await nodes['#sched'].onsubmit({})
   assert.equal(nodes['#schedmsg'].textContent, 'Nothing to change: it already runs at that hour.')
   nodes['#zone'].value = 'Mars/Olympus'
-  reply = { ok: false, status: 400, json: async () => ({ error: 'This is not a time zone the harness knows. Write it like Europe/Paris, or UTC.' }) }
+  reply = { ok: false, status: 400, json: async () => ({ error: 'This is not a time zone the server knows. Write it like Europe/Paris, or UTC.' }) }
   await nodes['#sched'].onsubmit({})
-  assert.deepEqual([nodes['#schedmsg'].textContent, nodes['#schedmsg'].className, nodes['#save'].disabled], ['This is not a time zone the harness knows. Write it like Europe/Paris, or UTC.', 'danger', false])
+  assert.deepEqual([nodes['#schedmsg'].textContent, nodes['#schedmsg'].className, nodes['#save'].disabled], ['This is not a time zone the server knows. Write it like Europe/Paris, or UTC.', 'danger', false])
   assert.match(nodes['#night'].textContent, /from 05:00 Asia\/Tokyo on\./)
 })
 
@@ -1210,7 +1210,7 @@ test('the page: the last nights as a strip, each with a sign and a title in word
   assert.match(cells[0][2], /: nothing is kept for this night\.$/)
   assert.match(cells[1][2], /7.*: ran at its hour, no check fails\.$/)
   assert.match(cells[2][2], /: missed, then caught up the next morning\. No check fails\.$/)
-  assert.match(cells[3][2], /: missed\. The harness did not run the self-test that night\.$/)
+  assert.match(cells[3][2], /: missed\. The server did not run the self-test that night\.$/)
   assert.match(cells[4][2], /: ran at its hour, and 2 checks fail: Model route, Voice &lt;img src=x onerror=alert\(1\)&gt;\.$/)
   assert.match(cells[5][2], /: missed, then caught up the next morning, and one check fails: Backups\.$/)
   assert.ok(!strip.includes('<img'))
@@ -1439,7 +1439,7 @@ test('a night that fails after a green one: the notice and the page say what cha
   assert.deepEqual([back.selfTest.history().since.day, back.selfTest.history().since.green], ['2026-11-15', '2026-11-14'])
 })
 
-test('the last green night in a file that is not what the harness wrote, and in one written before it was kept', async (t) => {
+test('the last green night in a file that is not what the server wrote, and in one written before it was kept', async (t) => {
   const clock = { at: Date.parse('2026-11-12T03:00:00Z') }
   const dir = rig(t, { storagePath: true, clock })
   const file = path.join(dir.authDir, 'selftest.json')
@@ -1600,9 +1600,9 @@ test('the push signing key: one notification header is signed and checked in thi
   assert.match((await says({ keys, devices: [{ id: 'a' }] })).says, /Nothing was sent\. One push device is kept\.$/)
   // No key, a damaged one, one that does not match: each fails in its own words, with what to do.
   const none = await says({ keys: null, devices: [{ id: 'a' }] })
-  assert.deepEqual([none.state, none.says], ['fail', 'The harness holds no push signing key, so no notification can be signed. One push device is kept.'])
+  assert.deepEqual([none.state, none.says], ['fail', 'The server holds no push signing key, so no notification can be signed. One push device is kept.'])
   assert.match(none.todo, /push\.json/)
-  assert.deepEqual([(await says(null)).state, (await says(null)).says], ['fail', 'The harness holds no push signing key, so no notification can be signed. No push device is kept.'])
+  assert.deepEqual([(await says(null)).state, (await says(null)).says], ['fail', 'The server holds no push signing key, so no notification can be signed. No push device is kept.'])
   const damaged = await says({ keys: { publicKey: keys.publicKey, privateJwk: { kty: 'EC', crv: 'P-256', x: 'no', y: 'no', d: 'no' } }, devices: [] })
   assert.deepEqual([damaged.state, damaged.says], ['fail', 'The push signing key is damaged: a notification could not be signed with it. No push device is kept.'])
   const mismatch = await says({ keys: { publicKey: other.publicKey, privateJwk: keys.privateJwk }, devices: [{}, {}] })
@@ -1794,7 +1794,7 @@ test('nights in a row are counted by the id of a check, not by its name: a renam
   assert.ok(JSON.parse(fs.readFileSync(odd.file, 'utf8')).nights.slice(1).every((n) => !('failIds' in n)))
 })
 
-test('nights in a row with old kept nights: a name only the last green night knows, a change of time zone, a check the harness no longer has, and release notes that throw', async (t) => {
+test('nights in a row with old kept nights: a name only the last green night knows, a change of time zone, a check the server no longer has, and release notes that throw', async (t) => {
   const clock = { at: Date.parse('2026-11-10T03:00:10Z') }
   const failingBackup = { at: '2026-11-09T22:00:00.000Z', ok: false, message: 'repository is locked' }
   const start = (kept, more = {}) => {

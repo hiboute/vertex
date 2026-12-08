@@ -49,7 +49,7 @@ test('the words of a week', () => {
   assert.equal(weekWords({chats: 1, missions: 1, tokens: 900}), '1 chat · 1 mission run · 900 tokens');
   assert.equal(weekWords({chats: 4, missions: null, tokens: 20_000}), '4 chats · 20 k tokens');
   assert.deepEqual(weekNotice({from: '2026-11-02', to: '2026-11-08', chats: 4, missions: null, tokens: 20_000}, '2026-11-09'),
-    {kind: 'weekly', title: 'Your week on the harness', body: '4 chats · 20 k tokens, from 2026-11-02 to 2026-11-08.', tag: 'weekly:2026-11-09', panel: 'workbench'});
+    {kind: 'weekly', title: 'Your week on Vertex', body: '4 chats · 20 k tokens, from 2026-11-02 to 2026-11-08.', tag: 'weekly:2026-11-09', panel: 'workbench'});
   assert.equal(weekNotice({chats: 0, missions: null, tokens: 0}, '2026-11-09'), null, 'an empty week is not told');
   assert.equal(weekNotice({chats: 0, missions: 0, tokens: 0}, '2026-11-09'), null);
 });
@@ -76,7 +76,7 @@ test('each person is told once on their Monday morning, also after a restart', a
 
   state.clock = at('2026-11-09T08:01:00Z');
   assert.deepEqual(await weekly.tick(), {sent: 1});
-  assert.deepEqual(state.sent, [['ada', {kind: 'weekly', title: 'Your week on the harness', body: '5 chats · 1 mission run · 42 k tokens, from 2026-11-02 to 2026-11-08.', tag: 'weekly:2026-11-09', panel: 'workbench'}]]);
+  assert.deepEqual(state.sent, [['ada', {kind: 'weekly', title: 'Your week on Vertex', body: '5 chats · 1 mission run · 42 k tokens, from 2026-11-02 to 2026-11-08.', tag: 'weekly:2026-11-09', panel: 'workbench'}]]);
   assert.ok(state.asked.some(([login, from, to]) => login === 'idle' && from === '2026-11-02' && to === '2026-11-08'), 'the idle person was looked at');
 
   // A few minutes later, and with a new gate over the same file: nothing again.
@@ -88,7 +88,7 @@ test('each person is told once on their Monday morning, also after a restart', a
   // Bob's Monday morning comes eight hours later; his dsh does not answer, so missions are left out.
   state.clock = at('2026-11-09T16:00:00Z');
   assert.deepEqual(await make().tick(), {sent: 1});
-  assert.deepEqual(state.sent[1], ['bob', {kind: 'weekly', title: 'Your week on the harness', body: '5 chats · 42 k tokens, from 2026-11-02 to 2026-11-08.', tag: 'weekly:2026-11-09', panel: 'workbench'}]);
+  assert.deepEqual(state.sent[1], ['bob', {kind: 'weekly', title: 'Your week on Vertex', body: '5 chats · 42 k tokens, from 2026-11-02 to 2026-11-08.', tag: 'weekly:2026-11-09', panel: 'workbench'}]);
 
   // The Monday after, everyone again, for the new week.
   state.clock = at('2026-11-16T09:00:00Z');
@@ -166,7 +166,7 @@ test('through the push gate: one Monday summary per person, on their own clock, 
   assert.deepEqual(await step('2026-11-09T08:00:00Z'), {sent: 1});
   assert.deepEqual(await step('2026-11-09T08:05:00Z'), {sent: 0});
   assert.deepEqual([got('kiri').length, got('paul').length, got('ada').length], [1, 1, 1]);
-  assert.deepEqual(posts.map((event) => [event.event, event.title]), [['weekly', 'Your week on the harness']]);
+  assert.deepEqual(posts.map((event) => [event.event, event.title]), [['weekly', 'Your week on Vertex']]);
   // Omar turned the weekly summary off: nothing, on any reading of his Monday.
   assert.equal(got('omar').length, 0);
 
@@ -177,7 +177,7 @@ test('through the push gate: one Monday summary per person, on their own clock, 
   assert.equal(got('lena').length, 0);
   push = makePush(); weekly = makeWeekly();
   await step('2026-11-09T17:30:00Z');
-  assert.deepEqual(got('lena'), [{kind: 'digest', title: 'Your week on the harness', body: 'Held during your quiet hours.', tag: 'digest', panel: 'workbench', of: {kind: 'weekly', tag: 'weekly:2026-11-09'}, badge: 1}]);
+  assert.deepEqual(got('lena'), [{kind: 'digest', title: 'Your week on Vertex', body: 'Held during your quiet hours.', tag: 'digest', panel: 'workbench', of: {kind: 'weekly', tag: 'weekly:2026-11-09'}, badge: 1}]);
 
   // The rest of the week, at every hour, with a restart each day: nothing more for anyone.
   const before = pushes.length;

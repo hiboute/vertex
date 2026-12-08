@@ -79,6 +79,8 @@ const PASS_ENV = [
   // Where the image's own plugins are (gate/plugins.mjs), so profile-setup.sh links the bundles of the same ones
   // the gate loads.
   'VERTEX_PLUGINS_DIR',
+  // The plugin indexes profile-setup.sh lists once in each person's Discover (install-roadmap.mjs).
+  'VERTEX_PLUGIN_INDEXES',
 ]
 
 // What the plugins people install from an index read, handed to admins only: the addresses and
@@ -352,7 +354,7 @@ export function teamsOf(login) {
 
 export function createTeam(name, createdBy) {
   loadTeams()
-  if (Object.keys(tdb.teams).length >= MAX_TEAMS) throw teamFail(409, `The harness keeps ${MAX_TEAMS} teams at most.`)
+  if (Object.keys(tdb.teams).length >= MAX_TEAMS) throw teamFail(409, `The server keeps ${MAX_TEAMS} teams at most.`)
   const clean = teamName(name)
   let id
   do id = 't' + crypto.randomBytes(5).toString('hex'); while (Object.hasOwn(tdb.teams, id))
@@ -544,7 +546,7 @@ export function ensureDsh(u, publicHost) {
   if (have) return have.ready
   // Once the gate stops (stopAll), nobody's dsh is started again: a request that still arrives would run a
   // profile setup the exit then cuts midway, with the plugin registry already gone.
-  if (stopping) return Promise.reject(new Error('The harness is stopping: no agent is started now.'))
+  if (stopping) return Promise.reject(new Error('The server is stopping: no agent is started now.'))
   const p = { child: null, sync: null, token: null, startedAt: Date.now() }
   procs.set(u.login, p)
   p.ready = startDsh(u, publicHost, p).catch((e) => {
@@ -568,7 +570,7 @@ async function startDsh(u, publicHost, p) {
     setup.on('exit', (code, signal) => (clearTimeout(timer), resolve(code ?? signal)))
   })
   // The gate began to stop while the setup ran: its dsh is not started.
-  if (stopping) throw new Error(`the harness is stopping: no dsh for @${u.login}`)
+  if (stopping) throw new Error(`the server is stopping: no dsh for @${u.login}`)
   if (status !== 0) throw new Error(`profile setup for @${u.login} failed (${status})`)
 
   const args = [

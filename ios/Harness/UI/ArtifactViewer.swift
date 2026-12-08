@@ -369,7 +369,7 @@ struct ArtifactViewer: View {
         let bridge = ArtifactConnectorBridge(rpc: store.rpc, artifactId: target.id)
         connectors = bridge
         do { info = try await Artifacts.item(store.rpc, id: target.id); await bridge.loadGrants() }
-        catch HarnessError.remote(let code, _) where code == "http-404" { error = "This harness has no artifact viewer yet, or the artifact was deleted." }
+        catch HarnessError.remote(let code, _) where code == "http-404" { error = "This server has no artifact viewer yet, or the artifact was deleted." }
         catch { self.error = error.localizedDescription }
     }
 

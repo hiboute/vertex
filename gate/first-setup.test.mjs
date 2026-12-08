@@ -27,7 +27,7 @@ async function fakeGitHub(t) {
     if (req.method !== 'POST' || !m) { res.writeHead(404); return res.end('{}') }
     const owner = decodeURIComponent(m[1]).split('-')[0]
     res.writeHead(201, { 'content-type': 'application/json' })
-    res.end(JSON.stringify({ id: 7, slug: `vertex-${owner}`, name: 'Vertex Harness (test)', owner: { login: owner }, client_id: 'Iv1.x', client_secret: 's', pem: 'k', webhook_secret: null }))
+    res.end(JSON.stringify({ id: 7, slug: `vertex-${owner}`, name: 'Vertex (test)', owner: { login: owner }, client_id: 'Iv1.x', client_secret: 's', pem: 'k', webhook_secret: null }))
   })
   await new Promise((r) => server.listen(port, '127.0.0.1', r))
   t.after(() => server.close())

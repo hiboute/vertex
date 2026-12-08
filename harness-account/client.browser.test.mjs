@@ -77,7 +77,7 @@ test('Download my data: one click saves the JSON file under the name the gate gi
   await page.goto(origin);
   const row = page.locator('[data-harness-my-data]');
   await row.waitFor();
-  assert.match(await row.textContent(), /Download my data.*One JSON file with what the harness keeps about you.*No chats, no files, no secrets/);
+  assert.match(await row.textContent(), /Download my data.*One JSON file with what Vertex keeps about you.*No chats, no files, no secrets/);
   assert.ok(!(await page.locator('#root').textContent()).includes(String.fromCharCode(0x2014)));
   // It sits above Sign out, for a member too (no admin rows here).
   assert.deepEqual(await page.locator('#root button').allTextContents(), ['Notifications', 'Signed-in browsers', 'Download my data', 'Sign out']);

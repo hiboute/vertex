@@ -48,7 +48,7 @@ struct DeleteProjectSheet: View {
     private func form(_ p: HarnessProject) -> some View {
             Form {
                 Section {
-                    Text("This deletes “\(p.name)” from the harness. It can’t be undone.")
+                    Text("This deletes “\(p.name)” from Vertex. It can’t be undone.")
                 } footer: { EmptyView() }
                 Section("Deleted") {
                     Label("Its instructions, \(Self.plural(p.fileCount, "file", "files")) and \(Self.plural(p.memoryCount, "memory", "memories"))", systemImage: "doc.text")
@@ -81,7 +81,7 @@ struct DeleteProjectSheet: View {
                     if p.owned {
                         Text(deleteFolder ? "\(p.root) and every file in it are deleted. Its chats are archived with it." : "Off: \(p.root) stays on disk.")
                     } else {
-                        Text("Its folder \(p.root) stays on disk: only folders the harness made for a project can be deleted from here.")
+                        Text("Its folder \(p.root) stays on disk: only folders Vertex made for a project can be deleted from here.")
                     }
                 }
                 Section {

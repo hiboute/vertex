@@ -33,7 +33,7 @@ docker compose exec harness sh -c 'curl -fsS -H "Authorization: Bearer $LITELLM_
 
 [LiteLLM](https://docs.litellm.ai/docs/proxy/quick_start) is a gateway that puts many providers, or several model servers, behind one OpenAI-compatible address and one key per client. It suits Vertex well: budgets and rate limits per key, model aliases, fallbacks, and the speech models for voice behind the same address.
 
-To run it beside Vertex, add it to `compose.override.yaml` (Compose reads that file by itself), so the harness reaches it as `http://litellm:4000/v1`:
+To run it beside Vertex, add it to `compose.override.yaml` (Compose reads that file by itself), so the server reaches it as `http://litellm:4000/v1`:
 
 ```yaml
 services:

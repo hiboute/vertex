@@ -887,7 +887,7 @@ struct ArtifactWorkspaceView: View {
             let sid = try await ArtifactWorkspaceAPI.chat(store.rpc, id: info.id)
             if chat == nil { chat = SessionController(sessionId: sid, store: store) }
         } catch HarnessError.remote(let code, _) where code == "http-404" {
-            chatError = "Update the harness to get the artifact's chat."
+            chatError = "Update the server to get the artifact's chat."
         } catch {
             chatError = error.localizedDescription
         }

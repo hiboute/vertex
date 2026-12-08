@@ -32,7 +32,7 @@ const BLOCK = () => ({
 })
 const change = (edit) => { const b = BLOCK(); edit(b); return b }
 
-test('a block may answer addresses of the harness under its own id, pages among them, and addresses anyone may call', () => {
+test('a block may answer addresses of the server under its own id, pages among them, and addresses anyone may call', () => {
   const spec = validateBlock(BLOCK(), OWN)
   assert.deepEqual(spec.proxy.map((p) => [p.at, p.html, p.forms, p.except]), [['/__harness/api/forge', undefined, undefined, []], ['/__harness/setup/forge', true, ['https://github.com'], []]])
   // Each new key is in the checked block only when written.
@@ -54,7 +54,7 @@ test('a block may answer addresses of the harness under its own id, pages among 
   assert.notEqual(blockHash(BLOCK()), blockHash(change((b) => { delete b.proxy[1].html; delete b.proxy[1].forms })))
 })
 
-test('every way the addresses of the harness and the public ones can be wrong is refused with a sentence', () => {
+test('every way the addresses of the server and the public ones can be wrong is refused with a sentence', () => {
   const refused = [
     // Under /__harness: the plugin's own id, under api or setup, and nothing else.
     ...['/__harness/api/steel', '/__harness/setup/other'].map((at) => [(b) => { b.proxy[0].at = at }, /^proxy 1\.at is \/__harness\/(?:api\/steel|setup\/other), which is not this plugin's: under \/__harness it may only answer \/__harness\/api\/forge and \/__harness\/setup\/forge$/]),
@@ -68,11 +68,11 @@ test('every way the addresses of the harness and the public ones can be wrong is
     ...[false, 1, 'yes', null].map((html) => [(b) => { b.proxy[1].html = html }, /^proxy 2\.html can only be true$/]),
     [(b) => { b.proxy[0].forms = ['https://github.com'] }, /^proxy 1\.forms goes with "html": true: where a form of the program's pages may post$/],
     ...[[], 'https://github.com', ['https://a.example', 'https://b.example', 'https://c.example', 'https://d.example', 'https://e.example']].map((forms) => [(b) => { b.proxy[1].forms = forms }, /^proxy 2\.forms must be a list of 1 to 4 addresses$/]),
-    ...['http://github.com', 'https://github.com/', 'https://github.com/settings', 'https://GitHub.com', 'https://user@github.com', 'https://github.com?x=1', 'https://github.com#x', 'https://github.com:443', 'https://*.github.com', '//github.com', 'github.com', 'https://', 7, null, "https://github.com 'unsafe-inline'", 'https://github.com; script-src *'].map((origin) => [(b) => { b.proxy[1].forms = [origin] }, /^proxy 2\.forms must list https sites by their address alone, like https:\/\/github\.com \(no path, no "\/" at the end, lowercase\), or the word "github" for the GitHub of the harness$/]),
+    ...['http://github.com', 'https://github.com/', 'https://github.com/settings', 'https://GitHub.com', 'https://user@github.com', 'https://github.com?x=1', 'https://github.com#x', 'https://github.com:443', 'https://*.github.com', '//github.com', 'github.com', 'https://', 7, null, "https://github.com 'unsafe-inline'", 'https://github.com; script-src *'].map((origin) => [(b) => { b.proxy[1].forms = [origin] }, /^proxy 2\.forms must list https sites by their address alone, like https:\/\/github\.com \(no path, no "\/" at the end, lowercase\), or the word "github" for the GitHub of the server$/]),
     [(b) => { b.proxy[1].forms = ['https://github.com', 'https://github.com'] }, /^proxy 2\.forms names an address twice$/],
     // Neither key anywhere but on an address of the harness.
-    [(b) => { b.proxy.push({ at: '/api/forge-panel', html: true, name: 'x', target: { service: true }, attest: { claims: ['role'] }, maxBody: 1 }) }, /^proxy 3\.html goes with an address of the harness's own: "at": \/__harness\/api\/<the plugin's id> or \/__harness\/setup\/<the plugin's id>$/],
-    [(b) => { b.proxy.push({ path: '/x', forms: ['https://github.com'], name: 'x', target: { service: true }, attest: { claims: ['role'] }, maxBody: 1 }) }, /^proxy 3\.forms goes with an address of the harness's own/],
+    [(b) => { b.proxy.push({ at: '/api/forge-panel', html: true, name: 'x', target: { service: true }, attest: { claims: ['role'] }, maxBody: 1 }) }, /^proxy 3\.html goes with an address of the server's own: "at": \/__harness\/api\/<the plugin's id> or \/__harness\/setup\/<the plugin's id>$/],
+    [(b) => { b.proxy.push({ path: '/x', forms: ['https://github.com'], name: 'x', target: { service: true }, attest: { claims: ['role'] }, maxBody: 1 }) }, /^proxy 3\.forms goes with an address of the server's own/],
     // A switch may refuse the block's own addresses under /__harness, and no other there.
     [(b) => { b.switches = [{ id: 'forge', name: 'Forge', routes: ['/__harness/api/users'] }] }, /^switch 1\.routes may only name the mount \/__forge and addresses under \/api\/, not \/__harness\/api\/users$/],
     // Public addresses: under a mount, to a program, one plain path each.
@@ -80,7 +80,7 @@ test('every way the addresses of the harness and the public ones can be wrong is
     [(b) => { delete b.service; b.proxy = []; b.links = [{ key: 'forge', target: { url: 'https://forge.example' } }] }, /^"public" sends what anyone may call to the plugin's own program, which the block does not declare \("service"\)$/],
     [(b) => { b.public = {} }, /^"public" must be a list of at most 4$/],
     [(b) => { b.public = [1, 2, 3, 4, 5].map((n) => ({ ...b.public[0], path: `/hook${n}` })) }, /^"public" must be a list of at most 4$/],
-    [(b) => { b.public[0].name = 'Hook' }, /^public 1 has a key this harness does not know: "name"$/],
+    [(b) => { b.public[0].name = 'Hook' }, /^public 1 has a key this server does not know: "name"$/],
     [(b) => { b.public[0].path = '/' }, /^public 1\.path must be a plain path below the mount, like \/hook: not the mount itself$/],
     ...[undefined, 'hook', '/hook/', '/hook?x=1', '/../hook', '/hook/..', '/%68ook', '/a//b', '/__forge/hook'].map((p) => [(b) => { b.public[0].path = p }, /^public 1\.path must be "\/" or a plain path like \/api, below the mount$/]),
     [(b) => { b.public.push({ ...b.public[0] }) }, /^public 2\.path is \/hook, which another entry already answers$/],
@@ -89,7 +89,7 @@ test('every way the addresses of the harness and the public ones can be wrong is
     [(b) => { b.public[0].headers = 'x-a' }, /^public 1\.headers must be a list of at most 8$/],
     [(b) => { b.public[0].headers = Array.from({ length: 9 }, (_, i) => `x-a${i}`) }, /^public 1\.headers must be a list of at most 8$/],
     ...['X-Hub-Signature-256', 'x hub', 'x_hub', '', '-x', 'x-hub:1', 'x-hub\r\nhost', 7, `x-${'a'.repeat(64)}`].map((name) => [(b) => { b.public[0].headers = [name] }, /^public 1\.headers must list plain lowercase header names, like x-hub-signature-256$/]),
-    ...['cookie', 'authorization', 'host', 'x-harness', 'x-harness-verified-email', 'x-vertex-attest', 'x-vertex-anything', 'cf-access-jwt-assertion', 'cf-connecting-ip', 'proxy-authorization', 'x-forwarded-for', 'set-cookie', 'connection', 'transfer-encoding', 'content-length', 'upgrade', 'origin', 'sec-fetch-site'].map((name) => [(b) => { b.public[0].headers = [name] }, new RegExp(`^public 1\\.headers cannot pass on ${name}: a public address is given no cookie, sign-in or header of the harness, and a few plain ones by itself$`)]),
+    ...['cookie', 'authorization', 'host', 'x-harness', 'x-harness-verified-email', 'x-vertex-attest', 'x-vertex-anything', 'cf-access-jwt-assertion', 'cf-connecting-ip', 'proxy-authorization', 'x-forwarded-for', 'set-cookie', 'connection', 'transfer-encoding', 'content-length', 'upgrade', 'origin', 'sec-fetch-site'].map((name) => [(b) => { b.public[0].headers = [name] }, new RegExp(`^public 1\\.headers cannot pass on ${name}: a public address is given no cookie, sign-in or header of the server, and a few plain ones by itself$`)]),
     [(b) => { b.public[0].headers = ['x-a', 'x-a'] }, /^public 1\.headers names a header twice$/],
     ...[undefined, 0, -1, 1.5, '1024', 1048577].map((maxBody) => [(b) => { b.public[0].maxBody = maxBody }, /^public 1\.maxBody must be a whole number of bytes from 1 to 1048576$/]),
     ...[undefined, 0, 33, 1.5, '8'].map((n) => [(b) => { b.public[0].concurrent = n }, /^public 1\.concurrent must be a whole number from 1 to 32: how many bodies are read at once$/]),
@@ -100,8 +100,8 @@ test('every way the addresses of the harness and the public ones can be wrong is
   for (const [kind, names] of Object.entries(CORE_HARNESS)) {
     for (const name of names) {
       const block = { schema: 1, audience: 'admins', service: { name: 'X', entry: 'service.mjs', env: [] }, proxy: [{ at: `/__harness/${kind}/${name}`, name: 'X', target: { service: true }, attest: { claims: ['role'] }, maxBody: 1 }] }
-      assert.throws(() => validateBlock(block, { id: name }), (e) => e.message === `proxy 1.at cannot be /__harness/${kind}/${name}, an address of the harness itself`, name)
-      assert.throws(() => validateBlock(block), (e) => e.message === `proxy 1.at cannot be /__harness/${kind}/${name}, an address of the harness itself`, name)
+      assert.throws(() => validateBlock(block, { id: name }), (e) => e.message === `proxy 1.at cannot be /__harness/${kind}/${name}, an address of the server itself`, name)
+      assert.throws(() => validateBlock(block), (e) => e.message === `proxy 1.at cannot be /__harness/${kind}/${name}, an address of the server itself`, name)
     }
   }
 })
@@ -119,13 +119,13 @@ test('the names under /__harness/api/ and /__harness/setup/ that are the core\'s
   for (const kind of ['api', 'setup']) assert.deepEqual([...found[kind]].filter((name) => !CORE_HARNESS[kind].has(name)), [], `under /__harness/${kind}/`)
 })
 
-test('what the addresses of the harness and the public ones ask is said in sentences', () => {
+test('what the addresses of the server and the public ones ask is said in sentences', () => {
   const said = describeBlock(validateBlock(BLOCK(), OWN))
   assert.deepEqual(said, [
-    'Starts the plugin\'s own program service.mjs as a process of its own, beside the harness and not inside it, as an unprivileged user. It is given no variable and nothing else of the deployment. If it stops, the harness starts it again.',
-    'It can reach the network like the harness itself.',
-    'Answers /__harness/api/forge/... itself, for admins only, and sends it to that program with the harness\'s word for who asks (login, role), signed per request. No cookie or sign-in reaches it. A write must come from the harness\'s own pages and is at most 64 bytes.',
-    'Answers /__harness/setup/forge/... itself, for admins only, with pages of its own that run no script and may post a form to github.com only. It sends these requests to that program with the harness\'s word for who asks (login, role), signed per request. No cookie or sign-in reaches it. A write must come from the harness\'s own pages and is at most 64 bytes. An answer may send the browser on to github.com.',
+    'Starts the plugin\'s own program service.mjs as a process of its own, beside the server and not inside it, as an unprivileged user. It is given no variable and nothing else of the deployment. If it stops, the server starts it again.',
+    'It can reach the network like the server itself.',
+    'Answers /__harness/api/forge/... itself, for admins only, and sends it to that program with the server\'s word for who asks (login, role), signed per request. No cookie or sign-in reaches it. A write must come from the server\'s own pages and is at most 64 bytes.',
+    'Answers /__harness/setup/forge/... itself, for admins only, with pages of its own that run no script and may post a form to github.com only. It sends these requests to that program with the server\'s word for who asks (login, role), signed per request. No cookie or sign-in reaches it. A write must come from the server\'s own pages and is at most 64 bytes. An answer may send the browser on to github.com.',
     'Answers POST /__forge/hook for anyone, without sign-in: at most 256 bytes, 2 at once. It passes on the headers x-hub-signature-256, x-github-event and x-github-delivery, and tells the program nobody is signed in.',
   ])
   // The sentences of the brief, for Tracker's own block.
@@ -141,7 +141,7 @@ test('what the addresses of the harness and the public ones ask is said in sente
   assert.equal(describeBlock(validateBlock(change((b) => { b.static = [{ path: '/', name: 'Files', dir: 'web' }] }), OWN))[0], 'Answers /__forge and what is below it, for admins only: everyone else gets "not found".')
   // Pages with no site to post to, two sites, and a public address that passes nothing on.
   const none = describeBlock(validateBlock(change((b) => { delete b.proxy[1].forms; b.public[0] = { path: '/ping', methods: ['POST', 'GET'], headers: ['x-one'], maxBody: 2048, concurrent: 1, bodyTimeout: 5 }; b.public.push({ path: '/bare', methods: ['GET'], maxBody: 1, concurrent: 1, bodyTimeout: 1 }) }), OWN))
-  assert.ok(none[3].startsWith('Answers /__harness/setup/forge/... itself, for admins only, with pages of its own that run no script and may post a form to the harness only. It sends these requests'), none[3])
+  assert.ok(none[3].startsWith('Answers /__harness/setup/forge/... itself, for admins only, with pages of its own that run no script and may post a form to the server only. It sends these requests'), none[3])
   assert.equal(none[3].includes('send the browser on'), false)
   assert.equal(none[4], 'Answers POST and GET /__forge/ping for anyone, without sign-in: at most 2 KB, 1 at once. It passes on the header x-one, and tells the program nobody is signed in.')
   assert.equal(none[5], 'Answers GET /__forge/bare for anyone, without sign-in: at most 1 bytes, 1 at once. It passes on no header but the content type, and tells the program nobody is signed in.')
@@ -260,7 +260,7 @@ async function world(t, { block = BLOCK(), approved = true, facts = undefined } 
 const sign = (body) => `sha256=${crypto.createHmac('sha256', SECRET).update(body).digest('hex')}`
 const NOT_FOUND = { error: 'not found' }
 
-test('an address of the harness reaches the program for an admin, with the signed word, and nobody\'s dsh is asked', async (t) => {
+test('an address of the server reaches the program for an admin, with the signed word, and nobody\'s dsh is asked', async (t) => {
   const w = await world(t)
   assert.deepEqual(w.errors, [])
   w.set.start()
@@ -305,7 +305,7 @@ test('an address of the harness reaches the program for an admin, with the signe
   assert.equal(w.dsh, 0)
 })
 
-test('a page: only where the block says "html", under the harness\'s own rule for it, and a redirect only where the block lets it lead', async (t) => {
+test('a page: only where the block says "html", under the server\'s own rule for it, and a redirect only where the block lets it lead', async (t) => {
   const w = await world(t)
   w.set.start()
   await w.up()
@@ -320,7 +320,7 @@ test('a page: only where the block says "html", under the harness\'s own rule fo
   assert.doesNotMatch(page.headers['content-security-policy'], /script-src|unsafe-eval|\*/)
   // Even there, a page is text/html: an image that runs script is not one.
   const svg = await w.ask('/__harness/setup/forge/svg')
-  assert.deepEqual([svg.status, svg.json], [502, { error: 'Forge setup answered a page (image/svg+xml), which its part in the harness does not let it answer here.' }])
+  assert.deepEqual([svg.status, svg.json], [502, { error: 'Forge setup answered a page (image/svg+xml), which its part in the server does not let it answer here.' }])
 
   // A form of such a page posts back to the program: it sets no header, so the browser's own word that it
   // came from the harness's address is what lets it in. Every other write still needs the harness's header.
@@ -334,11 +334,11 @@ test('a page: only where the block says "html", under the harness\'s own rule fo
     [{ origin: 'https://evil.example', 'content-type': FORM }, 'another site\'s form'],
     [{ origin: 'null', 'content-type': FORM }, 'a form of a page with no origin'],
     [{ origin: '', 'content-type': FORM }, 'no origin said'],
-    [{ origin: `${ORIGIN}.evil.example`, 'content-type': FORM }, 'an origin that only begins like the harness\'s'],
+    [{ origin: `${ORIGIN}.evil.example`, 'content-type': FORM }, 'an origin that only begins like the server\'s'],
     [{ origin: ORIGIN, 'content-type': FORM, 'sec-fetch-site': 'cross-site' }, 'the browser says another site'],
     [{ origin: ORIGIN, 'content-type': FORM, 'sec-fetch-site': 'same-site' }, 'the browser says a neighbour'],
     [{ origin: ORIGIN, 'content-type': 'text/plain' }, 'not a form'],
-    [{ origin: ORIGIN, 'content-type': 'application/json' }, 'JSON without the harness\'s header'],
+    [{ origin: ORIGIN, 'content-type': 'application/json' }, 'JSON without the server\'s header'],
     [{ origin: ORIGIN, 'content-type': `text/plain; x=${FORM}` }, 'a type that only names a form'],
     [{ origin: ORIGIN }, 'no type'],
     [{ origin: ORIGIN, 'content-type': FORM }, 'not a POST', 'DELETE'],
@@ -370,7 +370,7 @@ test('a page: only where the block says "html", under the harness\'s own rule fo
     '//evil.example', '/\\evil.example', '/__harness/login?next=https://evil.example', '/__harness/admin', '/__harness/setup/forgery', '/__harness/setup/forge/../../admin', '/__harness/setup/forge/%2e%2e/%2e%2e/admin', '/api/workbench', '/x', 'javascript:alert(1)', 'data:text/html,x', 'relative/path', '',
   ]) {
     const out = await w.ask(`/__harness/setup/forge/go?to=${encodeURIComponent(to)}`)
-    assert.deepEqual([out.status, out.headers.location, out.json], [502, undefined, { error: 'Forge setup answered a redirect to an address its part in the harness does not list.' }], to)
+    assert.deepEqual([out.status, out.headers.location, out.json], [502, undefined, { error: 'Forge setup answered a redirect to an address its part in the server does not list.' }], to)
   }
   // An address without "forms" leads to no other site, and still to the block's own addresses.
   assert.equal(await lead('https://github.com/x', 'api'), 502)
@@ -379,10 +379,10 @@ test('a page: only where the block says "html", under the harness\'s own rule fo
   assert.equal((await w.ask('/__harness/api/forge/unchanged')).status, 304)
 })
 
-test('the word "github" in "forms" is the GitHub of the harness, wherever its deployment says it is', async (t) => {
+test('the word "github" in "forms" is the GitHub of the server, wherever its deployment says it is', async (t) => {
   const block = change((b) => { b.proxy[1].forms = ['github'] })
   assert.deepEqual(validateBlock(block, OWN).proxy[1].forms, ['github'])
-  assert.match(describeBlock(validateBlock(block, OWN)).find((l) => l.includes('/__harness/setup/forge')), /may post a form to the GitHub of this harness only\..* An answer may send the browser on to the GitHub of this harness\.$/)
+  assert.match(describeBlock(validateBlock(block, OWN)).find((l) => l.includes('/__harness/setup/forge')), /may post a form to the GitHub of this server only\..* An answer may send the browser on to the GitHub of this server\.$/)
   for (const forms of [['Github'], ['github', 'github'], ['gitlab'], ['github.com']]) assert.throws(() => validateBlock(change((b) => { b.proxy[1].forms = forms }), OWN), /^Error: proxy 2\.forms (?:must list https sites|names an address twice)/, String(forms))
   const rule = (sites) => `default-src 'none'; style-src 'unsafe-inline'; img-src data: 'self'; form-action 'self'${sites}; frame-ancestors 'none'; base-uri 'none'`
   const lead = async (w, to) => { const out = await w.ask(`/__harness/setup/forge/go?to=${encodeURIComponent(to)}`); return out.status === 302 ? out.headers.location : out.status }
@@ -516,7 +516,7 @@ test('while the block is off, or switched off, its addresses answer nothing of t
   assert.deepEqual((await w.ask('/__forge/hook', { method: 'POST', body: '{}', as: 'nobody' })).json, NOT_FOUND)
   for (const url of ['/__harness/api/forge/state', '/__harness/setup/forge']) {
     const out = await w.ask(url)
-    assert.deepEqual([out.status, out.json], [403, { error: 'Forge is turned off by an admin of this harness.', switchedOff: 'forge' }], url)
+    assert.deepEqual([out.status, out.json], [403, { error: 'Forge is turned off by an admin of this server.', switchedOff: 'forge' }], url)
     assert.equal((await w.ask(url, { as: 'member' })).status, 404)
   }
   w.off.clear()

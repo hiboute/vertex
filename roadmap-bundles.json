@@ -1,3 +1,4 @@
 [
-  { "name": "@local/compute-queue", "directory": "compute-queue" }
+  { "name": "@local/compute-queue", "directory": "compute-queue" },
+  { "name": "@local/vertex-onboarding", "directory": "vertex-onboarding" }
 ]

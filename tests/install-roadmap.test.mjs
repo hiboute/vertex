@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readlinkSync, rmSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
-import { installRoadmap, dropOldRegistryIndex, setupProfile } from '../install-roadmap.mjs';
+import { installRoadmap, dropOldRegistryIndex, setupProfile, seedPluginIndexes, pluginIndexesFrom, DEFAULT_PLUGIN_INDEXES, MARKET_BUNDLE, SEED_MARKER } from '../install-roadmap.mjs';
 
 const YAML = createRequire(import.meta.url)('yaml');
 
@@ -240,13 +240,88 @@ test('an entry left with nothing goes, and a profile without a patch file gets n
   assert.equal(existsSync(join(q.profile, 'cordis.patch.yml')), false);
 });
 
-test('setupProfile links the image\'s bundles and adds no index and no plugin', async (t) => {
+test('setupProfile links the image\'s bundles and, with VERTEX_PLUGIN_INDEXES empty, adds no index and no plugin', async (t) => {
   const p = profileWith(t, { dsh: { profile: { bundles: [] } }, dependencies: { '@local/steel-browser': 'link:/data/plugins/active/steel/steel-browser' } }, `- id: plugin-market\n  config:\n    indexes:\n      - ${OLD}\n`);
   const root = mkdtempSync(join(tmpdir(), 'vertex-root-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   writeFileSync(join(root, 'roadmap-bundles.json'), '[]');
-  const out = await setupProfile(p.profile, root, join(root, 'plugins'), { yaml: YAML, env: {} });
+  const out = await setupProfile(p.profile, root, join(root, 'plugins'), { yaml: YAML, env: { VERTEX_PLUGIN_INDEXES: '' } });
   assert.deepEqual(out.dropped, [OLD]);
+  assert.deepEqual(out.seeded, { market: false, added: [] });
   assert.deepEqual(p.pkg().dsh.profile.bundles, []);
   assert.deepEqual(p.patch(), []);
+  assert.equal(existsSync(join(p.profile, SEED_MARKER)), false);
+});
+
+const PUBLIC = 'git+https://github.com/hiboute/vertex-plugins-public.git?ref=market';
+// A fresh profile's patch as `dsh --dump-config` lays it out.
+const FRESH = '# Your patch layer for this dsh profile, applied after every bundle layer.\n[]\n';
+
+test('VERTEX_PLUGIN_INDEXES: unset is the public index, empty is none, a list is split on commas and lines', () => {
+  assert.deepEqual(DEFAULT_PLUGIN_INDEXES, [PUBLIC]);
+  assert.deepEqual(pluginIndexesFrom({}), [PUBLIC]);
+  assert.deepEqual(pluginIndexesFrom({ VERTEX_PLUGIN_INDEXES: '' }), []);
+  assert.deepEqual(pluginIndexesFrom({ VERTEX_PLUGIN_INDEXES: '  \n ' }), []);
+  assert.deepEqual(pluginIndexesFrom({ VERTEX_PLUGIN_INDEXES: `${MINE}, ${PUBLIC}\n${MINE}\n` }), [MINE, PUBLIC]);
+  assert.throws(() => pluginIndexesFrom({ VERTEX_PLUGIN_INDEXES: 'github.com/x/y' }), /not an index address/);
+});
+
+test('the default index is seeded once, with Discover turned on, and installs nothing', async (t) => {
+  const p = profileWith(t, { dependencies: {}, dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'] } } }, FRESH);
+  const root = mkdtempSync(join(tmpdir(), 'vertex-root-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, 'roadmap-bundles.json'), '[]');
+  const out = await setupProfile(p.profile, root, join(root, 'plugins'), { yaml: YAML, env: {} });
+  assert.deepEqual(out.seeded, { market: true, added: [PUBLIC] });
+  assert.deepEqual(p.patch(), [{ id: 'plugin-market', config: { indexes: [PUBLIC] } }]);
+  const text = readFileSync(join(p.profile, 'cordis.patch.yml'), 'utf8');
+  assert.match(text, /^# Your patch layer/, 'the header comment stays');
+  assert.doesNotMatch(text, /\[\s*\{/, 'rows in block style, not in the flow list of a fresh patch');
+  assert.deepEqual(p.pkg().dsh.profile.bundles, ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', MARKET_BUNDLE]);
+  assert.deepEqual(p.pkg().dependencies, {}, 'no plugin installed');
+  assert.deepEqual(JSON.parse(readFileSync(join(p.profile, SEED_MARKER), 'utf8')), { marketBundle: true, indexes: [PUBLIC] });
+  // Next start: nothing changes.
+  const again = await setupProfile(p.profile, root, join(root, 'plugins'), { yaml: YAML, env: {} });
+  assert.deepEqual(again.seeded, { market: false, added: [] });
+  assert.equal(readFileSync(join(p.profile, 'cordis.patch.yml'), 'utf8'), text);
+});
+
+test('an index removed in Discover, or Discover turned off, is not brought back at the next start', (t) => {
+  const p = profileWith(t, { dsh: { profile: { bundles: ['@deepseek-ai/dsh-base'] } } }, FRESH);
+  assert.deepEqual(seedPluginIndexes(p.profile, YAML, [PUBLIC]), { market: true, added: [PUBLIC] });
+  // What Discover writes when the person removes the index, and the Plugins page when they turn Discover off.
+  writeFileSync(join(p.profile, 'cordis.patch.yml'), '- id: plugin-market\n  config:\n    indexes: []\n');
+  const pkg = p.pkg();
+  pkg.dsh.profile.bundles = pkg.dsh.profile.bundles.filter((b) => b !== MARKET_BUNDLE);
+  writeFileSync(join(p.profile, 'package.json'), JSON.stringify(pkg, null, 2));
+  assert.deepEqual(seedPluginIndexes(p.profile, YAML, [PUBLIC]), { market: false, added: [] });
+  assert.deepEqual(p.patch(), [{ id: 'plugin-market', config: { indexes: [] } }]);
+  assert.deepEqual(p.pkg().dsh.profile.bundles, ['@deepseek-ai/dsh-base']);
+  // The row taken out entirely: still not re-added.
+  writeFileSync(join(p.profile, 'cordis.patch.yml'), '[]\n');
+  assert.deepEqual(seedPluginIndexes(p.profile, YAML, [PUBLIC]), { market: false, added: [] });
+  assert.deepEqual(p.patch(), []);
+});
+
+test('an index the deployment adds later is seeded once beside the person\'s own; one already listed is not repeated', (t) => {
+  const p = profileWith(t, { dsh: { profile: { bundles: [] } } }, `# mine\n- id: shell\n  config:\n    x: 1\n- id: plugin-market\n  config:\n    fetchTimeoutMs: 5000\n    indexes:\n      - ${MINE}\n`);
+  writeFileSync(join(p.profile, SEED_MARKER), JSON.stringify({ marketBundle: true, indexes: [PUBLIC] }));
+  const OTHER = 'https://other.test/index.json';
+  assert.deepEqual(seedPluginIndexes(p.profile, YAML, [PUBLIC, OTHER, MINE]), { market: false, added: [OTHER] });
+  assert.deepEqual(p.patch(), [{ id: 'shell', config: { x: 1 } }, { id: 'plugin-market', config: { fetchTimeoutMs: 5000, indexes: [MINE, OTHER] } }]);
+  assert.match(readFileSync(join(p.profile, 'cordis.patch.yml'), 'utf8'), /^# mine/);
+  assert.deepEqual(p.pkg().dsh.profile.bundles, [], 'Discover was turned on once already: left as the person keeps it');
+  assert.deepEqual(JSON.parse(readFileSync(join(p.profile, SEED_MARKER), 'utf8')).indexes, [PUBLIC, OTHER, MINE]);
+});
+
+test('a profile without a patch file gets one; an empty list seeds nothing; a broken patch is left alone', (t) => {
+  const p = profileWith(t, { dsh: { profile: { bundles: [] } } });
+  assert.deepEqual(seedPluginIndexes(p.profile, YAML, []), { market: false, added: [] });
+  assert.equal(existsSync(join(p.profile, 'cordis.patch.yml')), false);
+  assert.deepEqual(seedPluginIndexes(p.profile, YAML, [PUBLIC]), { market: true, added: [PUBLIC] });
+  assert.deepEqual(p.patch(), [{ id: 'plugin-market', config: { indexes: [PUBLIC] } }]);
+  const q = profileWith(t, { dsh: { profile: { bundles: [] } } }, '- id: [unclosed\n');
+  assert.throws(() => seedPluginIndexes(q.profile, YAML, [PUBLIC]), /not valid YAML/);
+  assert.equal(existsSync(join(q.profile, SEED_MARKER)), false, 'tried again at the next start');
+  assert.deepEqual(q.pkg().dsh.profile.bundles, []);
 });

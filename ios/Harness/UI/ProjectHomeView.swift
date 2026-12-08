@@ -250,7 +250,7 @@ struct ProjectHomeView: View {
                 chatHeader
                 Spacer()
                 if let u = model.unavailable {
-                    ContentUnavailableView("Project chats are not on this harness yet", systemImage: "bubble.left.and.bubble.right",
+                    ContentUnavailableView("Project chats are not on this server yet", systemImage: "bubble.left.and.bubble.right",
                                            description: Text(u))
                 } else if let e = model.chatError {
                     ContentUnavailableView {
@@ -345,7 +345,7 @@ struct ProjectHomeView: View {
                         .refreshable { await model.load(store); await load() }
                         .overlay {
                             if let u = model.unavailable {
-                                ContentUnavailableView("Threads are not on this harness yet", systemImage: "tray.full", description: Text(u))
+                                ContentUnavailableView("Threads are not on this server yet", systemImage: "tray.full", description: Text(u))
                                     .background(Theme.bg)
                             }
                         }

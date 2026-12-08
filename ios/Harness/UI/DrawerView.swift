@@ -33,11 +33,11 @@ struct DrawerView: View {
             // Large title with round actions, as in iOS chat apps.
             HStack(spacing: 12) {
                 // The wordmark fills the width up to the search button.
-                Image("VertexWordmark").resizable().aspectRatio(1704.0 / 248.0, contentMode: .fit)
+                Image("VertexWordmark").resizable().aspectRatio(1028.0 / 248.0, contentMode: .fit)
                     .frame(maxWidth: .infinity, maxHeight: 40, alignment: .leading)
                     .clearsWindowControls(sizeToFit: true)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Vertex Harness")
+                    .accessibilityLabel("Vertex")
                     .accessibilityAddTraits(.isHeader)
                 if tabbed { moreMenu }
             }

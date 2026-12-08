@@ -48,7 +48,7 @@ Each event has `{type, seq, time, data}`. `seq` is monotonic per session, so res
 
 - `turn/start {turn}` · `turn/end {turn, reason:{kind:"completed"|…}}`
 - `step/start {turn,step}` · `step/end {turn,step}`
-- `user/message {content:[parts], source:{kind:"user"|"time-context"|…}, role, id}`. Show only `source.kind == "user"`. The others are context the harness injects.
+- `user/message {content:[parts], source:{kind:"user"|"time-context"|…}, role, id}`. Show only `source.kind == "user"`. The others are context the server injects.
 - `system/message`, `request/header`, `request/context`, `session/title-llm-request`: internal, hide.
 - `assistant/message {turn, step, message:{content:[{type:"reasoning",text}|{type:"text",text}|{type:"tool-call",id,name,arguments(JSON string)}]}, usage:{inputTokens,outputTokens,totalTokens}}`: the committed version of a streamed reply.
 - `tool/call {turn,step,callId,name,arguments}` · `tool/result {message:{toolCallId, content:[{type:"text",text}], isError}, meta:{cwd}}`
@@ -200,7 +200,7 @@ Used by ProjectThreads.swift (the iPhone and iPad project home, the Mac project 
 Checked on 7 December 2026 against `@deepseek-ai/dsh@0.2.2-rc.5` (deployed) and
 `0.2.3-alpha.4` (upstream master), both run locally and called with the app's own
 envelopes, plus the liveshare endpoint table and the type definitions of each owner.
-The app supports both. A method a harness does not register answers `POST
+The app supports both. A method a server does not register answers `POST
 /api/<method>` with a plain-text 404 `not found`; `RPCClient` turns that into the
 code `rpc/method-not-found`, and `RemoteCompat` (`RPCClient.callFirst`) lists the
 renamed methods, the current name first.

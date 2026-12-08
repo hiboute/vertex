@@ -50,7 +50,7 @@ function rig(change = {}) {
   return { data, asked, logged }
 }
 
-test('the file: "about" first, then every part the harness keeps about the person', async () => {
+test('the file: "about" first, then every part the server keeps about the person', async () => {
   const { data, asked } = rig()
   const file = await data.build(ada, { currentKey: 'this' })
   assert.deepEqual(Object.keys(file), ['about', 'account', 'browsers', 'usage', 'notifications', 'voice', 'outsideAgentKeys', 'links', 'auditTrail', 'chats', 'bookmarks', 'drafts', 'missions', 'knowledge'])
@@ -99,7 +99,7 @@ test('no secret is in the file, wherever it was', async () => {
   assert.equal(file.missions.missions[0].objective, 'Deploy with this setting.\npassword: [removed]')
   assert.deepEqual([file.auditTrail[0].detail, file.auditTrail[0].cookie], ['Signed in', '[removed]'])
   // The file is honest about the limit of that check.
-  assert.match(file.about.secrets, /No secret of the harness is written here.*A password you wrote in plain words inside a text can still be there: read the file before you pass it on\.$/)
+  assert.match(file.about.secrets, /No secret of the server is written here.*A password you wrote in plain words inside a text can still be there: read the file before you pass it on\.$/)
 })
 
 test('safeCopy: texts are redacted, secret names are replaced, numbers pass, odd values do no harm', () => {

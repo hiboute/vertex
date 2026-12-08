@@ -118,7 +118,7 @@ struct FolderBrowser: View {
                     Text("Folder path on the host")
                 } footer: {
                     if let addError { Text(addError).foregroundStyle(Theme.danger) }
-                    else if error != nil { Text("Browsing folders is not available on this harness; type the folder's full path.") }
+                    else if error != nil { Text("Browsing folders is not available on this server; type the folder's full path.") }
                 }
                 .dsRows()
             }
@@ -280,7 +280,7 @@ struct PluginInventoryView: View {
                         Text("Loader entries")
                     } footer: {
                         if loaded && error == nil && !inventory.managementAvailable {
-                            Text("This harness does not allow turning plugins on and off from a client.")
+                            Text("This server does not allow turning plugins on and off from a client.")
                         }
                     }
                 }

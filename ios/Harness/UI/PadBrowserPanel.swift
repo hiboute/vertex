@@ -71,7 +71,7 @@ struct PadBrowserPanel: View {
                 panelButton("arrow.clockwise", "Reload", action: retry)
                     .disabled(Demo.isOn)
                 Menu {
-                    Button("Open the Harness in Safari") { UIApplication.shared.open(Config.baseURL) }
+                    Button("Open Vertex in Safari") { UIApplication.shared.open(Config.baseURL) }
                     if let viewer {
                         Button("Open Steel Viewer") { UIApplication.shared.open(viewer) }
                     }
@@ -121,14 +121,14 @@ struct PadBrowserPanel: View {
             case .ready: EmptyView()
             case .missing:
                 notice("globe", "No Steel panel for this chat",
-                       "The harness did not offer its Steel panel. It is for admins, and needs the Steel browser set up on the harness.")
+                       "The server did not offer its Steel panel. It is for admins, and needs the Steel browser set up on the server.")
             case .timedOut:
-                notice("clock", "The Steel panel did not open", "The harness took too long to show it. It may still be starting.")
+                notice("clock", "The Steel panel did not open", "The server took too long to show it. It may still be starting.")
             case .signedOut:
-                notice("person.crop.circle.badge.exclamationmark", "Your harness sign-in expired",
+                notice("person.crop.circle.badge.exclamationmark", "Your Vertex sign-in expired",
                        "Sign in again to see the browser.", signIn: true)
             case .failed(let message):
-                notice("exclamationmark.triangle", "Could not load the harness", message)
+                notice("exclamationmark.triangle", "Could not load Vertex", message)
             }
         }
     }

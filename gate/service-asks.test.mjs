@@ -74,14 +74,14 @@ test('every way "asks" can be wrong is refused with a sentence', () => {
     [(b) => { b.service.asks = ['people'] }, /^"service"\.asks must be an object$/],
     [(b) => { b.service.asks = {} }, /^"service"\.asks lists nothing: leave it out$/],
     // What is never offered has no key: sessions, secrets, tokens, another program.
-    ...['sessions', 'session', 'secret', 'secrets', 'key', 'signingKey', 'tokens', 'githubToken', 'env', 'users', 'switches', 'store', 'services', 'socket', 'hooks', 'compute', 'gh', 'email'].map((key) => [(b) => { b.service.asks[key] = true }, new RegExp(`^"service"\\.asks has a key this harness does not know: "${key}"$`)]),
+    ...['sessions', 'session', 'secret', 'secrets', 'key', 'signingKey', 'tokens', 'githubToken', 'env', 'users', 'switches', 'store', 'services', 'socket', 'hooks', 'compute', 'gh', 'email'].map((key) => [(b) => { b.service.asks[key] = true }, new RegExp(`^"service"\\.asks has a key this server does not know: "${key}"$`)]),
     ...['people', 'audit', 'status'].flatMap((key) => [false, 'yes', 1, null, {}, [], 'true'].map((value) => [(b) => { b.service.asks[key] = value }, new RegExp(`^"service"\\.asks\\.${key} can only be true$`)])),
     // dsh: whose, whether it may be started, and which paths. All three are said.
     [(b) => { b.service.asks.dsh = true }, /^"service"\.asks\.dsh must be an object$/],
-    [(b) => { b.service.asks.dsh.login = 'ada' }, /^"service"\.asks\.dsh has a key this harness does not know: "login"$/],
-    [(b) => { b.service.asks.dsh.methods = ['GET'] }, /^"service"\.asks\.dsh has a key this harness does not know: "methods"$/],
+    [(b) => { b.service.asks.dsh.login = 'ada' }, /^"service"\.asks\.dsh has a key this server does not know: "login"$/],
+    [(b) => { b.service.asks.dsh.methods = ['GET'] }, /^"service"\.asks\.dsh has a key this server does not know: "methods"$/],
     ...[undefined, 'everyone', 'members', 'all', 'admin', '*', ['admins'], true, null].map((of) => [(b) => { b.service.asks.dsh.of = of }, /^"service"\.asks\.dsh\.of must be "admins": the only people whose dsh a program may call$/]),
-    ...[undefined, 'true', 1, 0, null, 'yes'].map((start) => [(b) => { b.service.asks.dsh.start = start }, /^"service"\.asks\.dsh\.start must be true \(the harness may start a dsh that is not running\) or false$/]),
+    ...[undefined, 'true', 1, 0, null, 'yes'].map((start) => [(b) => { b.service.asks.dsh.start = start }, /^"service"\.asks\.dsh\.start must be true \(the server may start a dsh that is not running\) or false$/]),
     ...[undefined, '/api/missions', [], {}, null, Array.from({ length: 17 }, (_, i) => `/api/p${i}`)].map((list) => [(b) => { b.service.asks.dsh.paths = list }, /^"service"\.asks\.dsh\.paths must be a list of 1 to 16 paths$/]),
     ...[
       // Not under /api/, and never the harness's own addresses.
@@ -97,24 +97,24 @@ test('every way "asks" can be wrong is refused with a sentence', () => {
   ]
   for (const [edit, why] of refused) assert.throws(() => validateBlock(change(edit), OWN), (e) => why.test(e.message), `${edit}\n${why}`)
   // "asks" is the program's: a block without one has nowhere to say it.
-  assert.throws(() => validateBlock({ schema: 1, mount: '/__x', audience: 'admins', asks: { people: true } }), /^Error: The vertex block has a key this harness does not know: "asks"$/)
+  assert.throws(() => validateBlock({ schema: 1, mount: '/__x', audience: 'admins', asks: { people: true } }), /^Error: The vertex block has a key this server does not know: "asks"$/)
 })
 
 test('what a program may ask is said in sentences, each one only when asked, and any change is another block to approve', () => {
   const lines = (edit = () => {}) => describeBlock(validateBlock(change(edit), OWN))
   const all = lines()
   assert.deepEqual(all, [
-    'Starts the plugin\'s own program service.mjs as a process of its own, beside the harness and not inside it, as an unprivileged user. It is given no variable and nothing else of the deployment. If it stops, the harness starts it again.',
-    'It can reach the network like the harness itself.',
-    'May read who the people of the harness are: login, GitHub number and role. No email, no token.',
+    'Starts the plugin\'s own program service.mjs as a process of its own, beside the server and not inside it, as an unprivileged user. It is given no variable and nothing else of the deployment. If it stops, the server starts it again.',
+    'It can reach the network like the server itself.',
+    'May read who the people of the server are: login, GitHub number and role. No email, no token.',
     'May write lines in the audit trail, each marked as written by this plugin.',
     'May raise a problem on the Status page, under its own name.',
-    'May call /api/capability-profiles, /api/tracker, /api/missions in the dsh of any admin, as the harness itself, and start that dsh when it is not running: it can start agent runs there in that admin\'s name.',
-    'Answers /api/tracker/... itself, for admins only, in place of each person\'s dsh, and sends it to that program with the harness\'s word for who asks (login, role), signed per request. No cookie or sign-in reaches it. A write must come from the harness\'s own pages and is at most 64 KB.',
+    'May call /api/capability-profiles, /api/tracker, /api/missions in the dsh of any admin, as the server itself, and start that dsh when it is not running: it can start agent runs there in that admin\'s name.',
+    'Answers /api/tracker/... itself, for admins only, in place of each person\'s dsh, and sends it to that program with the server\'s word for who asks (login, role), signed per request. No cookie or sign-in reaches it. A write must come from the server\'s own pages and is at most 64 KB.',
     'Feature switch "Tracker runs" (tracker-runs): off, it refuses /api/tracker.',
   ])
   // Without the right to start one, the sentence says only what is left.
-  assert.equal(lines((b) => { b.service.asks.dsh = { of: 'admins', start: false, paths: ['/api/missions'] } })[5], 'May call /api/missions in the dsh of any admin, as the harness itself: it can start agent runs there in that admin\'s name.')
+  assert.equal(lines((b) => { b.service.asks.dsh = { of: 'admins', start: false, paths: ['/api/missions'] } })[5], 'May call /api/missions in the dsh of any admin, as the server itself: it can start agent runs there in that admin\'s name.')
   // Each key gives its own sentence and no other; none asked, none said.
   const said = { people: all[2], audit: all[3], status: all[4], dsh: all[5] }
   for (const key of ASKS) {
@@ -124,7 +124,7 @@ test('what a program may ask is said in sentences, each one only when asked, and
   assert.deepEqual(lines((b) => { delete b.service.asks }).slice(2, -2), [])
   // After the folder and the memory, before what the block answers.
   const full = lines((b) => { b.service.data = { adopt: 'auth:tracker' }; b.service.memory = 1024 })
-  assert.deepEqual(full.slice(2, 5), ['Keeps its own files in a folder of the data volume that only it and the harness can open.', 'Takes over the folder tracker of the harness\'s own data, which this plugin kept there until now.', 'May use up to 1024 MB of memory.'])
+  assert.deepEqual(full.slice(2, 5), ['Keeps its own files in a folder of the data volume that only it and the server can open.', 'Takes over the folder tracker of the server\'s own data, which this plugin kept there until now.', 'May use up to 1024 MB of memory.'])
   assert.deepEqual(full.slice(5, 9), [said.people, said.audit, said.status, said.dsh])
   // Its own switches may always be asked about, and that is not said: no sentence names a switch call.
   for (const line of all.slice(0, 7)) assert.doesNotMatch(line, /switch/i)
@@ -224,8 +224,8 @@ test('people: the login, the GitHub number and the role of each, and nothing els
   for (const text of texts) for (const never of NEVER) assert.equal(text.includes(never), false, `${never} in ${text}`)
   // Not asked: refused, with the reason, and nothing of the people is said.
   const quiet = await served(t, w, { asks: { audit: true } })
-  await assert.rejects(quiet.client.people(), refusedWith(403, 'The harness refuses: the approved part of Tracker in the harness does not ask to read who the people of the harness are ("asks": "people").'))
-  await assert.rejects(quiet.client.person('ada'), refusedWith(403, /does not ask to read who the people of the harness are/))
+  await assert.rejects(quiet.client.people(), refusedWith(403, 'The server refuses: the approved part of Tracker in the server does not ask to read who the people of the server are ("asks": "people").'))
+  await assert.rejects(quiet.client.person('ada'), refusedWith(403, /does not ask to read who the people of the server are/))
   assert.deepEqual((await quiet.raw('GET', '/v1/people')).json.notAsked, 'people')
   assert.deepEqual(await quiet.client.allowed(), { id: 'tracker', asks: ['audit'], switches: ['tracker', 'tracker-runs'] })
 })
@@ -261,7 +261,7 @@ test('people as a snapshot: the whole list in one call, kept, read again by itse
   // A reading that fails keeps the last list: by itself it is told to onError, asked for it rejects.
   const failed = []
   let broken = false
-  const shaky = peopleSnapshot(async () => { if (broken) throw new GateError('The harness could not be reached: gone'); return client.people() }, { everyMs: 1000, onError: (e) => failed.push(e.message) })
+  const shaky = peopleSnapshot(async () => { if (broken) throw new GateError('The server could not be reached: gone'); return client.people() }, { everyMs: 1000, onError: (e) => failed.push(e.message) })
   t.after(() => shaky.stop())
   await shaky.ready
   broken = true
@@ -269,7 +269,7 @@ test('people as a snapshot: the whole list in one call, kept, read again by itse
   assert.equal(shaky.get('ada').role, 'admin')
   const until = Date.now() + 5000
   while (!failed.length && Date.now() < until) await new Promise((r) => setTimeout(r, 50))
-  assert.deepEqual([...new Set(failed)], ['The harness could not be reached: gone'])
+  assert.deepEqual([...new Set(failed)], ['The server could not be reached: gone'])
   // Stopped: no more readings by itself, and what it holds can still be read.
   kept.stop()
   const after = calls
@@ -352,7 +352,7 @@ test('audit: a line of the trail whose kind is the plugin\'s and no other, marke
   assert.equal((await raw('GET', '/v1/audit')).status, 405)
   const before = fs.readFileSync(path.join(w.authDir, 'audit.jsonl'), 'utf8')
   const quiet = await served(t, w, { asks: { people: true } })
-  await assert.rejects(quiet.client.audit({ detail: 'x' }), refusedWith(403, 'The harness refuses: the approved part of Tracker in the harness does not ask to write in the audit trail ("asks": "audit").'))
+  await assert.rejects(quiet.client.audit({ detail: 'x' }), refusedWith(403, 'The server refuses: the approved part of Tracker in the server does not ask to write in the audit trail ("asks": "audit").'))
   assert.equal(fs.readFileSync(path.join(w.authDir, 'audit.jsonl'), 'utf8'), before)
 })
 
@@ -387,7 +387,7 @@ test('status: a problem raised under the plugin\'s own name and taken off again,
   assert.equal((await raw('POST', '/v1/status/clear', { message: 7 })).status, 400)
   assert.equal((await raw('GET', '/v1/status')).status, 405)
   const quiet = await served(t, w, { asks: { people: true } })
-  await assert.rejects(quiet.client.report('x'), refusedWith(403, 'The harness refuses: the approved part of Tracker in the harness does not ask to raise a problem on the Status page ("asks": "status").'))
+  await assert.rejects(quiet.client.report('x'), refusedWith(403, 'The server refuses: the approved part of Tracker in the server does not ask to raise a problem on the Status page ("asks": "status").'))
   await assert.rejects(quiet.client.clearReports(), refusedWith(403, /does not ask to raise a problem on the Status page/))
   assert.equal(w.status.errors().length, 2)
 })
@@ -402,7 +402,7 @@ test('switches: whether one of the plugin\'s own is off, with no key in the bloc
   assert.equal(await client.switchOff('tracker'), true)
   assert.equal(await client.switchOff('tracker-runs'), false)
   for (const other of ['missions', 'automations', 'steel', 'voice-studio', 'nothing', '../tracker', 'TRACKER', 'tracker/x', '']) {
-    await assert.rejects(client.switchOff(other), refusedWith(other === '' ? 403 : 403, 'The harness refuses: Tracker declares no feature switch of that name, and may ask about its own only.'), other)
+    await assert.rejects(client.switchOff(other), refusedWith(other === '' ? 403 : 403, 'The server refuses: Tracker declares no feature switch of that name, and may ask about its own only.'), other)
   }
   assert.equal((await raw('POST', '/v1/switches/tracker', {})).status, 405)
   assert.equal((await raw('GET', '/v1/switches')).status, 404)
@@ -434,7 +434,7 @@ test('dsh: a call into the dsh of an admin, under the block\'s paths only, start
 
   // Paths: not under a prefix, a prefix that only looks alike, another module's, the harness's own. Refused, and nothing is sent.
   for (const p of ['/api/workbench/processes', '/api/missions-x', '/api/missionsx/act', '/api/mission', '/api/trackerx', '/api', '/api/', '/api/runtime-tools/busy', '/api/harness-account/x', '/api/automations/act']) {
-    await assert.rejects(client.dsh('ada', { path: p }), refusedWith(403, /^The harness refuses: Tracker may call \/api\/capability-profiles, \/api\/tracker, \/api\/missions in a dsh and what is below, not \//), p)
+    await assert.rejects(client.dsh('ada', { path: p }), refusedWith(403, /^The server refuses: Tracker may call \/api\/capability-profiles, \/api\/tracker, \/api\/missions in a dsh and what is below, not \//), p)
   }
   for (const p of ['/__harness/api/users', '/__harness', '/?token=x', '/', '/page', '/__hooks/ada/task', '/__preview/x']) await assert.rejects(client.dsh('ada', { path: p }), refusedWith(403, /in a dsh and what is below, not/), p)
   // Paths that climb or hide something, plain or encoded once, twice or more: refused before any matching.
@@ -446,7 +446,7 @@ test('dsh: a call into the dsh of an admin, under the block\'s paths only, start
   ]) await assert.rejects(client.dsh('ada', { path: p }), (e) => e instanceof GateError && e.status === 400, JSON.stringify(p))
   for (const p of [undefined, null, 7, {}, ['/api/missions']]) assert.equal((await raw('POST', '/v1/dsh', { login: 'ada', path: p })).status, 400, String(p))
   // Whose: an admin's, by login. A member, nobody, and a name that is no login get the same refusal.
-  for (const login of ['bob', 'nobody', 'constructor', '__proto__', '../ada', '', 'ada bob']) await assert.rejects(client.dsh(login, { path: '/api/missions/state' }), refusedWith(403, /^The harness refuses: Tracker may call the dsh of an admin only, and @.* is not one\.$|nobody named is not one\.$/), login)
+  for (const login of ['bob', 'nobody', 'constructor', '__proto__', '../ada', '', 'ada bob']) await assert.rejects(client.dsh(login, { path: '/api/missions/state' }), refusedWith(403, /^The server refuses: Tracker may call the dsh of an admin only, and @.* is not one\.$|nobody named is not one\.$/), login)
   for (const login of [undefined, null, 7, ['ada'], { login: 'ada' }]) assert.deepEqual([(await raw('POST', '/v1/dsh', { login, path: '/api/missions/state' })).status], [403], String(login))
   // The call itself: its method, its body, how long it may take.
   for (const method of ['HEAD', 'OPTIONS', 'CONNECT', 'TRACE', 'get', 'post', '', 7, null]) assert.equal((await raw('POST', '/v1/dsh', { login: 'ada', path: '/api/missions/state', method })).status, 400, String(method))
@@ -490,12 +490,12 @@ test('dsh without the right to start one, and without the key at all', async (t)
   const { client } = await served(t, w, { asks: { dsh: { of: 'admins', start: false, paths: ['/api/missions/state'] } } })
   // The one path, and below it; a running dsh only.
   assert.equal((await client.dsh('ada', { path: '/api/missions/state' })).status, 200)
-  await assert.rejects(client.dsh('ada', { path: '/api/missions/act', method: 'POST', body: {} }), refusedWith(403, 'The harness refuses: Tracker may call /api/missions/state in a dsh and what is below, not /api/missions/act.'))
+  await assert.rejects(client.dsh('ada', { path: '/api/missions/act', method: 'POST', body: {} }), refusedWith(403, 'The server refuses: Tracker may call /api/missions/state in a dsh and what is below, not /api/missions/act.'))
   await assert.rejects(client.dsh('cyd', { path: '/api/missions/state' }), refusedWith(409, 'The dsh of @cyd is not running.'))
-  await assert.rejects(client.dsh('cyd', { path: '/api/missions/state', start: true }), refusedWith(403, 'The harness refuses: the approved part of Tracker in the harness does not ask to start a dsh ("asks": "dsh", "start").'))
+  await assert.rejects(client.dsh('cyd', { path: '/api/missions/state', start: true }), refusedWith(403, 'The server refuses: the approved part of Tracker in the server does not ask to start a dsh ("asks": "dsh", "start").'))
   assert.deepEqual(w.starts, [])
   const none = await served(t, w, { asks: { people: true, audit: true, status: true } })
-  await assert.rejects(none.client.dsh('ada', { path: '/api/missions/state' }), refusedWith(403, 'The harness refuses: the approved part of Tracker in the harness does not ask to call a person\'s dsh ("asks": "dsh").'))
+  await assert.rejects(none.client.dsh('ada', { path: '/api/missions/state' }), refusedWith(403, 'The server refuses: the approved part of Tracker in the server does not ask to call a person\'s dsh ("asks": "dsh").'))
   assert.equal(w.calls.length, 1)
 })
 
@@ -523,7 +523,7 @@ test('what is never offered has no call, a block that went off is answered nothi
   assert.deepEqual(LIMITS, { call: 16 * 1024, dshBody: 256 * 1024, dshAnswer: 4 * 1024 * 1024, dshTimeout: 60_000, dshTimeoutMax: 120_000 })
   // The approval is withdrawn while the program still runs: every call is refused at once, whatever the block listed.
   active = false
-  const off = 'The harness refuses: the part of Tracker in the harness is off.'
+  const off = 'The server refuses: the part of Tracker in the server is off.'
   await assert.rejects(client.people(), refusedWith(403, off))
   await assert.rejects(client.audit({ detail: 'x' }), refusedWith(403, off))
   await assert.rejects(client.report('x'), refusedWith(403, off))
@@ -534,11 +534,11 @@ test('what is never offered has no call, a block that went off is answered nothi
   active = true
   // A part of the gate that is not there (a harness without it): said, and nothing breaks.
   const bare = await served(t, { ...w, core: {} })
-  for (const ask of [() => bare.client.people(), () => bare.client.audit({ detail: 'x' }), () => bare.client.report('x'), () => bare.client.switchOff('tracker'), () => bare.client.dsh('ada', { path: '/api/missions/state' })]) await assert.rejects(ask(), refusedWith(503, 'This harness cannot answer that.'))
+  for (const ask of [() => bare.client.people(), () => bare.client.audit({ detail: 'x' }), () => bare.client.report('x'), () => bare.client.switchOff('tracker'), () => bare.client.dsh('ada', { path: '/api/missions/state' })]) await assert.rejects(ask(), refusedWith(503, 'This server cannot answer that.'))
   // A part that throws is the gate's failure, said as such and logged: the program learns nothing of why.
   const broken = await served(t, { ...w, core: { ...w.core, users: { listUsers: () => { throw new Error('users.json: secret path /data/auth') }, getUser: () => null } } })
-  await assert.rejects(broken.client.people(), refusedWith(500, 'The harness could not answer.'))
-  assert.ok(w.logged.some((l) => /^service tracker: a call to the harness failed: Error: users\.json/.test(l)))
+  await assert.rejects(broken.client.people(), refusedWith(500, 'The server could not answer.'))
+  assert.ok(w.logged.some((l) => /^service tracker: a call to the server failed: Error: users\.json/.test(l)))
   for (const text of texts) for (const never of NEVER) assert.equal(text.includes(never), false, never)
   // The client without a socket (the program run by hand), and with one nothing listens on.
   await assert.rejects(gateClient({ socketPath: '' }).people(), (e) => e instanceof GateError && e.status === 0 && /gave this program no gate socket/.test(e.message))

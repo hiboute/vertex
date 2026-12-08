@@ -37,7 +37,7 @@ Some plugin views show in the apps for admins only, when the server is set up wi
 | The app says | Meaning | Fix |
 | --- | --- | --- |
 | "Couldn't reach that server" | DNS, firewall, or the server is down. | Open `https://<address>` in Safari on the same device. Check `docker compose ps`. |
-| "That address answers, but it isn't a Vertex server" | Something else answers there (another site, a proxy page). | Check your reverse proxy sends `/__harness/*` to the harness. |
+| "That address answers, but it isn't a Vertex server" | Something else answers there (another site, a proxy page). | Check your reverse proxy sends `/__harness/*` to the server. |
 | Sign-in loops back to the start | The address in the app differs from `PUBLIC_HOST`, or the GitHub App's callback URL is out of date. | Use exactly `PUBLIC_HOST`; see [GitHub sign-in](github-sign-in.md#changing-or-replacing-the-app). |
 
 More in [Troubleshooting](troubleshooting.md).

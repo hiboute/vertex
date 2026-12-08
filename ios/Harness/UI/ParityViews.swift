@@ -678,7 +678,7 @@ struct ConnectorEditor: View {
                             if draft.auth == "oauth" {
                                 FormTextField("OAuth scopes", text: $draft.scopes).autocorrectionDisabled().textInputAutocapitalization(.never)
                             }
-                        } footer: { Text("MCP endpoint; http:// or https://. OAuth discovers the server, registers this Harness as a client, and stores the token on the Host.") }
+                        } footer: { Text("MCP endpoint; http:// or https://. OAuth discovers the server, registers this server as a client, and stores the token on the Host.") }
                         pairs("Headers", $draft.headers, footer: "Extra request headers. Values are stored on the Host and never sent to this page.")
                     } else {
                         Section {

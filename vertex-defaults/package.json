@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Harness defaults for dsh and the catalog plugins, as bundle rows instead of edits to installed files: Verbose work details, no DeepSeek providers, writable ~/.local and ~/.cache, the Claude message layout and Cmd+K.",
+  "description": "Vertex defaults for dsh and the catalog plugins, as bundle rows instead of edits to installed files: Verbose work details, no DeepSeek providers, writable ~/.local and ~/.cache, the Claude message layout and Cmd+K.",
   "keywords": [
     "dsh-plugin",
     "dsh",

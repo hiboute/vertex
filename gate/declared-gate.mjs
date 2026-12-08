@@ -190,7 +190,7 @@ const DSH_PATH = /^\/api(?:\/[A-Za-z0-9][A-Za-z0-9._-]*)+$/
 export const CORE_API = new Set([
   'artifacts', 'automations', 'capability-profiles', 'compute-queue', 'environments', 'gate-auth', 'git-pr-status', 'git-workspace', 'harness-account',
   'lean-preset', 'llm-stream-retry', 'mcp-connectors', 'project-memory', 'project-settings', 'project-threads', 'runtime-tools', 'sidebar-more', 'sidebar-tools',
-  'subagent-models', 'today', 'vertex-brand', 'vertex-defaults', 'vertex-kit', 'voice', 'workbench',
+  'subagent-models', 'today', 'vertex-brand', 'vertex-defaults', 'vertex-kit', 'vertex-onboarding', 'voice', 'workbench',
   'rooms', 'shares', 'compute', 'compute-admin', 'compute-lab', 'harness',
 ])
 /** The most a write to a plugin's program may carry, in bytes. */
@@ -228,7 +228,7 @@ export function blockHash(raw) {
 
 function only(value, what, keys) {
   if (!isObject(value)) throw new Error(`${what} must be an object`)
-  for (const k of Object.keys(value)) if (!keys.includes(k)) throw new Error(`${what} has a key this harness does not know: "${k}"`)
+  for (const k of Object.keys(value)) if (!keys.includes(k)) throw new Error(`${what} has a key this server does not know: "${k}"`)
   return value
 }
 function text(value, what, max) {
@@ -243,7 +243,7 @@ function items(value, what, max) {
 }
 function harnessFree(value, what) {
   if (typeof value !== 'string' || !ENV_NAME.test(value)) throw new Error(`${what} must be the name of a variable (capitals, digits and _)`)
-  if (OWN_ENV.test(value)) throw new Error(`${what} names ${value}, a variable of the harness itself`)
+  if (OWN_ENV.test(value)) throw new Error(`${what} names ${value}, a variable of the server itself`)
   return value
 }
 
@@ -266,7 +266,7 @@ export function validateBlock(raw, { declaredEnv = null, bundles = null, id = nu
   if (raw.schema !== SCHEMA) throw new Error(`The vertex block must say "schema": ${SCHEMA}`)
   // Without a mount the block answers no address: it has no proxy and no files, only what it says besides.
   if (raw.mount !== undefined && (typeof raw.mount !== 'string' || !MOUNT.test(raw.mount))) throw new Error('"mount" must be an address like /__name (lowercase letters, digits and dashes)')
-  if (RESERVED.has(raw.mount)) throw new Error(`"mount" cannot be ${raw.mount}, an address of the harness itself`)
+  if (RESERVED.has(raw.mount)) throw new Error(`"mount" cannot be ${raw.mount}, an address of the server itself`)
   const mount = raw.mount ?? null
   if (raw.audience !== 'admins') throw new Error('"audience" must be "admins"')
   const requires = items(raw.requires, '"requires"', 16).map((n) => envName(n, 'a name in "requires"'))
@@ -299,7 +299,7 @@ export function validateBlock(raw, { declaredEnv = null, bundles = null, id = nu
         // The one folder a plugin may take over is its own: the one named after it in the harness's own data.
         const named = typeof d.adopt === 'string' ? /^auth:([a-z0-9][a-z0-9-]{0,39})$/.exec(d.adopt)?.[1] : null
         if (!named) throw new Error('"service".data.adopt must be "auth:" and the plugin\'s own id, like auth:tracker')
-        if (CORE_NAMES.includes(named)) throw new Error(`"service".data.adopt names the folder ${named}, which is the harness's own: no plugin takes it over`)
+        if (CORE_NAMES.includes(named)) throw new Error(`"service".data.adopt names the folder ${named}, which is the server's own: no plugin takes it over`)
         if (id !== null && named !== id) throw new Error(`"service".data.adopt names the folder ${named}, which is not this plugin's: it may only take over its own, auth:${id}`)
         service.data = { adopt: named }
       }
@@ -315,7 +315,7 @@ export function validateBlock(raw, { declaredEnv = null, bundles = null, id = nu
       if (a.dsh !== undefined) {
         const d = only(a.dsh, '"service".asks.dsh', ['of', 'start', 'paths'])
         if (d.of !== 'admins') throw new Error('"service".asks.dsh.of must be "admins": the only people whose dsh a program may call')
-        if (typeof d.start !== 'boolean') throw new Error('"service".asks.dsh.start must be true (the harness may start a dsh that is not running) or false')
+        if (typeof d.start !== 'boolean') throw new Error('"service".asks.dsh.start must be true (the server may start a dsh that is not running) or false')
         if (!Array.isArray(d.paths) || !d.paths.length || d.paths.length > 16) throw new Error('"service".asks.dsh.paths must be a list of 1 to 16 paths')
         for (const prefix of d.paths) {
           // Plain segments under /api/: no "..", no query, no encoding, and so never an address of the harness itself (/__harness).
@@ -344,8 +344,8 @@ export function validateBlock(raw, { declaredEnv = null, bundles = null, id = nu
       const stem = harnessFree(d.env, '"service".door.env')
       if (stem.length > 70) throw new Error('"service".door.env must be a name of at most 70 characters')
       for (const name of [`${stem}_URL`, `${stem}_TOKEN`]) {
-        if (OWN_ENV.test(name)) throw new Error(`"service".door.env gives ${name}, a variable of the harness itself`)
-        if (known?.has(name)) throw new Error(`"service".door.env gives ${name}, which the plugin's plugin.json declares as a variable of the deployment: the harness makes this one itself`)
+        if (OWN_ENV.test(name)) throw new Error(`"service".door.env gives ${name}, a variable of the server itself`)
+        if (known?.has(name)) throw new Error(`"service".door.env gives ${name}, which the plugin's plugin.json declares as a variable of the deployment: the server makes this one itself`)
       }
       if (d.audience !== 'admins') throw new Error('"service".door.audience must be "admins": the only people whose dsh is given the door')
       if (!Array.isArray(d.paths) || !d.paths.length || d.paths.length > 16) throw new Error('"service".door.paths must be a list of 1 to 16 paths')
@@ -401,7 +401,7 @@ export function validateBlock(raw, { declaredEnv = null, bundles = null, id = nu
       return { path: subpath(p.path, `${what}.path`), name: text(p.name, `${what}.name`, 60), target: to, bearer: p.bearer === undefined ? null : required(p.bearer, `${what}.bearer`), idleTimeout: idle }
     }
     if (p.bearer !== undefined) throw new Error(`${what}.bearer cannot go with the plugin's own program: it is told who asks ("attest"), and is given no token`)
-    if (p.attest === undefined) throw new Error(`${what} sends requests to the plugin's own program: it needs "attest", the harness's word for who asks`)
+    if (p.attest === undefined) throw new Error(`${what} sends requests to the plugin's own program: it needs "attest", the server's word for who asks`)
     only(p.attest, `${what}.attest`, ['claims'])
     const claims = Array.isArray(p.attest.claims) ? p.attest.claims : null
     if (!claims || !claims.length || claims.length > CLAIMS.length || claims.some((c) => !CLAIMS.includes(c))) throw new Error(`${what}.attest.claims must list what the program is told of the person, among ${CLAIMS.join(', ')}`)
@@ -410,10 +410,10 @@ export function validateBlock(raw, { declaredEnv = null, bundles = null, id = nu
     const own = { name: text(p.name, `${what}.name`, 60), target: to, bearer: null, idleTimeout: idle, attest: { claims: [...claims] }, maxBody: p.maxBody }
     // An address of the harness's own, /__harness/api/<id> or /__harness/setup/<id>: the plugin's own id and no other name.
     const harness = typeof p.at === 'string' ? HARNESS_AT.exec(p.at) : null
-    if (!harness) for (const key of ['html', 'forms']) if (p[key] !== undefined) throw new Error(`${what}.${key} goes with an address of the harness's own: "at": /__harness/api/<the plugin's id> or /__harness/setup/<the plugin's id>`)
+    if (!harness) for (const key of ['html', 'forms']) if (p[key] !== undefined) throw new Error(`${what}.${key} goes with an address of the server's own: "at": /__harness/api/<the plugin's id> or /__harness/setup/<the plugin's id>`)
     if (harness) {
       const [, kind, named] = harness
-      if (CORE_HARNESS[kind].has(named)) throw new Error(`${what}.at cannot be ${p.at}, an address of the harness itself`)
+      if (CORE_HARNESS[kind].has(named)) throw new Error(`${what}.at cannot be ${p.at}, an address of the server itself`)
       if (id !== null && named !== id) throw new Error(`${what}.at is ${p.at}, which is not this plugin's: under /__harness it may only answer /__harness/api/${id} and /__harness/setup/${id}`)
       if (p.except !== undefined) throw new Error(`${what}.except goes with an address under /api/: nothing under /__harness is a person's dsh's`)
       if (ats.has(p.at)) throw new Error(`${what}.at is ${p.at}, which another entry already answers`)
@@ -432,7 +432,7 @@ export function validateBlock(raw, { declaredEnv = null, bundles = null, id = nu
           if (origin === GITHUB_WORD) continue
           let parsed = null
           try { parsed = typeof origin === 'string' && FORM_ORIGIN.test(origin) ? new URL(origin) : null } catch { /* not an address */ }
-          if (!parsed || parsed.origin !== origin) throw new Error(`${what}.forms must list https sites by their address alone, like https://github.com (no path, no "/" at the end, lowercase), or the word "github" for the GitHub of the harness`)
+          if (!parsed || parsed.origin !== origin) throw new Error(`${what}.forms must list https sites by their address alone, like https://github.com (no path, no "/" at the end, lowercase), or the word "github" for the GitHub of the server`)
         }
         if (new Set(p.forms).size !== p.forms.length) throw new Error(`${what}.forms names an address twice`)
         entry.forms = [...p.forms]
@@ -445,7 +445,7 @@ export function validateBlock(raw, { declaredEnv = null, bundles = null, id = nu
     }
     const name = typeof p.at === 'string' ? AT.exec(p.at)?.[1] : null
     if (!name) throw new Error(`${what}.at must be /api/ and the name of one of the plugin's own bundles, like /api/steel-browser${id === null ? '' : `, or /__harness/api/${id} or /__harness/setup/${id}`}`)
-    if (CORE_API.has(name)) throw new Error(`${what}.at cannot be ${p.at}, an address of the harness itself`)
+    if (CORE_API.has(name)) throw new Error(`${what}.at cannot be ${p.at}, an address of the server itself`)
     if (bundles && !bundles.includes(name)) throw new Error(`${what}.at is ${p.at}, and ${name} is not one of the plugin's own bundles${bundles.length ? ` (${bundles.join(', ')})` : ''}`)
     if (ats.has(p.at)) throw new Error(`${what}.at is ${p.at}, which another entry already answers`)
     ats.add(p.at)
@@ -481,7 +481,7 @@ export function validateBlock(raw, { declaredEnv = null, bundles = null, id = nu
     const passed = items(e.headers, `${what}.headers`, 8)
     for (const name of passed) {
       if (typeof name !== 'string' || !HEADER_NAME.test(name)) throw new Error(`${what}.headers must list plain lowercase header names, like x-hub-signature-256`)
-      if (neverPassed(name)) throw new Error(`${what}.headers cannot pass on ${name}: a public address is given no cookie, sign-in or header of the harness, and a few plain ones by itself`)
+      if (neverPassed(name)) throw new Error(`${what}.headers cannot pass on ${name}: a public address is given no cookie, sign-in or header of the server, and a few plain ones by itself`)
     }
     if (new Set(passed).size !== passed.length) throw new Error(`${what}.headers names a header twice`)
     if (!Number.isInteger(e.maxBody) || e.maxBody < 1 || e.maxBody > MAX_BODY) throw new Error(`${what}.maxBody must be a whole number of bytes from 1 to ${MAX_BODY}`)
@@ -525,7 +525,7 @@ export function validateBlock(raw, { declaredEnv = null, bundles = null, id = nu
   let console_ = null
   if (raw.console !== undefined) {
     const c = only(raw.console, '"console"', ['kind', 'url', 'token', 'access'])
-    if (!CONSOLE_KINDS.includes(c.kind)) throw new Error(`"console".kind must be ${CONSOLE_KINDS.map((k) => `"${k}"`).join(' or ')}: the consoles this harness can read`)
+    if (!CONSOLE_KINDS.includes(c.kind)) throw new Error(`"console".kind must be ${CONSOLE_KINDS.map((k) => `"${k}"`).join(' or ')}: the consoles this server can read`)
     const url = required(c.url, '"console".url')
     const token = c.token === undefined ? null : optional(c.token, '"console".token')
     let access = null
@@ -590,20 +590,20 @@ export function describeBlock(spec) {
   else if (!spec.proxy.length) out.push('Answers no address of its own.')
   if (spec.requires.length) out.push(`Needs ${spec.requires.join(', ')} to be set.`)
   if (spec.service) {
-    out.push(`Starts the plugin's own program ${spec.service.entry} as a process of its own, beside the harness and not inside it, as an unprivileged user. It is given ${spec.service.env.length ? spec.service.env.join(', ') : 'no variable'} and nothing else of the deployment. If it stops, the harness starts it again.`)
+    out.push(`Starts the plugin's own program ${spec.service.entry} as a process of its own, beside the server and not inside it, as an unprivileged user. It is given ${spec.service.env.length ? spec.service.env.join(', ') : 'no variable'} and nothing else of the deployment. If it stops, the server starts it again.`)
     // Said of every program: nothing here keeps one from the network.
-    out.push('It can reach the network like the harness itself.')
-    if (spec.service.data) out.push('Keeps its own files in a folder of the data volume that only it and the harness can open.')
-    if (spec.service.data?.adopt) out.push(`Takes over the folder ${spec.service.data.adopt} of the harness's own data, which this plugin kept there until now.`)
+    out.push('It can reach the network like the server itself.')
+    if (spec.service.data) out.push('Keeps its own files in a folder of the data volume that only it and the server can open.')
+    if (spec.service.data?.adopt) out.push(`Takes over the folder ${spec.service.data.adopt} of the server's own data, which this plugin kept there until now.`)
     if (spec.service.memory !== undefined) out.push(`May use up to ${spec.service.memory} MB of memory.`)
     // What the program may ask the harness (gate/service-asks.mjs). Whether one of the plugin's own feature
     // switches is off may always be asked, and is not said: it tells the program nothing of anyone.
     const asks = spec.service.asks ?? {}
-    if (asks.people) out.push('May read who the people of the harness are: login, GitHub number and role. No email, no token.')
+    if (asks.people) out.push('May read who the people of the server are: login, GitHub number and role. No email, no token.')
     if (asks.audit) out.push('May write lines in the audit trail, each marked as written by this plugin.')
     if (asks.status) out.push('May raise a problem on the Status page, under its own name.')
-    if (asks.dsh) out.push(`May call ${asks.dsh.paths.join(', ')} in the dsh of any admin, as the harness itself${asks.dsh.start ? ', and start that dsh when it is not running' : ''}: it can start agent runs there in that admin's name.`)
-    if (spec.service.inbox) out.push(`Tells the harness what waits on each ${ONE[spec.audience]}, shown in their Inbox and notifications.`)
+    if (asks.dsh) out.push(`May call ${asks.dsh.paths.join(', ')} in the dsh of any admin, as the server itself${asks.dsh.start ? ', and start that dsh when it is not running' : ''}: it can start agent runs there in that admin's name.`)
+    if (spec.service.inbox) out.push(`Tells the server what waits on each ${ONE[spec.audience]}, shown in their Inbox and notifications.`)
     if (spec.service.check) out.push('Adds one line of its own to the self-test.')
     const door = spec.service.door
     if (door) out.push(`Gives the dsh of each ${ONE[door.audience]}, and nobody else's, an address and a key (${door.env}_URL, ${door.env}_TOKEN) to reach the program: only ${listed(door.paths)}${door.paths.length > 1 ? ', and what is below them' : ' and what is below it'}, at most ${size(door.maxBody)}.`)
@@ -611,14 +611,14 @@ export function describeBlock(spec) {
   for (const p of spec.proxy) {
     if (p.target.service) {
       if (isHarnessAt(p)) {
-        const sent = `with the harness's word for who asks (${p.attest.claims.join(', ')}), signed per request. No cookie or sign-in reaches it. A write must come from the harness's own pages and is at most ${size(p.maxBody)}.`
-        const sites = (p.forms ?? []).map((origin) => (origin === GITHUB_WORD ? 'the GitHub of this harness' : origin.slice('https://'.length)))
+        const sent = `with the server's word for who asks (${p.attest.claims.join(', ')}), signed per request. No cookie or sign-in reaches it. A write must come from the server's own pages and is at most ${size(p.maxBody)}.`
+        const sites = (p.forms ?? []).map((origin) => (origin === GITHUB_WORD ? 'the GitHub of this server' : origin.slice('https://'.length)))
         out.push(p.html
-          ? `Answers ${p.at}/... itself, for ${spec.audience} only, with pages of its own that run no script and may post a form to ${sites.length ? `${listed(sites)} only` : 'the harness only'}. It sends these requests to that program ${sent}${sites.length ? ` An answer may send the browser on to ${listed(sites)}.` : ''}`
+          ? `Answers ${p.at}/... itself, for ${spec.audience} only, with pages of its own that run no script and may post a form to ${sites.length ? `${listed(sites)} only` : 'the server only'}. It sends these requests to that program ${sent}${sites.length ? ` An answer may send the browser on to ${listed(sites)}.` : ''}`
           : `Answers ${p.at}/... itself, for ${spec.audience} only, and sends it to that program ${sent}`)
         continue
       }
-      const told = `to that program with the harness's word for who asks (${p.attest.claims.join(', ')}), signed per request. No cookie or sign-in reaches it. A write must come from the harness's own pages and is at most ${size(p.maxBody)}.`
+      const told = `to that program with the server's word for who asks (${p.attest.claims.join(', ')}), signed per request. No cookie or sign-in reaches it. A write must come from the server's own pages and is at most ${size(p.maxBody)}.`
       out.push(p.at
         ? `Answers ${p.at}/... itself, for ${spec.audience} only, in place of each person's dsh${p.except.length ? `, except ${p.except.map((e) => `${p.at}${e}`).join(', ')}` : ''}, and sends it ${told}`
         : `Sends ${spec.mount}${p.path === '/' ? '' : p.path}/... ${told}`)
@@ -633,10 +633,10 @@ export function describeBlock(spec) {
   for (const l of spec.links) out.push(`Gives the apps of admins, and nobody else's, ${l.target.env ? `the address in ${l.target.env}${l.target.optional ? ', when it is set,' : ''}` : l.target.url} to open themselves, as "${l.key}".`)
   if (spec.console) {
     const c = spec.console
-    out.push(`Has the harness itself read the Spark Console, at the address in ${c.url.env}: what each model server serves, for the scheduler, the model picker and the test set (everyone's requests are placed by it), and a self-test check.`)
+    out.push(`Has the server itself read the Spark Console, at the address in ${c.url.env}: what each model server serves, for the scheduler, the model picker and the test set (everyone's requests are placed by it), and a self-test check.`)
     out.push(c.token
       ? `Sends it ${c.token.env} as its token when that is set (no browser sees it): with it the test set may roll back a model update that scores worse, stop that model and load its recipe again.`
-      : 'Sends it no token: the harness reads the console and changes nothing there.')
+      : 'Sends it no token: the server reads the console and changes nothing there.')
     if (c.access) out.push(`Sends it ${c.access.id.env} and ${c.access.secret.env} with each request when both are set, as a Cloudflare Access service token.`)
   }
   return out
@@ -649,12 +649,12 @@ export function describeBlock(spec) {
 export function declaredState({ spec, hash, env = process.env, approvedHash = null }) {
   if (approvedHash !== hash) {
     return approvedHash
-      ? { active: false, code: 'changed', why: 'Its part in the harness changed since an admin approved it: it is off until an admin approves it again.' }
-      : { active: false, code: 'approval', why: 'Its part in the harness waits for an admin to approve it: it is off until then.' }
+      ? { active: false, code: 'changed', why: 'Its part in the server changed since an admin approved it: it is off until an admin approves it again.' }
+      : { active: false, code: 'approval', why: 'Its part in the server waits for an admin to approve it: it is off until then.' }
   }
   const missing = spec.requires.filter((n) => !env[n])
-  if (missing.length) return { active: false, code: 'env', why: `Its part in the harness is off: ${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} not set.` }
-  for (const p of spec.proxy) if (p.target.env && !serviceUrl(env[p.target.env])) return { active: false, code: 'env', why: `Its part in the harness is off: ${p.target.env} is not a plain http or https address.` }
+  if (missing.length) return { active: false, code: 'env', why: `Its part in the server is off: ${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} not set.` }
+  for (const p of spec.proxy) if (p.target.env && !serviceUrl(env[p.target.env])) return { active: false, code: 'env', why: `Its part in the server is off: ${p.target.env} is not a plain http or https address.` }
   return { active: true }
 }
 
@@ -779,7 +779,7 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
       protocol: base.protocol, hostname: base.hostname.replace(/^\[|\]$/g, ''), port: base.port || undefined,
       method: req.method, path: `${base.pathname.replace(/\/+$/, '')}${rest}${url.search}`, headers, agent: false,
     })
-    passBack(up, res, entry, { seconds, refused: (answer) => (answer.statusCode === 401 && entry.bearer ? `${entry.name} refused the harness token (${entry.bearer.env}).` : null) })
+    passBack(up, res, entry, { seconds, refused: (answer) => (answer.statusCode === 401 && entry.bearer ? `${entry.name} refused the server token (${entry.bearer.env}).` : null) })
     if (hasBody) { req.on('error', () => up.destroy()); req.pipe(up) } else up.end()
     return true
   }
@@ -823,7 +823,7 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
       && (req.headers['sec-fetch-site'] === undefined || req.headers['sec-fetch-site'] === 'same-origin')
     if (write && !form && ((origin && req.headers.origin !== origin) || req.headers['x-harness'] !== '1')) return send(res, 403, { error: 'Cross-site request refused.' })
     // The word is about a person the harness knows by their GitHub number: without one it says nothing.
-    if (user.id === null || user.id === undefined || user.id === '') return send(res, 403, { error: 'The harness does not know your GitHub account yet: sign in again.' })
+    if (user.id === null || user.id === undefined || user.id === '') return send(res, 403, { error: 'The server does not know your GitHub account yet: sign in again.' })
     let body = null
     if (write) {
       body = await bodyOf(req, entry.maxBody)
@@ -857,7 +857,7 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
     passBack(up, res, entry, {
       seconds, dress, ...(say ? { say } : {}),
       // A program that does not believe the gate's word has another key than this start's: not the browser's fault, nor its sign-in's.
-      refused: (answer) => (answer.statusCode === 401 ? `${entry.name} refused the harness's word for who asks.` : refused(answer)),
+      refused: (answer) => (answer.statusCode === 401 ? `${entry.name} refused the server's word for who asks.` : refused(answer)),
       // Its socket is not there yet, or nothing listens on it: the program is starting, or starting again.
       down: (e) => (e.code === 'ENOENT' || e.code === 'ECONNREFUSED' ? away() : false),
     })
@@ -905,8 +905,8 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
     return {
       refused(answer) {
         const type = mediaType(answer.headers['content-type'])
-        if (PAGE_TYPE.test(type) && !(entry.html && type === 'text/html')) return `${name} answered a page (${type}), which its part in the harness does not let it answer here.`
-        if (answer.statusCode >= 300 && answer.statusCode < 400 && answer.headers.location !== undefined && !mayLead(entry, answer.headers.location)) return `${name} answered a redirect to an address its part in the harness does not list.`
+        if (PAGE_TYPE.test(type) && !(entry.html && type === 'text/html')) return `${name} answered a page (${type}), which its part in the server does not let it answer here.`
+        if (answer.statusCode >= 300 && answer.statusCode < 400 && answer.headers.location !== undefined && !mayLead(entry, answer.headers.location)) return `${name} answered a redirect to an address its part in the server does not list.`
         return null
       },
       dress(answer, out) {
@@ -1057,7 +1057,7 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
       let rows = []
       try {
         const out = await ask(`${inbox.path}?login=${encodeURIComponent(user.login)}${user.id === null || user.id === undefined ? '' : `&id=${encodeURIComponent(String(user.id))}`}`)
-        if (out.status !== 200 || !isObject(out.json) || !Array.isArray(out.json.rows)) throw new Error(`an answer the harness cannot read (HTTP ${out.status})`)
+        if (out.status !== 200 || !isObject(out.json) || !Array.isArray(out.json.rows)) throw new Error(`an answer the server cannot read (HTTP ${out.status})`)
         rows = out.json.rows.slice(0, limits.rows).map(rowOf).filter(Boolean)
         inboxFault = null
       } catch (e) {
@@ -1076,7 +1076,7 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
   /** The self-test line the program says of itself: `{state, says, todo?}` as it answers `check.path`, checked. */
   function ownCheck() {
     const { name, path: target } = spec.service.check
-    const todo = `Read the harness's log, the lines that start with "service ${manifest.id}:".`
+    const todo = `Read the server's log, the lines that start with "service ${manifest.id}:".`
     return {
       id: `${manifest.id}-check`, name,
       run: async () => {
@@ -1090,7 +1090,7 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
           return { state: 'fail', says: `${name} did not say how it is (${e.message}).`, todo }
         }
         const says = isObject(out.json) ? line(out.json.says, 600) : null
-        if (out.status !== 200 || !says || !['ok', 'warn', 'fail', 'off'].includes(out.json.state)) return { state: 'fail', says: `${name} answered something the harness cannot read as a self-test line (HTTP ${out.status}).`, todo }
+        if (out.status !== 200 || !says || !['ok', 'warn', 'fail', 'off'].includes(out.json.state)) return { state: 'fail', says: `${name} answered something the server cannot read as a self-test line (HTTP ${out.status}).`, todo }
         const more = line(out.json.todo, 600)
         return { state: out.json.state, says, ...(more ? { todo: more } : {}) }
       },
@@ -1127,7 +1127,7 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
     if (!user || user.login !== login || user.role !== 'admin' || user.id === null || user.id === undefined) {
       // A key whose person is no longer of the audience opens nothing any more.
       if (login) keys.delete(login)
-      return reply(401, { error: 'This key is not one the harness gave.' })
+      return reply(401, { error: 'This key is not one the server gave.' })
     }
     if (req.method !== 'GET' && req.method !== 'POST') return reply(405, { error: 'Use GET or POST.' })
     const off = switchedOff()
@@ -1240,19 +1240,19 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
   /** The self-test check of the plugin's own program: whether it runs, and listens where requests are sent. */
   function serviceCheck() {
     const name = spec.service.name
-    const todo = `Read the harness's log, the lines that start with "service ${manifest.id}:".`
+    const todo = `Read the server's log, the lines that start with "service ${manifest.id}:".`
     return {
       id: `${manifest.id}-service`, name: `${name} (the plugin's own program)`,
       run: async () => {
         const st = state()
         if (!st.active) return { state: 'off', says: st.why }
-        if (!services) return { state: 'warn', says: `${name} is not run: this harness has no supervisor for a plugin's own program.` }
+        if (!services) return { state: 'warn', says: `${name} is not run: this server has no supervisor for a plugin's own program.` }
         sync()
         const is = services.status(manifest.id)
-        const again = is.restarts ? ` It was started again ${is.restarts} time${is.restarts === 1 ? '' : 's'} since the harness started.` : ''
+        const again = is.restarts ? ` It was started again ${is.restarts} time${is.restarts === 1 ? '' : 's'} since the server started.` : ''
         if (is.state !== 'running') {
           const how = is.lastExit ? (is.lastExit.error ? ` (it could not run: ${is.lastExit.error})` : ` (it stopped with code ${is.lastExit.code}, signal ${is.lastExit.signal})`) : ''
-          return { state: 'warn', says: `${name} is not running${how}.${is.nextAt ? ` The harness starts it again in ${Math.max(0, Math.ceil((is.nextAt - now()) / 1000))} s.` : ''}${again}`, todo }
+          return { state: 'warn', says: `${name} is not running${how}.${is.nextAt ? ` The server starts it again in ${Math.max(0, Math.ceil((is.nextAt - now()) / 1000))} s.` : ''}${again}`, todo }
         }
         const listens = await new Promise((resolve) => {
           const socket = net.connect(is.socket)
@@ -1350,7 +1350,7 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
         return await toService(req, res, url, mine, rest, { user: me, access, origin }, onOurAddress(mine))
       } catch (e) {
         log(`declared gate ${manifest.id}: ${e.stack || e.message}`)
-        if (!res.headersSent) send(res, 500, { error: 'The harness could not answer.' }); else res.destroy()
+        if (!res.headersSent) send(res, 500, { error: 'The server could not answer.' }); else res.destroy()
         return true
       }
     },
@@ -1372,7 +1372,7 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
           return await toService(req, res, url, mine, rest, { user, access, origin })
         } catch (e) {
           log(`declared gate ${manifest.id}: ${e.stack || e.message}`)
-          if (!res.headersSent) send(res, 500, { error: 'The harness could not answer.' }); else res.destroy()
+          if (!res.headersSent) send(res, 500, { error: 'The server could not answer.' }); else res.destroy()
           return true
         }
       }
@@ -1393,7 +1393,7 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
         return (entry.kind === 'proxy' ? proxy(req, res, url, entry, sub) : serve(req, res, url, entry, sub)) ?? true
       } catch (e) {
         log(`declared gate ${manifest.id}: ${e.stack || e.message}`)
-        if (!res.headersSent) send(res, 500, { error: 'The harness could not answer.' }); else res.destroy()
+        if (!res.headersSent) send(res, 500, { error: 'The server could not answer.' }); else res.destroy()
         return true
       }
     },

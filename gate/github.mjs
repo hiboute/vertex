@@ -31,7 +31,7 @@ export function appManifest(publicHost, name) {
   return {
     name,
     url: base,
-    description: 'Sign-in and git access for the Vertex Harness at ' + publicHost,
+    description: 'Sign-in and git access for Vertex at ' + publicHost,
     hook_attributes: { url: `${base}/__harness/hook`, active: false },
     redirect_url: `${base}/__harness/setup/done`,
     callback_urls: [`${base}/__harness/auth/callback`],

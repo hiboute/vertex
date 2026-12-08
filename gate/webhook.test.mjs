@@ -113,7 +113,7 @@ test('a webhook is kept per person, its secret shown once, and each request sign
   assert.equal(call.url.href, 'https://hooks.example.com/services/T0/secret-token-1234');
   assert.equal(call.address, '93.184.216.34');
   assert.equal(call.timeoutMs, 5000);
-  assert.deepEqual(JSON.parse(call.body), {event: 'test', title: 'Test from Vertex Harness', body: 'Your webhook is set up.', url: 'https://harness.example/', at: '2026-11-11T08:00:00.000Z'});
+  assert.deepEqual(JSON.parse(call.body), {event: 'test', title: 'Test from Vertex', body: 'Your webhook is set up.', url: 'https://harness.example/', at: '2026-11-11T08:00:00.000Z'});
   assert.equal(call.headers['x-harness-signature'], sign(made.secret, Math.floor(state.clock / 1000), call.body));
   assert.equal(call.headers['x-harness-event'], 'test');
   assert.equal(call.headers['content-type'], 'application/json');

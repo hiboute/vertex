@@ -38,7 +38,7 @@ const SYSTEMS = [
 export function describeAgent(agent, via = '') {
   const text = typeof agent === 'string' ? agent.slice(0, 400) : ''
   const system = SYSTEMS.find(([test]) => test.test(text))?.[1] ?? ''
-  if (via === 'ios-app') return { browser: 'Harness app', system: system === 'iPad' ? 'iPad' : 'iPhone' }
+  if (via === 'ios-app') return { browser: 'Vertex app', system: system === 'iPad' ? 'iPad' : 'iPhone' }
   for (const [test, name] of BROWSERS) {
     const found = text.match(test)
     if (found) return { browser: `${name} ${found[1]}`, system }
@@ -128,7 +128,7 @@ export function createBrowsers({ sessions, audit = () => {}, ended = () => {} } 
 export const BROWSERS_BODY = `<div style="max-width:760px;margin:0 auto;padding:40px 16px">
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:36px;gap:12px"><!--wordmark--><a class="mut small" href="/" style="text-decoration:none">← Back to sessions</a></div>
 <h1 style="font-size:24px;font-weight:600;margin:0 0 6px">Signed-in browsers</h1>
-<p class="mut" style="margin:0 0 20px;line-height:1.5">Where you are signed in to the harness. Sign out a browser you no longer use or do not know: it must sign in with GitHub again. Your agent keeps running.</p>
+<p class="mut" style="margin:0 0 20px;line-height:1.5">Where you are signed in to Vertex. Sign out a browser you no longer use or do not know: it must sign in with GitHub again. Your agent keeps running.</p>
 <p id="msg" class="small mut" role="status" style="min-height:18px;margin:0 0 8px"></p>
 <div id="rows"><p class="mut">Loading…</p></div>
 <div id="more" hidden style="margin-top:18px"><button class="ghost danger" id="others">Sign out everywhere else</button></div>

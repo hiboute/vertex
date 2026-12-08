@@ -62,7 +62,7 @@ struct SparksView: View {
                     if let notice { Label(notice, systemImage: "checkmark.circle").foregroundStyle(Theme.success) }
                     if let s = state {
                         if !s.controls {
-                            Text("Read only: the harness has no console token (SPARK_CONSOLE_TOKEN).")
+                            Text("Read only: the server has no console token (SPARK_CONSOLE_TOKEN).")
                                 .font(Typo.footnote).foregroundStyle(Theme.secondary)
                         }
                         switch tab {
@@ -229,7 +229,7 @@ struct SparksView: View {
         } header: {
             Text("On Hugging Face")
         } footer: {
-            Text("Read from Hugging Face by the harness. Downloads run on the Sparks at their 80 MB/s cap.")
+            Text("Read from Hugging Face by the server. Downloads run on the Sparks at their 80 MB/s cap.")
         }
     }
 
@@ -255,7 +255,7 @@ struct SparksView: View {
         } header: {
             Text(live.library?.head(nodes: nodes) ?? "On the Sparks")
         } footer: {
-            Text("Delete is always yours to press: the harness never deletes on its own.")
+            Text("Delete is always yours to press: Vertex never deletes on its own.")
         }
     }
 

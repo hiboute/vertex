@@ -112,7 +112,7 @@ struct MacProjectsView: View {
 
     @ViewBuilder private var emptyState: some View {
         if let unavailable {
-            MacEmptyState(icon: "tray.full", title: "Projects are not on this harness yet", message: unavailable) { EmptyView() }
+            MacEmptyState(icon: "tray.full", title: "Projects are not on this server yet", message: unavailable) { EmptyView() }
         } else if !loaded {
             ProgressView()
         } else if projects.isEmpty {
@@ -135,7 +135,7 @@ struct MacProjectsView: View {
 
     private func load() async {
         do { projects = try await Projects.list(store.rpc); unavailable = nil; ProjectIndex.shared.apply(projects) }
-        catch HarnessError.remote(let code, _) where code == "http-404" { unavailable = "Update the harness to get projects with knowledge." }
+        catch HarnessError.remote(let code, _) where code == "http-404" { unavailable = "Update the server to get projects with knowledge." }
         catch { store.report(error) }
         loaded = true
     }
@@ -335,7 +335,7 @@ struct MacProjectDetail: View {
                      composerPlaceholder: "Message the project", header: AnyView(EmptyView()), quiet: !chatDetails)
                 .id(c.sessionId)
         } else if let u = threads.unavailable {
-            ContentUnavailableView("Project chats are not on this harness yet", systemImage: "bubble.left.and.bubble.right",
+            ContentUnavailableView("Project chats are not on this server yet", systemImage: "bubble.left.and.bubble.right",
                                    description: Text(u))
         } else if let e = threads.chatError {
             ContentUnavailableView {
@@ -721,7 +721,7 @@ struct MacArtifactsView: View {
 
     @ViewBuilder private var emptyState: some View {
         if let unavailable {
-            MacEmptyState(icon: "square.on.square", title: "Artifacts are not on this harness yet", message: unavailable) { EmptyView() }
+            MacEmptyState(icon: "square.on.square", title: "Artifacts are not on this server yet", message: unavailable) { EmptyView() }
         } else if !loaded {
             ProgressView()
         } else if shown.isEmpty {
@@ -738,7 +738,7 @@ struct MacArtifactsView: View {
 
     private func load() async {
         do { files = try await ArtifactLibrary.list(store.rpc); unavailable = nil }
-        catch HarnessError.remote(let code, _) where code == "http-404" { unavailable = "Update the harness to get artifacts." }
+        catch HarnessError.remote(let code, _) where code == "http-404" { unavailable = "Update the server to get artifacts." }
         catch { store.report(error) }
         loaded = true
     }

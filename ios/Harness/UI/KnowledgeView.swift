@@ -181,7 +181,7 @@ struct KnowledgeView: View {
             if let p = next.project { onProject?(p) }
             error = nil
         } catch HarnessError.remote(let code, _) where code == "http-404" {
-            error = "Update the harness to get project knowledge."
+            error = "Update the server to get project knowledge."
         } catch {
             self.error = error.localizedDescription
             // The other project could not be read: go back to the one shown.

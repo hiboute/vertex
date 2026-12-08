@@ -253,7 +253,7 @@ Source: `git-pr-status/` in this repository (README, `index.js`, `client.js`). H
 
 ## (g) The DGX console's recipes (dgx.example.com)
 
-The Sparks screen talks to the harness's `spark-console` proxy (`/api/spark-console/*`), whose recipes carry only a label, Sparks, tags and a route. The full recipes live on the DGX console itself (acme/infra `dgx/spark-dashboard`), so the Recipes tab reads them there when the app is signed in to it (`Harness/Core/DGXConsole.swift`).
+The Sparks screen talks to the server's `spark-console` proxy (`/api/spark-console/*`), whose recipes carry only a label, Sparks, tags and a route. The full recipes live on the DGX console itself (acme/infra `dgx/spark-dashboard`), so the Recipes tab reads them there when the app is signed in to it (`Harness/Core/DGXConsole.swift`).
 
 | Route on dgx.example.com | App |
 |---|---|
@@ -295,7 +295,7 @@ The web dialog lists its panes from the browser-side `settings.section` slot (Ge
 | Notify me | | browser localStorage `dshNotifyMe.*` | app equivalent: iOS notifications for approvals, questions and finished turns |
 | Message Edit | style, remember version, stop on edit | browser localStorage `dsh-plugin-message-tree:*` | not applicable: shown read-only with the deployment's defaults |
 
-The app reads `settings/describe` once a launch and applies the General values (`AppPrefs`), so they hold before Settings is opened. "All harness settings" under Advanced is the generic schema form of every namespace.
+The app reads `settings/describe` once a launch and applies the General values (`AppPrefs`), so they hold before Settings is opened. "All server settings" under Advanced is the generic schema form of every namespace.
 
 **Sidebar trim (vertex-harness#18).** The web drops its Plugins and Connectors rows and moves Shortcut Extensions into the More menu. The drawer reads that menu too (`WebSidebar.moreScript`: it opens More in the hidden web view, reads its `button[role=menuitem]` rows, and closes it) and lists those rows under the app's More, skipping what the panel list already shows and the two plugin actions it draws natively. Opening one clicks it through More. Before the menu was ever read, the More menu offers Shortcut Extensions unless the panel list still has it. Plugins stays reachable from More (Browse other plugins) and Settings > Built-in plugins; Connectors from Settings > MCP connectors.
 
@@ -312,4 +312,4 @@ The web's Automation tasks page replaces dsh's chat-reminder list; the app's scr
 | `POST /api/automations/act` `pause` / `resume` / `rotate` / `delete` / `run` | The detail: Run now (with optional input for that run), Pause / Resume, Edit, New secret (asks first), Delete (asks first, its sessions stay). |
 | `POST /api/automations/draft {description, timeZone}` | Describe it: one sentence, then the form opens with the drafted name, instructions and schedule. |
 
-The detail shows the webhook URL (`https://<harness>/__hooks/<login>/<id>`) and the secret or token (hidden until Show, with Copy), the instructions, and the last 20 runs with their outcome; each opens its session. A harness without the page answers 404, and the app shows dsh's reminder list instead, as before.
+The detail shows the webhook URL (`https://<server>/__hooks/<login>/<id>`) and the secret or token (hidden until Show, with Copy), the instructions, and the last 20 runs with their outcome; each opens its session. A server without the page answers 404, and the app shows dsh's reminder list instead, as before.

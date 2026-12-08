@@ -24,7 +24,7 @@ test('once every dsh is stopped for the exit, a request starts no setup and no d
   assert.equal(users.isStopping(), false)
   users.stopAll('SIGTERM')
   assert.equal(users.isStopping(), true)
-  await assert.rejects(users.ensureDsh(users.getUser('root'), 'harness.test'), /The harness is stopping/)
+  await assert.rejects(users.ensureDsh(users.getUser('root'), 'harness.test'), /The server is stopping/)
   await new Promise((r) => setTimeout(r, 200))
   assert.equal(fs.existsSync(marker), false)
   assert.equal(users.runningDsh(users.getUser('root')), null)

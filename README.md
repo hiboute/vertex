@@ -38,6 +38,8 @@ docker compose up -d
 
 Then create the GitHub sign-in in one click and let people in: [Quick start](docs/server/quick-start.md).
 
+Plugins: each person's Discover lists the public Vertex plugins (`hiboute/vertex-plugins-public`), and the first time they open Vertex a **Choose your plugins** window lets them install the ones they want; nothing is installed for them. Another index, or none: `VERTEX_PLUGIN_INDEXES` ([Plugins](docs/server/plugins.md)).
+
 ## Documentation
 
 | Page | What it covers |
@@ -60,7 +62,7 @@ gate.mjs, gate/              the gate: GitHub sign-in, one dsh per person, Plugi
 gate-auth/, lib/, kit/       shared code of the gate and the bundles (kit is @local/vertex-kit)
 <bundle>/                    core dsh plugins of the server, one folder each: compute-queue/,
                              git-workspace/, harness-account/, vertex-brand/, vertex-defaults/,
-                             gate-auth/
+                             vertex-onboarding/, gate-auth/
 shell/                       BASH_ENV and the ~/.local install paths of every agent shell and terminal
 plugins/                     where a deployment's own plugins go (empty in the image); every optional
                              feature is a native dsh plugin of hiboute/vertex-plugins

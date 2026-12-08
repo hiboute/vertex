@@ -192,7 +192,7 @@ export function createServices({
     const server = http.createServer((req, res) => {
       Promise.resolve().then(() => s.gate(req, res)).catch((e) => {
         log(`service ${s.id}: a call to the gate failed: ${e?.message || e}`)
-        if (!res.headersSent) { res.writeHead(500, { 'content-type': 'application/json' }); res.end('{"error":"The harness could not answer."}') } else res.destroy()
+        if (!res.headersSent) { res.writeHead(500, { 'content-type': 'application/json' }); res.end('{"error":"The server could not answer."}') } else res.destroy()
       })
     })
     // A call is sent whole and soon, on a connection that is not kept for long: a program that stalls holds nothing of the gate's.
@@ -290,8 +290,8 @@ export function createServices({
     if (data !== null && data !== undefined && data !== false) {
       const adopt = data === true ? null : data?.adopt
       if (data !== true && (typeof data !== 'object' || Object.keys(data).some((k) => k !== 'adopt') || adopt !== id)) throw new Error(`The service of ${id} may have a folder of its own (true), or take over the one of its own name ({ adopt: "${id}" })`)
-      if (adopt && CORE_NAMES.includes(adopt)) throw new Error(`The service of ${id} cannot take over ${adopt}: that is the harness's own`)
-      if (adopt && (typeof authDir !== 'string' || !path.isAbsolute(authDir))) throw new Error(`The service of ${id} cannot take over a folder: this harness did not say where its own are`)
+      if (adopt && CORE_NAMES.includes(adopt)) throw new Error(`The service of ${id} cannot take over ${adopt}: that is the server's own`)
+      if (adopt && (typeof authDir !== 'string' || !path.isAbsolute(authDir))) throw new Error(`The service of ${id} cannot take over a folder: this server did not say where its own are`)
       if (typeof dataDir !== 'string' || !path.isAbsolute(dataDir)) throw new Error(`The service of ${id} has nowhere to keep its files`)
       folder = { dir: path.join(dataDir, id), adopt: adopt ? path.join(authDir, adopt) : null }
     }

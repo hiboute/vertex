@@ -457,7 +457,7 @@ struct DeviceDetailView: View {
                 if n != nodes.last { Divider() }
             }
         }
-        Text("Delete is always yours to press: the harness never deletes on its own.")
+        Text("Delete is always yours to press: Vertex never deletes on its own.")
             .font(Typo.footnote).foregroundStyle(Theme.secondary)
     }
 
@@ -505,7 +505,7 @@ struct DeleteModelSheet: View {
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .accessibilityIdentifier("device.delete.confirm")
                 } footer: {
-                    Text("Delete is always yours to press: the harness never deletes on its own.")
+                    Text("Delete is always yours to press: Vertex never deletes on its own.")
                 }
             }
             .navigationTitle("Delete \(name) from \(node)?").navigationBarTitleDisplayMode(.inline)

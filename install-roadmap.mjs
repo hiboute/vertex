@@ -124,12 +124,15 @@ function writeJsonIfChanged(file, value) {
 
 // ---------------------------------------------------------------- plugins
 //
-// Every plugin besides the image's own is the person's choice: they turn on dsh's Discover tab (the
-// custom plugin indexes bundle), add the plugin indexes they want and install what they want, with
-// their own dsh, which reads a private git index and clones a private plugin with their GitHub token
-// (the git credential helper profile-setup.sh configures). The harness adds no index and installs
-// nothing. What earlier releases gave each profile from the gate's catalog is left as it is: the
-// person removes it, or replaces it with the copy from an index, on dsh's Plugins page.
+// Every plugin besides the image's own is the person's choice: they install it with their own dsh,
+// from a plugin index listed in dsh's Discover tab (the custom plugin indexes bundle), and their dsh
+// reads a private git index and clones a private plugin with their GitHub token (the git credential
+// helper profile-setup.sh configures). The server lists the deployment's default indexes
+// (VERTEX_PLUGIN_INDEXES, by default the public Vertex plugins) in each person's Discover once, and
+// turns Discover on once (seedPluginIndexes): nothing is installed for anyone, and an index or a
+// Discover tab the person takes away stays away. What earlier releases gave each profile from the
+// gate's catalog is left as it is: the person removes it, or replaces it with the copy from an
+// index, on dsh's Plugins page.
 
 /** The profile entry of dsh-plugin-market, whose `indexes` Discover lists. */
 export const MARKET_ENTRY = 'plugin-market';
@@ -166,9 +169,104 @@ export function dropOldRegistryIndex(profileDir, YAML) {
   return removed;
 }
 
+/** The official bundle that adds Discover: the `plugin-market` and `ui-plugin-market` rows. */
+export const MARKET_BUNDLE = '@deepseek-ai/dsh-experimental-plugin-market-bundle';
+/** The index Discover lists by default: the public Vertex plugins, in the canonical form dsh accepts. */
+export const DEFAULT_PLUGIN_INDEXES = Object.freeze(['git+https://github.com/hiboute/vertex-plugins-public.git?ref=market']);
+/** What seedPluginIndexes did once, in the profile folder: {marketBundle, indexes}. */
+export const SEED_MARKER = '.vertex-seeded.json';
+/** The address forms the plugin-market row accepts (its Config pattern). */
+const INDEX_URL = /^(?:https?|git\+(?:https|ssh)):\/\/\S+$/u;
+
 /**
- * The profile's setup before each dsh start: the image's bundles linked (installRoadmap), and the
- * old gate registry's index taken out of Discover's list. Returns {linked, dropped}.
+ * The indexes VERTEX_PLUGIN_INDEXES names, comma or newline separated: unset, the default
+ * (DEFAULT_PLUGIN_INDEXES); set and empty, none. Each must be in the canonical form dsh writes
+ * itself (Discover shows any other spelling as unusable). Throws on an address that is not one.
+ */
+export function pluginIndexesFrom(env = process.env) {
+  const value = env.VERTEX_PLUGIN_INDEXES;
+  if (value === undefined) return [...DEFAULT_PLUGIN_INDEXES];
+  const urls = [...new Set(String(value).split(/[,\n]/).map((s) => s.trim()).filter(Boolean))];
+  for (const url of urls) if (!INDEX_URL.test(url)) throw new Error(`VERTEX_PLUGIN_INDEXES: not an index address: ${url}`);
+  return urls;
+}
+
+function readMarker(profileDir) {
+  try {
+    const value = JSON.parse(readFileSync(join(profileDir, SEED_MARKER), 'utf8'));
+    return { marketBundle: value?.marketBundle === true, indexes: Array.isArray(value?.indexes) ? value.indexes.filter((u) => typeof u === 'string') : [] };
+  } catch (e) {
+    if (e.code === 'ENOENT') return { marketBundle: false, indexes: [] };
+    throw new Error(`${join(profileDir, SEED_MARKER)} is unreadable: ${e.message}`);
+  }
+}
+
+/**
+ * Lists the deployment's plugin indexes in the person's Discover, each one once in the life of the
+ * profile: the market bundle goes into the profile's bundles the first time (Discover on), and each
+ * index of `indexes` not seeded before goes into the `indexes` of the profile patch's
+ * `plugin-market` row, the row Discover's own add and remove write. SEED_MARKER records what was
+ * done, so an index the person removes from Discover, or a Discover they turn off, is not brought
+ * back at the next start; an index the deployment adds later is seeded once too. Installs nothing.
+ * An empty `indexes` does nothing. Returns {market, added}: whether the bundle was turned on now,
+ * and the URLs added now.
+ */
+export function seedPluginIndexes(profileDir, YAML, indexes) {
+  const out = { market: false, added: [] };
+  if (!indexes.length) return out;
+  const marker = readMarker(profileDir);
+  const fresh = indexes.filter((url) => !marker.indexes.includes(url));
+  if (marker.marketBundle && !fresh.length) return out;
+  if (fresh.length) {
+    const file = join(profileDir, 'cordis.patch.yml');
+    let before = '';
+    try { before = readFileSync(file, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    const doc = YAML.parseDocument(before.trim() ? before : '[]');
+    if (doc.errors.length) throw new Error(`${file} is not valid YAML: ${doc.errors[0].message}`);
+    if (doc.contents === null) doc.contents = doc.createNode([]);
+    if (!YAML.isSeq(doc.contents)) throw new Error(`${file} is not a list of rows`);
+    // A fresh profile's patch is `[]`: rows are written in block style.
+    doc.contents.flow = false;
+    const items = doc.contents.items;
+    let row = items.find((item) => YAML.isMap(item) && item.get('id') === MARKET_ENTRY && !item.has('insert'));
+    if (!row) {
+      row = doc.createNode({ id: MARKET_ENTRY, config: { indexes: [] } });
+      items.push(row);
+    }
+    if (!YAML.isMap(row.get('config'))) row.set('config', doc.createNode({ indexes: [] }));
+    const config = row.get('config');
+    if (!YAML.isSeq(config.get('indexes'))) config.set('indexes', doc.createNode([]));
+    const list = config.get('indexes');
+    list.flow = false;
+    const valueOf = (n) => (YAML.isScalar(n) ? n.value : n);
+    const present = new Set(list.items.map(valueOf));
+    for (const url of fresh) if (!present.has(url)) { list.items.push(doc.createNode(url)); out.added.push(url); }
+    if (out.added.length) {
+      const tmp = `${file}.roadmap.${process.pid}.tmp`;
+      writeFileSync(tmp, String(doc), { mode: 0o600 });
+      renameSync(tmp, file);
+    }
+  }
+  if (!marker.marketBundle) {
+    const file = join(profileDir, 'package.json');
+    const pkg = JSON.parse(readFileSync(file, 'utf8'));
+    pkg.dsh ??= {};
+    pkg.dsh.profile ??= {};
+    pkg.dsh.profile.bundles ??= [];
+    if (!pkg.dsh.profile.bundles.includes(MARKET_BUNDLE)) {
+      pkg.dsh.profile.bundles.push(MARKET_BUNDLE);
+      writeJsonIfChanged(file, pkg);
+      out.market = true;
+    }
+  }
+  writeJsonIfChanged(join(profileDir, SEED_MARKER), { marketBundle: true, indexes: [...new Set([...marker.indexes, ...fresh])] });
+  return out;
+}
+
+/**
+ * The profile's setup before each dsh start: the image's bundles linked (installRoadmap), the
+ * old gate registry's index taken out of Discover's list, and the deployment's plugin indexes
+ * listed in Discover once (seedPluginIndexes). Returns {linked, dropped, seeded}.
  */
 export async function setupProfile(profile, root = HERE, pluginsDir, options = {}) {
   const { env = process.env, log = () => {} } = options;
@@ -178,7 +276,13 @@ export async function setupProfile(profile, root = HERE, pluginsDir, options = {
     dropped = dropOldRegistryIndex(profile, options.yaml ?? loadYaml());
     if (dropped.length) log(`Discover no longer lists ${dropped.join(', ')}`);
   } catch (e) { log(`Discover's list of plugin indexes was left as it is: ${e.message}`); }
-  return { linked, dropped };
+  let seeded = { market: false, added: [] };
+  try {
+    seeded = seedPluginIndexes(profile, options.yaml ?? loadYaml(), pluginIndexesFrom(env));
+    if (seeded.market) log('Discover is on (the custom plugin indexes bundle)');
+    if (seeded.added.length) log(`Discover lists ${seeded.added.join(', ')}`);
+  } catch (e) { log(`The default plugin indexes were not added: ${e.message}`); }
+  return { linked, dropped, seeded };
 }
 
 /** The yaml package dsh ships (the one context-sync.mjs uses), else this folder's. */

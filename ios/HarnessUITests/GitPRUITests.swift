@@ -66,6 +66,6 @@ final class GitPRUITests: XCTestCase {
         let field = app.textFields["composer.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertTrue((field.value as? String ?? "").hasPrefix("Continue pull request #42"))
-        XCTAssertEqual(branch.value as? String, "harness/access-reauth-3f2a")
+        XCTAssertEqual(branch.value as? String, "vertex/access-reauth-3f2a")
     }
 }

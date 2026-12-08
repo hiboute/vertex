@@ -45,24 +45,24 @@ final class GitPRTests: XCTestCase {
         let work = Demo.gitWork
         let issue = try XCTUnwrap(work.issues.first)
         let i = GitPR.start(issue: issue)
-        XCTAssertEqual(i.draft, "Work on issue #213: Reconnect after the phone sleeps\nhttps://github.com/acme/harness-ios/issues/213\n\nThe socket stays closed after a long sleep until the app is relaunched.\n")
+        XCTAssertEqual(i.draft, "Work on issue #213: Reconnect after the phone sleeps\nhttps://github.com/acme/vertex-ios/issues/213\n\nThe socket stays closed after a long sleep until the app is relaunched.\n")
         XCTAssertNil(i.choice)
 
         let pull = try XCTUnwrap(work.pulls.first)
         let p = GitPR.start(pull: pull)
-        XCTAssertTrue(p.draft.hasPrefix("Continue pull request #42: Fix the Access re-auth loop (branch harness/access-reauth-3f2a)\nhttps://github.com/acme/harness-ios/pull/42\n"))
-        XCTAssertEqual(p.choice, .existing("harness/access-reauth-3f2a"))
+        XCTAssertTrue(p.draft.hasPrefix("Continue pull request #42: Fix the Access re-auth loop (branch vertex/access-reauth-3f2a)\nhttps://github.com/acme/vertex-ios/pull/42\n"))
+        XCTAssertEqual(p.choice, .existing("vertex/access-reauth-3f2a"))
 
         // A fork: the note to fetch it, and no branch picked; an empty body adds nothing.
         let fork = try XCTUnwrap(work.pulls.last)
         let f = GitPR.start(pull: fork)
-        XCTAssertEqual(f.draft, "Continue pull request #39: Polish the drawer (branch polish-drawer)\nhttps://github.com/acme/harness-ios/pull/39\nThis pull request comes from a fork: fetch it with `git fetch origin pull/39/head` first.\n")
+        XCTAssertEqual(f.draft, "Continue pull request #39: Polish the drawer (branch polish-drawer)\nhttps://github.com/acme/vertex-ios/pull/39\nThis pull request comes from a fork: fetch it with `git fetch origin pull/39/head` first.\n")
         XCTAssertNil(f.choice)
     }
 
     func testWorkParsing() {
         let w = Demo.gitWork
-        XCTAssertEqual(w.repo, "acme/harness-ios")
+        XCTAssertEqual(w.repo, "acme/vertex-ios")
         XCTAssertEqual(w.issues.first?.labels, ["bug"])
         XCTAssertEqual(w.issues.first?.comments, 2)
         XCTAssertTrue(w.pulls.last?.fork ?? false)

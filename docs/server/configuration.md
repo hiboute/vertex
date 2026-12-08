@@ -1,6 +1,6 @@
 # Configuration reference
 
-Every environment variable Vertex Server reads, grouped by feature. With [`install/compose.yaml`](../../install/compose.yaml), you set them in `.env` beside it: the whole file reaches the harness container (`env_file: .env`), so any variable below works there. Then apply with `docker compose up -d`.
+Every environment variable Vertex Server reads, grouped by feature. With [`install/compose.yaml`](../../install/compose.yaml), you set them in `.env` beside it: the whole file reaches the server container (`env_file: .env`), so any variable below works there. Then apply with `docker compose up -d`.
 
 Columns: **Required** (the server refuses to start without it), **Default** (what applies when the variable is unset or empty), and what it does. "In code" defaults are the gate's or the bundle's own; where `install/compose.yaml` or `.env.example` sets another value, both are given.
 
@@ -29,19 +29,19 @@ Never put secret values in a file you commit. Variables marked **secret** hold k
 | --- | --- | --- | --- |
 | `PUBLIC_HOST` | yes | none (the gate falls back to `localhost` and logs a warning) | The address people and the apps open, `host` or `host:port`, without `https://`. The GitHub callback URL, the cookie origin, the setup page and Caddy's certificate are built from it. |
 | `VERTEX_ADMINS` | no, but recommended | none: the first person to set up GitHub sign-in becomes the admin | GitHub logins of the admins, comma-separated, case-insensitive (`HARNESS_ADMINS` is still read). They are admins from the first start and cannot be removed or demoted in Settings > User access. |
-| `LLM_BASE_URL` | yes (install compose) | none | The model endpoint, OpenAI-compatible, ending in `/v1`. `install/compose.yaml` passes it to the harness as `LITELLM_BASE_URL`. |
+| `LLM_BASE_URL` | yes (install compose) | none | The model endpoint, OpenAI-compatible, ending in `/v1`. `install/compose.yaml` passes it to the server as `LITELLM_BASE_URL`. |
 | `LLM_API_KEY` | no | `none` | **Secret.** The endpoint's key, passed as `LITELLM_API_KEY`. |
 | `LLM_MODEL` | yes (install compose) | none | The model id everyone gets by default, passed as `LITELLM_MODEL`. |
 
 ## Image, install and updates
 
-Read by `install/compose.yaml`, not by the harness.
+Read by `install/compose.yaml`, not by the server.
 
 | Variable | Required | Default | What |
 | --- | --- | --- | --- |
 | `VERTEX_IMAGE` | no | `ghcr.io/hiboute/vertex:latest` | The image to run. Tags: `:X.Y.Z` (one release, recommended), `:latest` (newest release), `:main` (every merged change), `:sha-<7>` (one commit). With `install/vertex.sh` from a checkout, empty builds the image from source. |
 | `VERTEX_CHANNEL` | no | `main` | `install/vertex.sh` only, with `VERTEX_IMAGE` empty: the branch an update fetches and builds. |
-| `VERTEX_MEMORY` | no | `4g` | Memory limit of the harness container: the gate, every person's agent and the commands they run. |
+| `VERTEX_MEMORY` | no | `4g` | Memory limit of the server container: the gate, every person's agent and the commands they run. |
 | `COMPOSE_PROFILES` | no | none | Docker Compose's own variable. `backup` adds the nightly backup service. |
 
 ## Server and sign-in
@@ -49,7 +49,7 @@ Read by `install/compose.yaml`, not by the harness.
 | Variable | Required | Default | What |
 | --- | --- | --- | --- |
 | `VERTEX_NAME` | no | `Vertex` | How the apps and pages name this server (shown before sign-in). |
-| `VERTEX_GITHUB_APP_NAME` | no | `Vertex Harness (<PUBLIC_HOST>)` | Name proposed for the GitHub App the setup page creates. See [GitHub sign-in](github-sign-in.md). |
+| `VERTEX_GITHUB_APP_NAME` | no | `Vertex (<PUBLIC_HOST>)` | Name proposed for the GitHub App the setup page creates. See [GitHub sign-in](github-sign-in.md). |
 | `SESSION_DAYS` | no | `365` | Days a browser or app sign-in lasts after its last use. |
 | `VERTEX_REFRESH_SECONDS` | no | `300` | How often the gate refreshes people's GitHub user tokens ahead of their expiry. |
 | `GITHUB_URL` | no | `https://github.com` | GitHub's web address, for GitHub Enterprise Server. |
@@ -163,6 +163,7 @@ See [Plugins](plugins.md).
 | --- | --- | --- | --- |
 | `VERTEX_DECLARED_GATE` | no | unset | Ids of plugins built into the image whose coded gate module never loads; their declared block runs instead. |
 | `VERTEX_PLUGINS_DIR` | no | `/opt/harness/plugins` | Folder of the plugins built into the image. |
+| `VERTEX_PLUGIN_INDEXES` | no | `git+https://github.com/hiboute/vertex-plugins-public.git?ref=market` | Plugin indexes listed in each person's Discover, once per profile, and in the first-run **Choose your plugins** window: comma or newline separated, `https://…/index.json` or a git address in dsh's form. Empty: none, and the window does not open. An index a person removes is not added again. |
 | `VERTEX_PLUGINS_DATA_DIR` | no | `/data/plugins` | Where the plugin programs keep their data, and where earlier releases kept the plugin catalog. |
 | `VERTEX_SERVICES_DIR` | no | `/run/vertex/services` | Folder of the plugin programs' sockets. |
 
@@ -175,6 +176,7 @@ Only needed for the plugins people install. They go in `.env` like the rest; the
 | Steel browser | `STEEL_API_URL` | The Steel server's API address. |
 | | `STEEL_VIEWER_URL` | Steel's own viewer page, linked from the tab and, for admins, from the apps (`/__harness/api/me` `links.steelViewer`, read by the server itself). |
 | | (none) | No Steel credential goes here: each person pastes their own Steel API key (role agent, which cannot approve reviews) in the plugin's settings, and their dsh calls Steel with it. |
+| Coder dev box | `CODER_URL` | The Coder server's address, for admins' agents; the first-run **Choose your plugins** window prefills it in the Coder step of an admin (a member types it). Each person pastes their own Coder token there or in the plugin's settings. |
 | Voice page (Voicebox) | `VOICEBOX_URL`, `VOICEBOX_TOKEN` | The Voicebox server and its token (**secret**). |
 | | `VOICEBOX_MCP_URL`, `VOICEBOX_MCP_KEY` | The Voicebox MCP for "Find a voice" and its key (**secret**). |
 | | `VOICE_RECIPE` | Model-server recipe that serves Voicebox, when a Spark Console powers it. |
