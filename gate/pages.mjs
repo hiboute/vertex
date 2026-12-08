@@ -19,7 +19,7 @@ import { SELFTEST_BODY } from './selftest.mjs'
 import { PAGE_JS as PWA_JS } from './pwa-client.mjs'
 
 const BRAND = new URL('../vertex-brand/brand/', import.meta.url)
-const LOGO = fs.readFileSync(new URL('logo.svg', BRAND), 'utf8').trim().replace('<svg ', '<svg aria-label="Vertex Harness" role="img" ')
+const LOGO = fs.readFileSync(new URL('logo.svg', BRAND), 'utf8').trim().replace('<svg ', '<svg aria-label="Vertex" role="img" ')
 /** The favicons the gate serves at /__harness/<name> (its pages load before dsh's). */
 export const FAVICONS = Object.fromEntries(['favicon.svg', 'favicon-dark.svg'].map((n) => [n, fs.readFileSync(new URL(n, BRAND))]))
 
@@ -61,7 +61,7 @@ export const wordmark = (size = 26) => `<div class="word" style="height:${Math.r
 /** Sign-in (design A). `next` is where to go afterwards. */
 export function loginPage({ next = '/', error = '', ready = true } = {}) {
   const href = `/__harness/auth/start?next=${encodeURIComponent(next)}`
-  return page('Sign in · Vertex Harness', `<main class="center"><div class="card">
+  return page('Sign in · Vertex', `<main class="center"><div class="card">
 <div style="display:flex;justify-content:center;margin-bottom:36px">${wordmark()}</div>
 <h1>Sign in</h1>
 <p class="mut" style="margin:0 0 28px">Your sessions, workspaces and repositories, under your GitHub account.</p>
@@ -74,17 +74,17 @@ ${ready ? `<a class="btn" href="${esc(href)}">${GITHUB_MARK}Continue with GitHub
 }
 
 export function deniedPage(login) {
-  return page('Not allowed · Vertex Harness', `<main class="center"><div class="card">
+  return page('Not allowed · Vertex', `<main class="center"><div class="card">
 <div style="display:flex;justify-content:center;margin-bottom:36px">${wordmark()}</div>
 <h1>Not allowed yet</h1>
-<p class="mut" style="margin:0 0 28px">The GitHub account <b>@${esc(login)}</b> is not on this harness's list yet. Your request is waiting for an admin in User access; once they allow it, sign in again.</p>
+<p class="mut" style="margin:0 0 28px">The GitHub account <b>@${esc(login)}</b> is not on this server's list yet. Your request is waiting for an admin in User access; once they allow it, sign in again.</p>
 <a class="btn" href="/__harness/login">Back to sign in</a>
 <p class="mut small" style="margin-top:22px;line-height:1.5">Wrong account? Sign out of GitHub at <a href="https://github.com/logout">github.com/logout</a> first.</p>
 </div></main>`)
 }
 
 export function messagePage(title, text, link = '/') {
-  return page(`${title} · Vertex Harness`, `<main class="center"><div class="card">
+  return page(`${title} · Vertex`, `<main class="center"><div class="card">
 <div style="display:flex;justify-content:center;margin-bottom:36px">${wordmark()}</div>
 <h1>${esc(title)}</h1><p class="mut" style="margin:0 0 28px">${esc(text)}</p>
 <a class="btn" href="${esc(link)}">Continue</a></div></main>`)
@@ -126,7 +126,7 @@ const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric',
 /** A read-only snapshot for someone outside the harness: no script, no sign-in. */
 export function sharePage({ title, kind, body, authorLogin, createdAt, expiresAt }) {
   const what = { session: 'A chat', artifact: 'An artifact', note: 'A note' }[kind] ?? 'A note'
-  return page(`${title} · Vertex Harness`, `<main class="share">
+  return page(`${title} · Vertex`, `<main class="share">
 <header>${wordmark(22)}<span style="flex:1"></span><span class="tagline mut">Read only</span></header>
 <h1>${esc(title)}</h1>
 <p class="mut small">${esc(what)} shared by ${esc(authorLogin)} on ${esc(day(createdAt))}. This is a copy made that day; the link stops working on ${esc(day(expiresAt))}.</p>
@@ -136,17 +136,17 @@ ${shareBody(body)}
 
 /** A link that expired, was revoked, or never existed: the same page for all three. */
 export function shareGonePage() {
-  return page('Link not available · Vertex Harness', `<main class="center"><div class="card">
+  return page('Link not available · Vertex', `<main class="center"><div class="card">
 <div style="display:flex;justify-content:center;margin-bottom:36px">${wordmark()}</div>
 <h1>This link is not available</h1><p class="mut" style="margin:0">It expired or was withdrawn by the person who shared it. Ask them for a new one.</p></div></main>`)
 }
 
 /** First-time setup: post the app manifest to GitHub. */
 export function setupPage({ manifest, state, githubUrl, vouched = false }) {
-  return page('Set up sign-in · Vertex Harness', `<main class="center"><div class="card" style="width:440px">
+  return page('Set up sign-in · Vertex', `<main class="center"><div class="card" style="width:440px">
 <div style="display:flex;justify-content:center;margin-bottom:36px">${wordmark()}</div>
 <h1>Set up GitHub sign-in</h1>
-<p class="mut" style="margin:0 0 28px">One click creates the GitHub App people sign in with, on your GitHub account. GitHub then sends its keys straight back to the harness: nothing to copy.</p>
+<p class="mut" style="margin:0 0 28px">One click creates the GitHub App people sign in with, on your GitHub account. GitHub then sends its keys straight back to the server: nothing to copy.</p>
 <form method="post" action="${esc(githubUrl)}/settings/apps/new?state=${esc(state)}">
 <input type="hidden" name="manifest" value="${esc(JSON.stringify(manifest))}">
 <button class="btn" style="width:100%" type="submit">${GITHUB_MARK}Create the GitHub App</button></form>
@@ -157,7 +157,7 @@ ${vouched ? '' : `<p class="mut small" style="margin-top:12px;line-height:1.5">T
 
 /** The app GitHub created belongs to an account that is not an admin: the server did not keep it. */
 export function setupRefusedPage({ owner, slug, githubUrl }) {
-  return page('Not an admin · Vertex Harness', `<main class="center"><div class="card" style="width:440px">
+  return page('Not an admin · Vertex', `<main class="center"><div class="card" style="width:440px">
 <div style="display:flex;justify-content:center;margin-bottom:36px">${wordmark()}</div>
 <h1>Not an admin of this server</h1>
 <p class="mut" style="margin:0 0 20px">GitHub created the app on <b>@${esc(owner || 'unknown')}</b>, which is not one of this server's admins (VERTEX_ADMINS), so the server did not keep it. Nothing changed here.</p>
@@ -168,26 +168,26 @@ export function setupRefusedPage({ owner, slug, githubUrl }) {
 
 /** Status for admins: gate, model route, requests, disk, people, errors. */
 export function statusPage() {
-  return signedPage('Status · Vertex Harness', STATUS_BODY.replace('<!--wordmark-->', wordmark(20)).replace('<!--announcements-->', () => ANNOUNCE_ADMIN))
+  return signedPage('Status · Vertex', STATUS_BODY.replace('<!--wordmark-->', wordmark(20)).replace('<!--announcements-->', () => ANNOUNCE_ADMIN))
 }
 
 /** @param more - kinds beside the harness's own, `{kind: name}`: those of the plugins whose program may write lines (`plugin:<id>`). */
 export function auditPage(more = {}) {
   const kinds = { ...AUDIT_KINDS, ...Object.fromEntries(Object.entries(more).filter(([kind]) => PLUGIN_KIND.test(kind))) }
-  return signedPage('Audit trail · Vertex Harness', AUDIT_BODY.replace('<!--wordmark-->', wordmark(20))
+  return signedPage('Audit trail · Vertex', AUDIT_BODY.replace('<!--wordmark-->', wordmark(20))
     .replace('<!--kinds-->', () => Object.entries(kinds).map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join(''))
     // In a script: a name is text there, and "<" never ends the script early.
     .replace('/*kindmap*/{}', () => JSON.stringify(kinds).replace(/</g, '\\u003c')))
 }
 
 export function usagePage() {
-  return signedPage('Usage · Vertex Harness', USAGE_BODY.replace('<!--wordmark-->', wordmark(20)))
+  return signedPage('Usage · Vertex', USAGE_BODY.replace('<!--wordmark-->', wordmark(20)))
 }
 
 const CONNECT_BODY = `<div style="max-width:760px;margin:0 auto;padding:40px 16px">
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:36px;gap:12px"><!--wordmark--><a class="mut small" href="/" style="text-decoration:none">← Back to sessions</a></div>
 <h1 style="font-size:24px;font-weight:600;margin:0 0 6px">Connect an outside agent</h1>
-<p class="mut" style="margin:0 0 20px;line-height:1.5">The harness is an MCP server. With a key, Claude (in the app or in Claude Code) or a script can start a chat here, send it a prompt, read where it stands, list your missions and check that the harness is up. A key acts as you, in your own harness only. Each call is written to the audit trail.</p>
+<p class="mut" style="margin:0 0 20px;line-height:1.5">Vertex is an MCP server. With a key, Claude (in the app or in Claude Code) or a script can start a chat here, send it a prompt, read where it stands, list your missions and check that the server is up. A key acts as you, in your own harness only. Each call is written to the audit trail.</p>
 <form id="new" style="display:flex;gap:8px;margin-bottom:8px"><input id="name" required maxlength="80" placeholder="What the key is for, e.g. Claude app" aria-label="Key name" style="flex:1;min-width:0;height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--fg);font:inherit"><button class="btn" style="height:36px">Make a key</button></form>
 <p id="msg" class="small mut" role="status" style="min-height:18px;margin:0 0 12px"></p>
 <div id="made" hidden style="border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:24px">
@@ -223,26 +223,26 @@ load();
 
 /** Keys for outside agents: the harness as an MCP server (gate/mcp.mjs). */
 export function connectPage() {
-  return signedPage('Connect · Vertex Harness', CONNECT_BODY.replace('<!--wordmark-->', wordmark(20)))
+  return signedPage('Connect · Vertex', CONNECT_BODY.replace('<!--wordmark-->', wordmark(20)))
 }
 
 /** Where a person is signed in, and signing one browser out (gate/browsers.mjs). */
 export function browsersPage() {
-  return signedPage('Signed-in browsers · Vertex Harness', BROWSERS_BODY.replace('<!--wordmark-->', wordmark(20)))
+  return signedPage('Signed-in browsers · Vertex', BROWSERS_BODY.replace('<!--wordmark-->', wordmark(20)))
 }
 
 /** The self-test for admins (gate/selftest.mjs). */
 export function selftestPage() {
-  return signedPage('Self-test · Vertex Harness', SELFTEST_BODY.replace('<!--wordmark-->', wordmark(20)))
+  return signedPage('Self-test · Vertex', SELFTEST_BODY.replace('<!--wordmark-->', wordmark(20)))
 }
 
 /** Feature switches for admins (gate/switches.mjs). */
 export function switchesPage() {
-  return signedPage('Feature switches · Vertex Harness', SWITCHES_BODY.replace('<!--wordmark-->', wordmark(20)))
+  return signedPage('Feature switches · Vertex', SWITCHES_BODY.replace('<!--wordmark-->', wordmark(20)))
 }
 
 export function testsetPage() {
-  return signedPage('Test set · Vertex Harness', TESTSET_BODY.replace('<!--wordmark-->', wordmark(20)))
+  return signedPage('Test set · Vertex', TESTSET_BODY.replace('<!--wordmark-->', wordmark(20)))
 }
 
 /**
@@ -284,7 +284,7 @@ const ACCOUNT_CORE = `(() => {
   }).then((me) => {
     if (!me) return;
     if (boot === null) { boot = me.boot; changed(me.changes || []); }
-    if (me.boot !== boot) { pace(false); show('Vertex Harness was updated. ', 'Reload'); return; }
+    if (me.boot !== boot) { pace(false); show('Vertex was updated. ', 'Reload'); return; }
     if (me.updating) { pace(true); show('An update is waiting for running answers to finish. A new message may be cut short.'); }
     else { pace(false); hide(); }
   }).catch(() => {});

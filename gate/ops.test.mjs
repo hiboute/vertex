@@ -104,7 +104,7 @@ test('an error seen in a browser reaches the error log of the admins', async (t)
   const gate = await startGate(t)
   const report = { message: 'x is not a function GITHUB_TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789', path: '/missions?code=abc', detail: 'missions/client.js:12' }
 
-  await t.test('only from a signed-in page of the harness itself', async () => {
+  await t.test('only from a signed-in page of the server itself', async () => {
     assert.equal((await gate.ask('nobody', 'POST', '/__harness/api/client-error', report)).status, 401)
     assert.equal((await gate.ask(MEMBER, 'POST', '/__harness/api/client-error', report, { 'x-harness': '' })).status, 403)
     assert.equal((await gate.ask(MEMBER, 'GET', '/__harness/api/status')).status, 403)
@@ -151,7 +151,7 @@ test('an error seen in a browser reaches the error log of the admins', async (t)
     assert.equal((await gate.ask(ADMIN, 'POST', '/__harness/api/client-error', { message: 'from the admin' })).status, 202)
   })
 
-  await t.test('the app page and the pages of the harness carry the reporter', async () => {
+  await t.test('the app page and the pages of the server carry the reporter', async () => {
     const app = await gate.ask(ADMIN, 'GET', '/page', null, { accept: 'text/html' })
     assert.match(app.text, /\/__harness\/account\.js\?v=/)
     assert.match((await gate.ask(ADMIN, 'GET', '/__harness/account.js')).text, /\/__harness\/api\/client-error/)
@@ -163,7 +163,7 @@ test('a feature switch turns a module off for everyone, at the gate', async (t) 
   const gate = await startGate(t)
   const flip = (sid, body, extra) => gate.ask(sid, 'POST', '/__harness/api/switches', body, extra)
 
-  await t.test('only an admin sees and changes the switches, from a page of the harness', async () => {
+  await t.test('only an admin sees and changes the switches, from a page of the server', async () => {
     assert.equal((await gate.ask('nobody', 'GET', '/__harness/api/switches')).status, 401)
     assert.equal((await gate.ask(MEMBER, 'GET', '/__harness/api/switches')).status, 403)
     assert.equal((await flip(MEMBER, { id: 'missions', on: false })).status, 403)
@@ -194,7 +194,7 @@ test('a feature switch turns a module off for everyone, at the gate', async (t) 
     for (const sid of [ADMIN, MEMBER]) {
       const refused = await gate.ask(sid, 'POST', '/api/missions/runs', { any: 1 })
       assert.equal(refused.status, 403)
-      assert.deepEqual(refused.json, { error: 'Missions is turned off by an admin of this harness.', switchedOff: 'missions' })
+      assert.deepEqual(refused.json, { error: 'Missions is turned off by an admin of this server.', switchedOff: 'missions' })
     }
     assert.equal((await gate.ask(ADMIN, 'GET', '/api/workbench/feed')).json.path, '/api/workbench/feed')
     assert.equal((await gate.ask(ADMIN, 'GET', '/api/missions-other')).json.path, '/api/missions-other')
@@ -306,7 +306,7 @@ test('the self-test asks every dependency and never shows a key', async (t) => {
     files: { 'backup.json': { at: new Date(Date.now() - 2 * 3600_000).toISOString(), ok: false, message: 'restic: wrong password' } },
   })
 
-  await t.test('only an admin runs it, from the page of the harness', async () => {
+  await t.test('only an admin runs it, from the page of the server', async () => {
     assert.equal((await gate.ask('nobody', 'POST', '/__harness/api/selftest', {})).status, 401)
     assert.equal((await gate.ask(MEMBER, 'POST', '/__harness/api/selftest', {})).status, 403)
     assert.equal((await gate.ask(MEMBER, 'GET', '/__harness/selftest', null, { accept: 'text/html' })).status, 403)
@@ -377,7 +377,7 @@ test('the self-test asks every dependency and never shows a key', async (t) => {
     assert.equal((await set(ADMIN, { hour: 4, timeZone: 'Europe/Paris' }, { 'x-harness': '' })).status, 403)
     assert.equal((await gate.ask(ADMIN, 'GET', '/__harness/api/selftest/night')).status, 405)
     const bad = await set(ADMIN, { hour: 4, timeZone: 'Mars/Olympus' })
-    assert.deepEqual([bad.status, bad.json.error], [400, 'This is not a time zone the harness knows. Write it like Europe/Paris, or UTC.'])
+    assert.deepEqual([bad.status, bad.json.error], [400, 'This is not a time zone the server knows. Write it like Europe/Paris, or UTC.'])
     assert.deepEqual([(await set(ADMIN, { hour: 24, timeZone: 'UTC' })).status, (await set(ADMIN, {})).status, (await set(ADMIN, '{broken')).status], [400, 400, 400])
     assert.deepEqual((await gate.ask(ADMIN, 'GET', '/__harness/api/selftest/history')).json.night, { hour: 3, timeZone: 'UTC' })
     const out = await set(ADMIN, { hour: 4, timeZone: 'Europe/Paris' })

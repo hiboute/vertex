@@ -72,12 +72,12 @@ setup_link() {
 }
 
 wait_healthy() {
-  say "Waiting for the harness to start..."
+  say "Waiting for the server to start..."
   for _ in $(seq 1 60); do
     if [ "$(docker inspect -f '{{.State.Health.Status}}' "$(compose ps -q harness)" 2>/dev/null)" = healthy ]; then return 0; fi
     sleep 5
   done
-  die "The harness did not become healthy; see ./vertex.sh logs"
+  die "The server did not become healthy; see ./vertex.sh logs"
 }
 
 cmd_install() {

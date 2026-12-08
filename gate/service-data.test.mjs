@@ -282,7 +282,7 @@ test('the folder is made 0700 for its owner, and what it holds changes hands onl
   assert.equal(handBack({ dir, owner: { uid: 0, gid: 0 }, log }), true)
   assert.equal(handBack({ dir, owner: { uid: 0, gid: 0 }, log }), false, 'once')
   assert.deepEqual([fs.statSync(dir).uid, logged.length], [0, 2])
-  assert.match(logged[1], /was taken back by the harness \(it was uid \d+'s\): its program is off$/)
+  assert.match(logged[1], /was taken back by the server \(it was uid \d+'s\): its program is off$/)
   prepareData({ base: p.base, id: 'tracker', owner, log })
   for (const name of ['', 'roots', 'sub', 'sub/deep']) assert.equal(fs.lstatSync(path.join(dir, name)).uid, owner.uid, name)
   // A link is given as a link: where it leads is not touched.
@@ -395,12 +395,12 @@ test('memory, the folder and the public address: what the supervisor is asked is
   fs.writeFileSync(path.join(authDir, 'tokens', 'alice'), 'a token')
   fs.writeFileSync(path.join(authDir, 'secret'), 's')
   const before = calls.length
-  for (const name of ['tokens', 'secret']) assert.throws(() => services.start(name, { ...ok, data: { adopt: name } }), new RegExp(`^Error: The service of ${name} cannot take over ${name}: that is the harness's own$`))
+  for (const name of ['tokens', 'secret']) assert.throws(() => services.start(name, { ...ok, data: { adopt: name } }), new RegExp(`^Error: The service of ${name} cannot take over ${name}: that is the server's own$`))
   assert.equal(calls.length, before, 'nothing is started')
   assert.equal(fs.lstatSync(path.join(authDir, 'tokens')).isDirectory(), true, 'the folder of the tokens is where it was')
   assert.equal(fs.readFileSync(path.join(authDir, 'tokens', 'alice'), 'utf8'), 'a token')
   assert.equal(fs.existsSync(path.join(dataDir, 'tokens')), false)
-  assert.throws(() => createServices({ spawn, env: {}, dir, dataDir, isRoot: false }).start('tracker', { ...ok, data: { adopt: 'tracker' } }), /cannot take over a folder: this harness did not say where its own are$/)
+  assert.throws(() => createServices({ spawn, env: {}, dir, dataDir, isRoot: false }).start('tracker', { ...ok, data: { adopt: 'tracker' } }), /cannot take over a folder: this server did not say where its own are$/)
   assert.throws(() => createServices({ spawn, env: {}, dir, dataDir: 'relative', isRoot: false }).start('keeper', { ...ok, data: true }), /has nowhere to keep its files$/)
   assert.equal(calls.length, 6)
   assert.equal(services.status('thief').state, 'stopped')
@@ -538,10 +538,10 @@ test('taking a folder over, a withdrawal and a new approval: the program owns it
   if (ROOT) {
     assert.equal(fs.statSync(dir).uid, 0)
     assert.equal(fs.statSync(path.join(dir, 'app.json')).uid, uid, 'the folder alone: nothing in it is walked')
-    assert.ok(w.logged.some((l) => /^service tracker: .* was taken back by the harness/.test(l)))
+    assert.ok(w.logged.some((l) => /^service tracker: .* was taken back by the server/.test(l)))
   }
   await w.services.release('tracker')
-  assert.equal(w.logged.filter((l) => /was taken back by the harness/.test(l)).length, ROOT ? 1 : 0, 'asked again, nothing more is done')
+  assert.equal(w.logged.filter((l) => /was taken back by the server/.test(l)).length, ROOT ? 1 : 0, 'asked again, nothing more is done')
   // The plugin's module, in the gate (root there), at the old address: it finds everything, the program's writes too, and writes its own.
   assert.equal(fs.readFileSync(path.join(old, 'app.json'), 'utf8'), '{"key":"the only copy"}')
   assert.equal(fs.readFileSync(path.join(old, 'items', 'two.json'), 'utf8'), 'by-the-program')
@@ -638,7 +638,7 @@ test('the block decides: its memory and its folder are what the program is start
   assert.deepEqual([stopped, released], [['keeper'], ['tracker']])
 })
 
-test('a plugin back on its module: the folder its program took over is the harness\'s again before the module is loaded', async (t) => {
+test('a plugin back on its module: the folder its program took over is the server\'s again before the module is loaded', async (t) => {
   const root = temp(t)
   const order = []
   const services = { status: () => ({ state: 'stopped' }), start: () => {}, stop: () => Promise.resolve(), endpoint: () => null, release: async (id) => { await new Promise((r) => setTimeout(r, 20)); order.push(`released ${id}`) } }

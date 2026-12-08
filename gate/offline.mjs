@@ -23,7 +23,7 @@ const OFFLINE_JS = `(() => {
   try { const kept = JSON.parse(sessionStorage.getItem('harness.offline') || 'null'); if (kept && Date.now() - kept.at < 120000) tries = Math.min(6, Number(kept.tries) || 0); } catch {}
   let wait = Math.min(30, 3 * Math.pow(1.6, tries)), left = Math.round(wait), busy = false;
   const say = () => {
-    why.textContent = navigator.onLine === false ? 'This device is offline.' : 'The harness is not answering. It may be restarting.';
+    why.textContent = navigator.onLine === false ? 'This device is offline.' : 'The server is not answering. It may be restarting.';
     status.textContent = busy ? 'Trying now…' : 'Trying again in ' + left + ' s.';
   };
   const back = () => {
@@ -49,10 +49,10 @@ const OFFLINE_JS = `(() => {
 })();`
 
 /** The page shown while the harness cannot be reached. Nothing in it depends on who looks. */
-export const OFFLINE_PAGE = page('Vertex Harness', `<main class="center"><div class="card">
+export const OFFLINE_PAGE = page('Vertex', `<main class="center"><div class="card">
 <div style="display:flex;justify-content:center;margin-bottom:36px">${wordmark()}</div>
 <h1>Not connected</h1>
-<p id="why" class="mut" style="margin:0 0 8px">The harness cannot be reached right now.</p>
+<p id="why" class="mut" style="margin:0 0 8px">The server cannot be reached right now.</p>
 <p class="mut" style="margin:0 0 28px">Nothing is lost. This page tries again by itself and brings you back where you were.</p>
 <p id="status" class="small mut" role="status" style="margin:0 0 16px;min-height:1.4em"></p>
 <button id="now" class="ghost" type="button" style="height:40px;padding:0 18px">Try now</button>

@@ -93,7 +93,7 @@ test('findings start one mission in the repository workspace and reach the Inbox
   const record = await upkeep.tick();
   assert.equal(record.note, 'A mission was started.');
   const create = r.calls.find((call) => call.body?.action === 'mission.create').body.mission;
-  assert.equal(create.title, 'Harness upkeep 2026-11-10');
+  assert.equal(create.title, 'Vertex upkeep 2026-11-10');
   assert.equal(create.workspaceId, 'w1');
   assert.match(create.objective, /ReferenceError: boom/);
   assert.deepEqual(r.calls.at(-1).body, {action: 'mission.start', id: 'm1', revision: 1});

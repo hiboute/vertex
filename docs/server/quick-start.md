@@ -77,7 +77,7 @@ After the first sign-in GitHub asks you to **install** the app on your account (
 
 ## Already running a reverse proxy?
 
-Drop Caddy and publish the harness port on localhost instead. Create `compose.override.yaml` beside `compose.yaml` (Compose reads it by itself):
+Drop Caddy and publish the server port on localhost instead. Create `compose.override.yaml` beside `compose.yaml` (Compose reads it by itself):
 
 ```yaml
 services:

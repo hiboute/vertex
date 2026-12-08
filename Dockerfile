@@ -142,7 +142,7 @@ COPY gate-auth /opt/harness/gate-auth
 COPY shell /opt/harness/shell
 # Terminals are interactive shells, which skip BASH_ENV: they read the same
 # per-person install paths (~/.local) from /etc/bash.bashrc.
-RUN printf '\n# Vertex Harness: per-person installs in ~/.local (shell/user-tools.sh)\n[ -r /opt/harness/shell/user-tools.sh ] && . /opt/harness/shell/user-tools.sh\n' >>/etc/bash.bashrc
+RUN printf '\n# Vertex: per-person installs in ~/.local (shell/user-tools.sh)\n[ -r /opt/harness/shell/user-tools.sh ] && . /opt/harness/shell/user-tools.sh\n' >>/etc/bash.bashrc
 
 # The kit (kit/, @local/vertex-kit): the one library the gate, the core
 # bundles and the plugins share (storage, redaction, chat search, Markdown,

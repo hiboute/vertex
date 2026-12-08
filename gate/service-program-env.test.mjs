@@ -78,16 +78,16 @@ test('a block may name a variable of "env.program" in "service".env and in "requ
   assert.deepEqual(readDeclared(plugin(root, 'same', { env: { program: ['FORGE_ROUTE'] } }, BLOCK())), readDeclared(plugin(root, 'same2', {}, BLOCK())))
 })
 
-test('a variable of the harness itself is refused in a block all the same, wherever the plugin.json declares it', (t) => {
+test('a variable of the server itself is refused in a block all the same, wherever the plugin.json declares it', (t) => {
   const root = temp(t)
   for (const name of ['GITHUB_APP_PRIVATE_KEY', 'LITELLM_MASTER_KEY', 'LITELLM_MODEL', 'VERTEX_MODEL', 'VERTEX_GITHUB_URL', 'SESSION_SECRET', 'HARNESS_ADMINS', 'AUTH_DIR', 'PATH', 'NODE_OPTIONS']) {
     const manifest = plugin(root, `p-${name.toLowerCase().replaceAll('_', '-')}`, { env: { program: [name] } }, BLOCK({ env: [name] }))
-    assert.equal(readDeclared(manifest).error, `a name in "service".env names ${name}, a variable of the harness itself`)
-    assert.throws(() => validateBlock(BLOCK({}, { requires: [name] }), { declaredEnv: [name] }), new RegExp(`^Error: a name in "requires" names ${name}, a variable of the harness itself$`))
+    assert.equal(readDeclared(manifest).error, `a name in "service".env names ${name}, a variable of the server itself`)
+    assert.throws(() => validateBlock(BLOCK({}, { requires: [name] }), { declaredEnv: [name] }), new RegExp(`^Error: a name in "requires" names ${name}, a variable of the server itself$`))
   }
 })
 
-test('harnessFacts: the GitHub of the harness and the name of its default model, and nothing that could carry a secret', () => {
+test('harnessFacts: the GitHub of the server and the name of its default model, and nothing that could carry a secret', () => {
   assert.deepEqual(harnessFacts({ githubUrl: 'https://github.com', githubApiUrl: 'https://api.github.com', model: 'spark' }), { VERTEX_GITHUB_URL: 'https://github.com', VERTEX_GITHUB_API_URL: 'https://api.github.com', VERTEX_MODEL: 'spark' })
   // A GitHub Enterprise, its API under a path; the local stand-in of the tests; a model named as a route names it.
   assert.deepEqual(harnessFacts({ githubUrl: 'https://git.example.com/', githubApiUrl: 'https://git.example.com/api/v3/', model: 'deepseek/deepseek-chat:v3.1' }), { VERTEX_GITHUB_URL: 'https://git.example.com', VERTEX_GITHUB_API_URL: 'https://git.example.com/api/v3', VERTEX_MODEL: 'deepseek/deepseek-chat:v3.1' })

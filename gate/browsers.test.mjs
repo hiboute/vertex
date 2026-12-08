@@ -26,7 +26,7 @@ test('a User-Agent header reads as a browser and a system', () => {
   assert.deepEqual(describeAgent('curl/8.5.0'), { browser: 'Unknown browser', system: '' })
   assert.deepEqual(describeAgent(undefined), { browser: 'Unknown browser', system: '' })
   assert.deepEqual(describeAgent({ toString: () => UA.chromeMac }), { browser: 'Unknown browser', system: '' })
-  assert.deepEqual(describeAgent('Harness/3 CFNetwork/1500 Darwin/25', 'ios-app'), { browser: 'Harness app', system: 'iPhone' })
+  assert.deepEqual(describeAgent('Harness/3 CFNetwork/1500 Darwin/25', 'ios-app'), { browser: 'Vertex app', system: 'iPhone' })
 })
 
 /** A stand-in for gate/store.mjs with three sessions of two people. */
@@ -48,7 +48,7 @@ test('a person sees their own browsers, without any key or header', () => {
   const sessions = fakeSessions()
   const browsers = createBrowsers({ sessions })
   const list = browsers.list('alice', 'key-b')
-  assert.deepEqual(list.map((b) => [b.browser, b.system, b.current]), [['Harness app', 'iPhone', true], ['Chrome 142', 'macOS', false]])
+  assert.deepEqual(list.map((b) => [b.browser, b.system, b.current]), [['Vertex app', 'iPhone', true], ['Chrome 142', 'macOS', false]])
   assert.equal(list[1].firstSeen, new Date(1_000).toISOString())
   assert.equal(list[1].lastSeen, new Date(9_000).toISOString())
   const text = JSON.stringify(list)

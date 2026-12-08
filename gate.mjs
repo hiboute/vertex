@@ -133,7 +133,7 @@ const EMAILS = (env.ACCESS_EMAILS || '').split(',').map((s) => s.trim().toLowerC
 const SERVICE_TOKENS = (env.ACCESS_SERVICE_TOKENS || '').split(',').map((s) => s.trim()).filter(Boolean)
 const SERVICE_TOKEN_USER = (env.ACCESS_SERVICE_TOKEN_USER || '').trim().toLowerCase()
 const AUD = (env.ACCESS_AUD || '').split(',').map((s) => s.trim()).filter(Boolean)
-const APP_NAME = env.VERTEX_GITHUB_APP_NAME || env.HARNESS_GITHUB_APP_NAME || `Vertex Harness (${PUBLIC_HOST})`
+const APP_NAME = env.VERTEX_GITHUB_APP_NAME || env.HARNESS_GITHUB_APP_NAME || `Vertex (${PUBLIC_HOST})`
 // Local testing only: GATE_INSECURE_NO_ACCESS=1 skips the Access check, the
 // Secure cookie flag and the same-origin checks, for a plain-HTTP test run.
 const INSECURE = env.GATE_INSECURE_NO_ACCESS === '1'
@@ -1213,7 +1213,7 @@ async function proxy(req, res, url, dsh) {
     if (signed && ur.statusCode === 401) dsh.auth.invalidate()
     if (entry && ur.statusCode === 401) {
       ur.resume()
-      if (!dsh.token) return send(res, 502, 'Your harness did not accept the sign-in; reload in a few seconds.\n', { 'content-type': 'text/plain', 'retry-after': '5' })
+      if (!dsh.token) return send(res, 502, 'Vertex did not accept the sign-in; reload in a few seconds.\n', { 'content-type': 'text/plain', 'retry-after': '5' })
       // From another site, hop through a page first (see bounce()).
       return crossSite(req) ? bounce(res, `/?token=${dsh.token}`) : redirect(res, `/?token=${dsh.token}`)
     }
@@ -1358,7 +1358,7 @@ const mcpGate = createMcpGate({
     const out = await hooks.dshRequest(dsh, PUBLIC_HOST, { method, path: route, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? Buffer.from(JSON.stringify(body)) : undefined })
     let value = {}
     try { value = JSON.parse(out.body.toString('utf8')) } catch { /* not JSON: an upstream failure */ }
-    if (out.status >= 400) throw Object.assign(new Error(typeof value.error === 'string' ? value.error : 'The harness did not answer.'), { status: out.status < 500 && typeof value.error === 'string' ? out.status : undefined })
+    if (out.status >= 400) throw Object.assign(new Error(typeof value.error === 'string' ? value.error : 'The server did not answer.'), { status: out.status < 500 && typeof value.error === 'string' ? out.status : undefined })
     return value
   },
   status: async (user) => ({
@@ -1598,7 +1598,7 @@ const server = http.createServer(async (req, res) => {
       dsh = await users.ensureDsh(u, PUBLIC_HOST)
     } catch (e) {
       log(e.message)
-      return send(res, 503, 'Your harness is starting, retry in a few seconds\n', { 'content-type': 'text/plain', 'retry-after': '5' })
+      return send(res, 503, 'Vertex is starting for you, retry in a few seconds\n', { 'content-type': 'text/plain', 'retry-after': '5' })
     }
     // A page in front of the person: no push while it is.
     if (url.pathname === '/api/workbench/pending' && url.searchParams.get('front') === '1') pushGate.seen(u.login)

@@ -20,7 +20,7 @@ test('the inbox keeps what a person was told, newest first, per person, across a
   assert.deepEqual({...first, id: null}, {id: null, kind: 'approval', title: 'Approval needed: bash', body: 'npm publish', at: '2026-11-11T10:00:00.000Z', link: '/#vx-open=s1', read: false});
   clock += 60_000;
   inbox.add('1', 'ada', {kind: 'mission_done', title: 'Mission done', body: 'Nightly', tag: 'run:r1', panel: 'missions'});
-  inbox.add('2', 'bob', {kind: 'weekly', title: 'Your week on the harness', body: '5 chats', tag: 'weekly:2026-11-09', panel: 'workbench'});
+  inbox.add('2', 'bob', {kind: 'weekly', title: 'Your week on Vertex', body: '5 chats', tag: 'weekly:2026-11-09', panel: 'workbench'});
   inbox.add('constructor', 'constructor', {kind: 'budget', title: 'You used 80% of your tokens for today', body: '800 of 1,000 tokens.', tag: 'limit:80'});
   assert.deepEqual(inbox.list('1').map((entry) => [entry.title, entry.link, entry.read]), [['Mission done', '/#vx-panel=missions', false], ['Approval needed: bash', '/#vx-open=s1', false]]);
   assert.deepEqual(inbox.list('2').map((entry) => entry.link), ['/#vx-panel=workbench']);
@@ -135,7 +135,7 @@ test('the page lists each entry with its title, text, time, link and state, and 
     {id: 'a', kind: 'mission_done', title: 'Mission done', body: '', at: '2026-11-10T08:00:00.000Z', link: '/#vx-panel=missions', read: true},
   ];
   const html = inboxPage({items});
-  assert.match(html, /<title>Notifications · Vertex Harness<\/title>/);
+  assert.match(html, /<title>Notifications · Vertex<\/title>/);
   assert.match(html, /<li class="unread" data-id="b"><a href="\/#vx-open=s2">/);
   assert.match(html, /<li class="read" data-id="a"><a href="\/#vx-panel=missions">/);
   assert.match(html, /Question: &lt;img src=x onerror=alert\(1\)&gt;/);
@@ -147,7 +147,7 @@ test('the page lists each entry with its title, text, time, link and state, and 
   assert.match(html, /<button id="all"[^>]*>Mark all read<\/button>/);
   assert.doesNotMatch(html, /<button id="all"[^>]* hidden>/);
   assert.match(html, /1 unread\./);
-  assert.match(html, /<a href="\/">Back to the harness<\/a>/);
+  assert.match(html, /<a href="\/">Back to the server<\/a>/);
   assert.doesNotMatch(html, /\u2014/);
   const script = /<script>([\s\S]+)<\/script>/.exec(html)[1];
   assert.doesNotThrow(() => new Function(script));
@@ -215,13 +215,13 @@ test('what is older than fourteen days leaves the file also when its person neve
   assert.deepEqual(Object.keys(await onDisk()).sort(), ['1', 'nil', 'odd']);
 });
 
-test('every kind of event has its chip on the page, and a kind nobody listed falls under The harness', async () => {
+test('every kind of event has its chip on the page, and a kind nobody listed falls under The server', async () => {
   const {EVENTS} = await import('./notify.mjs');
   const known = new Set(EVENTS.map((event) => event.id)), grouped = INBOX_FILTERS.flatMap((filter) => filter.kinds ?? []);
   assert.deepEqual(INBOX_FILTERS.map((filter) => filter.id), ['all', 'answers', 'asks', 'missions', 'reminders', 'harness']);
   assert.equal(new Set(grouped).size, grouped.length, 'a kind is under one chip only');
   for (const kind of grouped) assert.ok(known.has(kind), `${kind} is a kind the gate tells`);
-  assert.deepEqual([...known].filter((kind) => !grouped.includes(kind)).sort(), ['budget', 'upkeep', 'weekly'], 'what the harness itself says');
+  assert.deepEqual([...known].filter((kind) => !grouped.includes(kind)).sort(), ['budget', 'upkeep', 'weekly'], 'what the server itself says');
   // The page gives its script the kind of each entry and the chips, as data that cannot end its own tag or name a property of every object.
   const items = [{id: 'a', kind: '</script><script>window.pwned=1</script>', title: 'One', body: '', at: '2026-11-11T10:00:00.000Z', link: '/', read: false}, {id: '__proto__', kind: 'constructor', title: 'Two', body: '', at: '2026-11-11T10:00:00.000Z', link: '/', read: true}];
   const html = inboxPage({items});

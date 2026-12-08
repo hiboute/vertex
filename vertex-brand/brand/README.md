@@ -1,7 +1,7 @@
-# Vertex Harness brand
+# Vertex brand
 
 The harness at vertex.example.com is DeepSeek Harness (`dsh web`) shown as
-**Vertex Harness**. This folder holds the brand files; the
+**Vertex**. This folder holds the brand files; the
 [`vertex-brand`](../README.md) bundle, whose folder this is, shows them in dsh through
 its plugin seams (no edit to the installed dsh), and the gate uses them for
 its own pages and the installed app:

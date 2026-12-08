@@ -67,7 +67,7 @@ export function createSharesGate({storagePath, publicOrigin = '', now = () => Da
       }
       if (req.method !== 'POST' || url.pathname !== '/api/shares/act') return send(404, {error: 'Unknown shares route.'});
       // A link is made or revoked only from the signed-in harness page.
-      if ((origin && req.headers.origin !== origin) || req.headers['x-harness'] !== '1') throw new InputError('Use the signed-in harness page to make links.', 403);
+      if ((origin && req.headers.origin !== origin) || req.headers['x-harness'] !== '1') throw new InputError('Use the signed-in Vertex page to make links.', 403);
       const body = await bodyOf(req);
       const result = await store.change((data) => {
         data.shares = data.shares.filter(live);

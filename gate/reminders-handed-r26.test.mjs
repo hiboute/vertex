@@ -117,7 +117,7 @@ test('a file written by a gate that did not remember the hours (no `handed`), or
   }
 });
 
-test('someone removed from the harness: the hours remembered for them go with the rest, and nothing is taken for that login after', async (t) => {
+test('someone removed from the server: the hours remembered for them go with the rest, and nothing is taken for that login after', async (t) => {
   const mine = await world(t, [single()]), {first, hour} = await handedOver(mine);
   assert.equal((await mine.file()).handed.length, 1);
   assert.equal(mine.kept.forget('ADA'), 1);

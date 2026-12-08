@@ -163,7 +163,7 @@ export function createInbox({storagePath, now = () => Date.now(), max = INBOX_MA
     add(key, login, notice) {
       const kind = line(notice?.kind || 'notice', 40), tag = String(notice?.tag ?? '').slice(0, 200);
       const entry = {
-        id: randomUUID(), kind, tag, title: line(notice?.title || 'Vertex Harness', 120), body: line(notice?.body, 300), at: new Date(now()).toISOString(),
+        id: randomUUID(), kind, tag, title: line(notice?.title || 'Vertex', 120), body: line(notice?.body, 300), at: new Date(now()).toISOString(),
         ...(typeof notice?.sessionId === 'string' && SESSION.test(notice.sessionId) ? {sessionId: notice.sessionId} : {}),
         ...(typeof notice?.panel === 'string' && PANEL.test(notice.panel) ? {panel: notice.panel} : {}),
         ...(kind === 'mission_waiting' && typeof notice?.waitId === 'string' && WAIT_ID.test(notice.waitId) ? {waitId: notice.waitId} : {}),
@@ -328,7 +328,7 @@ export const INBOX_FILTERS = [
   {id: 'asks', label: 'Approvals and questions', kinds: ['approval', 'question']},
   {id: 'missions', label: 'Missions', kinds: ['mission_waiting', 'mission_done', 'mission_failed', 'night']},
   {id: 'reminders', label: 'Reminders', kinds: ['reminder']},
-  {id: 'harness', label: 'The harness'},
+  {id: 'harness', label: 'Vertex'},
 ];
 /**
  * The heading of the day an entry was told on, as the person's own calendar has it: "Today",
@@ -425,16 +425,16 @@ export function inboxPage({items = [], quiet = null, open = null, off = null} = 
   const row = (entry) => `<li class="${entry.read ? 'read' : 'unread'}" data-id="${esc(entry.id)}"><a href="${esc(entry.link)}">
 <div class="what"><b>${esc(entry.title)}</b><span class="meta mut"><span class="state">${entry.read ? 'Read' : 'Unread'}</span> · <time datetime="${esc(entry.at)}">${esc(String(entry.at).slice(0, 16).replace('T', ' '))} UTC</time></span></div>
 ${entry.body ? `<p class="text mut">${esc(entry.body)}</p>` : ''}</a>${answerOf(entry, open, off)}</li>`;
-  return page('Notifications · Vertex Harness', `<main class="inbox">
+  return page('Notifications · Vertex', `<main class="inbox">
 ${wordmark(20)}
 <header><h1>Notifications</h1><button id="all" class="ghost" type="button" style="height:36px;padding:0 14px"${unread ? '' : ' hidden'}>Mark all read</button></header>
-<p class="mut small" style="margin:0">What the harness told you in the last ${INBOX_DAYS} days, the newest first (the last ${INBOX_MAX} at most). <span id="count" role="status">${unread ? `${unread} unread.` : ''}</span> <a href="/">Back to the harness</a></p>
+<p class="mut small" style="margin:0">What Vertex told you in the last ${INBOX_DAYS} days, the newest first (the last ${INBOX_MAX} at most). <span id="count" role="status">${unread ? `${unread} unread.` : ''}</span> <a href="/">Back to the server</a></p>
 ${quiet ? `<div id="quiet" class="quiet" data-until="${esc(quiet.until ?? '')}" data-now="${new Date().toISOString()}"><span id="quiet-off">Quiet for ${quiet.hours.map((hours) => `<button class="ghost" type="button" data-hours="${hours}">${hours} ${hours === 1 ? 'hour' : 'hours'}</button>`).join(' ')} <span class="mut">Nothing is pushed to your devices meanwhile. Everything still shows here and counts on the icon.</span></span><span id="quiet-on" hidden><b>Quiet until <time id="quiet-until"></time>.</b> <span class="mut">Nothing is pushed to your devices. Everything still shows here, and one summary comes when it is over.</span> <button id="resume" class="ghost" type="button">Resume now</button></span></div>` : ''}
 <p id="error" class="err" role="alert" style="margin-top:16px" hidden></p>
 ${items.length ? `<div class="filter" role="group" aria-label="Show">${INBOX_FILTERS.map(({id, label}) => `<button class="ghost" type="button" data-kind="${id}" aria-pressed="${id === 'all'}">${label}</button>`).join('')}<input id="q" type="search" maxlength="100" placeholder="Search titles and texts" aria-label="Search notifications"></div>
 <p id="none" class="mut" role="status" style="margin-top:28px" hidden>Nothing matches. <button id="clear" class="ghost" type="button">Show everything</button></p>
 <script id="kinds" type="application/json">${data({kinds: Object.fromEntries(items.map((entry) => [entry.id, entry.kind])), groups: Object.fromEntries(INBOX_FILTERS.filter((filter) => filter.kinds).map(({id, kinds}) => [id, kinds]))})}</script>` : ''}
-${items.length ? `<ul aria-label="Notifications">${items.map(row).join('')}</ul>` : '<p class="mut" style="margin-top:28px">Nothing yet. When the harness tells you something (an approval waits, an answer is ready, a mission ended), it shows here.</p>'}
+${items.length ? `<ul aria-label="Notifications">${items.map(row).join('')}</ul>` : '<p class="mut" style="margin-top:28px">Nothing yet. When Vertex tells you something (an approval waits, an answer is ready, a mission ended), it shows here.</p>'}
 </main>
 <script>(() => {
   const $ = (name) => document.getElementById(name);

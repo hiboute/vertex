@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "The Vertex Harness name, mark and icons in dsh's Web UI and the agent's identity line, through dsh's own seams (no installed file is edited).",
+  "description": "The Vertex name, mark and icons in dsh's Web UI and the agent's identity line, through dsh's own seams (no installed file is edited).",
   "keywords": [
     "dsh-plugin",
     "dsh",

@@ -44,7 +44,7 @@ The gate owns the cross-user inference broker, room ACLs, Steel human credential
 
 - SSH execution requires an explicitly configured destination, account and verified host key. No production machines are enrolled by installation. Remote Git acceptance checks are reported as unknown until a remote Git verifier is added.
 - Remote files and commands are available through dedicated tools. A remote-bound session cannot silently execute ordinary local shell/filesystem tools. The remote account's OS permissions remain the execution boundary.
-- Preview frames have an opaque origin. Application login storage, service workers, and WebSocket hot reload are unavailable. The gateway supports scoped assets and requests without exposing harness cookies.
+- Preview frames have an opaque origin. Application login storage, service workers, and WebSocket hot reload are unavailable. The gateway supports scoped assets and requests without exposing Vertex cookies.
 - The scheduler uses a configured shared capacity and priority/aging. Live model identity is an observation; automatic GPU-utilization tuning and immutable model-route reservations are future work.
 - Evaluation replay compares model outputs and captured instruction snapshots with inert tool observations. It does not replay live tools. Branch experiments execute explicitly supplied patches and commands in disposable Git worktrees; worktrees are not OS/network sandboxes.
 - Mobile capture is implemented in the responsive web UI with an authenticated API. Existing native-client branches are preserved; native platform-specific integrations are not changed here.

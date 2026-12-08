@@ -103,8 +103,8 @@ export function createAsks({ id, name = id, asks = {}, switches = [], active = (
     res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...more })
     res.end(JSON.stringify(body))
   }
-  const refuse = (res, key, what) => send(res, 403, { error: `The harness refuses: the approved part of ${name} in the harness does not ask to ${what} ("asks": "${key}").`, notAsked: key })
-  const absent = (res) => send(res, 503, { error: 'This harness cannot answer that.' })
+  const refuse = (res, key, what) => send(res, 403, { error: `The server refuses: the approved part of ${name} in the server does not ask to ${what} ("asks": "${key}").`, notAsked: key })
+  const absent = (res) => send(res, 503, { error: 'This server cannot answer that.' })
   // One of the people, by login, or null: only a record that is that person's own, whatever the list
   // answers to a name that is no login ("constructor" is a key of every object).
   const personNamed = (login) => {
@@ -146,9 +146,9 @@ export function createAsks({ id, name = id, asks = {}, switches = [], active = (
     const plain = plainPath(cut < 0 ? call.path : call.path.slice(0, cut))
     if (plain === null || CONTROL.test(query) || /\s/.test(query)) return bad('Bad path.')
     // Never the harness's own addresses, whatever a block lists; then the block's prefixes, on a segment boundary.
-    if (!plain.startsWith('/api/') || !underAny(plain, rule.paths)) return send(res, 403, { error: `The harness refuses: ${name} may call ${rule.paths.join(', ')} in a dsh and what is below, not ${plain}.`, notAsked: 'dsh' })
+    if (!plain.startsWith('/api/') || !underAny(plain, rule.paths)) return send(res, 403, { error: `The server refuses: ${name} may call ${rule.paths.join(', ')} in a dsh and what is below, not ${plain}.`, notAsked: 'dsh' })
     if (call.start !== undefined && typeof call.start !== 'boolean') return bad('"start" must be true or false.')
-    if (call.start === true && !rule.start) return send(res, 403, { error: `The harness refuses: the approved part of ${name} in the harness does not ask to start a dsh ("asks": "dsh", "start").`, notAsked: 'dsh.start' })
+    if (call.start === true && !rule.start) return send(res, 403, { error: `The server refuses: the approved part of ${name} in the server does not ask to start a dsh ("asks": "dsh", "start").`, notAsked: 'dsh.start' })
     const mayStart = call.start ?? rule.start
     const wait = call.timeoutMs === undefined ? limits.dshTimeout : call.timeoutMs
     if (!Number.isInteger(wait) || wait < 1000 || wait > limits.dshTimeoutMax) return bad(`"timeoutMs" must be a whole number from 1000 to ${limits.dshTimeoutMax}.`)
@@ -161,7 +161,7 @@ export function createAsks({ id, name = id, asks = {}, switches = [], active = (
     }
     // Whose dsh: an admin's, by login. The same sentence for a member and for nobody, so the call tells nothing about who is on the list.
     const user = personNamed(call.login)
-    if (!user || user.role !== 'admin') return send(res, 403, { error: `The harness refuses: ${name} may call the dsh of an admin only, and ${typeof call.login === 'string' ? `@${call.login.slice(0, 40)}` : 'nobody named'} is not one.` })
+    if (!user || user.role !== 'admin') return send(res, 403, { error: `The server refuses: ${name} may call the dsh of an admin only, and ${typeof call.login === 'string' ? `@${call.login.slice(0, 40)}` : 'nobody named'} is not one.` })
     const stop = AbortSignal.timeout(wait)
     const late = new Promise((resolve) => { stop.addEventListener('abort', () => resolve('late'), { once: true }) })
     try {
@@ -193,13 +193,13 @@ export function createAsks({ id, name = id, asks = {}, switches = [], active = (
     try { url = new URL(req.url, 'http://gate') } catch { return send(res, 400, { error: 'Bad address.' }) }
     const p = url.pathname
     // The block went off (an approval withdrawn, a variable gone): the program is being stopped, and is answered nothing meanwhile.
-    if (!active()) return send(res, 403, { error: `The harness refuses: the part of ${name} in the harness is off.`, off: true })
+    if (!active()) return send(res, 403, { error: `The server refuses: the part of ${name} in the server is off.`, off: true })
     const get = req.method === 'GET', post = req.method === 'POST'
     if (p === '/v1') return get ? send(res, 200, { id, asks: ASKS.filter((key) => asks[key]), switches: [...own] }) : send(res, 405, { error: 'GET only.' })
 
     if (p === '/v1/people' || p.startsWith('/v1/people/')) {
       if (!get) return send(res, 405, { error: 'GET only.' })
-      if (!asks.people) return refuse(res, 'people', 'read who the people of the harness are')
+      if (!asks.people) return refuse(res, 'people', 'read who the people of the server are')
       if (!core.users) return absent(res)
       if (p === '/v1/people') return send(res, 200, { people: core.users.listUsers().map(personOf) })
       let login = ''
@@ -211,7 +211,7 @@ export function createAsks({ id, name = id, asks = {}, switches = [], active = (
     if (p.startsWith('/v1/switches/')) {
       if (!get) return send(res, 405, { error: 'GET only.' })
       const sid = p.slice('/v1/switches/'.length)
-      if (!SWITCH_ID.test(sid) || !own.has(sid)) return send(res, 403, { error: `The harness refuses: ${name} declares no feature switch of that name, and may ask about its own only.` })
+      if (!SWITCH_ID.test(sid) || !own.has(sid)) return send(res, 403, { error: `The server refuses: ${name} declares no feature switch of that name, and may ask about its own only.` })
       if (!core.switches) return absent(res)
       return send(res, 200, { id: sid, off: Boolean(core.switches.isOff(sid)) })
     }
@@ -248,15 +248,15 @@ export function createAsks({ id, name = id, asks = {}, switches = [], active = (
     }
 
     if (p === '/v1/dsh') return post ? dshCall(req, res) : send(res, 405, { error: 'POST only.' })
-    return send(res, 404, { error: 'The harness answers no such call.' })
+    return send(res, 404, { error: 'The server answers no such call.' })
   }
 
   return async function handle(req, res) {
     try {
       await answer(req, res)
     } catch (e) {
-      log(`service ${id}: a call to the harness failed: ${e?.stack || e?.message || e}`)
-      if (!res.headersSent) send(res, 500, { error: 'The harness could not answer.' }); else res.destroy()
+      log(`service ${id}: a call to the server failed: ${e?.stack || e?.message || e}`)
+      if (!res.headersSent) send(res, 500, { error: 'The server could not answer.' }); else res.destroy()
     }
   }
 }

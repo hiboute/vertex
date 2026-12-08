@@ -61,10 +61,10 @@ export function createRuntimeGate({ cookieForDsh = (value) => value, resolveDshF
       if (!match?.[2]) return failure(res, 404, 'No such preview capability.');
       cleanup();
       const record = capabilities.get(match[2]);
-      if (!record || record.previewId !== match[1]) return failure(res, 404, 'Preview link expired. Reopen it from the harness.');
+      if (!record || record.previewId !== match[1]) return failure(res, 404, 'Preview link expired. Reopen it from Vertex.');
       let dsh;
       try { dsh = await resolveDshForUser?.(record.user); } catch { /* revoked or unavailable */ }
-      if (!dsh || !generation(dsh) || generation(dsh) !== record.generation) { capabilities.delete(match[2]); return failure(res, 404, 'Preview owner or runtime changed. Reopen it from the harness.'); }
+      if (!dsh || !generation(dsh) || generation(dsh) !== record.generation) { capabilities.delete(match[2]); return failure(res, 404, 'Preview owner or runtime changed. Reopen it from Vertex.'); }
       return proxy(req, res, record, dsh, match, url);
     },
     /** Call after native login and dsh resolution for the first navigation. */
@@ -80,7 +80,7 @@ export function createRuntimeGate({ cookieForDsh = (value) => value, resolveDshF
       const check = new URL(`http://127.0.0.1:${dsh.port}/api/runtime-tools/preview`);
       check.searchParams.set('id', match[1]); check.searchParams.set('path', '/');
       const checkHeaders = (await signed(dsh, 'HEAD', check, cookie ? { cookie } : {})) ?? (cookie ? { cookie } : null);
-      if (!checkHeaders) return failure(res, 401, 'Open the preview from a signed-in harness session.');
+      if (!checkHeaders) return failure(res, 401, 'Open the preview from a signed-in Vertex session.');
       try {
         const response = await fetchImpl(check, { method: 'HEAD', headers: checkHeaders, redirect: 'manual', signal: AbortSignal.timeout(20_000) });
         await response.body?.cancel();

@@ -68,7 +68,7 @@ export function weekWords(week) {
 /** The Monday notification, or null for a week in which the person did nothing: silence is better than "0 chats". */
 export function weekNotice(week, monday) {
   if (!week.chats && !week.tokens && !week.missions) return null;
-  return {kind: 'weekly', title: 'Your week on the harness', body: `${weekWords(week)}, from ${week.from} to ${week.to}.`, tag: `weekly:${monday}`, panel: 'workbench'};
+  return {kind: 'weekly', title: 'Your week on Vertex', body: `${weekWords(week)}, from ${week.from} to ${week.to}.`, tag: `weekly:${monday}`, panel: 'workbench'};
 }
 
 /**

@@ -11,7 +11,7 @@ The files here:
 | `compose.yaml` | Standalone: the published image behind Caddy. Download it with `.env.example` and run `docker compose up -d` ([quick start](../docs/server/quick-start.md)). |
 | `.env.example` | Every setting, commented. Copied to `.env`. |
 | `vertex.sh` | Install and update from a checkout (below). |
-| `compose.checkout.yaml`, `compose.source.yaml` | Added by `vertex.sh`: the backup image built from `./backup`, and the harness built from source when `VERTEX_IMAGE` is empty. |
+| `compose.checkout.yaml`, `compose.source.yaml` | Added by `vertex.sh`: the backup image built from `./backup`, and the server built from source when `VERTEX_IMAGE` is empty. |
 
 ## 1. Install from a checkout
 
@@ -92,7 +92,7 @@ install takes it with its next update.
 
 ```sh
 ./vertex.sh status       # containers and the Vertex version running
-./vertex.sh logs         # the harness log (add caddy or backup for those)
+./vertex.sh logs         # the server log (add caddy or backup for those)
 ./vertex.sh stop | start
 ```
 
