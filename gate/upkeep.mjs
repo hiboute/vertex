@@ -54,6 +54,7 @@ export function objective({found, repo, date, workspace}) {
     ...found.map((item, index) => `${index + 1}. [${item.kind}] ${JSON.stringify(item.title)}${item.detail ? ` (${JSON.stringify(item.detail)})` : ''}`),
     'For each finding: find the cause in the code, reproduce it with a test where you can, and fix it. Read CLAUDE.md and README.md of the repository first and follow them. Run `npm test` before you commit.',
     'When you fixed something: push a branch named upkeep/<date>-<short-subject> and open one pull request per cause, with what was found, the cause, the fix and how you checked it. Never merge a pull request, never push to main, never change the production environment, never touch a secret.',
+    'The repository may be public. Commits, branch names and pull requests describe the cause and the fix in general terms: never quote a finding or a log line, and never write this deployment\'s host names, people, paths, repositories or keys into them. The findings themselves stay in this report.',
     'When a finding is not a defect of the code (a full disk, a missing key, an outside service that was down) or you cannot fix it safely: change nothing for it.',
     'End with a short report: one line per finding, saying "fixed in <pull request URL>", "not a code defect: <what a person should do>" or "not fixed: <why>".',
   ].join('\n\n');
