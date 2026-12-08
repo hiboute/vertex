@@ -6,7 +6,7 @@ A Vertex Server image is three layers ([upstream alignment](../upstream-alignmen
 
 1. **The DeepSeek base**: `@deepseek-ai/dsh` at a pinned version, unmodified.
 2. **The core bundles**: the dsh plugins built into the image (automations, environments, project threads, voice...).
-3. **The server layer**: the gate (sign-in, one dsh per person, Plugins page) and the start scripts.
+3. **The server layer**: the gate (sign-in, one dsh per person, People and Status pages) and the start scripts.
 
 Optional plugins from the catalog update on their own schedule ([Plugins](plugins.md)).
 
@@ -126,4 +126,4 @@ docker compose start harness
 2. If the new version ran even once and the DeepSeek base changed, restore the backup taken before the upgrade (above): an older dsh may not read chats a newer one wrote.
 3. `docker compose up -d`.
 
-Plugins: on the Plugins page, an older plugin version kept on the server can be activated again; `VERTEX_PLUGINS_RELEASE` pins the whole catalog to one release.
+Plugins: each person installs an older version from Discover (each version an index lists), or removes it.

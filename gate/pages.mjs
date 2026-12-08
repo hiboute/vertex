@@ -15,7 +15,6 @@ import { BROWSERS_BODY } from './browsers.mjs'
 import { ADMIN_HTML as ANNOUNCE_ADMIN, BANNER_JS } from './announce.mjs'
 import { REPORTER_JS } from './client-errors.mjs'
 import { SWITCHES_BODY } from './switches.mjs'
-import { PLUGINS_BODY } from './plugins-page.mjs'
 import { SELFTEST_BODY } from './selftest.mjs'
 import { PAGE_JS as PWA_JS } from './pwa-client.mjs'
 
@@ -225,10 +224,6 @@ export function selftestPage() {
 }
 
 /** Feature switches for admins (gate/switches.mjs). */
-export function pluginsPage() {
-  return signedPage('Plugins · Vertex Harness', PLUGINS_BODY.replace('<!--wordmark-->', wordmark(20)))
-}
-
 export function switchesPage() {
   return signedPage('Feature switches · Vertex Harness', SWITCHES_BODY.replace('<!--wordmark-->', wordmark(20)))
 }

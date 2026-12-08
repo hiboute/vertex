@@ -13,8 +13,8 @@
 # re-seed, delete $DSH_HOME/profiles/web/cordis.patch.yml and restart.
 #
 # It links the harness bundles shipped under /opt/harness (vertex-brand,
-# vertex-defaults, git-workspace, git-pr-status, mcp-connectors, the catalog
-# plugins) into the profile, and points git at the harness credential helper,
+# vertex-defaults, git-workspace, git-pr-status, mcp-connectors, the dsh
+# community catalog plugins) and points git at the harness credential helper,
 # which answers with the person's own GitHub token (gate.mjs keeps it fresh in
 # $DSH_HOME/git-workspace/github.json). HARNESS_GIT_NAME / HARNESS_GIT_EMAIL
 # become the git identity when none is set yet.
@@ -616,30 +616,28 @@ if [ -f "$EX_FILE" ] && [ -f "$CAT_PROFILE/package.json" ] && command -v dsh >/d
   done
 fi
 
-# The project-work bundles listed in roadmap-bundles.json (missions, project
-# knowledge, workbench, capability profiles, runners, compute lab, voice),
-# then the bundles of every plugin under /opt/harness/plugins (gate/plugins.mjs):
-# link them into the web profile and list them as bundles (install-roadmap.mjs).
-# A Vertex bundle the image no longer ships (a plugin taken out) leaves the
-# profile. A failure here leaves those panels out; it does not keep the
-# person's dsh from starting.
-# The bundles of the native plugins (VERTEX_NATIVE_PLUGINS as the gate hands
-# it: the deployment's list and the admins' choices) are not linked: they are
-# installed here from the gate's registry (gate/plugin-registry.mjs) with
-# `dsh plugin`, while this person's dsh is stopped, and taken out again when
-# their plugin is no longer native. That part never fails the setup: a bundle
-# that cannot be installed is linked for this start.
-if [ -f /opt/harness/install-roadmap.mjs ]; then
-  node /opt/harness/install-roadmap.mjs "$DSH_HOME/profiles/web" \
-    || echo "entrypoint: install-roadmap failed, continuing without the project-work bundles"
-fi
-
 # Git credentials for the agent's own shell: the helper answers for github.com
 # with the person's own token (gate.mjs writes it where the dialog's sign-in
 # stores one). GIT_APP_* never reaches a person's dsh, so no shared app token.
+# Set before install-roadmap.mjs below: dsh reads a private git plugin index,
+# and installs a plugin from it, with this helper.
 if [ -f /opt/harness/git-workspace/git-credential.mjs ]; then
   git config --global "credential.https://github.com.helper" \
     '!/opt/harness/git-workspace/git-credential.mjs'
+fi
+
+# The project-work bundles listed in roadmap-bundles.json (missions, project
+# knowledge, workbench, capability profiles, runners, compute lab, voice),
+# then the bundles of the plugins the image ships under /opt/harness/plugins
+# (gate/plugins.mjs) and the kit: link them into the web profile and list them
+# as bundles (install-roadmap.mjs). Every other plugin is a native dsh plugin
+# that the person installs, or not, from an index they add to Discover
+# themselves; install-roadmap.mjs only takes the old gate registry's index out
+# of Discover's list. A failure here leaves those panels out; it does not keep
+# the person's dsh from starting.
+if [ -f /opt/harness/install-roadmap.mjs ]; then
+  node /opt/harness/install-roadmap.mjs "$DSH_HOME/profiles/web" \
+    || echo "entrypoint: install-roadmap failed, continuing without the project-work bundles"
 fi
 
 

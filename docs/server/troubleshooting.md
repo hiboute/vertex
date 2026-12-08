@@ -62,10 +62,10 @@ Signed in as an admin, the **Status page** (`/__harness/status`) shows the model
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| The Plugins page shows no catalog | `VERTEX_PLUGINS_REPO` unset, or the token cannot read it. | Set both ([Plugins](plugins.md#connecting-a-catalog)); the page says what failed. |
-| A plugin is active but nothing shows | It needs a restart, its variables are empty, or it is for admins only. | Press Restart now; set its variables; check Status for its reason. |
-| The plugin's row lists what its part in the harness asks, and it does not run | Its gate part needs an admin's approval. | Approve its part in the harness on the Plugins page. |
-| A plugin fails to load after an update | It was not tested with this dsh version. | Status names the error. Deactivate it, or pin `VERTEX_PLUGINS_RELEASE` to the previous catalog release. |
+| Discover lists no plugin of yours | The person has not added your index, or Custom plugin indexes is off in their Plugins page. | Turn it on and add the index ([Plugins](plugins.md#adding-a-plugin-index)). |
+| Discover says the index cannot be read | The person's GitHub account cannot read the private index repository. | Give that account read access to the repository. |
+| An installed plugin shows nothing | Its variables are empty, or they reach admins only. | Set them in `.env` ([Plugin variables](configuration.md#plugin-variables)); Status names what is missing. |
+| A plugin fails to load after an update | It was not tested with this dsh version. | Remove or disable it in Plugins, or install the previous version from Discover. |
 
 ## Apps
 

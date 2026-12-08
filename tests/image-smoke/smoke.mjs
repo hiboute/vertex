@@ -148,16 +148,11 @@ try {
   });
   if (push.worker !== 200 || !/javascript/.test(push.type) || push.key < 80 || !push.feed) failures.push(`notifications: ${JSON.stringify(push)}`);
 
-  // The optional plugins are not in the image: they come from the vertex-plugins catalog
-  // (gate/plugin-store.mjs). With no catalog set, the Plugins page answers an admin and lists
-  // nothing but the core's own chat mode.
-  step('the image ships no optional plugin, and the Plugins page answers an admin');
-  const plugins = await view.page.evaluate(async () => {
-    const response = await fetch('/__harness/api/plugins', {headers: {'x-harness': '1'}});
-    return {status: response.status, body: await response.json().catch(() => null)};
-  });
-  const others = (plugins.body?.plugins ?? []).map((p) => p.id).filter((id) => id !== 'chat');
-  if (plugins.status !== 200 || plugins.body?.repo !== null || !Array.isArray(plugins.body?.plugins) || others.length) failures.push(`Plugins page: ${JSON.stringify(plugins)}`);
+  // The optional plugins are not in the image: each person's dsh installs them from a plugin
+  // index (install-roadmap.mjs). The gate's own Plugins page of earlier releases is gone.
+  step('the gate has no Plugins page of its own');
+  const plugins = await view.page.evaluate(async () => (await fetch('/__harness/api/plugins', {headers: {'x-harness': '1'}})).status);
+  if (plugins !== 410) failures.push(`the gate's plugins API answered ${plugins}`);
 
   step('each request of a chat extends the one before it');
   const answers = (page) => page.evaluate(() => (document.querySelector('main')?.innerText ?? document.body.innerText).match(/Mock answer \d+:/g)?.length ?? 0);

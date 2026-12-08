@@ -9,108 +9,34 @@ image is taken out of the profiles too.
 
 The image ships only the core's own plugin here, `chat` (chat mode). The
 optional features (Red team, Reverse engineer, Sparks, Steel, Studio,
-Voicebox) live in `hiboute/vertex-plugins` and are activated per
-deployment from its catalog, below.
+Voicebox...) live in `hiboute/vertex-plugins` and are native dsh plugins,
+below.
 
-## Activating plugins
+## Native plugins: installed from a plugin index
 
-Admins pick the plugins of a harness in the **Vertex** tab of dsh's own Plugins
-page (`harness-account`), or on the gate's page `/__harness/plugins`; both use
-`gate/plugin-store.mjs`: the catalog is a release of `VERTEX_PLUGINS_REPO` (an
-`index.json` and one archive per plugin), read with `VERTEX_PLUGINS_TOKEN`.
-An activated plugin is kept under `/data/plugins` and replaces one of the same id
-in the image; a change applies at the next start, which the page offers.
-Deactivating keeps the plugin's data. `VERTEX_PLUGINS_SEED` lists the plugins
-active at the first start.
-
-## Linked or native: installing plugins as packages
-
-By default the bundles of a plugin are linked into every profile, as above:
-the same for everyone, and nobody can remove one. A plugin can be **native**
-instead: each person's dsh installs its bundles from a registry the gate
-serves, the way dsh installs any plugin. A native plugin is a default of the
-harness, not an obligation: a person who removes it in their own Plugins page
-keeps it removed.
-
-Which plugins are native:
-
-- an admin's choice on the Plugins page ("Make it native" / "Link it again",
-  kept in `plugins.json` as `native`, written to the audit trail);
-- the ids of `VERTEX_NATIVE_PLUGINS` (comma separated, empty by default), the
-  deployment's own list, which the page cannot undo. No compose change is
-  needed for the page's choices: the gate hands each dsh the two lists together.
-
-Only a plugin without a `gate` part can be made native on the page: a gate
-part runs from the harness itself, and its pages stay linked so both are always
-the same version. A choice applies at each person's next dsh start, with no
-restart of the harness. While no plugin is native nothing below exists: no port
-is opened and no file is written.
-
-### The registry
-
-With one native plugin or more, the gate serves a small read-only npm registry
-on `127.0.0.1:VERTEX_PLUGIN_REGISTRY_PORT` (4873 when unset; the gate itself is
-on 8080 and the people's dsh on 3080 and from 3101 up),
-`gate/plugin-registry.mjs`. It starts with the first native plugin, at the
-gate's start or later, and stops with the last:
-
-| Address | What |
-| --- | --- |
-| `/@local%2f<name>` | the packument of one bundle, or of the kit |
-| `/@local/<name>/-/<name>-<version>.tgz` | its archive |
-| `/index.json` | the market index (format 1) for the Discover tab |
-
-It serves the bundles of the native plugins that are active (the same ones the
-gate finds: the image's, then the activated ones), one version each, the one
-in the bundle's `package.json`, and the kit (`@local/vertex-kit`). Activating,
-updating or deactivating a plugin, or changing its choice, changes what is
-served at once. Archives are kept under `/data/plugins/registry`.
-
-### What each dsh start does
+Every plugin outside the image is installed by each person's own dsh, the way
+dsh installs any plugin: from a plugin index the person adds on dsh's Plugins
+page, Discover tab. The harness has no plugin page or catalog of its own, adds
+no index, and installs nothing: each person chooses which plugins to use.
 
 Before a person's dsh starts, `profile-setup.sh` runs `install-roadmap.mjs` as
-that person (`setupProfile`). For the bundles of the native plugins it:
+that person (`setupProfile`), with their dsh stopped. Besides the links above,
+it only takes out the index of the gate registry of earlier releases
+(`http://127.0.0.1:<port>/index.json`) from the `plugin-market` entry of the
+profile's `cordis.patch.yml`, since that registry is gone. Plugins installed
+by earlier releases stay as they are; a person removes them on the Installed
+tab.
 
-| The profile holds | What happens |
-| --- | --- |
-| nothing | the bundle is installed from the registry |
-| a `link:` from an earlier start | the link is taken out and the bundle installed, at the same place in the list of bundles |
-| another version than the active one | it is brought to the active version (older or newer: one version is served) |
-| the active version | nothing: no dsh, no pnpm, no request |
-| nothing, and it was installed at the last start | the person removed it: it is not installed again |
+- **Private indexes.** A git index (`git+https://<repository>.git?path=<file>&ref=<branch>`)
+  and the plugins it pins are read with the person's own GitHub token, through
+  the git credential helper `profile-setup.sh` sets. No token of the
+  deployment is involved. How to add one: `docs/server/plugins.md`, "Adding a
+  plugin index".
 
-and an installed copy of a plugin that is no longer native leaves the profile:
-linked again if the plugin is linked again, gone if it was deactivated, so
-nobody keeps running what an admin turned off. A `@local` package the harness
-never served is never touched.
-
-The installs go through dsh's own command, with the person's dsh stopped
-(`dsh plugin --profile web add @local/<bundle>@<version>`, `remove`): it takes
-dsh's lock on the profile, refuses a version whose `engines.dsh` that dsh does
-not satisfy, and keeps the list of bundles. The profile's `.npmrc`
-(`$DSH_HOME/profiles/web/.npmrc`) gets `@local:registry`, `noproxy` and
-`update-notifier`; the other lines of an existing file are kept.
-
-A step that fails never keeps a dsh from starting and never leaves a half
-state: when the registry does not answer, dsh refuses the version, or pnpm is
-missing or too slow, one line says so in the log (`Vertex bundles: ...`), the
-profile's `package.json` is put back as it was, and the bundle is linked from
-the plugin's folder for that start. The next start tries again. A failed
-update keeps the copy the profile had.
-
-A person's own choice is kept in `$DSH_HOME/profiles/web/.vertex-native.json`
-(`installed`, `removed`). A bundle that was installed at the last start and is
-no longer a dependency of the profile was uninstalled by the person; it comes
-back when they install it themselves (Discover, once
-`http://127.0.0.1:<port>/index.json` is added as an index there, or
-`pluginManager/installBundle`), or when the plugin is linked again. A bundle
-they only disabled stays installed and disabled, through updates too.
-
-The registry has no sign-in, and every person's agent shares the container's
-network, so anyone on the harness can read it. It holds plugin code only: an
-archive is made of the regular files of the bundle folder (its `files` list),
-never through a link, and never an `.env*` file, an `.npmrc`, a `.git` or a
-`node_modules` folder. Keep it that way: no value ever goes in a plugin.
+The deployment's variables those plugins read reach admins' agents only, from
+a fixed list (`gate/users.mjs` `ADMIN_ENV`), never from the plugins: a plugin a
+person installs does not decide which of the deployment's variables reach a
+dsh.
 
 ## plugin.json
 
@@ -233,29 +159,12 @@ headers the gate strips (its own, and those the loaded plugins add with
 `stripHeaders`) never reach the service, the service's cookies never reach the
 browser, and a path that climbs is refused.
 
-Old and new live side by side, and an admin moves a plugin over on the Plugins
-page, with no change to the deployment's env:
-
-- A plugin that ships a `gate` module and a block runs its module, as before,
-  and the page shows what the block asks for, in sentences.
-- An admin approves the block. The approval is of the block's hash (kept in
-  `plugins.json` as `declared`, written to the audit trail). The module that
-  is already loaded keeps running: the approval is used from the next restart,
-  which the page offers, so there is no gap.
-- At each start the gate decides, per plugin: the block when the approval
-  matches the block as it is, and then the module is not loaded at all; the
-  module otherwise. The block runs when the variables of `requires` are set.
-- An update that changes the block makes the approval stale: at the next start
-  the plugin is back on its module, and the page asks for a new approval. The
-  block that was approved keeps running until that restart.
-- An admin can withdraw the approval (audited): a running block is off at
-  once, and the module runs again from the next restart.
-- A plugin that ships a block and no module is off until its block is
-  approved, and on at once then.
-
-`VERTEX_DECLARED_GATE` (ids, comma separated, empty by default) is the
-deployment's own addition: a plugin on it never has its module loaded, and its
-block still waits for an admin's approval, which then applies at once.
+Only a plugin of the image can have a part in the gate. Its block runs when
+the deployment lists the plugin in `VERTEX_DECLARED_GATE` (ids, comma
+separated, empty by default): that list is the approval of the block as the
+image ships it, and the plugin's `gate` module is then never loaded. Otherwise
+the module runs, as before. The block runs when the variables of `requires`
+are set.
 
 The switches a block declares join the harness's at the start that finds the
 block approved as it is, never before. A static entry below the mount's root
@@ -299,8 +208,7 @@ it. The block declares the program, and a proxy that sends requests to it.
 
 **The process** (`gate/services.mjs`). The gate starts `node <plugin
 folder>/<entry>` when the block runs (approved, its `requires` set), from the
-plugin as it is installed, and stops it when the approval is withdrawn and when
-the harness stops. One program per plugin. If it stops by itself it is started
+plugin as the image ships it, and stops it when the harness stops. One program per plugin. If it stops by itself it is started
 again after 1 s, then 2 s, 4 s, up to 60 s (back to 1 s once it held for a
 minute). It is not the harness and does not get its means:
 
@@ -336,8 +244,7 @@ minute). It is not the harness and does not get its means:
   that is not root cannot write under `/run`).
 - Node's heap is capped at 256 MB (`--max-old-space-size`), or at what
   `"memory"` says: a whole number of MB from 64 to 2048.
-- Nothing keeps it from the network: it reaches what the harness reaches. The
-  Plugins page says so of every program.
+- Nothing keeps it from the network: it reaches what the harness reaches.
 - It has no data folder unless its block asks for one (`data`, below).
 
 **Its own files: `data`.** `"data": true` in `service` gives the program a
@@ -361,7 +268,7 @@ leaves a link at the old place:
 - A program's folder that already holds files, with files at the old place
   too, is refused: neither is written over, the program is not started, and
   the log says so until a person keeps one of the two.
-- The link is for the plugin's module. If an admin withdraws the approval, the
+- The link is for the plugin's module. If the plugin leaves `VERTEX_DECLARED_GATE`, the
   program stops, the folder itself goes back to the harness, and from the next
   restart the module finds its files at the old address, through the link. It
   runs in the gate, as root: what it writes there is root's.
@@ -628,8 +535,7 @@ never the key, and a word that says `via: "dsh"` and whose dsh asks:
 not answered. A dsh that was running when the block was approved is given
 the door at its next start.
 
-The Plugins page says all of it in sentences before an admin approves, and the
-self-test has a check per program (`<id>-service`): whether it runs and
+The self-test has a check per program (`<id>-service`): whether it runs and
 listens, and how often it was started again. A program that declares a
 `check` adds its own line (`<id>-check`). What the program prints is in the
 gate's log, each line after `service <id>:`.

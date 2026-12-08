@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readlinkSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readlinkSync, rmSync, symlinkSync, existsSync, lstatSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { installRoadmap } from '../install-roadmap.mjs';
+import { createRequire } from 'node:module';
+import { installRoadmap, dropOldRegistryIndex, setupProfile } from '../install-roadmap.mjs';
+
+const YAML = createRequire(import.meta.url)('yaml');
 
 test('bundle installation preserves profile settings and is idempotent', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'vertex-install-'));
@@ -141,30 +144,45 @@ test('a bundle the person installed as a package is left alone: not replaced, no
   assert.throws(() => installRoadmap(profile, source, plugins), /non-symlink/);
 });
 
-test('the bundles of a native plugin are not linked by installRoadmap itself, which leaves a link made before to setupProfile', (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'vertex-install-native-list-'));
+function profileWith(t, pkg, patch) {
+  const root = mkdtempSync(join(tmpdir(), 'vertex-market-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const profile = join(root, 'profile'), source = join(root, 'source'), plugins = join(root, 'plugins');
-  mkdirSync(profile); mkdirSync(join(source, 'feature'), { recursive: true });
-  writeFileSync(join(profile, 'package.json'), '{}');
-  writeFileSync(join(source, 'roadmap-bundles.json'), JSON.stringify([{ name: '@local/feature', directory: 'feature' }, { name: '@local/moved', directory: 'moved' }]));
-  writeFileSync(join(source, 'feature/package.json'), JSON.stringify({ name: '@local/feature' }));
-  mkdirSync(join(source, 'moved')); writeFileSync(join(source, 'moved/package.json'), JSON.stringify({ name: '@local/moved' }));
-  for (const [id, bundle, name] of [['extra', 'panel', '@local/extra-panel'], ['linked', 'b', '@local/linked-b'], ['mover', 'moved', '@local/moved']]) {
-    mkdirSync(join(plugins, id, bundle), { recursive: true });
-    writeFileSync(join(plugins, id, 'plugin.json'), JSON.stringify({ id, bundles: [bundle] }));
-    writeFileSync(join(plugins, id, bundle, 'package.json'), JSON.stringify({ name }));
-  }
-  // A fresh profile: the native plugins' bundles are absent (the registry ships them), and the core
-  // copy of a bundle a native plugin replaced does not come back in their place.
-  assert.deepEqual(installRoadmap(profile, source, plugins, new Set(['extra', 'mover'])), ['@local/feature', '@local/linked-b']);
-  let pkg = JSON.parse(readFileSync(join(profile, 'package.json'), 'utf8'));
-  assert.deepEqual(Object.keys(pkg.dependencies), ['@local/feature', '@local/linked-b']);
-  assert.throws(() => readlinkSync(join(profile, 'node_modules/@local/extra-panel')), /ENOENT/);
-  // A profile linked before the plugin became native keeps its link (and so its panel) as it is.
-  assert.deepEqual(installRoadmap(profile, source, plugins, new Set()), ['@local/feature', '@local/extra-panel', '@local/linked-b', '@local/moved']);
-  const linkedBefore = readFileSync(join(profile, 'package.json'), 'utf8');
-  assert.deepEqual(installRoadmap(profile, source, plugins, new Set(['extra'])), ['@local/feature', '@local/linked-b', '@local/moved']);
-  assert.equal(readFileSync(join(profile, 'package.json'), 'utf8'), linkedBefore);
-  assert.equal(readlinkSync(join(profile, 'node_modules/@local/extra-panel')), join(plugins, 'extra/panel'));
+  const profile = join(root, 'dsh', 'profiles', 'web');
+  mkdirSync(profile, { recursive: true });
+  writeFileSync(join(profile, 'package.json'), JSON.stringify(pkg, null, 2));
+  if (patch !== undefined) writeFileSync(join(profile, 'cordis.patch.yml'), patch);
+  return { root, profile, pkg: () => JSON.parse(readFileSync(join(profile, 'package.json'), 'utf8')), patch: () => YAML.parse(readFileSync(join(profile, 'cordis.patch.yml'), 'utf8')) };
+}
+
+const MINE = 'https://mine.test/index.json';
+const OLD = 'http://127.0.0.1:4873/index.json';
+
+test('the old gate registry\'s index leaves Discover\'s list; the person\'s own indexes and the rest of the file stay', (t) => {
+  const p = profileWith(t, { dsh: { profile: { bundles: ['@deepseek-ai/dsh-base'] } } }, `# mine\n- id: shell\n  config:\n    x: 1\n- id: plugin-market\n  config:\n    indexes:\n      - ${MINE}\n      - ${OLD}\n`);
+  assert.deepEqual(dropOldRegistryIndex(p.profile, YAML), [OLD]);
+  assert.deepEqual(p.patch(), [{ id: 'shell', config: { x: 1 } }, { id: 'plugin-market', config: { indexes: [MINE] } }]);
+  assert.match(readFileSync(join(p.profile, 'cordis.patch.yml'), 'utf8'), /^# mine/);
+  assert.deepEqual(dropOldRegistryIndex(p.profile, YAML), []);
+  // The bundles are not touched: Discover stays as the person left it.
+  assert.deepEqual(p.pkg().dsh.profile.bundles, ['@deepseek-ai/dsh-base']);
+});
+
+test('an entry left with nothing goes, and a profile without a patch file gets none', (t) => {
+  const p = profileWith(t, {}, `- id: plugin-market\n  config:\n    indexes:\n      - ${OLD}\n`);
+  assert.deepEqual(dropOldRegistryIndex(p.profile, YAML), [OLD]);
+  assert.deepEqual(p.patch(), []);
+  const q = profileWith(t, {});
+  assert.deepEqual(dropOldRegistryIndex(q.profile, YAML), []);
+  assert.equal(existsSync(join(q.profile, 'cordis.patch.yml')), false);
+});
+
+test('setupProfile links the image\'s bundles and adds no index and no plugin', async (t) => {
+  const p = profileWith(t, { dsh: { profile: { bundles: [] } }, dependencies: { '@local/steel-browser': 'link:/data/plugins/active/steel/steel-browser' } }, `- id: plugin-market\n  config:\n    indexes:\n      - ${OLD}\n`);
+  const root = mkdtempSync(join(tmpdir(), 'vertex-root-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, 'roadmap-bundles.json'), '[]');
+  const out = await setupProfile(p.profile, root, join(root, 'plugins'), { yaml: YAML, env: {} });
+  assert.deepEqual(out.dropped, [OLD]);
+  assert.deepEqual(p.pkg().dsh.profile.bundles, []);
+  assert.deepEqual(p.patch(), []);
 });

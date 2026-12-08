@@ -76,12 +76,23 @@ const PASS_ENV = [
   // environments/bash-env.sh: exports the session environment's variables
   // in every agent shell command.
   'BASH_ENV',
-  // Where the plugins are (gate/plugins.mjs), so profile-setup.sh links the bundles of the same ones the gate loads.
-  'VERTEX_PLUGINS_DIR', 'VERTEX_PLUGINS_DATA_DIR',
-  // Which plugins a dsh installs from the gate's registry and where it listens (gate/plugin-registry.mjs),
-  // so profile-setup.sh installs those bundles and points the profile's .npmrc at it. Unset by default. For a
-  // person's dsh the gate replaces the first with the list as it is now, the admins' choices included (gate.mjs).
-  'VERTEX_NATIVE_PLUGINS', 'VERTEX_PLUGIN_REGISTRY_PORT',
+  // Where the image's own plugins are (gate/plugins.mjs), so profile-setup.sh links the bundles of the same ones
+  // the gate loads.
+  'VERTEX_PLUGINS_DIR',
+]
+
+// What the plugins people install from an index read, handed to admins only: the addresses and
+// keys of the deployment's own services (Coder's address, Nod, the Spark Console, Steel's admin
+// viewer, the studio, Voicebox). A member's dsh never gets one; each person adds their own key in
+// the plugin's settings where a plugin offers that (Steel, Coder). The list is fixed here, not read from the plugins, so a plugin
+// a person installs never decides which of the deployment's variables reach a dsh.
+export const ADMIN_ENV = [
+  'CODER_URL',
+  'NOD_URL', 'NOD_PUBLIC_HOST', 'NOD_AUTH_TOKEN',
+  'SPARK_CONSOLE_URL', 'SPARK_CONSOLE_TOKEN', 'SPARK_CONSOLE_ACCESS_ID', 'SPARK_CONSOLE_ACCESS_SECRET',
+  'STEEL_API_URL', 'STEEL_VIEWER_URL',
+  'STUDIO_CONSOLE_URL', 'STUDIO_CONSOLE_TOKEN', 'STUDIO_MAX_GB', 'STUDIO_COMFY_URL', 'STUDIO_COMFY_PAIR_URL', 'STUDIO_PAIR',
+  'VOICEBOX_URL', 'VOICEBOX_TOKEN', 'VOICEBOX_MCP_URL', 'VOICEBOX_MCP_KEY', 'VOICE_RECIPE',
 ]
 
 // ------------------------------------------------------------------ registry
@@ -304,6 +315,7 @@ const noreply = (u) => (u.id ? `${u.id}+${u.login}@users.noreply.github.com` : `
 function childEnv(u) {
   const out = {}
   for (const k of PASS_ENV) if (env[k] !== undefined) out[k] = env[k]
+  if (u.role === 'admin') for (const k of ADMIN_ENV) if (env[k] !== undefined) out[k] = env[k]
   return {
     ...out,
     HOME: u.home,
@@ -312,9 +324,9 @@ function childEnv(u) {
     LOGNAME: u.legacy ? 'node' : `h${u.uid}`,
     SHELL: '/bin/bash',
     HARNESS_USER: u.login,
-    // The compute broker's, and the plugins' (gate/plugins.mjs): a variable a plugin
-    // hands to admins only never reaches a member's dsh. Takes effect on that
-    // person's next dsh start after a role change.
+    // The compute broker's, and the image plugins' (gate/plugins.mjs). ADMIN_ENV
+    // and a variable a plugin hands to admins only never reach a member's dsh.
+    // Takes effect on that person's next dsh start after a role change.
     ...runtimeEnvironmentFor(u),
     // Only once GitHub told us who they are (first sign-in): profile-setup.sh
     // sets an identity only where none exists, so no placeholder may stick.

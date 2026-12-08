@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Settings -> Account: who is signed in to the harness, People for admins, and Sign out; and, for admins, the Vertex tab of the Plugins page (the harness's plugins).",
+  "description": "Settings -> Account: who is signed in to the harness, People for admins, and Sign out.",
   "keywords": [
     "dsh-plugin",
     "dsh",
