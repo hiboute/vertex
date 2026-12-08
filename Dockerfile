@@ -3,8 +3,8 @@
 # See install/compose.yaml and docs/server/.
 #
 # Optional plugins (Steel, Studio, Voicebox...) are not in this image: they are
-# native dsh plugins, listed in the plugin indexes of VERTEX_PLUGIN_INDEXES and
-# installed by each person's dsh from Discover (install-roadmap.mjs, plugins/README.md).
+# native dsh plugins: each person adds a plugin index on dsh's Discover tab and
+# installs the ones they want (plugins/README.md).
 
 # Where dsh comes from (docs/upstream-alignment.md):
 #   DSH_SOURCE=npm   `npm install -g @deepseek-ai/dsh@${DSH_VERSION}`
