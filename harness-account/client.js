@@ -372,6 +372,7 @@ window.__ModuleLoader__.load({
 			saveLook: 'Save colors and fonts',
 			lookSaved: 'Colors and fonts saved.',
 			pick: 'Pick',
+			sameAsLight: 'Same as light',
 		};
 		const zhBrand = {
 			nav: '品牌',
@@ -418,6 +419,7 @@ window.__ModuleLoader__.load({
 			saveLook: '保存颜色和字体',
 			lookSaved: '颜色和字体已保存。',
 			pick: '选取',
+			sameAsLight: '同浅色',
 		};
 		const BRAND_NS = 'harness-brand';
 		const DICTIONARIES = [['en', en, NS], ['zh', zh, NS], ['en', enUsers, USERS_NS], ['zh', zhUsers, USERS_NS], ['en', enBrand, BRAND_NS], ['zh', zhBrand, BRAND_NS]];
@@ -884,7 +886,7 @@ window.__ModuleLoader__.load({
 		// The page's own brand (vertex-brand) follows at once.
 		const announceBrand = (brand) => { try { dispatchEvent(new CustomEvent('vertex-brand:changed', { detail: brand })); } catch { /* an old browser: the next load shows it */ } };
 		const checker = 'repeating-conic-gradient(rgba(127,127,127,.18) 0% 25%, transparent 0% 50%) 50% / 12px 12px';
-		function BrandSlot({ t, slot, image, busy, run }) {
+		function BrandSlot({ t, slot, image, busy, run, light }) {
 			const input = React.useRef(null);
 			const dark = /-dark$/.test(slot);
 			const label = t('label_' + slot) || image.label;
@@ -892,10 +894,10 @@ window.__ModuleLoader__.load({
 				h('div', { style: { width: 96, height: 56, flex: 'none', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
 					background: (dark ? '#151517 ' : '#fff ') + checker, color: dark ? '#f9fafb' : '#0f1115', border: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.2))' } },
 					/^font/.test(slot) ? (image.custom ? h('span', { style: { fontFamily: '"Vertex Brand", sans-serif', fontSize: 26, fontWeight: slot === 'font-bold' ? 700 : 400 } }, 'Aa') : h('span', { style: css.hint }, t('none')))
-					: image.url ? h('img', { src: image.url, alt: '', style: { maxWidth: slot === 'background' ? '100%' : 84, maxHeight: slot === 'background' ? '100%' : 44, objectFit: slot === 'background' ? 'cover' : 'contain', display: 'block' } })
+					: image.url ? h('img', { src: image.url, alt: '', style: { filter: dark && !image.custom && !(light && light.custom) && image.type === 'image/svg+xml' ? 'invert(1)' : undefined, maxWidth: slot === 'background' ? '100%' : 84, maxHeight: slot === 'background' ? '100%' : 44, objectFit: slot === 'background' ? 'cover' : 'contain', display: 'block' } })
 						: h('span', { style: css.hint }, t('none'))),
 				h('div', { style: { flex: 1, minWidth: 0 } },
-					h('div', { style: { fontSize: 14 } }, label, h('span', { style: image.custom ? css.chip : { ...css.chip, background: 'transparent', color: 'var(--dsw-alias-text-tertiary, #6b7280)' } }, image.custom ? t('custom') : t('standard'))),
+					h('div', { style: { fontSize: 14 } }, label, h('span', { style: image.custom ? css.chip : { ...css.chip, background: 'transparent', color: 'var(--dsw-alias-text-tertiary, #6b7280)' } }, image.custom ? t('custom') : light && light.custom ? t('sameAsLight') : t('standard'))),
 					h('div', { style: css.hint }, t('hint_' + slot) || image.hint)),
 				h('input', { ref: input, type: 'file', accept: (image.accept || []).join(','), style: { display: 'none' }, 'data-brand-file': slot, onChange: (event) => {
 					const file = event.target.files && event.target.files[0];
@@ -974,7 +976,7 @@ window.__ModuleLoader__.load({
 					h('div', { style: css.hint }, t('nameHint'))),
 				h('div', { role: note && note.bad ? 'alert' : 'status', 'data-note': '', style: { ...css.hint, minHeight: 18, marginTop: 8, ...(note && note.bad ? usersCss.danger : {}) } }, note ? note.text : ''),
 				h('div', { style: usersCss.heading }, t('pictures')),
-				h('ul', { style: { ...usersCss.list, marginTop: 8 } }, Object.entries(images).filter(([slot]) => !/^font/.test(slot)).map(([slot, image]) => h(BrandSlot, { key: slot, t, slot, image, busy, run }))),
+				h('ul', { style: { ...usersCss.list, marginTop: 8 } }, Object.entries(images).filter(([slot]) => !/^font/.test(slot)).map(([slot, image]) => h(BrandSlot, { key: slot, t, slot, image, busy, run, light: /-dark$/.test(slot) ? images[slot.slice(0, -5)] : null }))),
 				h(BrandLook, { t, data, busy, run }),
 				h('ul', { style: { ...usersCss.list, marginTop: 8 } }, Object.entries(images).filter(([slot]) => /^font/.test(slot)).map(([slot, image]) => h(BrandSlot, { key: slot, t, slot, image, busy, run }))),
 				h('div', { style: { ...css.hint, marginTop: 12 } }, t('appsNote')));

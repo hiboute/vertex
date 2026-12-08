@@ -69,7 +69,7 @@ export const wordmark = (size = 26) => `<div class="word" style="height:${Math.r
 /** The admin's sign-in logo, light and dark, or null for Vertex's own (drawn inline, in the text colour). */
 function customLogo() {
   if (!brand || !(brand.custom('logo') || brand.custom('logo-dark'))) return null
-  return `<picture><source srcset="${esc(brandUrl('logo-dark'))}" media="(prefers-color-scheme: dark)"><img src="${esc(brandUrl('logo'))}" alt="${esc(productName())}" style="height:100%;width:auto;display:block"></picture>`
+  return `<picture style="display:block;height:100%"><source srcset="${esc(brandUrl('logo-dark'))}" media="(prefers-color-scheme: dark)"><img src="${esc(brandUrl('logo'))}" alt="${esc(productName())}" style="height:100%;width:auto;max-width:320px;object-fit:contain;display:block"></picture>`
 }
 
 /** The admin's sign-in background behind the centred pages (sign-in, not allowed, setup), with the card on a plain panel. */
