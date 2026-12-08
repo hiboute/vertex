@@ -62,6 +62,7 @@ test('the objective quotes the findings as data and forbids merging and deployin
   assert.match(text, /Never merge a pull request, never push to main/);
   assert.match(text, /clone https:\/\/github.com\/o\/r/);
   assert.match(objective({found: [], repo: 'o/r', date: 'd', workspace: '/w/r'}), /Work in this workspace, which holds the repository: \/w\/r/);
+  assert.match(objective({found: [], repo: 'o/r', date: 'd', workspace: null}), /never quote a finding or a log line/);
 });
 
 test('only an admin turns it on, and the hour is checked', () => withDir(async (file) => {
