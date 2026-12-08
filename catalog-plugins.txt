@@ -22,15 +22,15 @@ dsh-file-review@0.9.1
 # turn, like the Claude apps. vertex-defaults/page.js makes its "Claude"
 # layout the default on a browser that has no choice stored; Settings ->
 # Message Tree can still switch it.
-dsh-plugin-message-edit@1.6.4
+dsh-plugin-message-edit@1.7.0
 # dsh-notify-me: browser notification, sound and tab-title marker when a
 # reply finishes in the background or the agent needs you (approval,
 # question). Settings -> Notifications.
-dsh-notify-me@1.22.0
+dsh-notify-me@1.28.10
 # dsh-shortcut-extensions: session palette (search every session, archived
 # ones too, with a preview of your prompts), model palette (Cmd+Shift+M),
 # skill palette (Cmd+Shift+K), jump to the next answered session. Cmd+K
 # opens the palette like the Claude apps (vertex-defaults/page.js; its own
 # key, Cmd+Shift+S, still works). Its sidebar row moves into More
 # (sidebar-more). No dependencies.
-dsh-shortcut-extensions@1.2.0
+dsh-shortcut-extensions@1.4.2
