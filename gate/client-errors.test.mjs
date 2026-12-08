@@ -93,7 +93,7 @@ test('the page script reports errors and rejections, same origin, a few per page
   context.window.addEventListener = before
 })
 
-test('the app and the pages of the harness all carry the reporter', () => {
+test('the app and the pages of the server all carry the reporter', () => {
   assert.ok(ACCOUNT_JS.startsWith(REPORTER_JS))
   for (const html of [statusPage(), usagePage()]) assert.ok(html.includes('/__harness/api/client-error'))
   assert.ok(!REPORTER_JS.includes(String.fromCharCode(0x2014)))

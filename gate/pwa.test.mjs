@@ -365,7 +365,7 @@ test('the inbox: its page and its routes are for the signed-in person, and readi
   assert.match((await ask(createPwa(), {path: '/__harness/inbox', me: ada})).body, /Nothing yet\./);
 });
 
-test('a shortcut address leads to a place of the harness and nowhere else, however it is written', async () => {
+test('a shortcut address leads to a place of the server and nowhere else, however it is written', async () => {
   const pwa = createPwa();
   const places = new Set(Object.values(SHORTCUTS).map((place) => place.at)), carried = new Set(Object.values(SHORTCUTS).map((place) => place.carried));
   const odd = ['to=//evil.example', 'to=%2F%2Fevil.example', 'to=%252F%252Fevil.example', 'to=/%5Cevil.example', 'to=https://evil.example/', 'to=%09new', 'to=new%00', 'to=NEW', 'to=new/../capture', 'to=__proto__', 'to=toString', 'to=hasOwnProperty',
@@ -407,7 +407,7 @@ test('the inbox of the gate, through its routes: each person reads and marks the
   await push.notify(adaUser, {kind: 'weekly', title: 'Your week <script>alert(1)</script>', body: 'Five chats & "two" missions', tag: 'weekly:2026-11-09', panel: 'workbench'});
   clock += 1000;
   await push.notify(adaUser, {kind: 'budget', title: 'You used 80% of your tokens for today', body: '800 of 1,000 tokens.', tag: 'limit:80'});
-  await push.notify(bob, {kind: 'weekly', title: 'Your week on the harness', body: 'One chat', tag: 'weekly:2026-11-09', panel: 'workbench'});
+  await push.notify(bob, {kind: 'weekly', title: 'Your week on Vertex', body: 'One chat', tag: 'weekly:2026-11-09', panel: 'workbench'});
   const hers = await list(adaUser), his = await list(bob);
   assert.deepEqual([hers.unread, hers.items.map((entry) => entry.kind), his.unread, his.items.length], [2, ['budget', 'weekly'], 1, 1]);
   assert.deepEqual([(await ask(pwa, {path: '/__harness/api/badge', me: adaUser})).json, (await ask(pwa, {path: '/__harness/api/badge', me: bob})).json], [{count: 2}, {count: 1}]);

@@ -221,8 +221,8 @@ export function createRemindersKept({storagePath, now = () => Date.now(), maxLat
         if (notices.length) out.push({key, login, notices});
       }
       // Said once for a stretch of calls, not at each tick: a list that stays unread would fill the log.
-      if (unsure && !unread) log(`reminders: the people of the harness could not be read for ${unsure} kept list(s): nothing told, nothing removed`);
-      else if (unread && !unsure && sure) log('reminders: the people of the harness can be read again');
+      if (unsure && !unread) log(`reminders: the people of the server could not be read for ${unsure} kept list(s): nothing told, nothing removed`);
+      else if (unread && !unsure && sure) log('reminders: the people of the server can be read again');
       if (unsure || sure) unread = unsure > 0;
       if (changed) kept.save();
       return out;

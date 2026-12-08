@@ -168,7 +168,7 @@ const inScript = (value) => JSON.stringify(value).replace(/[<\u2028\u2029]/g, (c
 /** The Capture form filled with what was shared. `id` is the kept draft (it holds the files), or null. */
 export function sharePage({ draft, id = null, notes = [] }) {
   const all = [...notes, ...draft.left]
-  return page('Capture · Vertex Harness', `<main class="center"><div class="card wide">
+  return page('Capture · Vertex', `<main class="center"><div class="card wide">
 <div style="margin-bottom:28px">${wordmark(22)}</div>
 <h1>Capture a task</h1>
 <p class="mut" style="margin:0 0 20px">This came from another app. Check it, then create the session.</p>
@@ -209,7 +209,7 @@ ${draft.files.length ? `<ul class="files" aria-label="Shared files">${draft.file
       if (r.status === 401) { location.href = '/__harness/login?next=%2F'; return; }
       if (!r.ok) throw new Error(value.error || 'The capture did not go through.');
       location.replace(value.sessionId ? '/#vx-open=' + encodeURIComponent(value.sessionId) : '/');
-    } catch (error) { fail(error.message === 'Failed to fetch' ? 'The harness did not answer. Check the connection and try again.' : error.message); $('send').disabled = false; $('send').textContent = 'Create session'; }
+    } catch (error) { fail(error.message === 'Failed to fetch' ? 'The server did not answer. Check the connection and try again.' : error.message); $('send').disabled = false; $('send').textContent = 'Create session'; }
   });
   $('cancel').addEventListener('click', async () => { if (id) await post({ action: 'discard', id }).catch(() => {}); location.replace('/'); });
 })();</script>`, FORM_CSS)
@@ -221,7 +221,7 @@ ${draft.files.length ? `<ul class="files" aria-label="Shared files">${draft.file
  * gate does not know.
  */
 export function shareSignInPage({ next = '/', hadFiles = false, carried = false }) {
-  return page('Sign in · Vertex Harness', `<main class="center"><div class="card">
+  return page('Sign in · Vertex', `<main class="center"><div class="card">
 <div style="display:flex;justify-content:center;margin-bottom:36px">${wordmark()}</div>
 <h1>Sign in to capture this</h1>
 <p class="mut" style="margin:0 0 28px">${carried ? 'The text and the link are kept while you sign in.' : 'Sign in, then share it again.'}${hadFiles ? ' Files are not kept: share them again after signing in.' : ''}</p>

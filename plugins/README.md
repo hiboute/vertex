@@ -18,7 +18,7 @@ index.
 
 Every plugin outside the image is installed by each person's own dsh, the way
 dsh installs any plugin: from a plugin index the person adds on dsh's Plugins
-page, Discover tab. The harness has no plugin page or catalog of its own, adds
+page, Discover tab. The server has no plugin page or catalog of its own, adds
 no index, and installs nothing: each person chooses which plugins to use.
 
 Before a person's dsh starts, `profile-setup.sh` runs `install-roadmap.mjs` as
@@ -61,7 +61,7 @@ dsh.
 | `name` | what admins read (Status, Feature switches) |
 | `bundles` | folders of dsh bundles inside the plugin (each with its `package.json` and `cordis.patch.yml`) |
 | `gate` | optional: the plugin's part in the gate, a module inside the plugin |
-| `env` | deployment variables handed to each person's dsh: to admins only (`admins`), or to everyone (`everyone`). `program` (optional) lists variables for the plugin's own program alone: its block may name them in `service.env` and in `requires` like the others, and they are handed to no dsh. A name there is not a secret unless `secrets` lists it too, and a variable of the harness itself is refused in a block all the same |
+| `env` | deployment variables handed to each person's dsh: to admins only (`admins`), or to everyone (`everyone`). `program` (optional) lists variables for the plugin's own program alone: its block may name them in `service.env` and in `requires` like the others, and they are handed to no dsh. A name there is not a secret unless `secrets` lists it too, and a variable of the server itself is refused in a block all the same |
 | `secrets` | variables whose values never show in a self-test sentence |
 | `switches` | feature switches (`gate/switches.mjs`): the routes they refuse and the sidebar rows they hide |
 
@@ -96,13 +96,13 @@ cookie, readBody, sameOrigin, ...), plus `plugin`, the plugin's own manifest.
 
 Every call is guarded: a plugin that throws is reported on the Status page and
 never breaks the gate or another plugin. A plugin that cannot load is left
-out, and the rest of the harness goes on without it.
+out, and the rest of the server goes on without it.
 
 ## A declared gate part
 
 A plugin whose part in the gate is small can declare it and ship no gate code:
 a `vertex` block in the `package.json` of one of its bundles, carried out by
-the harness (`gate/declared-gate.mjs`).
+the server (`gate/declared-gate.mjs`).
 
 ```json
 "vertex": {
@@ -119,16 +119,16 @@ the harness (`gate/declared-gate.mjs`).
 | Key | What |
 | --- | --- |
 | `schema` | `1` |
-| `mount` | the one address the block answers, itself and below: `/__name`, never one of the harness's own. Optional: a block without one answers no address, and has no `proxy` and no `static` |
+| `mount` | the one address the block answers, itself and below: `/__name`, never one of the server's own. Optional: a block without one answers no address, and has no `proxy` and no `static` |
 | `audience` | `"admins"`: everyone else gets "not found", and no link |
 | `requires` | deployment variables that must be set for the part to run; each one is declared in the plugin's own `plugin.json` (`env` or `secrets`) |
 | `proxy` | requests under `<mount><path>` sent to a service: `target` is `{ "env": NAME }` (a variable of `requires`) or `{ "url": "https://..." }`; `bearer` is `{ "env": NAME }`, the token the gate adds; `idleTimeout` is seconds without a byte before giving up (300 when left out, `0` for never); `name` is how the service is called in an error |
 | `static` | files under `<mount><path>`: `dir` is a folder inside the plugin (nowhere else), `fallback` the file served for a path that is no file, `immutable` the folders cached for good |
 | `switches` | feature switches, as in `plugin.json`; their routes are the mount or under `/api/` |
 | `links` | addresses the apps of the audience may open themselves (`GET /__harness/api/me`, `links`): `key` is the name the apps read (`sparkConsole`), `target` is `{ "env": NAME }` (a variable of `requires`) or `{ "url": "https://..." }`. With `"optional": true` beside `env`, the variable need not be in `requires` (`plugin.json` declares it all the same) and the link is `null` while it is not set. Anyone else gets `null` |
-| `console` | the model servers' console, read by the harness's own client (`gate/spark-console.mjs`): `kind` is `"spark-console"` (the only one), `url` is `{ "env": NAME }` (a variable of `requires`), `token` and `access` (`{ "id": { "env": NAME }, "secret": { "env": NAME } }`, a Cloudflare Access service token) are optional and name variables the part works without. It gives what each model server serves (the scheduler, the model picker, the test set), the client the test set rolls a model update back with (only with `token`), and a self-test check |
+| `console` | the model servers' console, read by the server's own client (`gate/spark-console.mjs`): `kind` is `"spark-console"` (the only one), `url` is `{ "env": NAME }` (a variable of `requires`), `token` and `access` (`{ "id": { "env": NAME }, "secret": { "env": NAME } }`, a Cloudflare Access service token) are optional and name variables the part works without. It gives what each model server serves (the scheduler, the model picker, the test set), the client the test set rolls a model update back with (only with `token`), and a self-test check |
 
-| `service` | the plugin's own program, run beside the harness (below): `name`, `entry` (a `.mjs` file inside the plugin, no `..`), `env` (the deployment variables it is given, by name, each declared in `plugin.json` and never one of the harness's own), and optionally `memory`, `data` and `asks` (below) |
+| `service` | the plugin's own program, run beside the server (below): `name`, `entry` (a `.mjs` file inside the plugin, no `..`), `env` (the deployment variables it is given, by name, each declared in `plugin.json` and never one of the server's own), and optionally `memory`, `data` and `asks` (below) |
 
 A block needs at least a `mount`, `links`, a `console` or a proxy `at` an
 address of its own. The Sparks plugin's
@@ -148,15 +148,15 @@ block has no mount: its page is its bundle's, in each admin's dsh.
 A block declares no code and no variable for a person's dsh: those stay
 `plugin.json`'s `env`, handed out the same way whichever way the gate part
 runs. The console's client, what it makes of the console's answers and the
-check are the harness's own; without a plugin whose approved block names a
-console, the harness reads none, as before.
+check are the server's own; without a plugin whose approved block names a
+console, the server reads none, as before.
 
-The block is checked strictly. A key the harness does not know refuses the
+The block is checked strictly. A key the server does not know refuses the
 whole block, and so does a path that leaves the mount or the plugin, a target
 that is neither a variable of `requires` nor an address written in the block, a
 token written as a value, a variable `plugin.json` does not declare, or a
-variable of the harness itself. Requests keep the rules the gate modules
-followed: a write must come from the harness's own pages, cookies and the
+variable of the server itself. Requests keep the rules the gate modules
+followed: a write must come from the server's own pages, cookies and the
 headers the gate strips (its own, and those the loaded plugins add with
 `stripHeaders`) never reach the service, the service's cookies never reach the
 browser, and a path that climbs is refused.
@@ -168,10 +168,10 @@ image ships it, and the plugin's `gate` module is then never loaded. Otherwise
 the module runs, as before. The block runs when the variables of `requires`
 are set.
 
-The switches a block declares join the harness's at the start that finds the
+The switches a block declares join the server's at the start that finds the
 block approved as it is, never before. A static entry below the mount's root
 (`"path": "/studio"`) redirects its bare path to the folder. The mount cannot
-be an address the harness or a core page answers: `/__harness`, `/__probe`,
+be an address the server or a core page answers: `/__harness`, `/__probe`,
 `/__mcp`, `/__hooks`, `/__app`, `/__preview`, `/__mcp-connectors`. A link key
 belongs to the first declared block that names it: a second plugin's block with
 the same key is off, and the Status page says so.
@@ -182,7 +182,7 @@ counts as having no gate code, so it can be made native.
 ### The plugin's own program: `service`
 
 A plugin whose gate part does more than pass requests on (the Steel panel) can
-ship a program of its own, and the harness runs it: beside the gate, not inside
+ship a program of its own, and the server runs it: beside the gate, not inside
 it. The block declares the program, and a proxy that sends requests to it.
 
 ```json
@@ -202,7 +202,7 @@ it. The block declares the program, and a proxy that sends requests to it.
 | Key of a proxy entry | What |
 | --- | --- |
 | `target` | `{ "service": true }`: the program the block's `service` declares. It goes with `attest` and `maxBody`, and never with `bearer` |
-| `at` | in place of `path` (never both): `/api/<name>` (or an address of the harness itself, below), the name being one of the plugin's own bundles without its scope (`@local/steel-browser` gives `/api/steel-browser`). The gate answers that address and what is below it itself, in place of each person's dsh. It needs no `mount`. Never a name of the core (its bundles, and `rooms`, `shares`, `compute`, `compute-admin`, `compute-lab`, `harness`); the first plugin that claims an address has it, a second one's block is off |
+| `at` | in place of `path` (never both): `/api/<name>` (or an address of the server itself, below), the name being one of the plugin's own bundles without its scope (`@local/steel-browser` gives `/api/steel-browser`). The gate answers that address and what is below it itself, in place of each person's dsh. It needs no `mount`. Never a name of the core (its bundles, and `rooms`, `shares`, `compute`, `compute-admin`, `compute-lab`, `harness`); the first plugin that claims an address has it, a second one's block is off |
 | `except` | with `at`: sub-paths (`/snapshot`, plain, no `..`, no query) left to the person's dsh, each with what is below it, whoever asks |
 | `attest` | `{ "claims": [...] }`: what the program is told of the person, among `id`, `login`, `role` and `accessEmail` (said only when Cloudflare Access verified it). The person's GitHub number is always said (`sub`) |
 | `maxBody` | the most a write may carry, in bytes, from 1 to 1048576; required |
@@ -210,26 +210,26 @@ it. The block declares the program, and a proxy that sends requests to it.
 
 **The process** (`gate/services.mjs`). The gate starts `node <plugin
 folder>/<entry>` when the block runs (approved, its `requires` set), from the
-plugin as the image ships it, and stops it when the harness stops. One program per plugin. If it stops by itself it is started
+plugin as the image ships it, and stops it when the server stops. One program per plugin. If it stops by itself it is started
 again after 1 s, then 2 s, 4 s, up to 60 s (back to 1 s once it held for a
-minute). It is not the harness and does not get its means:
+minute). It is not the server and does not get its means:
 
 - Its env is `PATH`, `TZ` and `NODE_ENV`, the variables `service.env` lists
   that are set, and a few of its own: `VERTEX_SERVICE_ID` (the plugin's id),
   `VERTEX_SERVICE_SOCKET` (where it must listen, HTTP), `VERTEX_ATTEST_KEY`
   (32 random bytes in base64url, new at each start), `VERTEX_PUBLIC_ORIGIN`
-  (the address people open the harness at, like `https://vertex.example.com`;
+  (the address people open the server at, like `https://vertex.example.com`;
   not a secret), `VERTEX_GATE_SOCKET` (below) and, with `data`,
   `VERTEX_SERVICE_DATA`. Every program is also told three things of the
-  harness that hold no secret: `VERTEX_GITHUB_URL` and `VERTEX_GITHUB_API_URL`
-  (the GitHub the harness signs people in with, its site and its API:
+  server that hold no secret: `VERTEX_GITHUB_URL` and `VERTEX_GITHUB_API_URL`
+  (the GitHub the server signs people in with, its site and its API:
   `https://github.com` and `https://api.github.com`, or a GitHub Enterprise)
-  and `VERTEX_MODEL` (the name of the model the harness routes to by default,
+  and `VERTEX_MODEL` (the name of the model the server routes to by default,
   like `spark`: the name only, never the route's address or its key). Each is
   checked before it is handed on (`harnessFacts` in `gate/services.mjs`): an
   address with a user, a password, a query or a fragment, or a model name
   that is not a plain name, is left out and the log says so. Nothing else of
-  the deployment: no token of the harness, no other plugin's variable.
+  the deployment: no token of the server, no other plugin's variable.
 - It runs as a user of its own, never root and never a person's: uid and gid
   190000 to 199999, derived from the plugin's id and always the same
   (`serviceUid`), with no account, no home and no other group. People's agents
@@ -246,7 +246,7 @@ minute). It is not the harness and does not get its means:
   that is not root cannot write under `/run`).
 - Node's heap is capped at 256 MB (`--max-old-space-size`), or at what
   `"memory"` says: a whole number of MB from 64 to 2048.
-- Nothing keeps it from the network: it reaches what the harness reaches.
+- Nothing keeps it from the network: it reaches what the server reaches.
 - It has no data folder unless its block asks for one (`data`, below).
 
 **Its own files: `data`.** `"data": true` in `service` gives the program a
@@ -257,9 +257,9 @@ no agent can open it, and the nightly backup holds it, like the rest of
 `/data`. The gate makes it before each start of the program.
 
 `"data": { "adopt": "auth:<id>" }` is for a plugin whose gate module kept its
-files in the harness's own folder, `/data/auth/<id>`, and now ships a program.
+files in the server's own folder, `/data/auth/<id>`, and now ships a program.
 The name after `auth:` must be the plugin's own id: no plugin takes over
-another's folder, or one of the harness's. At the first start of the program
+another's folder, or one of the server's. At the first start of the program
 the gate moves that folder to the program's (`gate/service-data.mjs`), and
 leaves a link at the old place:
 
@@ -271,7 +271,7 @@ leaves a link at the old place:
   too, is refused: neither is written over, the program is not started, and
   the log says so until a person keeps one of the two.
 - The link is for the plugin's module. If the plugin leaves `VERTEX_DECLARED_GATE`, the
-  program stops, the folder itself goes back to the harness, and from the next
+  program stops, the folder itself goes back to the server, and from the next
   restart the module finds its files at the old address, through the link. It
   runs in the gate, as root: what it writes there is root's.
 - Approved again, the program is given every file of the folder again before
@@ -279,7 +279,7 @@ leaves a link at the old place:
   happens only then, when the folder is not the program's: never at an
   ordinary start.
 
-**What it asks the harness: `asks`.** The program is not the harness: it has
+**What it asks the server: `asks`.** The program is not the server: it has
 no session, no secret of the gate and no way into a person's dsh. What it
 needs it asks the gate for, over a second unix socket,
 `/run/vertex/services/<id>/gate.sock`, which the gate itself serves and names
@@ -294,7 +294,7 @@ nothing from that moment.
 | --- | --- |
 | `"people": true` | `GET /v1/people`, `GET /v1/people/<login>`: the login, the GitHub number and the role of each person. No email, no name, no token, nothing of a session |
 | `"audit": true` | `POST /v1/audit` `{detail, who?}`: one line of the audit trail. Its kind is `plugin:<id>` and it carries the plugin's name, whatever the program sends: it cannot write a line of another kind. `who` is a GitHub login (left out: the plugin's id). The Audit page lists the kind as "Plugin: <name>", and the export holds it |
-| `"status": true` | `POST /v1/status` `{message, detail?}`: a problem on the Status page, under the plugin's own name (`<name>: <message>`, source `plugin:<id>`); `POST /v1/status/clear` `{message?}` takes it off, or all of the plugin's. Never one of the harness's own |
+| `"status": true` | `POST /v1/status` `{message, detail?}`: a problem on the Status page, under the plugin's own name (`<name>: <message>`, source `plugin:<id>`); `POST /v1/status/clear` `{message?}` takes it off, or all of the plugin's. Never one of the server's own |
 | `"dsh": { "of": "admins", "start": false, "paths": ["/api/missions"] }` | `POST /v1/dsh` `{login, method?, path, body?, start?, timeoutMs?}`: one call to the dsh of an admin, made by the gate as it makes its own. `of` can only be `"admins"`; `start` (required) says whether the gate may start a dsh that is not running (otherwise 409); `paths` are 1 to 16 prefixes under `/api/`, plain segments only |
 | (nothing) | `GET /v1`: `{id, asks, switches}`; `GET /v1/switches/<id>`: whether one of the plugin's OWN feature switches is off |
 
@@ -349,17 +349,17 @@ of role is seen at the next reading.
 
 **A request.** For an address the block answers, in this order: a sub-path of
 `except` goes to the person's dsh; anyone who is not an admin (or is a service
-token) gets 404; a write (anything but GET and HEAD) must carry the harness's
+token) gets 404; a write (anything but GET and HEAD) must carry the server's
 own `Origin` and `x-harness: 1`, or gets 403; its body is read whole, and one
 past `maxBody` gets 413; a program that is not up gets 503 with `retry-after`.
 The program receives the path below `at` (`/api/steel-browser/sessions?x=1`
 arrives as `/sessions?x=1`) and, of the browser's headers, only `accept`,
 `accept-language`, `content-type`, `content-length`, `last-event-id`, `range`
-and `if-none-match`: no cookie, no `authorization`, none of the harness's or
+and `if-none-match`: no cookie, no `authorization`, none of the server's or
 Cloudflare's headers. The answer comes back as it is, streamed (an event
 stream passes piece by piece, and the browser going away ends it at the
 program), without the program's cookies. A 401 from the program becomes 502:
-it is the program refusing the harness's word, never the person's sign-in.
+it is the program refusing the server's word, never the person's sign-in.
 While the block is off (not approved, a required variable missing) the gate
 answers nothing at that address: it is the person's dsh's, as without the
 block.
@@ -391,7 +391,7 @@ and a program that answers more than a person's requests must look at it:
 
 | `via` | Who | What the word carries |
 | --- | --- | --- |
-| `person` (or none) | a signed-in person, from a page of the harness | `sub` and the claims |
+| `person` (or none) | a signed-in person, from a page of the server | `sub` and the claims |
 | `public` | anyone, without sign-in (a `public` address, below) | nobody is named |
 | `gate` | the gate itself asks (`inbox`, `check`, below) | nobody is named |
 | `dsh` | a program running in a person's dsh, through the `door` (below) | `dsh`: `{ sub, login, role }`, whose dsh |
@@ -410,7 +410,7 @@ verifyAttest(key, header, { ..., via: ['person', 'dsh'] })  // a route both may 
 A program whose kit is older than `via` refuses the three new kinds (they
 have no `sub`).
 
-**Addresses of the harness itself.** A proxy entry's `at` may also be
+**Addresses of the server itself.** A proxy entry's `at` may also be
 `/__harness/api/<the plugin's id>` or `/__harness/setup/<the plugin's id>`:
 the plugin's own id and nothing else under `/__harness`, never a name the gate
 answers itself. These go to the program for admins, with the signed word, the
@@ -431,7 +431,7 @@ the two cannot be mistaken: `/__harness/api/example/state?x=1` arrives as
 | Key | What |
 | --- | --- |
 | `html` | `true`: the program may answer pages (`text/html`) at this address. The gate sets the policy of every answer there itself (`default-src 'none'; style-src 'unsafe-inline'; img-src data: 'self'; form-action 'self' <forms>; frame-ancestors 'none'; base-uri 'none'`) with `nosniff`, and drops any policy the program sent: a page runs no script, loads nothing but its own styles and images, and is never framed |
-| `forms` | with `html`: up to 4 sites a form of such a page may post to, and an answer may redirect to: https sites (`https://github.com`, the address alone), or the word `github` for the GitHub of the harness itself, wherever its deployment says it is (`VERTEX_GITHUB_URL`) |
+| `forms` | with `html`: up to 4 sites a form of such a page may post to, and an answer may redirect to: https sites (`https://github.com`, the address alone), or the word `github` for the GitHub of the server itself, wherever its deployment says it is (`VERTEX_GITHUB_URL`) |
 
 Without `html` an answer that a browser would open as a page (`text/html`,
 XHTML, SVG, XML) is refused with 502, every answer carries `nosniff` and a
@@ -444,8 +444,8 @@ comes back (a GitHub App created from a form) keeps its state in the program,
 by the person the word names. A page opened signed out goes through the
 sign-in and back; anyone who is not an admin gets "not found". A form of
 such a page may post back to the address itself (a POST of a form type whose
-`Origin` is the harness's own); every other write needs the header the
-harness's own pages send. A feature
+`Origin` is the server's own); every other write needs the header the
+server's own pages send. A feature
 switch of the block may list these addresses in its `routes`.
 
 **Public addresses: `public`.** For what cannot sign in (a webhook). Each
@@ -481,7 +481,7 @@ A mount that holds only public addresses answers nothing else.
 addresses refuses it, as it refuses any address; so does the plugin's own
 switch, the one whose id is the plugin's id (in `plugin.json` or the block),
 whatever its routes. A public address then answers 404, an address of the
-harness 403 with the switch's sentence for an admin.
+server 403 with the switch's sentence for an admin.
 
 **What the gate asks the program: `inbox`, `check`.** Two optional keys of
 `service`, each a plain path of the program that the gate itself calls with a
@@ -497,7 +497,7 @@ that fails, is slow or is not running never breaks what asked.
 
 | Key | Asked | The program answers |
 | --- | --- | --- |
-| `inbox` | `GET <path>?login=<login>&id=<GitHub number>`, for one admin at a time, at most once every 5 seconds per person (a failure is kept as long) | `{ "rows": [...] }`: what waits on that person, for their Inbox and notifications. At most 20 rows are taken. A row is `id` and `title` (required, 200 characters), `message` (500), `kind` (40; the plugin's id when left out), `href` (a path of the harness or an https address), `revision` and `updatedAt`. Nothing else of a row is kept (no chat to open, no message for an agent), an `id` is put under `<plugin id>:` when it is not already, and a row that is not one is left out |
+| `inbox` | `GET <path>?login=<login>&id=<GitHub number>`, for one admin at a time, at most once every 5 seconds per person (a failure is kept as long) | `{ "rows": [...] }`: what waits on that person, for their Inbox and notifications. At most 20 rows are taken. A row is `id` and `title` (required, 200 characters), `message` (500), `kind` (40; the plugin's id when left out), `href` (a path of the server or an https address), `revision` and `updatedAt`. Nothing else of a row is kept (no chat to open, no message for an agent), an `id` is put under `<plugin id>:` when it is not already, and a row that is not one is left out |
 | `check` | `GET <path>`, when the self-test runs | `{ "state", "says", "todo"? }`: one line of the self-test (`<id>-check`, under `name`), `state` among `ok`, `warn`, `fail` and `off`, `says` and `todo` at most 600 characters. Anything else is a failed line, in the gate's words |
 
 Only admins are asked about, since `audience` is `admins`. While the block or
@@ -517,7 +517,7 @@ with a door runs):
 
 | Key | What |
 | --- | --- |
-| `env` | the stem of the two variables the dsh is given: `<env>_URL` and `<env>_TOKEN`. Capitals, at most 70 characters; never a variable of the harness, never one `plugin.json` declares (the gate makes these itself), and no two plugins' doors give the same |
+| `env` | the stem of the two variables the dsh is given: `<env>_URL` and `<env>_TOKEN`. Capitals, at most 70 characters; never a variable of the server, never one `plugin.json` declares (the gate makes these itself), and no two plugins' doors give the same |
 | `audience` | `"admins"`: whose dsh is given the door. Nobody else's gets either variable |
 | `paths` | 1 to 16 plain paths of the program: each one and what is below it, on a segment boundary (`/sandbox` lets `/sandbox/exec` through, not `/sandboxes`) |
 | `maxBody` | the most a request may carry, in bytes, 1 to 1048576 |
@@ -556,7 +556,7 @@ outcome checks, schedules, a JSON store, evaluations, the session read), and
 for what the core keeps between two calls (the model queue, the lanes) it asks
 the service the core provides, `ctx.get('vertexCompute')` (`kit/services.js`).
 A plugin's own program (a declared `service`) checks who asks with
-`@local/vertex-kit/attest` (`kit/attest.js`) and asks the harness with
+`@local/vertex-kit/attest` (`kit/attest.js`) and asks the server with
 `@local/vertex-kit/gate` (`kit/gate.js`).
 To read the tools a session is offered, a bundle calls `toolSchemas(ctx.tools,
 agent)` or `toolNames(...)` from `@local/vertex-kit/tools` (`kit/tools.js`)

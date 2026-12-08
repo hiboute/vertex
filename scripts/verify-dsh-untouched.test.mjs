@@ -60,7 +60,7 @@ test('dsh untouched: changed, added and removed files are listed; warn reports, 
   t.after(() => rmSync(root, { recursive: true, force: true }));
   assert.equal(main(['write', root, manifest], capture().io), 0);
   const recorded = readFileSync(manifest, 'utf8');
-  writeFileSync(join(pkg, 'node_modules', '@deepseek-ai', 'dsh-web-frontend', 'dist', 'index.html'), '<title>Vertex Harness</title>\n');
+  writeFileSync(join(pkg, 'node_modules', '@deepseek-ai', 'dsh-web-frontend', 'dist', 'index.html'), '<title>Vertex</title>\n');
   writeFileSync(join(pkg, 'lib', 'favicon.svg'), '<svg/>\n');
   unlinkSync(join(pkg, 'bin'));
   symlinkSync('lib/other.js', join(pkg, 'bin'));

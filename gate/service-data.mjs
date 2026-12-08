@@ -233,6 +233,6 @@ export function handBack({ dir, owner, log = () => {} }) {
   const st = fs.lstatSync(dir)
   if (st.uid === owner.uid && st.gid === owner.gid) return false
   fs.chownSync(dir, owner.uid, owner.gid)
-  log(`${dir} was taken back by the harness (it was uid ${st.uid}'s): its program is off`)
+  log(`${dir} was taken back by the server (it was uid ${st.uid}'s): its program is off`)
   return true
 }

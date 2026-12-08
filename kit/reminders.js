@@ -268,7 +268,7 @@ export function changeReminders(data, body, { known, now = () => Date.now(), lim
     const repeat = body.repeat == null ? repeatOf(prior) : repeatOf(body);
     // A series follows the clocks of its zone: one this harness does not know would silently become UTC, and fall on other days.
     // The same when the device names no zone at all (''). With no word on the zone, a series set again keeps its own.
-    if (repeat && body.zone != null && (typeof body.zone !== 'string' || zoneOf(body.zone) !== body.zone)) throw new InputError('The time zone of this device is not one the harness knows, so this reminder can not repeat. Set it once, or choose another time zone on the device.');
+    if (repeat && body.zone != null && (typeof body.zone !== 'string' || zoneOf(body.zone) !== body.zone)) throw new InputError('The time zone of this device is not one the server knows, so this reminder can not repeat. Set it once, or choose another time zone on the device.');
     const zone = body.zone ?? (repeat ? prior?.zone : undefined);
     // A series is on the minute at every time, the first one too: "In an hour" at 10:15:42 is 11:15:00, then 11:15 each day.
     // (The times after the first were on the minute already; an anchor kept with seconds before this still reads as it did.)

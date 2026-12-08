@@ -64,7 +64,7 @@ test('Self-test: an admin sets the hour and the time zone of the nightly run, an
   // A zone that is none: the page says so in the gate's words, and nothing changes.
   await page.fill('#zone', 'Mars/Olympus');
   await page.click('#save');
-  await page.waitForFunction(() => document.querySelector('#schedmsg').textContent === 'This is not a time zone the harness knows. Write it like Europe/Paris, or UTC.');
+  await page.waitForFunction(() => document.querySelector('#schedmsg').textContent === 'This is not a time zone the server knows. Write it like Europe/Paris, or UTC.');
   assert.equal(await page.locator('#schedmsg').getAttribute('class'), 'danger');
   assert.match(await page.textContent('#night'), /from 03:00 UTC on\./);
   // "Use mine" fills in the zone of this browser; with an hour, Save keeps both.
@@ -216,7 +216,7 @@ test('Self-test: the last 14 nights show as a strip, each night with a sign and 
   assert.ok(cells.every((c) => c.title === c.label && c.title.length > 10), 'every night has its sentence');
   assert.match(cells[13].title, /: ran at its hour, no check fails\.$/);
   assert.match(cells[12].title, /: missed, then caught up the next morning\. No check fails\.$/);
-  assert.match(cells[11].title, /: missed\. The harness did not run the self-test that night\.$/);
+  assert.match(cells[11].title, /: missed\. The server did not run the self-test that night\.$/);
   assert.match(cells[10].title, /: ran at its hour, and 2 checks fail: Model route, <b>Backups<\/b>\.$/);
   assert.equal(await page.locator('#nights b').count(), 0, 'a name is text, never markup');
   assert.match(await page.textContent('#nightsum'), /^✓ 2 ran, ↻ 1 caught up, ○ 1 missed, ✕ 1 failed\. The oldest night is on the left\./);

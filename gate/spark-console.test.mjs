@@ -92,7 +92,7 @@ test('a source feeds the scheduler and the model picker: what serves a route, an
   assert.deepEqual(await source.checks[0].run(), { state: 'off', says: 'The Sparks panel is not set up, so nobody sees it.', todo: 'To turn it on, set SPARK_CONSOLE_URL (and its token) in the server environment (.env).' })
 })
 
-test('the client reads no variable by itself, and says what stands between the harness and the console', async () => {
+test('the client reads no variable by itself, and says what stands between the server and the console', async () => {
   const saved = process.env.SPARK_CONSOLE_URL
   process.env.SPARK_CONSOLE_URL = 'https://from-env.example'
   const seen = []
@@ -102,7 +102,7 @@ test('the client reads no variable by itself, and says what stands between the h
     assert.deepEqual([seen, none.canAct], [['/api/cluster'], false])
   } finally { if (saved === undefined) delete process.env.SPARK_CONSOLE_URL; else process.env.SPARK_CONSOLE_URL = saved }
   const page = createConsole({ base: 'https://c.example', fetchImpl: async () => new Response('<html>x.cloudflareaccess.com</html>', { status: 200 }) })
-  await assert.rejects(page.get('/api/cluster'), /answered 200 on \/api\/cluster: Cloudflare Access did not let the harness through\./)
+  await assert.rejects(page.get('/api/cluster'), /answered 200 on \/api\/cluster: Cloudflare Access did not let the server through\./)
   const refusing = createConsole({ base: 'https://c.example', token: 't', fetchImpl: async () => Response.json({ error: 'not allowed' }, { status: 403 }) })
   await assert.rejects(refusing.get('/api/control'), /^Error: not allowed$/)
   assert.deepEqual(await refusing.post({ action: 'refresh' }), { status: 403, data: { error: 'not allowed' } })
@@ -110,7 +110,7 @@ test('the client reads no variable by itself, and says what stands between the h
   assert.deepEqual([check.id, await check.run()], ['p', { state: 'off', says: 'Off for a reason of its own.' }])
 })
 
-test('the harness reads the console with its own variables: what serves, the rollback client, the check, the admins\' link', async (t) => {
+test('the server reads the console with its own variables: what serves, the rollback client, the check, the admins\' link', async (t) => {
   const seen = []
   const server = http.createServer((req, res) => {
     seen.push({ method: req.method, url: req.url, authorization: req.headers.authorization, id: req.headers['cf-access-client-id'], secret: req.headers['cf-access-client-secret'] })
@@ -150,5 +150,5 @@ test('the harness reads the console with its own variables: what serves, the rol
   env.SPARK_CONSOLE_URL = url
   env.SPARK_CONSOLE_TOKEN = ''
   assert.equal(core.console().canAct, false)
-  assert.equal((await core.checks()[0].run()).todo, 'To switch models from the harness, set SPARK_CONSOLE_TOKEN in the server environment (.env).')
+  assert.equal((await core.checks()[0].run()).todo, 'To switch models from the server, set SPARK_CONSOLE_TOKEN in the server environment (.env).')
 })

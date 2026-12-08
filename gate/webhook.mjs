@@ -244,7 +244,7 @@ export function createWebhooks({store, origin = '', lookup = dnsLookup, request 
     if (!hook) throw new InputError('You have no webhook.', 404);
     if (now() - (tested.get(key) ?? -Infinity) < TEST_EVERY_MS) throw new InputError('Wait a few seconds before the next test.', 429);
     tested.set(key, now());
-    const result = await post(hook, payload({kind: 'test', title: 'Test from Vertex Harness', body: 'Your webhook is set up.'}, origin, now()));
+    const result = await post(hook, payload({kind: 'test', title: 'Test from Vertex', body: 'Your webhook is set up.'}, origin, now()));
     return {...result, webhook: await record(key, hook, result, false)};
   }
 

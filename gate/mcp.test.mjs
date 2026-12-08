@@ -47,7 +47,7 @@ await test('nothing answers without a valid key, and the door only takes POST',a
 
 await test('the protocol: initialize, a notification, ping, the tool list, unknown methods, a batch',async()=>{
  const init=await rpc({jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-03-26'}});
- assert.equal(init.status,200);assert.equal(init.body.result.protocolVersion,'2025-03-26');assert.equal(init.body.result.serverInfo.name,'vertex-harness');assert.deepEqual(init.body.result.capabilities,{tools:{listChanged:false}});
+ assert.equal(init.status,200);assert.equal(init.body.result.protocolVersion,'2025-03-26');assert.equal(init.body.result.serverInfo.name,'vertex');assert.deepEqual(init.body.result.capabilities,{tools:{listChanged:false}});
  assert.equal((await rpc({jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2099-01-01'}})).body.result.protocolVersion,'2025-06-18');
  const note=await rpc({jsonrpc:'2.0',method:'notifications/initialized'});assert.equal(note.status,202);assert.equal(note.body,null);
  assert.deepEqual((await rpc({jsonrpc:'2.0',id:'p',method:'ping'})).body,{jsonrpc:'2.0',id:'p',result:{}});

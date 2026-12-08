@@ -198,7 +198,7 @@ export const ADMIN_HTML = `<div style="margin:0 0 28px">
   async function api(body) {
     const r = await fetch('/__harness/api/announcements' + (body ? '' : '?all=1'), { method: body ? 'POST' : 'GET', headers: { 'x-harness': '1', 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || 'The harness answered ' + r.status + '.');
+    if (!r.ok) throw new Error(j.error || 'The server answered ' + r.status + '.');
     return j;
   }
   function draw(all) {

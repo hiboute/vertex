@@ -71,7 +71,7 @@ test('a module turned off refuses its routes and hides its row, with who and whe
   assert.equal(gate.css(), 'nav[aria-label="Global panels"]>button[aria-label="Missions"]{display:none!important}')
   // With the style, the names of the hidden rows for the Cmd+K palette (workbench/client.js).
   assert.equal(gate.tag(), `<style data-harness-switches>${gate.css()}</style><meta name="harness-switched-off" content="[&quot;Missions&quot;]">`)
-  assert.equal(refusal(out.module), 'Missions is turned off by an admin of this harness.')
+  assert.equal(refusal(out.module), 'Missions is turned off by an admin of this server.')
   const row = gate.list().find((m) => m.id === 'missions')
   assert.deepEqual({ on: row.on, by: row.by, at: row.at }, { on: false, by: 'ada', at: '2026-11-11T10:00:00.000Z' })
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { version: 1, off: { missions: { by: 'ada', at: '2026-11-11T10:00:00.000Z' } }, history: [{ id: 'missions', on: false, by: 'ada', at: '2026-11-11T10:00:00.000Z' }] })
@@ -393,7 +393,7 @@ test('the history is bounded, and a file written by hand is not trusted', (t) =>
 test('the page: the last changes as a short history, as text, kept up to date after a click', async () => {
   const html = switchesPage()
   assert.match(html, /<h2[^>]*>Last changes<\/h2>/)
-  assert.match(html, /The last 50 changes are kept, also across a restart of the harness\./)
+  assert.match(html, /The last 50 changes are kept, also across a restart of the server\./)
   const script = SWITCHES_BODY.match(/<script>([\s\S]*?)<\/script>/)[1]
   const handlers = {}, rows = { innerHTML: '', addEventListener: (type, fn) => { handlers[type] = fn } }, msg = { textContent: '', className: '' }, hist = { innerHTML: '' }
   const evil = '<img src=x onerror=alert(1)>'

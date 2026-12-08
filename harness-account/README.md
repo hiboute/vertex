@@ -1,12 +1,12 @@
 # harness-account: Settings -> Account and Settings -> User access
 
 Adds two sections to dsh's Settings dialog. Client only: the data comes from
-the harness gate (`gate.mjs`), which sits in front of every person's dsh.
+the Vertex gate (`gate.mjs`), which sits in front of every person's dsh.
 Styling uses the `--dsw-alias-*` theme tokens, so it follows the active theme.
 
 ## Account
 
-The GitHub account signed in to the harness (avatar, name, @login, role),
+The GitHub account signed in to Vertex (avatar, name, @login, role),
 Notifications, Quiet for a while, Signed-in browsers, Download my data and
 **Sign out** (POST `/__harness/logout`), from `GET /__harness/api/me`. Admins
 also get **Status**. User access is its own entry in the Settings menu.

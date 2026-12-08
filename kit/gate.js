@@ -74,7 +74,7 @@ export function peopleSnapshot(read, { everyMs = 30_000, onError = () => {}, now
   function refresh() {
     if (running) return running;
     running = Promise.resolve().then(read).then((people) => {
-      if (!Array.isArray(people)) throw new GateError('The harness answered no list of people.');
+      if (!Array.isArray(people)) throw new GateError('The server answered no list of people.');
       list = people.filter((p) => p && typeof p.login === 'string');
       byLogin = new Map(list.map((p) => [p.login.toLowerCase(), p]));
       readAt = now();
@@ -106,26 +106,26 @@ export function gateClient({ socketPath = process.env.VERTEX_GATE_SOCKET, timeou
   /** One call: the JSON the gate answered, or a GateError. */
   function call(method, path, body, wait = timeoutMs) {
     return new Promise((resolve, reject) => {
-      if (typeof socketPath !== 'string' || !socketPath) return void reject(new GateError('The harness gave this program no gate socket (VERTEX_GATE_SOCKET).'));
+      if (typeof socketPath !== 'string' || !socketPath) return void reject(new GateError('The server gave this program no gate socket (VERTEX_GATE_SOCKET).'));
       const payload = body === undefined ? null : Buffer.from(JSON.stringify(body));
       const req = http.request({ socketPath, method, path, agent: false, headers: payload ? { 'content-type': 'application/json', 'content-length': payload.length } : {} }, (res) => {
         const chunks = [];
         let size = 0;
         res.on('data', (chunk) => {
           size += chunk.length;
-          if (size > MAX_ANSWER) return void req.destroy(new GateError('The harness answered more than this program reads.', res.statusCode));
+          if (size > MAX_ANSWER) return void req.destroy(new GateError('The server answered more than this program reads.', res.statusCode));
           chunks.push(chunk);
         });
-        res.on('error', (e) => reject(e instanceof GateError ? e : new GateError(`The answer of the harness was cut: ${e.message}`, res.statusCode)));
+        res.on('error', (e) => reject(e instanceof GateError ? e : new GateError(`The answer of the server was cut: ${e.message}`, res.statusCode)));
         res.on('end', () => {
           let value = null;
           try { value = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { /* not JSON */ }
           if (res.statusCode >= 200 && res.statusCode < 300 && value !== null) return void resolve(value);
-          reject(new GateError(typeof value?.error === 'string' ? value.error : `The harness answered ${res.statusCode}.`, res.statusCode, value));
+          reject(new GateError(typeof value?.error === 'string' ? value.error : `The server answered ${res.statusCode}.`, res.statusCode, value));
         });
       });
-      req.setTimeout(wait, () => req.destroy(new GateError(`The harness did not answer in ${Math.round(wait / 1000)} s.`)));
-      req.on('error', (e) => reject(e instanceof GateError ? e : new GateError(`The harness could not be reached: ${e.message}`)));
+      req.setTimeout(wait, () => req.destroy(new GateError(`The server did not answer in ${Math.round(wait / 1000)} s.`)));
+      req.on('error', (e) => reject(e instanceof GateError ? e : new GateError(`The server could not be reached: ${e.message}`)));
       req.end(payload ?? undefined);
     });
   }

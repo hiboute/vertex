@@ -199,18 +199,18 @@ export async function loadPlugins({ manifests, ctx, onError = () => {}, importer
     if (use.block) {
       const { found } = use
       let why = null
-      if (found.error) why = `its declared part in the harness is refused, and is off: ${found.error}`
-      else if (!found.spec && manifest.gate) why = 'it is on VERTEX_DECLARED_GATE but none of its bundles declares a vertex block: its part in the harness is off'
-      else if (found.spec?.mount && mounts.has(found.spec.mount)) why = `its declared part in the harness is off: ${found.spec.mount} is already the plugin ${mounts.get(found.spec.mount)}'s`
+      if (found.error) why = `its declared part in the server is refused, and is off: ${found.error}`
+      else if (!found.spec && manifest.gate) why = 'it is on VERTEX_DECLARED_GATE but none of its bundles declares a vertex block: its part in the server is off'
+      else if (found.spec?.mount && mounts.has(found.spec.mount)) why = `its declared part in the server is off: ${found.spec.mount} is already the plugin ${mounts.get(found.spec.mount)}'s`
       else if (found.spec) {
         const key = found.spec.links.map((l) => l.key).find((k) => linkKeys.has(k))
         const at = found.spec.proxy.map((p) => p.at).find((a) => a && ats.has(a))
-        if (key) why = `its declared part in the harness is off: the link "${key}" is already the plugin ${linkKeys.get(key)}'s`
-        else if (at) why = `its declared part in the harness is off: ${at} is already the plugin ${ats.get(at)}'s`
+        if (key) why = `its declared part in the server is off: the link "${key}" is already the plugin ${linkKeys.get(key)}'s`
+        else if (at) why = `its declared part in the server is off: ${at} is already the plugin ${ats.get(at)}'s`
         const given = found.spec.service?.door ? [`${found.spec.service.door.env}_URL`, `${found.spec.service.door.env}_TOKEN`] : []
         const taken = given.find((name) => doorEnvs.has(name)), set = given.find((name) => handedOut.has(name))
-        if (!why && taken) why = `its declared part in the harness is off: its door gives ${taken}, which the door of the plugin ${doorEnvs.get(taken)} already gives`
-        else if (!why && set) why = `its declared part in the harness is off: its door gives ${set}, which the plugin ${handedOut.get(set)} hands out as a variable of the deployment`
+        if (!why && taken) why = `its declared part in the server is off: its door gives ${taken}, which the door of the plugin ${doorEnvs.get(taken)} already gives`
+        else if (!why && set) why = `its declared part in the server is off: its door gives ${set}, which the plugin ${handedOut.get(set)} hands out as a variable of the deployment`
       }
       if (why) onError(manifest, new Error(why), 'declared gate')
       if (why || !found.spec) { parts.push({ manifest, part: {} }); continue }

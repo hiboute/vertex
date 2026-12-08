@@ -1,4 +1,4 @@
-# vertex-defaults: the harness's defaults for dsh's own settings
+# vertex-defaults: Vertex's defaults for dsh's own settings
 
 A DeepSeek Harness bundle (`@local/vertex-defaults`) that sets what Vertex
 changes in dsh and its catalog plugins without editing their installed files.
@@ -15,7 +15,7 @@ changes in dsh and its catalog plugins without editing their installed files.
   - writes `claude` to localStorage `dsh-plugin-message-tree:style` when the
     key is unset, so dsh-plugin-message-edit shows Retry, Edit and Copy under
     the user message; a layout picked in Settings -> Message Tree is kept;
-  - turns Cmd+K (Ctrl+K off macOS) into the harness palette
+  - turns Cmd+K (Ctrl+K off macOS) into the Vertex palette
     (`window.__vertexPalette`, workbench), or into Cmd+Shift+S (the session
     palette of dsh-shortcut-extensions) when that is not loaded. dsh's
     shortcut registry refuses a single-modifier letter on the web, so no

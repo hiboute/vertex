@@ -427,7 +427,7 @@ test('the kept file stays small: one remembered time per reminder however long a
   assert.equal(JSON.parse(await readFile(file, 'utf8')).people['9'], undefined);
 });
 
-test('someone who leaves the harness: what was kept for them goes at once, and a login the gate does not know is never told', async (t) => {
+test('someone who leaves the server: what was kept for them goes at once, and a login the gate does not know is never told', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'vertex-ahead-')); t.after(() => rm(root, {recursive: true, force: true, maxRetries: 10, retryDelay: 50}));
   const file = join(root, 'reminders-ahead.json');
   let clock = at('2026-11-11T08:00:00Z');
@@ -469,7 +469,7 @@ test('someone who leaves the harness: what was kept for them goes at once, and a
   await kept.idle();
 });
 
-test('when the people of the harness can not be read, nothing kept is removed and nothing is told; unknown logins go a few at a time', async (t) => {
+test('when the people of the server can not be read, nothing kept is removed and nothing is told; unknown logins go a few at a time', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'vertex-ahead-')); t.after(() => rm(root, {recursive: true, force: true, maxRetries: 10, retryDelay: 50}));
   const file = join(root, 'reminders-ahead.json');
   let clock = at('2026-11-11T08:00:00Z');
@@ -488,7 +488,7 @@ test('when the people of the harness can not be read, nothing kept is removed an
   assert.deepEqual([asked, kept.list('7').length, kept.list('8').length], [4, 1, 1]);
   await kept.idle();
   assert.equal(await readFile(file, 'utf8'), before, 'the file is as it was');
-  assert.deepEqual(lines, ['reminders: the people of the harness could not be read for 2 kept list(s): nothing told, nothing removed'], 'said once, not at each tick');
+  assert.deepEqual(lines, ['reminders: the people of the server could not be read for 2 kept list(s): nothing told, nothing removed'], 'said once, not at each tick');
   // Read for one, not for the other: the one who is known is told, the other waits, with what was kept.
   assert.deepEqual(given(kept, new Set(), {only: (login) => { if (login === 'grace') throw new Error('not now'); return true; }}).map((entry) => entry.login), ['ada']);
   assert.equal(kept.list('8').length, 1);
@@ -565,16 +565,16 @@ test('the people can not be read for days: said once, nothing told, the file doe
   for (; clock < at('2026-11-14T08:00:00Z'); clock += 20_000) heard += given(kept, new Set(), {only: broken}).length;
   await kept.idle();
   assert.deepEqual([heard, await readFile(file, 'utf8')], [0, before], 'nothing told, and the file is as it was');
-  assert.deepEqual(lines, ['reminders: the people of the harness could not be read for 2 kept list(s): nothing told, nothing removed'], 'one line for the whole stretch');
+  assert.deepEqual(lines, ['reminders: the people of the server could not be read for 2 kept list(s): nothing told, nothing removed'], 'one line for the whole stretch');
   // Read again: the series is told at its last time only, the other one is no longer news after three days... it is within a week, so it is told too. Each once.
   const told = given(kept, new Set(), {only: () => true}).map((entry) => [entry.login, entry.notices.map((notice) => notice.tag)]);
   assert.deepEqual(told, [['ada', [`reminder:a:${Math.floor(at('2026-11-13T09:00:00Z') / 60_000).toString(36)}`]], ['grace', ['reminder:g:1']]]);
   assert.deepEqual(given(kept, new Set(), {only: () => true}), []);
-  assert.equal(lines.at(-1), 'reminders: the people of the harness can be read again');
+  assert.equal(lines.at(-1), 'reminders: the people of the server can be read again');
   // A new stretch is said again, once.
   kept.keep('8', 'grace', {ahead: [item('g:2', iso(clock + 60_000))]});
   for (let n = 0; n < 5; n++) given(kept, new Set(), {only: broken});
-  assert.deepEqual(lines.slice(-2), ['reminders: the people of the harness can be read again', 'reminders: the people of the harness could not be read for 2 kept list(s): nothing told, nothing removed']);
+  assert.deepEqual(lines.slice(-2), ['reminders: the people of the server can be read again', 'reminders: the people of the server could not be read for 2 kept list(s): nothing told, nothing removed']);
   // The last writes end before the folder is removed.
   await kept.idle();
 });

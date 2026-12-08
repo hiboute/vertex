@@ -54,7 +54,7 @@ test('a page asked for while the network is away gets the calm page; everything 
   assert.deepEqual(seen, ['https://harness.example/?session=s1'], 'only the page went through the worker');
 });
 
-test('a proxy that says the harness is away gets the calm page; what the harness answers is passed on as it is', async () => {
+test('a proxy that says the server is away gets the calm page; what the server answers is passed on as it is', async () => {
   let status = 200;
   const {get} = await worker(async () => ({status, real: true}));
   for (status of [200, 302, 0, 401, 403, 404, 500]) assert.deepEqual(await get({url: 'https://harness.example/'}), {status, real: true}, String(status));
@@ -120,7 +120,7 @@ test('the page tries again by itself, waits longer each time, and reloads when t
 test('a proxy answering for the gate is not the gate, and a reload that failed just before waits longer', async () => {
   let status = 502;
   const view = calm({pathname: OFFLINE_PATH, probe: async () => ({status}), kept: {tries: 3, at: Date.now() - 5000}});
-  assert.equal(view.nodes.why.textContent, 'The harness is not answering. It may be restarting.');
+  assert.equal(view.nodes.why.textContent, 'The server is not answering. It may be restarting.');
   assert.equal(view.nodes.status.textContent, 'Trying again in 12 s.');
   await view.seconds(12);
   assert.deepEqual(view.went, []);

@@ -267,13 +267,13 @@ export function createStatus({ authDir, env = process.env, now = Date.now, fetch
       href: '/__harness/status',
       revision: `${g.count}`,
       updatedAt: g.lastAt,
-      fix: `The harness reports this error since its last update, ${g.count} time${g.count === 1 ? '' : 's'}, from the ${g.source}:\n\n${g.message}${g.detail ? `\n${g.detail}` : ''}\n\nFind where it comes from in the repository, explain the cause, and open a pull request with the fix and a test.`,
+      fix: `The server reports this error since its last update, ${g.count} time${g.count === 1 ? '' : 's'}, from the ${g.source}:\n\n${g.message}${g.detail ? `\n${g.detail}` : ''}\n\nFind where it comes from in the repository, explain the cause, and open a pull request with the fix and a test.`,
     }))
     const last = backup()
     if (last && !last.ok) items.push({
       id: 'backup', kind: 'backup failed', title: 'The nightly backup failed', message: last.message || 'See the Status page.',
       href: '/__harness/status', revision: last.at, updatedAt: last.at || null,
-      fix: `The nightly backup of the harness (install/backup/backup.sh) failed with: ${last.message || 'no message'}. Find the cause and say what has to change.`,
+      fix: `The nightly backup of the server (install/backup/backup.sh) failed with: ${last.message || 'no message'}. Find the cause and say what has to change.`,
     })
     return items
   }
@@ -517,7 +517,7 @@ function upkeep(u){
   if(!u)return;up=u;
   $('#uptoggle').textContent=u.enabled?'Turn off':'Turn on';
   $('#uprun').disabled=u.running;
-  $('#upnote').innerHTML=(u.enabled?'On: every night at <select id="uphour" style="font:inherit;padding:1px 4px">'+Array.from({length:24},(_,h)=>'<option value="'+h+'"'+(h===u.hour?' selected':'')+'>'+String(h).padStart(2,'0')+':00</option>').join('')+'</select> ('+esc(u.timeZone)+') the harness checks itself and reads the errors of the day. With something to look at, it starts a mission in the agent of @'+esc(u.by)+' on '+esc(u.repo)+', which opens a pull request for what it can fix. It never merges and never deploys.':'Off. When on, the harness checks itself every night and, with something to look at, starts a mission in your agent on '+esc(u.repo)+' that opens a pull request for what it can fix. It never merges and never deploys.');
+  $('#upnote').innerHTML=(u.enabled?'On: every night at <select id="uphour" style="font:inherit;padding:1px 4px">'+Array.from({length:24},(_,h)=>'<option value="'+h+'"'+(h===u.hour?' selected':'')+'>'+String(h).padStart(2,'0')+':00</option>').join('')+'</select> ('+esc(u.timeZone)+') the server checks itself and reads the errors of the day. With something to look at, it starts a mission in the agent of @'+esc(u.by)+' on '+esc(u.repo)+', which opens a pull request for what it can fix. It never merges and never deploys.':'Off. When on, the server checks itself every night and, with something to look at, starts a mission in your agent on '+esc(u.repo)+' that opens a pull request for what it can fix. It never merges and never deploys.');
   const hour=$('#uphour');if(hour)hour.onchange=()=>upset({action:'set',enabled:true,hour:Number(hour.value)});
   $('#upruns').innerHTML=u.runs.map((r)=>'<tr><td style="'+cell+';white-space:nowrap" class="mut small">'+ago(r.at)+(r.manual?' · by hand':'')+'</td><td style="'+cell+';overflow-wrap:anywhere" class="small">'+(r.found.length?r.found.map((f)=>esc(f.title)).join('<br>'):'<span class="mut">Nothing to look at.</span>')+(r.found.length?'<div class="mut">'+esc(r.note||'')+'</div>':'')+'</td></tr>').join('')||'<tr><td style="'+cell+'" class="mut small">No check has run yet.</td></tr>';
 }
@@ -532,12 +532,12 @@ $('#uptoggle').onclick=()=>upset({action:'set',enabled:!(up&&up.enabled),timeZon
 $('#uprun').onclick=async()=>{$('#uprun').disabled=true;$('#upmsg').textContent='Checking…';await upset({action:'run'});if($('#upmsg').textContent==='Checking…')$('#upmsg').textContent=''};
 // Seven days of samples (gate/history.mjs), one small chart per number.
 const historyChart=${historyChart.toString()};
-const CHARTS=[['mem','Memory held by the harness',size],['agents','Agents running',String],['active','Model requests running',String],['queued','Model requests waiting',String],['model','Model route'],['errors','New errors',String]];
+const CHARTS=[['mem','Memory held by Vertex',size],['agents','Agents running',String],['active','Model requests running',String],['queued','Model requests waiting',String],['model','Model route'],['errors','New errors',String]];
 async function history(){
   const r=await fetch('/__harness/api/status/history',{headers:{'x-harness':'1'}}).catch(()=>null);
   if(!r||!r.ok){$('#histnote').textContent='Could not load the history'+(r?' ('+r.status+')':'')+'.';return}
   const h=await r.json();const to=Date.now(),from=to-h.keepMs;
-  $('#histnote').textContent=h.points.length?'One sample every '+Math.round(h.everyMs/60000)+' minutes. A gap means the harness was stopped or could not measure.':'No sample yet. The first one is taken shortly after the harness starts, then every '+Math.round(h.everyMs/60000)+' minutes.';
+  $('#histnote').textContent=h.points.length?'One sample every '+Math.round(h.everyMs/60000)+' minutes. A gap means the server was stopped or could not measure.':'No sample yet. The first one is taken shortly after the server starts, then every '+Math.round(h.everyMs/60000)+' minutes.';
   $('#history').innerHTML=CHARTS.map(([key,label,show])=>{
     const values=h.points.filter((p)=>p.t>=from&&typeof p[key]==='number').map((p)=>p[key]);
     let note='No data';
@@ -563,7 +563,7 @@ async function load(){
   const b=s.backup;
   const stale=b&&b.ok&&Date.now()-Date.parse(b.at)>36*3600*1000;
   $('#tiles').innerHTML=[
-    tile('Harness',s.gate.updating?'Update waiting':'Running','Started '+ago(s.gate.startedAt),false),
+    tile('Vertex',s.gate.updating?'Update waiting':'Running','Started '+ago(s.gate.startedAt),false),
     tile('Model route',!s.model.configured?'Not set':s.model.ok?'Reachable':'Unreachable',s.model.configured?(s.model.ok?(s.model.models.map((m)=>m.id+(m.context?' ('+Math.round(m.context/1000)+'K)':'')).join(', ')||'no models')+' · '+s.model.ms+' ms':(s.model.error||'HTTP '+s.model.status)):'',s.model.configured&&!s.model.ok),
     tile('Model requests',(c.active||0)+' of '+(s.scheduler?.capacity??'?')+' running',(c.queued||0)+' waiting'+(c.uncertain?' · '+c.uncertain+' unconfirmed':''),false),
     reuseTile(s.scheduler?.reuse),
@@ -573,7 +573,7 @@ async function load(){
   ].join('');
   $('#people').innerHTML=s.people.map((p)=>'<tr><td style="'+cell+';font-weight:500">@'+esc(p.login)+'</td><td style="'+cell+'" class="mut small">'+esc(p.role)+'</td><td style="'+cell+'" class="small">'+(p.running?'Agent running, started '+ago(p.since):'<span class="mut">Agent stopped</span>')+'</td><td style="'+cell+';text-align:right" class="small">'+size(p.disk)+'</td></tr>').join('')||'<tr><td class="mut">Nobody yet.</td></tr>';
   const g=s.guard||{chats:[],stopped:[],limits:{}};const mem=g.container;
-  $('#guardnote').textContent='One chat may use '+(g.limits.memoryBytes?size(g.limits.memoryBytes)+' of memory':'any memory')+(g.limits.processes?' and '+g.limits.processes+' processes':'')+'; its commands are stopped above that'+(g.limits.cpuSeconds?', and run at a lower priority after '+Math.round(g.limits.cpuSeconds/60)+' minutes of processor time':'')+'.'+(mem?' The harness holds '+size(mem.used)+' of its '+size(mem.limit)+'.':'');
+  $('#guardnote').textContent='One chat may use '+(g.limits.memoryBytes?size(g.limits.memoryBytes)+' of memory':'any memory')+(g.limits.processes?' and '+g.limits.processes+' processes':'')+'; its commands are stopped above that'+(g.limits.cpuSeconds?', and run at a lower priority after '+Math.round(g.limits.cpuSeconds/60)+' minutes of processor time':'')+'.'+(mem?' The server holds '+size(mem.used)+' of its '+size(mem.limit)+'.':'');
   $('#guard').innerHTML=(g.chats.length?g.chats.map((c)=>'<tr><td style="'+cell+';font-weight:500">'+esc(c.session.slice(0,8))+'</td><td style="'+cell+'" class="mut small">'+(c.login?'@'+esc(c.login):'')+'</td><td style="'+cell+'" class="small">'+c.processes+' process'+(c.processes===1?'':'es')+' · '+size(c.memoryBytes)+' · '+c.cpuSeconds+' s of processor'+(c.slowed?' · lower priority':'')+'</td></tr>').join(''):'<tr><td colspan="3" style="'+cell+'" class="mut small">No chat is running a command.</td></tr>')+g.stopped.map((e)=>'<tr><td style="'+cell+';font-weight:500">'+esc(e.session.slice(0,8))+'</td><td style="'+cell+'" class="mut small">'+(e.login?'@'+esc(e.login):'')+'</td><td style="'+cell+';color:var(--danger)" class="small">Stopped '+ago(e.at)+': '+esc(e.reason)+'</td></tr>').join('');
   upkeep(s.upkeep);
   $('#errnote').textContent=(s.errors.length?'Grouped by message, newest first.':'No errors recorded.')+(s.sentry?' Also sent to Sentry.':'');

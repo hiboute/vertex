@@ -97,7 +97,7 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/api/workbench/state') { res.writeHead(200, {'content-type': 'application/json'}); return res.end(JSON.stringify({options: {workspaces: [{id: 'w1', title: 'Website'}, {id: 'w2', title: 'Thesis'}]}})); }
   if (url.pathname === '/outside') { res.writeHead(200, {'content-type': 'text/html'}); return res.end('<!doctype html><title>Another app</title><form id="f" method="post" enctype="multipart/form-data" action="/__harness/share"><input name="title" value="A page"><input name="text" value="https://example.com/post"><input name="url" value=""><input id="files" name="files" type="file" multiple><button>Share</button></form>'); }
   res.writeHead(200, {'content-type': 'text/html'});
-  res.end(`<!doctype html><title>Vertex Harness</title><main id="app">${me ? 'app of ada' : 'signed out'}</main><script src="/__harness/account.js"></script>`);
+  res.end(`<!doctype html><title>Vertex</title><main id="app">${me ? 'app of ada' : 'signed out'}</main><script src="/__harness/account.js"></script>`);
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://localhost:${server.address().port}`;
@@ -235,7 +235,7 @@ test('the inbox page: what was told, opening one marks it read, and Mark all rea
 
 test('the inbox page: chips by kind and a search box, kept in the address, and an empty result says so', async () => {
   kept.add('ada', 'ada', {kind: 'reminder', title: 'Call the bank', body: 'Before noon', tag: 'reminder:s5:1', sessionId: 's5'});
-  kept.add('ada', 'ada', {kind: 'upkeep', title: 'The harness needs attention', body: 'The disk is nearly full', tag: 'upkeep:disk'});
+  kept.add('ada', 'ada', {kind: 'upkeep', title: 'The server needs attention', body: 'The disk is nearly full', tag: 'upkeep:disk'});
   kept.add('ada', 'ada', {kind: 'approval', title: 'Approval needed: bash', body: 'rm old-report.txt', tag: 'approval:s6:c1', sessionId: 's6'});
   kept.add('ada', 'ada', {kind: 'mission_waiting', title: 'A mission waits for you', body: 'Release </script><b>notes</b>', tag: 'run:r2', panel: 'missions'});
   const context = await browser.newContext();
@@ -246,8 +246,8 @@ test('the inbox page: chips by kind and a search box, kept in the address, and a
   await page.goto(`${origin}/__harness/inbox`);
   const shown = () => page.locator('ul[aria-label="Notifications"] li:visible b').allTextContents();
   const pressed = () => page.locator('.filter [aria-pressed="true"]').allTextContents();
-  const all = ['A mission waits for you', 'Approval needed: bash', 'The harness needs attention', 'Call the bank', 'Question: <img src=x onerror="window.pwned=1">', 'Answer ready', 'Mission done'];
-  assert.deepEqual(await page.locator('.filter button').allTextContents(), ['All', 'Answers', 'Approvals and questions', 'Missions', 'Reminders', 'The harness']);
+  const all = ['A mission waits for you', 'Approval needed: bash', 'The server needs attention', 'Call the bank', 'Question: <img src=x onerror="window.pwned=1">', 'Answer ready', 'Mission done'];
+  assert.deepEqual(await page.locator('.filter button').allTextContents(), ['All', 'Answers', 'Approvals and questions', 'Missions', 'Reminders', 'Vertex']);
   assert.deepEqual([await shown(), await pressed()], [all, ['All']]);
   // One chip at a time.
   const chip = (name) => page.getByRole('button', {name, exact: true}).click();
@@ -259,8 +259,8 @@ test('the inbox page: chips by kind and a search box, kept in the address, and a
   assert.deepEqual(await shown(), ['A mission waits for you', 'Mission done']);
   await chip('Reminders');
   assert.deepEqual(await shown(), ['Call the bank']);
-  await chip('The harness');
-  assert.deepEqual([await shown(), page.url()], [['The harness needs attention'], `${origin}/__harness/inbox?kind=harness`]);
+  await chip('Vertex');
+  assert.deepEqual([await shown(), page.url()], [['The server needs attention'], `${origin}/__harness/inbox?kind=harness`]);
   await chip('All');
   assert.deepEqual([await shown(), page.url()], [all, `${origin}/__harness/inbox`]);
 
@@ -544,14 +544,14 @@ test('the inbox page: Go and Stop on a mission that waits, and the entry says wh
   // An admin turns Missions off while the page shows Go and Stop: the tap is refused with the sentence of the switch, and nothing is answered.
   await page.goto(`${origin}/__harness/inbox`);
   await row('night').getByRole('button', {name: /^Go: /}).waitFor();
-  missions.off = 'Missions is turned off by an admin of this harness.';
+  missions.off = 'Missions is turned off by an admin of this server.';
   await row('night').getByRole('button', {name: /^Go: /}).click();
   await page.locator('#error:not([hidden])').waitFor();
-  assert.equal(await page.textContent('#error'), 'Missions is turned off by an admin of this harness.');
+  assert.equal(await page.textContent('#error'), 'Missions is turned off by an admin of this server.');
   assert.equal(missions.answered.length, 2); assert.equal(await row('night').getByRole('button', {name: /^Go: /}).isEnabled(), true);
   // The page again: the sentence in place of the buttons. What was answered before keeps its own sentence.
   await page.reload();
-  assert.equal((await row('night').locator('.said').textContent()).trim(), 'Missions is turned off by an admin of this harness.');
+  assert.equal((await row('night').locator('.said').textContent()).trim(), 'Missions is turned off by an admin of this server.');
   assert.equal(await page.locator('.answer button').count(), 0);
   assert.equal((await row('release').locator('.said').textContent()).trim(), 'You said Go: the step started.');
   // Turned on again: Go and Stop are back.
@@ -730,7 +730,7 @@ test('the inbox page: in a language written from the right, the day headings and
   assert.deepEqual(errors, []);
 });
 
-test('the harness goes away: a calm page, nothing of the app kept, and back where the person was', async () => {
+test('the server goes away: a calm page, nothing of the app kept, and back where the person was', async () => {
   const context = await browser.newContext();
   await context.addCookies([{name: 'who', value: 'ada', url: origin}]);
   const page = await context.newPage();
@@ -748,7 +748,7 @@ test('the harness goes away: a calm page, nothing of the app kept, and back wher
   await page.reload();
   await page.waitForSelector('h1:has-text("Not connected")');
   assert.equal(page.url(), at);
-  assert.equal(await page.textContent('#why'), 'The harness is not answering. It may be restarting.');
+  assert.equal(await page.textContent('#why'), 'The server is not answering. It may be restarting.');
   assert.match(await page.textContent('#status'), /^Trying again in \d+ s\.$/);
   assert.equal(await page.locator('#app').count(), 0);
   await page.click('#now');
@@ -915,7 +915,7 @@ test('the inbox page: with a chip or a search on, the button marks only what is 
   kept.add('ada', 'ada', {kind: 'answer', title: 'Answer ready', body: 'Draft alpha', tag: 'turn:m1', sessionId: 'm1'});
   kept.add('ada', 'ada', {kind: 'answer', title: 'Answer ready', body: 'Draft beta', tag: 'turn:m2', sessionId: 'm2'});
   kept.add('ada', 'ada', {kind: 'reminder', title: 'Water the plants', body: 'Draft of a note', tag: 'reminder:m3:1', sessionId: 'm3'});
-  kept.add('ada', 'ada', {kind: 'upkeep', title: 'The harness needs attention', body: 'A certificate ends soon', tag: 'upkeep:cert'});
+  kept.add('ada', 'ada', {kind: 'upkeep', title: 'The server needs attention', body: 'A certificate ends soon', tag: 'upkeep:cert'});
   const unread = () => kept.list('ada').filter((entry) => !entry.read).map((entry) => entry.body).sort();
   const context = await browser.newContext();
   await context.addCookies([{name: 'who', value: 'ada', url: origin}]);
@@ -940,7 +940,7 @@ test('the inbox page: with a chip or a search on, the button marks only what is 
   await page.getByRole('button', {name: 'All', exact: true}).click();
   assert.equal(await page.isVisible('#all'), true);
   assert.equal(await page.textContent('#all'), 'Mark all read');
-  assert.deepEqual(await page.locator('li.unread:visible b').allTextContents(), ['The harness needs attention', 'Water the plants']);
+  assert.deepEqual(await page.locator('li.unread:visible b').allTextContents(), ['The server needs attention', 'Water the plants']);
 
   // A search: the same, on what it shows.
   await page.fill('#q', 'draft');

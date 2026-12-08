@@ -43,7 +43,7 @@ test('the same hour on the clock and another day, or two days apart: the day of 
   assert.deepEqual(week.map((day) => [day.day, day.items[0].time, day.items[0].there]), [['2026-11-15', '23:30', 'Tuesday 00:30 Pacific/Kiritimati time']]);
 });
 
-test('a device that names no zone the harness knows is read as UTC, in the list and in Next 7 days', () => {
+test('a device that names no zone the server knows is read as UTC, in the list and in Next 7 days', () => {
   const item = series('Europe/Paris', 2026, 11, 17, 9), at = Date.parse(item.dueAt), now = at - 86_400_000;
   for (const zone of [undefined, '', 'Nowhere/Zone', 'Etc/Unknown', 'x'.repeat(80)]) {
     assert.equal(thereWords(item, at, zone), '09:00 Europe/Paris time', String(zone));

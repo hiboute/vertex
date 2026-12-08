@@ -171,7 +171,7 @@ test('the program is started with the plugins and told who asks: the word verifi
   assert.equal((await w.ask('/api/steel-browser/thing', { method: 'HEAD' })).status, 204)
   // A person the harness has no GitHub number for is not vouched for.
   const unknown = await w.ask('/api/steel-browser/me', { as: 'unknown' })
-  assert.deepEqual([unknown.status, unknown.json.error], [403, 'The harness does not know your GitHub account yet: sign in again.'])
+  assert.deepEqual([unknown.status, unknown.json.error], [403, 'The server does not know your GitHub account yet: sign in again.'])
 })
 
 test('only the claims the block asks for are said', async (t) => {
@@ -247,10 +247,10 @@ test('of a request, the program gets a short list of headers and the gate\'s wor
   assert.deepEqual([teapot.status, teapot.text, teapot.headers['x-program'], teapot.headers['content-type'], teapot.headers['set-cookie']], [418, 'short and stout', 'yes', 'text/plain', undefined])
   // A 401 of the program is never the browser's sign-in being refused: it is the harness and its program not agreeing.
   const refused = await w.ask('/api/steel-browser/own-401')
-  assert.deepEqual([refused.status, refused.json], [502, { error: 'Steel panel refused the harness\'s word for who asks.' }])
+  assert.deepEqual([refused.status, refused.json], [502, { error: 'Steel panel refused the server\'s word for who asks.' }])
 })
 
-test('a write must come from the harness\'s own pages: its Origin and its header, or it is refused before the program hears of it', async (t) => {
+test('a write must come from the server\'s own pages: its Origin and its header, or it is refused before the program hears of it', async (t) => {
   const w = await world(t)
   w.set.start()
   await w.up()
@@ -391,7 +391,7 @@ test('the program follows the block: a withdrawal stops it and gives the address
   assert.equal(fs.existsSync(w.services.status('steel').socket), false)
   // The block answers nothing any more: the address is the person's dsh's again, as without the block.
   for (const as of ['admin', 'member']) assert.equal((await w.ask('/api/steel-browser/sessions', { as })).headers['x-from'], 'dsh', as)
-  assert.deepEqual(await check.run(), { state: 'off', says: 'Its part in the harness waits for an admin to approve it: it is off until then.' })
+  assert.deepEqual(await check.run(), { state: 'off', says: 'Its part in the server waits for an admin to approve it: it is off until then.' })
   await new Promise((r) => setTimeout(r, 300))
   assert.equal(w.services.status('steel').state, 'stopped', 'not started again')
   // Approved again: started again, another process.
@@ -425,7 +425,7 @@ test('the program ends with the plugins, and a variable the block requires that 
   const gate = createDeclaredGate({ manifest: { id: 'steel', dir: root }, spec: validateBlock(block), hash: blockHash(block), env, approved: () => blockHash(block), services })
   gate.sync()
   assert.equal(services.status('steel').state, 'stopped')
-  assert.deepEqual(await gate.checks[0].run(), { state: 'off', says: 'Its part in the harness is off: STEEL_API_URL is not set.' })
+  assert.deepEqual(await gate.checks[0].run(), { state: 'off', says: 'Its part in the server is off: STEEL_API_URL is not set.' })
   // An entry that is not a file of the plugin (missing, or a link that leads out of it) is not run, and the log says so once.
   const logged = []
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'vsp-out-'))
@@ -440,7 +440,7 @@ test('the program ends with the plugins, and a variable the block requires that 
     const said = await strict.checks[0].run()
     assert.equal(said.state, 'warn')
     assert.match(said.says, /^Steel panel is not running\.$/)
-    assert.equal(said.todo, 'Read the harness\'s log, the lines that start with "service steel:".')
+    assert.equal(said.todo, 'Read the server\'s log, the lines that start with "service steel:".')
   }
   assert.deepEqual(logged, Array(2).fill('declared gate steel: its program is not started: service.mjs is not a file inside the plugin'))
 })
@@ -454,8 +454,8 @@ test('the check says when the program is down and when it comes back', async (t)
   await until('the crash', () => w.services.status('steel').state === 'waiting')
   const down = await check.run()
   assert.equal(down.state, 'warn')
-  assert.match(down.says, /^Steel panel is not running \(it stopped with code 3, signal null\)\. The harness starts it again in 1 s\. It was started again 1 time since the harness started\.$/)
+  assert.match(down.says, /^Steel panel is not running \(it stopped with code 3, signal null\)\. The server starts it again in 1 s\. It was started again 1 time since the server started\.$/)
   const { pid } = (await w.up()).json
-  assert.deepEqual(await check.run(), { state: 'ok', says: `Steel panel runs as a process of its own (pid ${pid}) and listens on its socket. It was started again 1 time since the harness started.` })
-  assert.deepEqual(check.failed(), { todo: 'Read the harness\'s log, the lines that start with "service steel:".' })
+  assert.deepEqual(await check.run(), { state: 'ok', says: `Steel panel runs as a process of its own (pid ${pid}) and listens on its socket. It was started again 1 time since the server started.` })
+  assert.deepEqual(check.failed(), { todo: 'Read the server\'s log, the lines that start with "service steel:".' })
 })

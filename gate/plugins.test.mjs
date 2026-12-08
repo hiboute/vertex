@@ -201,7 +201,7 @@ test('a plugin that ships no gate module has only its block: off until approved,
   const w = await load(dir, { ids: new Set(), approved: (id) => (id === 'solo' ? approved : null), env: D_ENV })
   // A refused block with a module beside it: the module runs, and nothing is wrong with that.
   assert.deepEqual(w.imported, ['coded/gate.mjs'])
-  assert.deepEqual(w.errors, ['bad (declared gate): its declared part in the harness is refused, and is off: The vertex block has a key this harness does not know: "code"'])
+  assert.deepEqual(w.errors, ['bad (declared gate): its declared part in the server is refused, and is off: The vertex block has a key this server does not know: "code"'])
   const [gate] = w.set.declared()
   assert.deepEqual([gate.id, gate.state().code], ['solo', 'approval'])
   // Its switches are not the harness's while its block is not approved as it is: a switch saved "off"
@@ -218,7 +218,7 @@ test('a plugin that ships no gate module has only its block: off until approved,
   assert.equal(gate.state().code, 'changed')
 })
 
-test('VERTEX_DECLARED_GATE keeps a module from ever loading: the block is the part, still off until approved; without a block the harness accepts the part is off and said', async (t) => {
+test('VERTEX_DECLARED_GATE keeps a module from ever loading: the block is the part, still off until approved; without a block the server accepts the part is off and said', async (t) => {
   assert.deepEqual([...declaredGateIds({ VERTEX_DECLARED_GATE: ' one, Bad Id ,,three ' })], ['one', 'three'])
   assert.deepEqual([...declaredGateIds({})], [])
   const dir = folder(t, {
@@ -236,10 +236,10 @@ test('VERTEX_DECLARED_GATE keeps a module from ever loading: the block is the pa
   assert.deepEqual(w.set.ids(), ['bad', 'first', 'none', 'one', 'pages', 'second', 'undeclared'])
   assert.deepEqual(w.set.declared().map((g) => g.id), ['first', 'one'])
   assert.deepEqual(w.errors, [
-    'bad (declared gate): its declared part in the harness is refused, and is off: The vertex block has a key this harness does not know: "code"',
-    'none (declared gate): it is on VERTEX_DECLARED_GATE but none of its bundles declares a vertex block: its part in the harness is off',
-    'second (declared gate): its declared part in the harness is off: /__same is already the plugin first\'s',
-    'undeclared (declared gate): its declared part in the harness is refused, and is off: a name in "requires" names D_URL, which the plugin\'s plugin.json does not declare (env or secrets)',
+    'bad (declared gate): its declared part in the server is refused, and is off: The vertex block has a key this server does not know: "code"',
+    'none (declared gate): it is on VERTEX_DECLARED_GATE but none of its bundles declares a vertex block: its part in the server is off',
+    'second (declared gate): its declared part in the server is off: /__same is already the plugin first\'s',
+    'undeclared (declared gate): its declared part in the server is refused, and is off: a name in "requires" names D_URL, which the plugin\'s plugin.json does not declare (env or secrets)',
   ])
   // Each one still gives its own switches and env (its pages go on).
   assert.deepEqual(w.set.switches().map((s) => s.id), ['bad-own', 'first-own', 'none-own', 'one-own', 'second-own'])
@@ -303,7 +303,7 @@ test('a link key is one declared block\'s: a second plugin that declares it is o
   const dir = folder(t, { first: consolePlugin('first', CONSOLE_BLOCK(), { module: false }), second: consolePlugin('second', CONSOLE_BLOCK(), { module: false }), third: consolePlugin('third', CONSOLE_BLOCK('otherKey'), { module: false }) })
   const hashes = Object.fromEntries(findPlugins(dir).found.map((m) => [m.id, readDeclared(m).hash]))
   const w = await load(dir, { ids: new Set(), approved: (id) => hashes[id], env: { C_URL: 'https://console.example', C_TOKEN: '' } })
-  assert.deepEqual(w.errors, ['second (declared gate): its declared part in the harness is off: the link "sparkConsole" is already the plugin first\'s'])
+  assert.deepEqual(w.errors, ['second (declared gate): its declared part in the server is off: the link "sparkConsole" is already the plugin first\'s'])
   assert.deepEqual(w.set.declared().map((g) => g.id), ['first', 'third'])
   assert.deepEqual(w.set.links({ role: 'admin' }), { sparkConsole: 'https://console.example', otherKey: 'https://console.example' })
   // The first plugin with a console is the one the harness reads.
