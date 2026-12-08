@@ -232,7 +232,6 @@ enum WebSidebar {
         // Projects are edited natively, never on the web page (his rule, 2026-12-06).
         case "projects": return .projects
         case "knowledge": return .knowledge
-        case "foundry": return .foundry
         case "red team": return .redteam
         case "compute": return .compute
         case "today": return .today
@@ -286,7 +285,6 @@ enum WebSidebar {
         case .train: "brain"
         case .projects: "tray.full"
         case .knowledge: "brain.head.profile"
-        case .foundry: "hammer"
         case .redteam: "shield.lefthalf.filled"
         case .compute: "cpu"
         case .today: "sun.max"

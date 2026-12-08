@@ -268,7 +268,7 @@ test('the feed the gate reads for notifications holds titles and states only', (
   assert.equal(feed.pending.length, 1);
   assert.ok(!JSON.stringify(feed).includes('secret-repo') && !JSON.stringify(feed).includes('do the thing'));
   // A quiet run (a module started it for its own use) is told to nobody.
-  assert.deepEqual(feedView({runs: [{id: 'q1', name: 'Foundry: spec', status: 'failed', quiet: true}, {id: 'q2', name: 'Mine', status: 'failed'}, {id: 'q3', status: 'running', quiet: 'yes'}]}).runs.map((run) => run.id), ['q2']);
+  assert.deepEqual(feedView({runs: [{id: 'q1', name: 'Tracker: spec', status: 'failed', quiet: true}, {id: 'q2', name: 'Mine', status: 'failed'}, {id: 'q3', status: 'running', quiet: 'yes'}]}).runs.map((run) => run.id), ['q2']);
 });
 await test('dictation picks a format the browser records, writes at the cursor and explains a refusal',async()=>{
  let client;const code=((await readFile(new URL('./client.js', import.meta.url), 'utf8')) + '\n' + (await readFile(new URL('../today/client.js', import.meta.url), 'utf8')));vm.runInNewContext(code,{window:{__ModuleLoader__:{load:(definition)=>client = Object.assign(client ?? {}, definition.factory(()=>({createElement:()=>null})))}}});

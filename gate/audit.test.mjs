@@ -11,13 +11,13 @@ test('a dsh reports what its plugins do, never what only the gate can know', (t)
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
   const logs = []
   const audit = createAudit({ authDir: dir, log: (line) => logs.push(line) })
-  // A process of the person can print on the output of their dsh: a sign-in, an admin action or a decision of Foundry it claims is not kept.
-  for (const kind of ['sign-in', 'sign-out', 'sign-in-denied', 'admin', 'mcp', 'foundry-gate', 'foundry-admin']) {
+  // A process of the person can print on the output of their dsh: a sign-in or an admin action it claims is not kept.
+  for (const kind of ['sign-in', 'sign-out', 'sign-in-denied', 'admin', 'mcp']) {
     assert.ok(Object.hasOwn(KINDS, kind) && !AGENT_KINDS.has(kind), kind)
-    assert.equal(audit.agentLine('bob', `[audit] {"kind":"${kind}","detail":"Spec gate of acme/app#1: spec v1 approved with /approve"}`), true, 'still an audit line: it is not shown as an error of the dsh')
+    assert.equal(audit.agentLine('bob', `[audit] {"kind":"${kind}","detail":"Allowed @eve as admin"}`), true, 'still an audit line: it is not shown as an error of the dsh')
   }
   assert.equal(audit.list().length, 0)
-  assert.equal(logs.length, 7)
+  assert.equal(logs.length, 5)
   assert.match(logs[0], /^audit: the dsh of @bob printed a line of the kind "sign-in", which only the gate records: not kept$/)
   // What the plugins report is kept, under the login of the dsh that printed it.
   for (const kind of AGENT_KINDS) {
@@ -26,8 +26,8 @@ test('a dsh reports what its plugins do, never what only the gate can know', (t)
   }
   assert.deepEqual(audit.list().map((entry) => [entry.who, entry.source]), [...AGENT_KINDS].map(() => ['bob', 'agent']))
   // The gate itself records any kind it knows.
-  assert.equal(audit.record({ who: 'ada', kind: 'foundry-gate', detail: 'Spec gate of acme/app#1: spec v1 approved with /approve, comment 12' }).source, 'gate')
-  assert.equal(audit.list({ kind: 'foundry-gate' }).length, 1)
+  assert.equal(audit.record({ who: 'ada', kind: 'admin', detail: 'Allowed @eve as admin' }).source, 'gate')
+  assert.equal(audit.list({ kind: 'admin' }).length, 1)
 })
 
 test('audit trail: records are appended, scrubbed, filtered and rotated', (t) => {

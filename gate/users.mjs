@@ -300,12 +300,6 @@ function ensureFolders(u) {
 
 const noreply = (u) => (u.id ? `${u.id}+${u.login}@users.noreply.github.com` : `${u.login}@users.noreply.github.com`)
 
-/** The deployment variables every dsh gets (the model route), for a plugin's own dsh too (gate/agent.mjs). */
-export function passEnv() {
-  const out = {}
-  for (const k of PASS_ENV) if (env[k] !== undefined) out[k] = env[k]
-  return out
-}
 
 function childEnv(u) {
   const out = {}

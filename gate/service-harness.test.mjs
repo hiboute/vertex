@@ -112,7 +112,7 @@ test('the names under /__harness/api/ and /__harness/setup/ that are the core\'s
   const found = { api: new Set(), setup: new Set() }
   for (const file of sources) for (const [, kind, name] of fs.readFileSync(path.join(root, file), 'utf8').matchAll(/\/__harness\/(api|setup)\/([a-z0-9][a-z0-9-]*)/g)) found[kind].add(name)
   // What a comment gives as an example of a plugin's own address is not the gate's.
-  for (const example of ['foundry', 'hello']) { found.api.delete(example); found.setup.delete(example) }
+  for (const example of ['tracker', 'hello']) { found.api.delete(example); found.setup.delete(example) }
   assert.ok(found.api.size > 15 && found.setup.has('done'))
   for (const kind of ['api', 'setup']) assert.deepEqual([...found[kind]].filter((name) => !CORE_HARNESS[kind].has(name)), [], `under /__harness/${kind}/`)
 })
@@ -126,14 +126,14 @@ test('what the addresses of the harness and the public ones ask is said in sente
     'Answers /__harness/setup/forge/... itself, for admins only, with pages of its own that run no script and may post a form to github.com only. It sends these requests to that program with the harness\'s word for who asks (login, role), signed per request. No cookie or sign-in reaches it. A write must come from the harness\'s own pages and is at most 64 bytes. An answer may send the browser on to github.com.',
     'Answers POST /__forge/hook for anyone, without sign-in: at most 256 bytes, 2 at once. It passes on the headers x-hub-signature-256, x-github-event and x-github-delivery, and tells the program nobody is signed in.',
   ])
-  // The sentences of the brief, for Foundry's own block.
-  const foundry = describeBlock(validateBlock({
-    schema: 1, mount: '/__foundry', audience: 'admins', service: { name: 'Foundry', entry: 'service.mjs', env: [] },
-    proxy: [{ at: '/__harness/setup/foundry', html: true, forms: ['https://github.com'], name: 'Foundry', target: { service: true }, attest: { claims: ['login'] }, maxBody: 16384 }],
+  // The sentences of the brief, for Tracker's own block.
+  const tracker = describeBlock(validateBlock({
+    schema: 1, mount: '/__tracker', audience: 'admins', service: { name: 'Tracker', entry: 'service.mjs', env: [] },
+    proxy: [{ at: '/__harness/setup/tracker', html: true, forms: ['https://github.com'], name: 'Tracker', target: { service: true }, attest: { claims: ['login'] }, maxBody: 16384 }],
     public: [{ path: '/hook', methods: ['POST'], headers: ['x-hub-signature-256', 'x-github-event', 'x-github-delivery'], maxBody: 1048576, concurrent: 8, bodyTimeout: 10 }],
-  }, { id: 'foundry' }))
-  assert.ok(foundry[2].startsWith('Answers /__harness/setup/foundry/... itself, for admins only, with pages of its own that run no script and may post a form to github.com only.'), foundry[2])
-  assert.equal(foundry[3], 'Answers POST /__foundry/hook for anyone, without sign-in: at most 1 MB, 8 at once. It passes on the headers x-hub-signature-256, x-github-event and x-github-delivery, and tells the program nobody is signed in.')
+  }, { id: 'tracker' }))
+  assert.ok(tracker[2].startsWith('Answers /__harness/setup/tracker/... itself, for admins only, with pages of its own that run no script and may post a form to github.com only.'), tracker[2])
+  assert.equal(tracker[3], 'Answers POST /__tracker/hook for anyone, without sign-in: at most 1 MB, 8 at once. It passes on the headers x-hub-signature-256, x-github-event and x-github-delivery, and tells the program nobody is signed in.')
   // A mount that holds only public addresses is not said to be for admins; one that also holds files is.
   assert.equal(said.some((line) => line.includes('for admins only: everyone else gets "not found"')), false)
   assert.equal(describeBlock(validateBlock(change((b) => { b.static = [{ path: '/', name: 'Files', dir: 'web' }] }), OWN))[0], 'Answers /__forge and what is below it, for admins only: everyone else gets "not found".')

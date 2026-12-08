@@ -47,10 +47,9 @@ export function placementFor(serving, request) {
  * What the model servers serve, read through `source`: a function that returns
  * the current source or null. A source is `{ read() }`, whose read resolves to
  * `{ sparks: [...] }` in the shape `summarize` gives (gate/spark-console.mjs), or null
- * when it cannot tell. The Sparks plugin (vertex-plugins plugins/sparks) is such a source,
- * through its gate module or, once an admin approved its declared block, through the
- * harness's own console client; without one, nothing is known and every answer says
- * "unavailable".
+ * when it cannot tell. The gate's is the Spark Console it reads itself with the deployment's
+ * SPARK_CONSOLE_* variables (gate/spark-console.mjs createCoreConsole); without one, nothing
+ * is known and every answer says "unavailable".
  */
 export function modelIdentity(env = process.env, { source = () => null } = {}) {
   let cached = null,

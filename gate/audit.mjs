@@ -32,10 +32,6 @@ export const KINDS = {
   capability: 'Capability profile',
   mcp: 'Outside agent (MCP)',
   studio: 'Studio on the Sparks',
-  // Foundry (gate/foundry/): what an owner decided with a command typed on GitHub, a command that was
-  // refused, and what an admin set up. The login is the GitHub account GitHub itself named.
-  'foundry-gate': 'Foundry decision',
-  'foundry-admin': 'Foundry setup',
 }
 /** The kind of the lines a plugin's own program writes: `plugin:<its id>`. */
 export const PLUGIN_KIND = /^plugin:([a-z0-9][a-z0-9-]{0,39})$/
@@ -46,8 +42,8 @@ export const kindName = (kind, plugin = '') => (Object.hasOwn(KINDS, kind) ? KIN
 const MARK = '[audit] '
 /**
  * The kinds a dsh may report by printing a line: what its plugins do. Every
- * other kind is the gate's own word (a sign-in, what an admin changed, a
- * decision of Foundry): a process of the person could print such a line, so a
+ * other kind is the gate's own word (a sign-in, what an admin changed): a
+ * process of the person could print such a line, so a
  * line that claims one is not recorded.
  */
 export const AGENT_KINDS = new Set(['remote-command', 'remote-file', 'preview', 'capability', 'studio'])

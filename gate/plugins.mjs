@@ -26,17 +26,13 @@
 //   stripHeaders          header name prefixes never passed to a dsh
 //   publicRoute(req, res)                       before any sign-in; true when answered
 //   harnessRoute(req, res, {access, url, me, origin})   a /__harness/ address; true when answered
-//   view(req, user, access)                     another dsh this browser shows instead of
-//                                               the person's: {ensure(), banner?, prepare?(req, url)} or null
-//                                               ({stale}: a Set-Cookie that ends a cookie naming a dsh that
-//                                               is gone; the person's own dsh answers)
 //   route(req, res, {user, access, dsh, origin}) a signed-in request, before it goes to the dsh
 //   env(user), revoke(user)                     more variables for a person's dsh, and their end
 //   attention(login)                            items for the Inbox
 //   checks                                      self-test checks ({id, name, run, failed?})
 //   links(me)                                   addresses an app may open (/__harness/api/me)
-//   serving                                     what each model server serves ({read()}, compute-queue/identity.js)
-//   console()                                   the model server console client, or null (gate/testset.mjs)
+//   serving, console()                          kept for plugins of earlier releases; the gate reads neither:
+//                                               the Spark Console is its own (gate/spark-console.mjs)
 //   start(), stop()
 //
 // A plugin that cannot load is left out: the log and the Status page say why,
@@ -50,9 +46,6 @@
 // /__harness gives `harnessRoute`, and "public" addresses give `publicRoute`. A program's "inbox" gives
 // `attention`, its "check" one more of `checks`, and its "door" `env` and `revoke` (gate/service-doors.mjs). With a "service" it gives
 // `start`, `stop` and a check: the plugin's own program, run beside the gate (gate/services.mjs).
-// An "agent" gives `start`, `stop` and a check too: a dsh of the plugin's own, run by the gate as a
-// person's (gate/agent.mjs); with a "view", `harnessRoute` (its page, /open and /leave), `view`,
-// `cookies` and a link.
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -202,9 +195,7 @@ export function envFor(manifests, user, env = process.env) {
  * `plugin` (its manifest) added. Never throws: a part that fails is left out and
  * reported through `onError(manifest, error)`.
  *
- * `declared`: `{ids, approved(id), env, stripped(name), services, boot, core, doors, agents, copies, pages, secure, origin}` (`agents`:
- * the dsh of a plugin's own, gate/agent.mjs, with the gate's own `pages` for it, whether cookies are `secure`, and the
- * harness's own `origin`; `copies`: where the copies of such a dsh an admin added are kept, gate/plugin-store.mjs; `doors`: the one loopback
+ * `declared`: `{ids, approved(id), env, stripped(name), services, boot, core, doors}` (`doors`: the one loopback
  * listener of the plugins' doors, gate/service-doors.mjs; `services`: the supervisor of
  * the plugins' own programs, gate/services.mjs; `boot`: the name of this start of the gate; `core`: what
  * such a program may ask the gate for, gate/service-asks.mjs). Which way each plugin goes is decided here,
@@ -221,8 +212,6 @@ export async function loadPlugins({ manifests, ctx, onError = () => {}, importer
   const ats = new Map()
   // The variables the doors give a dsh: no two plugins' doors give the same, and none is one a plugin.json hands out.
   const doorEnvs = new Map()
-  // The one plugin whose block declares a dsh of its own.
-  let agentOf = null
   const handedOut = new Map(manifests.flatMap((m) => [...m.env.admins, ...m.env.everyone].map((name) => [name, m.id])))
   for (const manifest of manifests) {
     const use = declaredUse(manifest, declared)
@@ -237,10 +226,6 @@ export async function loadPlugins({ manifests, ctx, onError = () => {}, importer
         const at = found.spec.proxy.map((p) => p.at).find((a) => a && ats.has(a))
         if (key) why = `its declared part in the harness is off: the link "${key}" is already the plugin ${linkKeys.get(key)}'s`
         else if (at) why = `its declared part in the harness is off: ${at} is already the plugin ${ats.get(at)}'s`
-        const viewKey = found.spec.view?.link
-        if (!why && viewKey && linkKeys.has(viewKey)) why = `its declared part in the harness is off: the link "${viewKey}" is already the plugin ${linkKeys.get(viewKey)}'s`
-        // The users kept for a dsh of a plugin's own are one plugin's (gate/agent.mjs): one agent, in one copy or several.
-        if (!why && found.spec.agent && agentOf) why = `its declared part in the harness is off: the harness runs one dsh of a plugin's own, and it is the plugin ${agentOf}'s`
         const given = found.spec.service?.door ? [`${found.spec.service.door.env}_URL`, `${found.spec.service.door.env}_TOKEN`] : []
         const taken = given.find((name) => doorEnvs.has(name)), set = given.find((name) => handedOut.has(name))
         if (!why && taken) why = `its declared part in the harness is off: its door gives ${taken}, which the door of the plugin ${doorEnvs.get(taken)} already gives`
@@ -250,14 +235,12 @@ export async function loadPlugins({ manifests, ctx, onError = () => {}, importer
       if (why || !found.spec) { parts.push({ manifest, part: {} }); continue }
       if (found.spec.mount) mounts.set(found.spec.mount, manifest.id)
       for (const l of found.spec.links) linkKeys.set(l.key, manifest.id)
-      if (found.spec.view?.link) linkKeys.set(found.spec.view.link, manifest.id)
-      if (found.spec.agent) agentOf = manifest.id
       for (const p of found.spec.proxy) if (p.at) ats.set(p.at, manifest.id)
       if (found.spec.service?.door) for (const suffix of ['_URL', '_TOKEN']) doorEnvs.set(`${found.spec.service.door.env}${suffix}`, manifest.id)
       // The block approved at this start goes on while the plugin has an approval at all: a newer block
       // approved meanwhile (an update waiting for its restart) does not switch this one off. A withdrawal does.
       const approved = () => { const now = declared.approved?.(manifest.id) ?? null; return now && use.approved ? found.hash : now }
-      const gate = createDeclaredGate({ manifest, spec: found.spec, hash: found.hash, env: declared.env ?? ctx?.env ?? process.env, approved, stripped: declared.stripped, log: ctx?.log, services: declared.services ?? null, boot: declared.boot ?? '', core: declared.core ?? null, doors: declared.doors ?? null, agents: declared.agents ?? null, copies: declared.copies ?? null, pages: declared.pages ?? null, secure: declared.secure ?? true, origin: declared.origin ?? null, ...(declared.asked ? { asked: declared.asked } : {}) })
+      const gate = createDeclaredGate({ manifest, spec: found.spec, hash: found.hash, env: declared.env ?? ctx?.env ?? process.env, approved, stripped: declared.stripped, log: ctx?.log, services: declared.services ?? null, boot: declared.boot ?? '', core: declared.core ?? null, doors: declared.doors ?? null, ...(declared.asked ? { asked: declared.asked } : {}) })
       // What the block declares and nothing more: a route under its mount or at its own address, links,
       // a console (`serving` is asked each time: a block that goes off stops being the source at once),
       // and its own program, started and stopped with the plugins (gate/services.mjs).
@@ -266,20 +249,13 @@ export async function loadPlugins({ manifests, ctx, onError = () => {}, importer
       // Its addresses under /__harness, for admins, and the ones anyone may call, before any sign-in.
       if (found.spec.proxy.some((p) => p.at?.startsWith('/__harness/'))) part.harnessRoute = (req, res, info) => gate.harness(req, res, info)
       if (found.spec.public?.length) part.publicRoute = (req, res) => gate.open(req, res)
-      if (found.spec.links.length || found.spec.view?.link) part.links = (me) => gate.links(me)
-      // Its own dsh (gate/agent.mjs), and the switch of an admin's browser to it: the page and the
-      // cookie are the gate's own.
-      if (found.spec.view) {
-        part.harnessRoute = (req, res, info) => gate.harness(req, res, info)
-        part.view = (req, user, access) => gate.view(req, user, access)
-        part.cookies = gate.cookies
-      }
+      if (found.spec.links.length) part.links = (me) => gate.links(me)
       if (gate.checks.length) part.checks = gate.checks
       if (found.spec.console) {
         part.console = () => gate.console()
         Object.defineProperty(part, 'serving', { enumerable: true, get: () => gate.serving })
       }
-      if (found.spec.service || found.spec.agent) {
+      if (found.spec.service) {
         part.start = () => gate.sync()
         part.stop = () => gate.stop()
       }
@@ -336,14 +312,6 @@ export function createPluginSet(parts, { onError = () => {} } = {}) {
     publicRoute: (req, res) => firstTrue('publicRoute', [req, res]),
     harnessRoute: (req, res, info) => firstTrue('harnessRoute', [req, res, info]),
     route: (req, res, info) => firstTrue('route', [req, res, info]),
-    /** The first plugin that shows this browser another dsh, or null. */
-    view: (req, user, access) => {
-      for (const entry of has('view')) {
-        const v = guard(entry, 'view', () => entry.part.view(req, user, access), null)
-        if (v) return v
-      }
-      return null
-    },
     env: (user) => Object.assign({}, envFor(parts.map((p) => p.manifest), user), ...has('env').map((entry) => guard(entry, 'env', () => entry.part.env(user), {}) ?? {})),
     revoke: (user) => { for (const entry of has('revoke')) guard(entry, 'revoke', () => entry.part.revoke(user), null) },
     attention: async (login) => (await Promise.all(has('attention').map((entry) => guard(entry, 'attention', () => entry.part.attention(login), [])))).flatMap((a) => (Array.isArray(a) ? a : [])),

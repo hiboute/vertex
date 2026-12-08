@@ -220,7 +220,6 @@ enum CommandPaletteSearch {
         case .train: .sheet(.train)
         case .projects: .sheet(.projects)
         case .knowledge: .sheet(.knowledge)
-        case .foundry: .sheet(.foundry)
         case .redteam: .sheet(.redteam)
         case .compute: .sheet(.compute)
         case .today: .sheet(.today)

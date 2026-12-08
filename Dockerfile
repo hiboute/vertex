@@ -2,7 +2,7 @@
 # Web UI, from the published npm package or the fork's build (DSH_SOURCE), rebranded (vertex-brand/), behind gate.mjs.
 # See install/compose.yaml and docs/server/.
 #
-# Optional plugins (Foundry, Steel, Studio, Superagent, Voicebox...) are not in
+# Optional plugins (Steel, Studio, Voicebox...) are not in
 # this image: they come from a plugin catalog (VERTEX_PLUGINS_REPO), activated
 # per install on /__harness/plugins (gate/plugin-store.mjs, plugins/README.md).
 
@@ -80,8 +80,8 @@ ENV DSH_NODE_MODULES=/opt/dsh/node_modules
 # the build so any edit to DeepSeek's files shows up.
 RUN node /opt/harness/scripts/verify-dsh-untouched.mjs write "$DSH_NODE_MODULES" /opt/harness/dsh-manifest.sha256
 
-# The GitHub CLI, which the Superagent plugin's dsh-superagent acts through (the agent
-# account's gh, its superagent/setup.sh). Pinned with its checksum.
+# The GitHub CLI, in every agent's shell (environments/README.md). Pinned with its
+# checksum.
 ARG GH_VERSION=2.89.0
 RUN set -eu; arch="$(dpkg --print-architecture)"; \
     case "$arch" in \

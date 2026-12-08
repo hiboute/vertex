@@ -23,7 +23,7 @@ changes in dsh and its catalog plugins without editing their installed files.
 
 Per-person settings stay in `profile-setup.sh`: the LiteLLM provider and the
 plugin manager rows are seeded into the profile patch, because
-`context-sync.mjs` and `gate/agent-setup.mjs` read and rewrite them there.
+`context-sync.mjs` reads and rewrites them there.
 
 Wiring: the `Dockerfile` copies this folder to `/opt/harness/vertex-defaults`,
 `profile-setup.sh` links it into the web profile and lists it in

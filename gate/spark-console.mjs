@@ -1,10 +1,13 @@
 // The Spark Console, as the harness itself reads it: the client, what its two answers say of each
-// Spark, and the self-test check. The scheduler, the model picker and the test set need them
-// (compute-queue/identity.js, gate/compute.mjs, gate/testset.mjs), so they are the core's own and
-// no plugin's code. Nothing here runs by itself: a plugin's declared block turns it on, with the
-// variables that block names (gate/declared-gate.mjs, "console"), once an admin approved it. The
-// Sparks plugin's page keeps its own copy of the first two for its half in a person's dsh
-// (vertex-plugins plugins/sparks/spark-console/index.js), held equal to these by its tests.
+// Spark, and the self-test check. The scheduler, the model picker, the test set's rollback and the
+// apps of admins need them (compute-queue/identity.js, gate/compute.mjs, gate/testset.mjs,
+// GET /__harness/api/me `links.sparkConsole`), so they are the core's own: the gate reads the console
+// with the deployment's own variables (CONSOLE_ENV, createCoreConsole) and runs no plugin code for it.
+// The Sparks panel is a dsh bundle of its own (vertex-plugins plugins/sparks/spark-console), which
+// talks to the console from each admin's dsh with its own settings.
+//
+// createConsoleSource also serves the "console" kind of a declared `vertex` block
+// (gate/declared-gate.mjs), which the gate no longer reads a console from (gate.mjs).
 
 /** Jobs shown: every running one, then the newest finished ones up to this many. */
 const RECENT_JOBS = 6
@@ -259,5 +262,44 @@ export function createConsoleSource({ values, id = 'sparks', names = {}, now = D
       },
     },
     checks: [consoleCheck(client, { id, names, now, off })],
+  }
+}
+
+/** The id of the self-test check of the Spark Console, the harness's own (a plugin's check with it is left out, gate.mjs). */
+export const CORE_CHECK_ID = 'sparks'
+
+/** The deployment variables the harness reads the Spark Console with (docs/server/configuration.md). */
+export const CONSOLE_ENV = Object.freeze({
+  url: 'SPARK_CONSOLE_URL',
+  token: 'SPARK_CONSOLE_TOKEN',
+  accessId: 'SPARK_CONSOLE_ACCESS_ID',
+  accessSecret: 'SPARK_CONSOLE_ACCESS_SECRET',
+})
+
+/** An http or https address, trimmed, or null. */
+const httpUrl = (value) => (typeof value === 'string' && /^https?:\/\//.test(value.trim()) ? value.trim() : null)
+
+/**
+ * The Spark Console of the deployment, read by the harness itself with CONSOLE_ENV from `env`, read
+ * at each call. `console()` and `serving()` are null while SPARK_CONSOLE_URL is not set, so
+ * everything that asks says "unavailable" as without a console. `checks()` is the self-test's
+ * check (id `sparks`, CORE_CHECK_ID), listed only while SPARK_CONSOLE_URL is set: a deployment
+ * without Sparks is not told about them. `secrets` are the variables never shown in a self-test
+ * sentence; `link(me)` the address
+ * the apps of admins open themselves, null for anyone else or without an http(s) address.
+ */
+export function createCoreConsole({ env = process.env, now = Date.now, fetchImpl = undefined } = {}) {
+  const base = () => String(env[CONSOLE_ENV.url] ?? '').trim()
+  const source = createConsoleSource({
+    id: CORE_CHECK_ID,
+    values: () => ({ base: base(), token: env[CONSOLE_ENV.token] ?? '', accessId: env[CONSOLE_ENV.accessId] ?? '', accessSecret: env[CONSOLE_ENV.accessSecret] ?? '' }),
+    names: CONSOLE_ENV, now, fetchImpl,
+  })
+  return {
+    console: source.console,
+    serving: () => (base() ? source.serving : null),
+    checks: () => (base() ? source.checks : []),
+    secrets: [CONSOLE_ENV.token, CONSOLE_ENV.accessId, CONSOLE_ENV.accessSecret],
+    link: (me) => (me?.role === 'admin' ? httpUrl(env[CONSOLE_ENV.url]) : null),
   }
 }

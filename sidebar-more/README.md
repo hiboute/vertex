@@ -2,7 +2,7 @@
 
 A DeepSeek Harness plugin that keeps the left sidebar short. With a dozen
 harness pages (Today, Missions, Automations, Knowledge, Runners & previews,
-Capabilities, Compute, Sparks, Studio, Foundry, Red team, Investigations,
+Capabilities, Compute, Sparks, Studio, Red team, Investigations,
 Voice) the list pushed Workspaces far down the screen.
 
 - Only the pages the person chose stay in the list; by default Today,

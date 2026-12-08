@@ -14,10 +14,10 @@ const KEYS = { main: 'sk-main-key-0123456789abcdef', second: 'sk-second-key-0123
 const DASH = String.fromCharCode(0x2014)
 const admin = { login: 'ada', role: 'admin' }
 
-/** A check as a plugin brings it (gate/plugins.mjs `checks`): here, the one Foundry makes of itself. */
+/** A check as a plugin brings it (gate/plugins.mjs `checks`): here, that of a made-up plugin, Tracker. */
 const pluginCheck = (run) => ({
-  id: 'foundry', name: 'Foundry (GitHub issues as work items)', run,
-  failed: () => ({ todo: 'Open the Foundry page: its Health part says what failed. If the page does not open either, look at the errors on the Status page.' }),
+  id: 'tracker', name: 'Tracker (GitHub issues as work items)', run,
+  failed: () => ({ todo: 'Open the Tracker page: its Health part says what failed. If the page does not open either, look at the errors on the Status page.' }),
 })
 
 /**
@@ -25,7 +25,7 @@ const pluginCheck = (run) => ({
  * and a stand-in LiteLLM. `change` alters one part to make one check fail.
  */
 function rig(t, change = {}) {
-  const { foundry, ...more } = change.more ?? {}
+  const { tracker, ...more } = change.more ?? {}
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'selftest-'))
   t.after(() => { try { fs.chmodSync(path.join(dir, 'auth'), 0o700) } catch { /* gone */ } fs.rmSync(dir, { recursive: true, force: true }) })
   const authDir = change.authDir ?? path.join(dir, 'auth')
@@ -55,43 +55,43 @@ function rig(t, change = {}) {
     push: change.push ?? (async () => ({ publicKey: newKeys().publicKey, devices: [{ id: 'a' }] })),
     // A plugin's secret (gate/plugins.mjs): its value never shows either.
     secretNames: () => ['SPARK_CONSOLE_TOKEN'],
-    extraChecks: () => (foundry ? [pluginCheck(foundry)] : []),
+    extraChecks: () => (tracker ? [pluginCheck(tracker)] : []),
     ...more,
   })
   const run = async () => { const result = await selfTest.run(admin); return { result, by: Object.fromEntries(result.checks.map((c) => [c.id, c])) } }
   return { dir, authDir, env, asked, selfTest, run, told, logged, agents, failFor }
 }
 
-test('Foundry is one more check when the gate has it: its own words, scrubbed, and a failure of the check itself says where to look', async (t) => {
+test('Tracker is one more check when the gate has it: its own words, scrubbed, and a failure of the check itself says where to look', async (t) => {
   // Without it, the list is as before (the test below names every check).
-  assert.ok(!rig(t).selfTest.checks.some((c) => c.id === 'foundry'))
+  assert.ok(!rig(t).selfTest.checks.some((c) => c.id === 'tracker'))
 
-  let answer = { state: 'off', says: 'Foundry has no GitHub App yet, so it does nothing.', todo: 'To use it, open Foundry in the sidebar and create its GitHub App in one click.' }
-  const { selfTest, run } = rig(t, { more: { foundry: async () => { if (answer instanceof Error) throw answer; return answer } } })
-  assert.deepEqual(selfTest.checks.at(-1), { id: 'foundry', name: 'Foundry (GitHub issues as work items)' })
+  let answer = { state: 'off', says: 'Tracker has no GitHub App yet, so it does nothing.', todo: 'To use it, open Tracker in the sidebar and create its GitHub App in one click.' }
+  const { selfTest, run } = rig(t, { more: { tracker: async () => { if (answer instanceof Error) throw answer; return answer } } })
+  assert.deepEqual(selfTest.checks.at(-1), { id: 'tracker', name: 'Tracker (GitHub issues as work items)' })
   let { result, by } = await run()
-  assert.deepEqual([by.foundry.state, by.foundry.says, by.foundry.todo], ['off', answer.says, answer.todo])
-  assert.equal(result.checks.at(-1).id, 'foundry')
+  assert.deepEqual([by.tracker.state, by.tracker.says, by.tracker.todo], ['off', answer.says, answer.todo])
+  assert.equal(result.checks.at(-1).id, 'tracker')
   // Off is not a failure: it does not count against the run.
-  assert.ok(!result.checks.some((c) => c.id === 'foundry' && c.state === 'fail'))
+  assert.ok(!result.checks.some((c) => c.id === 'tracker' && c.state === 'fail'))
 
-  answer = { state: 'ok', says: 'GitHub answers as the App "Foundry (harness.test)" (41 ms). 1 project, 2 open items.' };
+  answer = { state: 'ok', says: 'GitHub answers as the App "Tracker (harness.test)" (41 ms). 1 project, 2 open items.' };
   ({ by } = await run())
-  assert.deepEqual([by.foundry.state, by.foundry.says, by.foundry.todo], ['ok', answer.says, ''])
+  assert.deepEqual([by.tracker.state, by.tracker.says, by.tracker.todo], ['ok', answer.says, ''])
 
-  answer = { state: 'fail', says: 'Foundry cannot reach acme/app as its GitHub App.', todo: 'Check on GitHub that the Foundry App is still installed on that repository.' };
+  answer = { state: 'fail', says: 'Tracker cannot reach acme/app as its GitHub App.', todo: 'Check on GitHub that the Tracker App is still installed on that repository.' };
   ({ by } = await run())
-  assert.deepEqual([by.foundry.state, by.foundry.todo], ['fail', answer.todo])
+  assert.deepEqual([by.tracker.state, by.tracker.todo], ['fail', answer.todo])
 
   // A state that is none of the four counts as a failure, and a check that throws says where to look.
   answer = { state: 'fine', says: 'x' };
   ({ by } = await run())
-  assert.equal(by.foundry.state, 'fail')
+  assert.equal(by.tracker.state, 'fail')
   answer = new Error('state.items is not a function');
   ({ by } = await run())
-  assert.equal(by.foundry.state, 'fail')
-  assert.match(by.foundry.says, /^This check failed: state\.items is not a function\.$/)
-  assert.match(by.foundry.todo, /^Open the Foundry page: its Health part says what failed\./)
+  assert.equal(by.tracker.state, 'fail')
+  assert.match(by.tracker.says, /^This check failed: state\.items is not a function\.$/)
+  assert.match(by.tracker.todo, /^Open the Tracker page: its Health part says what failed\./)
 })
 
 test('everything works: each dependency says so in one sentence, and nothing is left behind', async (t) => {
@@ -1506,8 +1506,8 @@ test('what changed since the last green night, in words: for the notice and for 
 })
 
 test('the notice when nearly every check fails after a green night: 300 characters at most, and it still ends with where to look', async (t) => {
-  // The real names, with a plugin's check (Foundry) on.
-  const all = rig(t, { more: { foundry: async () => ({ state: 'ok', says: 'Fine.' }) } }).selfTest.checks
+  // The real names, with a plugin's check (Tracker) on.
+  const all = rig(t, { more: { tracker: async () => ({ state: 'ok', says: 'Fine.' }) } }).selfTest.checks
   assert.equal(all.length, 8)
   const green = { day: '2026-11-11', checks: all.map((c) => ({ ...c, state: 'ok' })) }
   for (let failing = 1; failing <= all.length; failing += 1) {
@@ -1526,7 +1526,7 @@ test('the notice when nearly every check fails after a green night: 300 characte
   const checks = all.map((c) => ({ ...c, state: 'fail', says: 'No.' }))
   const result = { at: '2026-11-12T03:00:00.000Z', nowFails: checks.map((c) => c.id), checks }
   result.since = { day: '2026-11-12', ...changedSince(green, result) }
-  assert.equal(failureNotice(result).body, 'Since the last green night (11 Nov), now failing: Model route (LiteLLM), default model; Second model; Your agent (dsh); Data volume; Push notifications; Voice (dictation and reading aloud); Backups; Foundry (GitHub issues as work items). No check still passes. The Self-test page says what to do.')
+  assert.equal(failureNotice(result).body, 'Since the last green night (11 Nov), now failing: Model route (LiteLLM), default model; Second model; Your agent (dsh); Data volume; Push notifications; Voice (dictation and reading aloud); Backups; Tracker (GitHub issues as work items). No check still passes. The Self-test page says what to do.')
 })
 
 test('a night caught up that fails after a green one: told against that green night, for the night that was missed, and a run by hand changes nothing', async (t) => {
@@ -1550,24 +1550,24 @@ test('a night caught up that fails after a green one: told against that green ni
   assert.equal((await one.selfTest.run(admin)).ok, true)
   assert.equal(one.selfTest.history().since.day, '2026-11-12')
   assert.equal(JSON.parse(fs.readFileSync(path.join(one.authDir, 'selftest.json'), 'utf8')).lastGreen.day, '2026-11-10')
-  // A check that did not exist on the green night (Foundry turned on since) and fails is named; one that passes is not said to "still" pass.
+  // A check that did not exist on the green night (Tracker turned on since) and fails is named; one that passes is not said to "still" pass.
   clock.at = Date.parse('2026-11-13T03:00:00Z'); backup(true)
-  let foundry = { state: 'fail', says: 'GitHub refused the App.', todo: 'Look at it.' }
-  const two = rig(t, { storagePath: path.join(one.authDir, 'selftest.json'), authDir: one.authDir, clock, more: { foundry: async () => foundry } })
+  let tracker = { state: 'fail', says: 'GitHub refused the App.', todo: 'Look at it.' }
+  const two = rig(t, { storagePath: path.join(one.authDir, 'selftest.json'), authDir: one.authDir, clock, more: { tracker: async () => tracker } })
   const third = await two.selfTest.tick()
-  assert.deepEqual([third.nowFails, third.since.fails, third.since.passes.length, third.since.green], [['foundry'], ['Foundry (GitHub issues as work items)'], 7, '2026-11-10'])
-  assert.equal(two.told[0].notice.title, 'Self-test: Foundry (GitHub issues as work items) now fails')
-  clock.at = Date.parse('2026-11-14T03:00:00Z'); backup(false); foundry = { state: 'ok', says: 'Fine.' }
+  assert.deepEqual([third.nowFails, third.since.fails, third.since.passes.length, third.since.green], [['tracker'], ['Tracker (GitHub issues as work items)'], 7, '2026-11-10'])
+  assert.equal(two.told[0].notice.title, 'Self-test: Tracker (GitHub issues as work items) now fails')
+  clock.at = Date.parse('2026-11-14T03:00:00Z'); backup(false); tracker = { state: 'ok', says: 'Fine.' }
   const fourth = await two.selfTest.tick()
-  assert.deepEqual([fourth.since.fails, fourth.since.passes.length, fourth.since.passes.includes('Foundry (GitHub issues as work items)')], [['Backups'], 6, false])
-  // And a check that is gone (Foundry off again) is in neither list.
+  assert.deepEqual([fourth.since.fails, fourth.since.passes.length, fourth.since.passes.includes('Tracker (GitHub issues as work items)')], [['Backups'], 6, false])
+  // And a check that is gone (Tracker off again) is in neither list.
   clock.at = Date.parse('2026-11-15T03:00:00Z'); backup(true)
   assert.equal((await two.selfTest.tick()).ok, true)
   clock.at = Date.parse('2026-11-16T03:00:00Z'); backup(false)
   const three = rig(t, { storagePath: path.join(one.authDir, 'selftest.json'), authDir: one.authDir, clock })
   const gone = await three.selfTest.tick()
   assert.deepEqual([gone.since.green, gone.since.fails, gone.since.passes.length], ['2026-11-15', ['Backups'], 6])
-  assert.ok(![...gone.since.fails, ...gone.since.passes].some((name) => /Foundry/.test(name)))
+  assert.ok(![...gone.since.fails, ...gone.since.passes].some((name) => /Tracker/.test(name)))
 })
 
 test('the push signing key: one notification header is signed and checked in this process, nothing is sent, and the devices kept are counted', async (t) => {

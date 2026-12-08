@@ -56,8 +56,7 @@ if ! grep -q 'id:' "$PATCH" 2>/dev/null; then
   fi
 fi
 # The provider rows stay a profile seed: context-sync.mjs rewrites the
-# provider's contextWindow in this file, and gate/agent-setup.mjs seeds a
-# plugin agent's profile from the same profile.patch.yml.
+# provider's contextWindow in this file.
 #
 # The harness's other defaults for dsh's rows (Verbose work details, dsh's
 # DeepSeek providers off, ~/.local and ~/.cache writable in the file sandbox)

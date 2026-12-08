@@ -57,7 +57,7 @@ window.__ModuleLoader__.load({
 		/** The groups of More and of the dialog, by panel id; a page in none of them is under Other. */
 		const GROUPS = [
 			['Work', ['workbench', 'missions', 'automations', 'project-memory']],
-			['Build', ['runtime-tools', 'capability-profiles', 'compute-lab', 'spark-console', 'studio', 'foundry']],
+			['Build', ['runtime-tools', 'capability-profiles', 'compute-lab', 'spark-console', 'studio']],
 			['Lab', ['redteam', 'investigation-lab', 'voice-studio']],
 		];
 		/** dsh's Plugins page: never unpinned by dsh; its row is hidden (shadowed below). */

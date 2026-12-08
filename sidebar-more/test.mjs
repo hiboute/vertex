@@ -23,8 +23,8 @@ test('the store reads the default when the file is missing or broken, and keeps 
     const path = join(dir, 'nested', 'state.json');
     const store = createStore(path);
     assert.deepEqual(await store.read(), { sidebar: null });
-    await store.write({ sidebar: ['workbench', 'foundry'] });
-    assert.deepEqual(await store.read(), { sidebar: ['workbench', 'foundry'] });
+    await store.write({ sidebar: ['workbench', 'studio'] });
+    assert.deepEqual(await store.read(), { sidebar: ['workbench', 'studio'] });
     assert.ok(JSON.parse(await readFile(path, 'utf8')).updatedAt);
     await Promise.all([store.write({ sidebar: ['a'] }), store.write({ sidebar: ['b'] })]);
     assert.deepEqual(await store.read(), { sidebar: ['b'] });
