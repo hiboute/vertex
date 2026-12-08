@@ -63,6 +63,7 @@ final class ProjectSettingsModel {
         #if DEBUG
         if Demo.isOn { return }
         #endif
+        guard FeatureAvailability.shared.offers(.runners) else { environments = []; devices = []; return }
         environments = (try? await HarnessEnvironments.list(store.rpc)) ?? environments
         devices = (try? await HarnessEnvironments.devices(store.rpc)) ?? devices
     }
@@ -786,6 +787,7 @@ private struct EnvironmentTarget: Identifiable {
 }
 
 private struct ProjectEnvironmentPage: View {
+    private var runnersOn: Bool { FeatureAvailability.shared.offers(.runners) }
     @Environment(ProjectSettingsModel.self) private var model
     @Environment(HarnessStore.self) private var store
     @State private var adding = false
@@ -799,6 +801,8 @@ private struct ProjectEnvironmentPage: View {
             let env = model.environments.first { $0.id == s.project.environmentId }
             let repos = (s.project.repo.isEmpty ? [] : [s.project.repo]) + s.settings.repos.filter { $0.lowercased() != s.project.repo.lowercased() }
             Form {
+                // Saved environments and Macs come with Runners & environments.
+                if runnersOn {
                 Section {
                     LabeledContent {
                         HStack(spacing: Space.s) {
@@ -828,6 +832,7 @@ private struct ProjectEnvironmentPage: View {
                     } label: { Text("Cloud environment") }
                 } footer: {
                     Text("Where the threads of this project run: the default server folder, or an environment you set up (folders, repositories, a Coder dev box).")
+                }
                 }
                 Section {
                     if repos.isEmpty {
@@ -860,6 +865,7 @@ private struct ProjectEnvironmentPage: View {
                 } header: { Text("Repositories in every thread") } footer: {
                     Text("Threads find and add other repositories as needed. Each code thread clones every repository added here, so too many can slow threads down.")
                 }
+                if runnersOn {
                 Section {
                     Picker("Your computer", selection: Binding(get: { s.settings.computerOn }, set: { v in
                         act { try await model.saveSettings(store, ["computerOn": .bool(v)]) }
@@ -912,6 +918,7 @@ private struct ProjectEnvironmentPage: View {
                     }
                 } footer: {
                     Text(s.settings.computerOn ? "Folders threads can use without asking." : "Threads don’t use your computer.")
+                }
                 }
                 ErrorRow(text: error)
             }

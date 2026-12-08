@@ -77,15 +77,19 @@ struct MacNewSessionView: View {
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("newSession.hero")
                     }
-                placeCard
+                if runnersOn { placeCard }
             }
             Spacer(minLength: Space.xl)
             VStack(alignment: .leading, spacing: 6) {
                 composer
                 HStack(spacing: 4) {
-                    placeChip
-                    sourceChip
-                    if mode == .git, repo != nil { branchChip }
+                    if runnersOn {
+                        placeChip
+                        sourceChip
+                        if mode == .git, repo != nil { branchChip }
+                    } else {
+                        workspaceChip
+                    }
                     if let environmentNote {
                         Text(environmentNote).font(.system(size: 11)).foregroundStyle(Theme.secondary).lineLimit(1)
                             .padding(.leading, 6)
@@ -101,7 +105,7 @@ struct MacNewSessionView: View {
         .foregroundStyle(Theme.ink)
         .buttonStyle(.plain)
         .background(Theme.bg.ignoresSafeArea())
-        .task { await load() }
+        .task(id: runnersOn) { await load() }
         .task(id: repo) { await loadBranches() }
         .sheet(item: $editing) { t in
             EnvironmentEditor(initial: t.env) { saved in
@@ -197,6 +201,21 @@ struct MacNewSessionView: View {
                  onModelPick: { m, e in model = m; effort = e },
                  mentions: mentionSource)
             .disabled(!ready || sending)
+    }
+
+    /// Runners & environments (FeatureAvailability): without it there is no place, repository
+    /// or branch to pick, only the server workspace a plain session starts in.
+    private var runnersOn: Bool { FeatureAvailability.shared.offers(.runners) }
+
+    /// Without Runners & environments: the workspace the session starts in (the server's
+    /// home folder when there is none yet), to pick another.
+    private var workspaceChip: some View {
+        let w = store.workspaces.first { $0.id == store.selectedWorkspaceId } ?? store.workspaces.first
+        return ChipButton(icon: "folder", title: w?.title ?? "Home folder", detail: w.map { WorkspacePlace.parent($0.path) }) {
+            showWorkspaces = true
+        }
+        .help("The folder the session starts in")
+        .accessibilityIdentifier("newSession.workspace")
     }
 
     private var placeChip: some View {
@@ -474,6 +493,7 @@ struct MacNewSessionView: View {
 
     /// The place can start, and Cloud Default in Folder mode has a workspace.
     private var ready: Bool {
+        if !runnersOn { return true }
         guard usable(place) else { return false }
         if place == .cloudDefault, mode == .folder || repo == nil { return defaultWorkspace != nil }
         return true
@@ -499,6 +519,13 @@ struct MacNewSessionView: View {
         do {
             let git = gitSource
             let sid: String
+            if !runnersOn {
+                // No Runners & environments: a plain session in a server workspace, nothing asked of the plugin.
+                let w: String
+                if let id = (store.workspaces.first { $0.id == store.selectedWorkspaceId } ?? store.workspaces.first)?.id { w = id }
+                else { w = try await store.plainWorkspaceId() }
+                sid = try await store.createSession(in: w)
+            } else {
             switch place {
             case .cloudDefault:
                 if let git {
@@ -516,6 +543,7 @@ struct MacNewSessionView: View {
             case .environment(let id):
                 guard let env = savedEnvironment(id) else { return }
                 sid = try await HarnessEnvironments.startSession(store, environment: env, repos: [], sandboxed: false, git: git) { environmentNote = $0 }
+            }
             }
             recentPlaces = MacPlaces.remember(place, in: recentPlaces)
             UserDefaults.standard.set(recentPlaces, forKey: MacPlaces.recentKey)
@@ -543,6 +571,7 @@ struct MacNewSessionView: View {
             return
         }
         #endif
+        guard runnersOn else { applyStart(); return }
         async let recent = try? SessionSources.recentRepos(store.rpc)
         async let devs = try? HarnessEnvironments.devices(store.rpc)
         await reloadEnvironments()

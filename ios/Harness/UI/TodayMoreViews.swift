@@ -61,16 +61,21 @@ struct TodayTemplatesView: View {
             Section {
                 TextField("Name (Review a pull request)", text: $name)
                 TextField("First prompt", text: $prompt, axis: .vertical).lineLimit(4...12)
-                Picker("Environment", selection: $environmentId) {
-                    Text("None").tag("")
-                    ForEach(Array(environments.enumerated()), id: \.offset) { _, e in
-                        Text(Self.nameOf(e)).tag(e["id"]?.string ?? "")
+                // Saved environments come with Runners & environments, capability profiles with Projects.
+                if FeatureAvailability.shared.offers(.runners) {
+                    Picker("Environment", selection: $environmentId) {
+                        Text("None").tag("")
+                        ForEach(Array(environments.enumerated()), id: \.offset) { _, e in
+                            Text(Self.nameOf(e)).tag(e["id"]?.string ?? "")
+                        }
                     }
                 }
-                Picker("Capability profile", selection: $profileId) {
-                    Text("None").tag("")
-                    ForEach(Array(profiles.enumerated()), id: \.offset) { _, p in
-                        Text(Self.nameOf(p)).tag(p["id"]?.string ?? "")
+                if FeatureAvailability.shared.offers(.projects) {
+                    Picker("Capability profile", selection: $profileId) {
+                        Text("None").tag("")
+                        ForEach(Array(profiles.enumerated()), id: \.offset) { _, p in
+                            Text(Self.nameOf(p)).tag(p["id"]?.string ?? "")
+                        }
                     }
                 }
                 HStack {
@@ -126,7 +131,10 @@ struct TodayTemplatesView: View {
             let s = try await store.rpc.http("GET", "api/workbench/state")
             templates = s["templates"]?.array ?? []; loaded = true; error = nil
         } catch let e { error = e.localizedDescription }
-        if environments.isEmpty, let e = try? await store.rpc.http("GET", "api/environments/state") { environments = e["environments"]?.array ?? [] }
+        if environments.isEmpty, FeatureAvailability.shared.offers(.runners),
+           let e = try? await HarnessEnvironments.call({ try await store.rpc.http("GET", "api/environments/state") }) {
+            environments = e["environments"]?.array ?? []
+        }
         if profiles.isEmpty, FeatureAvailability.shared.offers(.projects), let p = try? await store.rpc.http("GET", "api/capability-profiles/state") { profiles = p["profiles"]?.array ?? [] }
     }
 

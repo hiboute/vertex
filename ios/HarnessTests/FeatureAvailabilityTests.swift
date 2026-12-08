@@ -50,6 +50,13 @@ final class FeatureAvailabilityTests: XCTestCase {
         XCTAssertEqual(ServerFeature.of(path: "/api/automations/state"), .automations)
         XCTAssertEqual(ServerFeature.of(path: "/api/git-pr-status/attention"), .gitPRStatus)
         XCTAssertEqual(ServerFeature.of(path: "/api/workbench/state"), .workbench)
+        // Runners & environments bundles runtime-tools and environments.
+        XCTAssertEqual(ServerFeature.of(path: "api/environments/start"), .runners)
+        XCTAssertEqual(ServerFeature.of(path: "/api/environments/move?sessionId=s1"), .runners)
+        XCTAssertEqual(ServerFeature.of(path: "api/runtime-tools/device/poll"), .runners)
+        XCTAssertEqual(ServerFeature.of(path: "/api/runtime-tools/devices"), .runners)
+        XCTAssertEqual(ServerFeature.of(path: "api/mcp-connectors/connectors"), .connectors)
+        XCTAssertNil(ServerFeature.of(path: "/api/environmentsx/state"))
         XCTAssertNil(ServerFeature.of(path: "/api/missions/state"))
         XCTAssertNil(ServerFeature.of(path: "/api/artifactsx/list"))
         XCTAssertNil(ServerFeature.of(path: "/api/steel-browser/work?action=inbox"))
@@ -64,6 +71,8 @@ final class FeatureAvailabilityTests: XCTestCase {
         XCTAssertEqual(ServerFeature.of(NavEntry.Kind.artifacts), .artifacts)
         XCTAssertEqual(ServerFeature.of(NavEntry.Kind.automation), .automations)
         XCTAssertEqual(ServerFeature.of(NavEntry.Kind.today), .workbench)
+        XCTAssertEqual(ServerFeature.of(NavEntry.Kind.runners), .runners)
+        XCTAssertEqual(ServerFeature.of(NavEntry.Kind.connectors), .connectors)
         XCTAssertNil(ServerFeature.of(NavEntry.Kind.plugins))
         XCTAssertNil(ServerFeature.of(NavEntry.Kind.web("Red Team")))
     }
@@ -139,6 +148,29 @@ final class FeatureAvailabilityTests: XCTestCase {
     }
 
     @MainActor
+    func testACoreOnlyHarnessShowsCodeOnly() {
+        let a = FeatureAvailability(defaults: defaults())
+        a.setForTesting(Dictionary(uniqueKeysWithValues: ServerFeature.allCases.map { ($0, .missing) }))
+        // No chat plugin: no Chat tab (its chats are the chat preset's); Code starts plain sessions.
+        XCTAssertEqual(PhoneTab.offered(a), [.code])
+        // The tab the app opens on (Chat), or one left open, falls back to Code.
+        for t in PhoneTab.allCases { XCTAssertEqual(PhoneTab.shown(t, a), .code, t.rawValue) }
+    }
+
+    @MainActor
+    func testWithoutChatModeTheFirstTabIsTheFallback() {
+        let a = FeatureAvailability(defaults: defaults())
+        a.setForTesting([.chatMode: .missing])
+        XCTAssertEqual(PhoneTab.offered(a), [.projects, .code, .artifacts])
+        // The app opens on Code, which starts the plain sessions Chat would have.
+        XCTAssertEqual(PhoneTab.shown(.chat, a), .code)
+        XCTAssertEqual(PhoneTab.shown(.artifacts, a), .artifacts)
+        // Back once a check finds the plugin.
+        a.setForTesting([.chatMode: .available])
+        XCTAssertEqual(PhoneTab.shown(.chat, a), .chat)
+    }
+
+    @MainActor
     func testPagesOfAMissingPluginDoNotOpen() {
         let a = FeatureAvailability(defaults: defaults())
         a.setForTesting([.automations: .missing, .workbench: .missing, .projects: .missing])
@@ -149,5 +181,32 @@ final class FeatureAvailabilityTests: XCTestCase {
         XCTAssertTrue(RootView.Sheet.artifacts.isOffered(a))
         XCTAssertTrue(RootView.Sheet.plugins.isOffered(a))
         XCTAssertTrue(RootView.Sheet.voice.isOffered(a))
+        XCTAssertTrue(RootView.Sheet.runners.isOffered(a))
+    }
+
+    @MainActor
+    func testRunnersAndConnectorsPagesGoWithTheirPlugins() {
+        let a = FeatureAvailability(defaults: defaults())
+        XCTAssertTrue(RootView.Sheet.runners.isOffered(a))
+        XCTAssertTrue(RootView.Sheet.connectors.isOffered(a))
+        a.setForTesting([.runners: .missing, .connectors: .missing])
+        XCTAssertFalse(RootView.Sheet.runners.isOffered(a))
+        XCTAssertFalse(RootView.Sheet.connectors.isOffered(a))
+        XCTAssertTrue(RootView.Sheet.workspaces.isOffered(a))
+        let entries = [NavEntry(kind: .runners, title: "Runners & previews", icon: "", order: 0),
+                       NavEntry(kind: .connectors, title: "Connectors", icon: "", order: 1),
+                       NavEntry(kind: .plugins, title: "Plugins", icon: "", order: 2)]
+        XCTAssertEqual(a.offered(entries).map(\.title), ["Plugins"])
+    }
+
+    @MainActor
+    func testRunnersCallsAreNotSentWhileThePluginIsMissing() {
+        let a = FeatureAvailability(defaults: defaults())
+        a.setForTesting([.runners: .missing])
+        XCTAssertThrowsError(try a.require(.runners)) { e in XCTAssertTrue(FeatureAvailability.isRouteMissing(e)) }
+        // A runners route found missing hides the feature.
+        let b = FeatureAvailability(defaults: defaults())
+        XCTAssertTrue(b.note(HarnessError.remote(code: "http-404", message: RPCClient.missingRoute), for: .runners))
+        XCTAssertFalse(b.offers(.runners))
     }
 }

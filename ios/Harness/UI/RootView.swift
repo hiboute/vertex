@@ -22,6 +22,8 @@ struct RootView: View {
             case .artifacts: .artifacts
             case .automation: .automations
             case .today: .workbench
+            case .runners: .runners
+            case .connectors: .connectors
             default: nil
             }
         }
@@ -239,8 +241,8 @@ struct RootView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        // A plugin removed since: its tab goes, and the bar shows Chat.
-        .onChange(of: FeatureAvailability.shared.states) { _, _ in
+        // A plugin removed since (or known missing at launch): its tab goes, and the bar shows the first tab left.
+        .onChange(of: FeatureAvailability.shared.states, initial: true) { _, _ in
             let shown = PhoneTab.shown(tab, FeatureAvailability.shared)
             if shown != tab { tab = shown }
         }
@@ -257,7 +259,7 @@ struct RootView: View {
         .onChange(of: store.current?.sessionId) { _, id in
             // The bar shows where the open conversation belongs.
             guard let id, let s = store.sessions[id] else { return }
-            let t: PhoneTab = store.kind(of: s) == .chat ? .chat : .code
+            let t = PhoneTab.shown(store.kind(of: s) == .chat ? .chat : .code, FeatureAvailability.shared)
             if tab != t && tab != .projects { tab = t }
         }
         // A project chat or thread opens inside its project, whose bar keeps Chat on the project

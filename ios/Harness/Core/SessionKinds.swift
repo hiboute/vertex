@@ -31,7 +31,10 @@ extension HarnessStore {
     /// Starts a chat: in `workspaceId` (a project's folder), or in the Chats space.
     /// A harness without the chat plugin gets a plain session in the default workspace.
     func createChat(in workspaceId: String? = nil) async throws -> String {
-        if let workspaceId { return try await createSession(in: workspaceId, agentPreset: ChatMode.preset) }
+        // The `chat` preset comes with the chat plugin: without it, a plain session in the project's folder.
+        if let workspaceId {
+            return try await createSession(in: workspaceId, agentPreset: FeatureAvailability.shared.offers(.chatMode) ? ChatMode.preset : nil)
+        }
         // Known without the chat plugin (FeatureAvailability): a plain session, nothing asked.
         if FeatureAvailability.shared.offers(.chatMode) {
             do {
@@ -45,8 +48,8 @@ extension HarnessStore {
                 FeatureAvailability.shared.note(HarnessError.remote(code: code, message: message), for: .chatMode)
             }
         }
-        guard let w = defaultWorkspaceId else { throw HarnessError.badResponse("no workspace for a chat") }
-        return try await createSession(in: w)
+        // No workspace yet (a new harness): one in the server's home folder.
+        return try await createSession(in: try await plainWorkspaceId())
     }
 
     /// Something happened since it was last open here. Sessions never opened on

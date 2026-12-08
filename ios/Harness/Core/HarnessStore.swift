@@ -424,7 +424,8 @@ final class HarnessStore {
         Task { await settingsModel.load() }
         var mods = Set<String>()
         if let inv = try? await rpc.call("pluginInventory/list") { mods = NavEntry.activeModules(inv) }
-        if !mods.contains(where: { $0.hasSuffix("/mcp-connectors") }),
+        // MCP connectors is a plugin too: nothing asked once FeatureAvailability knows it missing.
+        if !mods.contains(where: { $0.hasSuffix("/mcp-connectors") }), FeatureAvailability.shared.offers(.connectors),
            (try? await rpc.http("GET", "api/mcp-connectors/connectors"))?["connectors"] != nil {
             mods.insert("@local/mcp-connectors")
         }
@@ -438,6 +439,20 @@ final class HarnessStore {
     var defaultWorkspaceId: String? {
         current.flatMap { workspace(for: $0.sessionId)?.id } ?? selectedWorkspaceId
             ?? workspaces.max { ($0.updatedAt ?? .distantPast) < ($1.updatedAt ?? .distantPast) }?.id
+    }
+
+    /// The workspace a plain session starts in: `defaultWorkspaceId`, or, on a harness
+    /// with no workspace yet, one made in the server's home folder, as the web's first session.
+    func plainWorkspaceId() async throws -> String {
+        if let w = defaultWorkspaceId { return w }
+        var path = home
+        if path?.isEmpty ?? true { path = try await rpc.call("directoryPicker/list")["path"]?.string }
+        guard let path, !path.isEmpty, let id = try await createWorkspace(path: path) else {
+            throw HarnessError.remote(code: "workspace", message: "Add a workspace first.")
+        }
+        await refresh()
+        selectedWorkspaceId = id
+        return id
     }
 
     /// "Create your plugin": a session on the `cordis` preset with the web's prompt as an unsent draft.

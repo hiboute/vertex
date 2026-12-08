@@ -149,7 +149,7 @@ struct MacSidebar: View {
             }
             .scrollIndicators(.never)
             // New device / SSH workspaces appear with new sessions: reload then.
-            .task(id: store.workspaces.count) { await loadEnvironments() }
+            .task(id: "\(store.workspaces.count)|\(FeatureAvailability.shared.offers(.runners))") { await loadEnvironments() }
             // Pinned projects and which sessions are in one; again when sessions come and go.
             .task(id: "\(store.sessions.count)|\(FeatureAvailability.shared.offers(.projects))") { await index.load(store) }
             .task {
@@ -328,6 +328,8 @@ struct MacSidebar: View {
             return
         }
         #endif
+        // Without Runners & environments every workspace is on the server: no place to label.
+        guard FeatureAvailability.shared.offers(.runners) else { environments = []; return }
         if let list = try? await HarnessEnvironments.places(store.rpc) { environments = list }
     }
 

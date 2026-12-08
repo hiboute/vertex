@@ -30,7 +30,7 @@ struct AccountAvatar: View {
     }
 }
 
-/// Settings: who is signed in to the harness, People for admins, and Sign out.
+/// Settings: who is signed in to the harness, User access for admins, and Sign out.
 struct AccountSection: View {
     @Environment(HarnessStore.self) private var store
     @State private var showPeople = false
@@ -52,10 +52,10 @@ struct AccountSection: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("account.row")
                 #if os(macOS)
-                // The Mac: People and Sign out side by side under the person.
+                // The Mac: User access and Sign out side by side under the person.
                 HStack(spacing: Space.s) {
                     if a.isAdmin {
-                        Button { showPeople = true } label: { Label("People", systemImage: "person.2") }
+                        Button { showPeople = true } label: { Label("User access", systemImage: "person.2") }
                             .accessibilityIdentifier("account.people")
                     }
                     Button("Sign out", role: .destructive, action: onSignOut)
@@ -66,7 +66,7 @@ struct AccountSection: View {
                 #if !os(macOS)
                 if a.isAdmin {
                     Button { showPeople = true } label: {
-                        Label("People", systemImage: "person.2")
+                        Label("User access", systemImage: "person.2")
                     }
                     .foregroundStyle(Theme.ink)
                     .accessibilityIdentifier("account.people")
@@ -90,9 +90,10 @@ struct AccountSection: View {
         }
         .sheet(isPresented: $showPeople) {
             NavigationStack {
-                HarnessPageView(path: "__harness/admin")
+                // The web app's Settings > User access (the gate sends `/__harness/admin` there too).
+                HarnessPageView(path: "", query: [URLQueryItem(name: "settings", value: "harness-users")])
                     .ignoresSafeArea(edges: .bottom)
-                    .navigationTitle("People").navigationBarTitleDisplayMode(.inline)
+                    .navigationTitle("User access").navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showPeople = false } } }
             }
             .dsSheet()
@@ -100,10 +101,11 @@ struct AccountSection: View {
     }
 }
 
-/// One of the gate's own pages (`/__harness/...`) with this app's session
-/// cookies, in a web view that keeps nothing on disk.
+/// One of the harness's pages (the gate's `/__harness/...`, or the web app with
+/// `query`) with this app's session cookies, in a web view that keeps nothing on disk.
 struct HarnessPageView: UIViewRepresentable {
     var path: String
+    var query: [URLQueryItem] = []
     @Environment(HarnessStore.self) private var store
 
     func makeUIView(context: Context) -> WKWebView {
@@ -116,7 +118,9 @@ struct HarnessPageView: UIViewRepresentable {
         #else
         web.makeTransparent()
         #endif
-        let url = Config.baseURL.appending(path: path)
+        var parts = URLComponents(url: path.isEmpty ? Config.baseURL : Config.baseURL.appending(path: path), resolvingAgainstBaseURL: false)
+        if !query.isEmpty { parts?.queryItems = query }
+        let url = parts?.url ?? Config.baseURL
         let header = store.auth.cookieHeader
         Task { @MainActor in
             await WebSession.prepare(web, cookieHeader: header)

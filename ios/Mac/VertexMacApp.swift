@@ -109,7 +109,9 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         MainActor.assumeIsolated {
             guard let connection else { return true }
-            return !Self.keepsRunning(serving: connection.serving, polling: connection.runner.isServing,
+            // Without Runners & environments the runner's loop only looks for the plugin now and then.
+            return !Self.keepsRunning(serving: connection.serving,
+                                      polling: connection.runner.isServing && FeatureAvailability.shared.offers(.runners),
                                       paused: connection.runner.isPaused)
         }
     }
@@ -192,7 +194,10 @@ struct VertexCommands: Commands {
         CommandGroup(replacing: .newItem) {
             // ⌘N starts one in the sidebar's mode; the two below pick the mode too.
             Button("New") { newIn(nil) }.keyboardShortcut("n")
-            Button("New Chat") { newIn(.chat) }.keyboardShortcut("n", modifiers: [.command, .option])
+            // Chat mode comes with the chat plugin.
+            if FeatureAvailability.shared.offers(.chatMode) {
+                Button("New Chat") { newIn(.chat) }.keyboardShortcut("n", modifiers: [.command, .option])
+            }
             Button("New Code Session") { newIn(.code) }.keyboardShortcut("n", modifiers: [.command, .shift])
         }
         CommandGroup(before: .toolbar) {

@@ -155,7 +155,7 @@ struct DrawerView: View {
             }
             // Which threads each project chat started; again as sessions start and stop.
             .task(id: "\(store.sessions.count)-\(store.running.count)|\(FeatureAvailability.shared.offers(.projects))") { await tree.load(store) }
-            .task(id: store.workspaces.count) { await loadEnvironments() }
+            .task(id: "\(store.workspaces.count)|\(FeatureAvailability.shared.offers(.runners))") { await loadEnvironments() }
             .overlay {
                 if query.isEmpty && store.sessions.values.allSatisfy(\.blank) && store.pending.isEmpty {
                     ContentUnavailableView("No sessions yet", systemImage: "bubble.left.and.text.bubble.right",
@@ -385,6 +385,8 @@ struct DrawerView: View {
         #if DEBUG
         if Demo.isOn { environments = Demo.environments; return }
         #endif
+        // Without Runners & environments every workspace is on the server: no place to label.
+        guard FeatureAvailability.shared.offers(.runners) else { environments = []; return }
         if let list = try? await HarnessEnvironments.places(store.rpc) { environments = list }
     }
 

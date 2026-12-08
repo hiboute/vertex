@@ -50,6 +50,13 @@ final class FeatureAvailabilityTests: XCTestCase {
         XCTAssertEqual(ServerFeature.of(path: "/api/automations/state"), .automations)
         XCTAssertEqual(ServerFeature.of(path: "/api/git-pr-status/attention"), .gitPRStatus)
         XCTAssertEqual(ServerFeature.of(path: "/api/workbench/state"), .workbench)
+        // Runners & environments bundles runtime-tools and environments.
+        XCTAssertEqual(ServerFeature.of(path: "api/environments/start"), .runners)
+        XCTAssertEqual(ServerFeature.of(path: "/api/environments/move?sessionId=s1"), .runners)
+        XCTAssertEqual(ServerFeature.of(path: "api/runtime-tools/device/poll"), .runners)
+        XCTAssertEqual(ServerFeature.of(path: "/api/runtime-tools/devices"), .runners)
+        XCTAssertEqual(ServerFeature.of(path: "api/mcp-connectors/connectors"), .connectors)
+        XCTAssertNil(ServerFeature.of(path: "/api/environmentsx/state"))
         XCTAssertNil(ServerFeature.of(path: "/api/missions/state"))
         XCTAssertNil(ServerFeature.of(path: "/api/artifactsx/list"))
         XCTAssertNil(ServerFeature.of(path: "/api/steel-browser/work?action=inbox"))
@@ -64,6 +71,8 @@ final class FeatureAvailabilityTests: XCTestCase {
         XCTAssertEqual(ServerFeature.of(NavEntry.Kind.artifacts), .artifacts)
         XCTAssertEqual(ServerFeature.of(NavEntry.Kind.automation), .automations)
         XCTAssertEqual(ServerFeature.of(NavEntry.Kind.today), .workbench)
+        XCTAssertEqual(ServerFeature.of(NavEntry.Kind.runners), .runners)
+        XCTAssertEqual(ServerFeature.of(NavEntry.Kind.connectors), .connectors)
         XCTAssertNil(ServerFeature.of(NavEntry.Kind.plugins))
         XCTAssertNil(ServerFeature.of(NavEntry.Kind.web("Red Team")))
     }
@@ -136,5 +145,35 @@ final class FeatureAvailabilityTests: XCTestCase {
         XCTAssertFalse(RootView.Sheet.automation.isOffered(a))
         XCTAssertTrue(RootView.Sheet.today.isOffered(a))
         XCTAssertTrue(RootView.Sheet.settings.isOffered(a))
+    }
+
+    @MainActor
+    func testRunnersAndConnectorsGoWithTheirPlugins() {
+        let a = FeatureAvailability(defaults: defaults())
+        XCTAssertTrue(RootView.Sheet.runners.isOffered(a))
+        XCTAssertTrue(MacSettingsView.Pane.runner.isOffered(a))
+        XCTAssertTrue(MacSettingsView.Pane.connectors.isOffered(a))
+        a.setForTesting([.runners: .missing, .connectors: .missing])
+        // The Runners page, Settings > Runner (this Mac serves nothing) and Settings > MCP connectors go.
+        XCTAssertFalse(RootView.Sheet.runners.isOffered(a))
+        XCTAssertFalse(RootView.Sheet.connectors.isOffered(a))
+        XCTAssertFalse(MacSettingsView.Pane.runner.isOffered(a))
+        XCTAssertFalse(MacSettingsView.Pane.connectors.isOffered(a))
+        XCTAssertTrue(MacSettingsView.Pane.account.isOffered(a))
+        XCTAssertTrue(MacSettingsView.Pane.updates.isOffered(a))
+        let entries = [NavEntry(kind: .runners, title: "Runners & previews", icon: "", order: 0),
+                       NavEntry(kind: .connectors, title: "Connectors", icon: "", order: 1),
+                       NavEntry(kind: .plugins, title: "Plugins", icon: "", order: 2)]
+        XCTAssertEqual(a.offered(entries).map(\.title), ["Plugins"])
+        XCTAssertThrowsError(try a.require(.runners)) { e in XCTAssertTrue(FeatureAvailability.isRouteMissing(e)) }
+    }
+
+    func testTheRunnerLooksForAMissingPluginSlowly() {
+        // A minute between looks while the plugin is missing, and a few plain 404s in a row
+        // (a restart's routes come back) before it asks whether the plugin is gone.
+        XCTAssertGreaterThanOrEqual(RunnerBackoff.missingRecheck, 60)
+        XCTAssertGreaterThan(RunnerBackoff.missingRoutesBeforeCheck, 1)
+        // Until then a plain 404 still reads as a restart.
+        XCTAssertTrue(RunnerBackoff.isRestart(HarnessError.remote(code: "http-404", message: RPCClient.missingRoute)))
     }
 }

@@ -41,8 +41,12 @@ final class Connection {
 
     /// This Mac serves sessions (runner on and signed in): the app stays open
     /// with no window, so closing the window does not stop the runner.
-    /// Not while another app instance has this Mac (this one then serves nothing).
-    var serving: Bool { runner.enabled && store.auth.state == .signedIn && !Demo.isOn && !runner.isBlocked }
+    /// Not while another app instance has this Mac (this one then serves nothing), nor
+    /// on a harness without the Runners & environments plugin (nothing to serve).
+    var serving: Bool {
+        runner.enabled && store.auth.state == .signedIn && !Demo.isOn && !runner.isBlocked
+            && FeatureAvailability.shared.offers(.runners)
+    }
 
     /// Sign out, or change server: the runner stops first, while the sign-in
     /// can still post the last events of its running ops.

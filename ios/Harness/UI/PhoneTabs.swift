@@ -17,12 +17,16 @@ enum PhoneTab: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The optional plugin behind a tab, nil for the tabs every harness has.
+    /// The optional plugin behind a tab, nil for the tab every harness has (Code).
+    /// Chat lists the `chat` preset's sessions and starts them in the Chats space,
+    /// both from the chat plugin: without it a session is a plain one, which the
+    /// Code tab lists and starts, so the Chat tab goes too.
     var feature: ServerFeature? {
         switch self {
+        case .chat: .chatMode
         case .projects: .projects
         case .artifacts: .artifacts
-        case .chat, .code: nil
+        case .code: nil
         }
     }
 
@@ -31,9 +35,10 @@ enum PhoneTab: String, CaseIterable, Identifiable {
         allCases.filter { t in t.feature.map { availability.offers($0) } ?? true }
     }
 
-    /// `tab`, or Chat when its plugin is gone.
+    /// `tab`, or, when its plugin is gone, Chat where the chat plugin answers, else Code (every harness has it).
     @MainActor static func shown(_ tab: PhoneTab, _ availability: FeatureAvailability) -> PhoneTab {
-        offered(availability).contains(tab) ? tab : .chat
+        let tabs = offered(availability)
+        return tabs.contains(tab) ? tab : (tabs.contains(.chat) ? .chat : .code)
     }
 
     var icon: String {
@@ -571,7 +576,7 @@ struct CodeTabView: View {
                 }
                 if searching { TabSearchField(query: $query, prompt: "Search sessions") }
                 List {
-                    if !environments.isEmpty && query.isEmpty {
+                    if FeatureAvailability.shared.offers(.runners) && !environments.isEmpty && query.isEmpty {
                         sectionHeader("Environments", plus: { newSession(nil) })
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: Space.s) {

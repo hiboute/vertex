@@ -19,6 +19,12 @@ enum ServerFeature: String, CaseIterable, Sendable {
     case chatMode
     /// Git PR status (`/api/git-pr-status`).
     case gitPRStatus
+    /// Runners & environments (plugins/runners: runtime-tools and environments): the
+    /// Runners page, the place and repository pickers of a new session, saved
+    /// environments, Move session, the environment setup card and this Mac as a runner.
+    case runners
+    /// MCP connectors (`/api/mcp-connectors`).
+    case connectors
 
     /// A GET with no side effect that the plugin answers, even with a JSON
     /// error (a missing parameter); without the plugin dsh answers a plain 404.
@@ -30,6 +36,8 @@ enum ServerFeature: String, CaseIterable, Sendable {
         case .workbench: "api/workbench/state"
         case .chatMode: "api/chat-mode/space"
         case .gitPRStatus: "api/git-pr-status/session"
+        case .runners: "api/environments/state"
+        case .connectors: "api/mcp-connectors/connectors"
         }
     }
 
@@ -42,6 +50,8 @@ enum ServerFeature: String, CaseIterable, Sendable {
             ("api/artifacts", .artifacts), ("api/automations", .automations),
             ("api/workbench", .workbench), ("api/chat-mode", .chatMode),
             ("api/git-pr-status", .gitPRStatus),
+            ("api/runtime-tools", .runners), ("api/environments", .runners),
+            ("api/mcp-connectors", .connectors),
         ]
         return prefixes.first { p == $0.0 || p.hasPrefix($0.0 + "/") || p.hasPrefix($0.0 + "?") }?.1
     }
@@ -53,6 +63,8 @@ enum ServerFeature: String, CaseIterable, Sendable {
         case .artifacts: .artifacts
         case .automation: .automations
         case .today: .workbench
+        case .runners: .runners
+        case .connectors: .connectors
         default: nil
         }
     }

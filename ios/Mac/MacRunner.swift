@@ -2740,6 +2740,7 @@ final class MacRunner {
         var attempt = 0
         var quick = 0
         var conflicts = 0
+        var missingRoutes = 0
         while !Task.isCancelled, generation == gen {
             guard let store = self.store else { break }
             if kicked { attempt = 0; quick = 0 }
@@ -2751,6 +2752,20 @@ final class MacRunner {
                     continue
                 }
                 asleep = false  // awake although no didWake came
+            }
+            // No Runners & environments plugin (FeatureAvailability): nothing answers a poll, so
+            // none is sent and nothing is reported; its check asks again at most once a minute.
+            if !FeatureAvailability.shared.offers(.runners) {
+                if status != .off { status = .off }
+                await FeatureAvailability.shared.check(store)
+                guard !Task.isCancelled, generation == gen else { break }
+                if !FeatureAvailability.shared.offers(.runners) {
+                    await nap(RunnerBackoff.missingRecheck, generation: gen, kick: false)
+                    continue
+                }
+                attempt = 0
+                missingRoutes = 0
+                status = .connecting
             }
             if dropPooled {
                 dropPooled = false
@@ -2787,6 +2802,7 @@ final class MacRunner {
                 status = .connected
                 attempt = 0
                 conflicts = 0
+                missingRoutes = 0
                 expiryFirstAt = nil
                 polls += 1
                 for item in ops { receive(item, store: store, generation: gen, instance: instance) }
@@ -2828,6 +2844,15 @@ final class MacRunner {
                     if wait.blocked { status = .paused(Self.conflict) }
                     await nap(wait.seconds, generation: gen, kick: true)
                     continue
+                }
+                // A plain 404 for a while is not a restart: the plugin may be gone. Its check says,
+                // and the loop stops polling while it is missing (above).
+                missingRoutes = FeatureAvailability.isRouteMissing(error) ? missingRoutes + 1 : 0
+                if missingRoutes >= RunnerBackoff.missingRoutesBeforeCheck {
+                    missingRoutes = 0
+                    await FeatureAvailability.shared.check(store, force: true)
+                    guard !Task.isCancelled, generation == gen else { break }
+                    if !FeatureAvailability.shared.offers(.runners) { continue }
                 }
                 status = .waiting(error.localizedDescription)
                 await nap(RunnerBackoff.pollDelay(attempt: attempt, restarting: RunnerBackoff.isRestart(error)),
@@ -3124,6 +3149,13 @@ enum RunnerBackoff {
 
     /// Seconds between two "sign in again" answers before the runner believes them.
     static let expiryRecheck: Double = 15
+
+    /// Seconds between two looks at FeatureAvailability while the Runners & environments plugin is missing.
+    static let missingRecheck: Double = 60
+
+    /// Plain 404s in a row to a poll before the runner asks FeatureAvailability whether the
+    /// plugin is gone (a restart's routes come back within a few polls).
+    static let missingRoutesBeforeCheck = 5
 
     /// True for a "sign in again" answer that confirms one seen at `first`, `expiryRecheck` or more before.
     static func confirmsExpiry(first: ContinuousClock.Instant?, now: ContinuousClock.Instant) -> Bool {

@@ -190,7 +190,10 @@ struct ConnectorsView: View {
             let v = try await store.rpc.http("GET", "\(Self.base)/connectors")
             connectors = (v["connectors"]?.array ?? []).compactMap(Connector.init)
             error = nil
-        } catch let e { error = e.localizedDescription }
+        } catch let e {
+            // No MCP connectors plugin (any more): its pages and entries go away.
+            if !FeatureAvailability.shared.note(e, for: .connectors) { error = e.localizedDescription }
+        }
         loaded = true
     }
 
