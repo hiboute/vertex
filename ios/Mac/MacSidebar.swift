@@ -13,6 +13,9 @@ struct MacSidebar: View {
     var page: RootView.Sheet? = nil
     var webPage: String? = nil
     var leavePage: () -> Void = {}
+    /// The sidebar's width: the list is laid out at exactly this width, so a long
+    /// title truncates instead of widening the list past the sidebar's edge.
+    var width: CGFloat = MacChrome.sidebarWidth
 
     @Environment(HarnessStore.self) private var store
     @Environment(Connection.self) private var connection
@@ -134,10 +137,10 @@ struct MacSidebar: View {
                     if !query.isEmpty { searchResults }
                 }
                 .padding(.horizontal, 8).padding(.bottom, 8)
-                // The scroll view centres content wider than itself, which pushed the rows
-                // past the left edge on a narrow sidebar: pin them to the leading edge so
-                // anything too wide runs off the right, where titles truncate.
-                .containerRelativeFrame(.horizontal, alignment: .leading)
+                // An explicit width, not the scroll view's: on some macOS versions a long
+                // workspace title made the list wider than the sidebar, which pushed the
+                // New session label and the Code/Chat switch past the right edge.
+                .frame(width: width, alignment: .leading)
             }
             .scrollIndicators(.never)
             // New device / SSH workspaces appear with new sessions: reload then.

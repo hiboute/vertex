@@ -96,20 +96,24 @@ struct NavIcon: View {
     var size: CGFloat
     @Environment(\.colorScheme) private var scheme
     @State private var image: UIImage?
+    /// The web icon could not be drawn: the entry's own symbol stands in.
+    @State private var failed = false
 
     var body: some View {
         Group {
             // Only the icon's shape is used, in the drawer's ink: a web icon with a
             // hard-coded dark fill would otherwise vanish on the dark drawer.
             if let image { Image(uiImage: image).renderingMode(.template).resizable().scaledToFit().foregroundStyle(Theme.ink) }
-            else if entry.svg == nil { Image(systemName: entry.icon).font(.scaled(size: size)) }
+            else if entry.svg == nil || failed { Image(systemName: entry.icon).font(.scaled(size: size)) }
             else { Color.clear }
         }
         .frame(width: size + 2, height: size + 2)
         .task(id: "\(scheme)|\(entry.svg ?? "")") {
+            failed = false
             guard let svg = entry.svg else { image = nil; return }
             let hex = scheme == .dark ? "#F2F3F5" : "#0F1115"
             image = await SVGRaster.shared.image(WebSidebar.iconURL(svg, hex: hex), size: size + 2, dark: scheme == .dark)
+            failed = image == nil
         }
     }
 }

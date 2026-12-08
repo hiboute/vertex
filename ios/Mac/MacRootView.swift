@@ -51,7 +51,8 @@ struct MacRootView: View {
             if sidebarOpen {
                 MacSidebar(openPanel: { webPage = $0; page = nil }, show: { show($0) },
                            toggleSidebar: toggleSidebar, page: page, webPage: webPage,
-                           leavePage: { page = nil; webPage = nil; chatProject = nil })
+                           leavePage: { page = nil; webPage = nil; chatProject = nil },
+                           width: MacChrome.clampSidebar(sidebarWidth))
                     // Leading: whatever does not fit is cut on the right, never the left.
                     .frame(width: MacChrome.clampSidebar(sidebarWidth), alignment: .leading)
                     .clipped()
