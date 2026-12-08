@@ -338,3 +338,39 @@ test('a files entry that ends in ** takes the files below it, at any depth', (t)
   write(path.join(dir, 'other.js'), '')
   assert.deepEqual(packList(dir).map((x) => x.rel), ['dist/deep/er/x.css', 'dist/index.js', 'lib/a.js', 'lib/sub/b.js', 'package.json'])
 })
+
+test('Discover lists the registry index only while the profile has the Discover bundle, and the rest of the patch stays', async () => {
+  const YAML = (await import('yaml')).default
+  const { writeMarketIndex, marketIndexUrl, MARKET_BUNDLE } = await import('./plugin-registry.mjs')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'market-'))
+  const patch = path.join(dir, 'cordis.patch.yml')
+  const pkg = (bundles) => fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ dsh: { profile: { bundles } } }))
+  fs.writeFileSync(patch, '# mine\n[]\n')
+  pkg(['@deepseek-ai/dsh-base'])
+  assert.equal(writeMarketIndex(dir, 4873, true, YAML), null)
+  assert.equal(fs.readFileSync(patch, 'utf8'), '# mine\n[]\n')
+
+  pkg(['@deepseek-ai/dsh-base', MARKET_BUNDLE])
+  assert.equal(writeMarketIndex(dir, 4873, true, YAML), 'added')
+  let doc = YAML.parse(fs.readFileSync(patch, 'utf8'))
+  assert.deepEqual(doc, [{ id: 'plugin-market', config: { indexes: [marketIndexUrl(4873)] } }])
+  assert.match(fs.readFileSync(patch, 'utf8'), /^# mine/)
+  assert.equal(writeMarketIndex(dir, 4873, true, YAML), null)
+
+  // An index the person added stays, before ours, and stays when ours goes.
+  fs.writeFileSync(patch, '- id: shell\n  config:\n    x: 1\n- id: plugin-market\n  config:\n    indexes:\n      - https://example.com/index.json\n')
+  assert.equal(writeMarketIndex(dir, 4873, true, YAML), 'added')
+  doc = YAML.parse(fs.readFileSync(patch, 'utf8'))
+  assert.deepEqual(doc[1].config.indexes, ['https://example.com/index.json', marketIndexUrl(4873)])
+  assert.equal(writeMarketIndex(dir, 4873, false, YAML), 'removed')
+  doc = YAML.parse(fs.readFileSync(patch, 'utf8'))
+  assert.deepEqual(doc, [{ id: 'shell', config: { x: 1 } }, { id: 'plugin-market', config: { indexes: ['https://example.com/index.json'] } }])
+
+  // Ours alone: the entry goes with it. And the bundle switched off takes it out too.
+  fs.writeFileSync(patch, '[]\n')
+  writeMarketIndex(dir, 4873, true, YAML)
+  pkg(['@deepseek-ai/dsh-base'])
+  assert.equal(writeMarketIndex(dir, 4873, true, YAML), 'removed')
+  assert.deepEqual(YAML.parse(fs.readFileSync(patch, 'utf8')), [])
+  assert.equal(writeMarketIndex(path.join(dir, 'none'), 4873, true, YAML), null)
+})

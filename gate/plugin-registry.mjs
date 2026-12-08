@@ -37,6 +37,7 @@ import http from 'node:http'
 import crypto from 'node:crypto'
 import zlib from 'node:zlib'
 import { findPluginsIn, nativePluginIds, pluginDirs } from './plugins.mjs'
+import { iconOf } from './plugin-store.mjs'
 
 export const SCOPE = '@local'
 export const DEFAULT_PORT = 4873
@@ -166,6 +167,70 @@ export function writeRegistryNpmrc(profileDir, port) {
   return true
 }
 
+/** The bundle that adds dsh's Discover tab (dsh-plugin-market); shipped switched off, a person turns it on. */
+export const MARKET_BUNDLE = '@deepseek-ai/dsh-experimental-plugin-market-bundle'
+/** The profile entry of dsh-plugin-market, whose `indexes` Discover lists. */
+export const MARKET_ENTRY = 'plugin-market'
+/** The address of this registry's market index, as a profile's Discover lists it. */
+export const marketIndexUrl = (port) => `${registryUrl(port)}index.json`
+
+/**
+ * Lists this registry's market index in the Discover tab of the profile in `profileDir`, or takes it
+ * out: `on` adds marketIndexUrl(port) to the `indexes` of the plugin-market entry of the profile's
+ * cordis.patch.yml, after the indexes the person added; off removes it, and the entry when nothing else
+ * is left in it. The address is added only while the profile has MARKET_BUNDLE among its bundles: a
+ * patch row for an entry the profile does not load is refused by dsh. The rest of the file (comments,
+ * other entries, what Settings or Discover wrote) stays as it is. `YAML` is the yaml package.
+ * Returns 'added', 'removed' or null when nothing was written.
+ */
+export function writeMarketIndex(profileDir, port, on, YAML) {
+  const file = path.join(profileDir, 'cordis.patch.yml')
+  let before
+  try { before = fs.readFileSync(file, 'utf8') } catch (e) { if (e.code === 'ENOENT') return null; throw e }
+  if (on) {
+    let bundles = []
+    try { bundles = JSON.parse(fs.readFileSync(path.join(profileDir, 'package.json'), 'utf8')).dsh?.profile?.bundles ?? [] } catch { return null }
+    if (!Array.isArray(bundles) || !bundles.includes(MARKET_BUNDLE)) on = false
+  }
+  const url = marketIndexUrl(port)
+  const doc = YAML.parseDocument(before)
+  if (doc.errors.length) throw new Error(`${file} is not valid YAML: ${doc.errors[0].message}`)
+  if (doc.contents === null || doc.contents === undefined) doc.contents = doc.createNode([])
+  if (!YAML.isSeq(doc.contents)) throw new Error(`${file} is not a list of patch entries`)
+  const items = doc.contents.items
+  const at = items.findIndex((item) => YAML.isMap(item) && item.get('id') === MARKET_ENTRY)
+  const listed = (entry) => {
+    const indexes = entry?.getIn(['config', 'indexes'])
+    return YAML.isSeq(indexes) ? indexes : null
+  }
+  if (on) {
+    if (at === -1) {
+      doc.contents.flow = false
+      doc.contents.items.push(doc.createNode({ id: MARKET_ENTRY, config: { indexes: [url] } }))
+    } else {
+      const indexes = listed(items[at])
+      if (indexes?.items.some((n) => (YAML.isScalar(n) ? n.value : n) === url)) return null
+      if (indexes) indexes.items.push(doc.createNode(url))
+      else items[at].setIn(['config', 'indexes'], doc.createNode([url]))
+    }
+  } else {
+    if (at === -1) return null
+    const indexes = listed(items[at])
+    if (!indexes) return null
+    const keep = indexes.items.filter((n) => (YAML.isScalar(n) ? n.value : n) !== url)
+    if (keep.length === indexes.items.length) return null
+    indexes.items = keep
+    const config = items[at].get('config')
+    if (!keep.length && YAML.isMap(config) && config.items.length === 1) {
+      if (items[at].items.length === 2) items.splice(at, 1)
+      else items[at].delete('config')
+    }
+  }
+  // An existing file keeps its mode: writing in place, not a rename.
+  fs.writeFileSync(file, String(doc))
+  return on ? 'added' : 'removed'
+}
+
 export function createPluginRegistry({
   env = process.env,
   dataDir = env.VERTEX_PLUGINS_DATA_DIR || '/data/plugins',
@@ -244,6 +309,7 @@ export function createPluginRegistry({
         title: text(p.plugin.bundles.length > 1 ? `${p.plugin.name}: ${p.name.slice(SCOPE.length + 1)}` : p.plugin.name),
         description: text(p.plugin.description) ?? text(p.manifest.description),
         author: 'Vertex',
+        ...(p.plugin.icon ? { icon: p.plugin.icon } : {}),
         metadata: { labels: ['vertex'], keywords: Array.isArray(p.manifest.keywords) ? p.manifest.keywords.filter((k) => typeof k === 'string') : [] },
         versions: [{
           version: p.version,
@@ -268,7 +334,8 @@ export function createPluginRegistry({
       const sources = []
       for (const plugin of findPluginsIn([pluginsDir].flat()).found) {
         if (!native.has(plugin.id)) continue
-        for (const dir of plugin.bundles) sources.push({ dir, inside: plugin.dir, plugin })
+        const icon = iconOf(plugin.dir)
+        for (const dir of plugin.bundles) sources.push({ dir, inside: plugin.dir, plugin: icon ? { ...plugin, icon } : plugin })
       }
       if (fs.existsSync(path.join(kitDir, 'package.json'))) sources.push({ dir: kitDir, inside: kitDir, plugin: null })
       for (const { dir, inside, plugin } of sources) {
