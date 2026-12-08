@@ -161,7 +161,6 @@ See [Plugins](plugins.md).
 | `VERTEX_PLUGINS_DIR` | no | `/opt/harness/plugins` | Folder of the plugins built into the image. |
 | `VERTEX_PLUGINS_DATA_DIR` | no | `/data/plugins` | Where activated plugins and their data are kept. |
 | `VERTEX_SERVICES_DIR` | no | `/run/vertex/services` | Folder of the plugin programs' sockets. |
-| `VERTEX_AGENTS_DIR` | no | `/data` | Base folder of the agents plugins run of their own. |
 
 ## Plugin variables
 
@@ -183,11 +182,6 @@ Only needed with the plugin active. They go in `.env` like the rest; the gate ha
 | | `STUDIO_MAX_GB` | Gallery size per person, oldest removed first. |
 | Nod | `NOD_URL`, `NOD_PUBLIC_HOST`, `NOD_AUTH_TOKEN` | A Nod server, the host it answers for, and its token (**secret**). |
 | Coder dev box | `CODER_URL`, `CODER_TOKEN`, `CODER_USERS`, `CODER_MAX_SANDBOXES` | A Coder server, its token (**secret**), an optional JSON map GitHub login to Coder user, and a sandbox limit. Program only. |
-| Foundry | `E2B_API_KEY` | **Secret.** E2B sandboxes for Build runs. Gate only. |
-| | `FOUNDRY_MAX_RUNS` | Runs at once, 1 to 4. |
-| | `FOUNDRY_RUNNER_TEMPLATE` | E2B template for private runners. |
-| Superagent | `SUPERAGENT` | `on` or `off` (`off` in the install compose). |
-| | `SUPERAGENT_REPOSITORY` | `owner/name` the Superagent works on by default. |
 
 ## Maintenance, updates and error reports
 
@@ -228,7 +222,6 @@ The image, the gate or a bundle sets these for the processes it starts. Do not s
 | `NODE_OPTIONS` | image | Preloads `fetch-timeouts.mjs` in every Node process. |
 | `BASH_ENV` | image | Exports a session environment's variables in every agent shell command. |
 | `VERTEX_COMPUTE_URL`, `VERTEX_COMPUTE_TOKEN` | gate | Each agent's address and token for the gate's model queue. |
-| `VERTEX_AGENT_PLAN` | gate | What a plugin's own agent links at its start. |
 | `VERTEX_SBX_N` | runtime tools | Internal counter of a sandboxed session. |
 | `GIT_TERMINAL_PROMPT` | git workspace | Set to `0` so git never waits for a password. |
 | `DSH_NODE_MODULES` | image (`/opt/dsh/node_modules`) | The node_modules folder that holds dsh, from npm or from a build of upstream's source (`DSH_SOURCE`). Read by `context-sync.mjs`, the untouched check and `lean-preset/build.mjs`; passed to each agent. |

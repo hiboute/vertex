@@ -45,7 +45,7 @@ function tree(dir, rel = '', out = {}) {
   return out
 }
 /** A folder as a plugin's module kept it in the gate's own: a key that exists nowhere else, state, a folder, a link. */
-function oldFolder(auth, id = 'foundry') {
+function oldFolder(auth, id = 'tracker') {
   const dir = path.join(auth, id)
   fs.mkdirSync(path.join(dir, 'items', 'deep'), { recursive: true, mode: 0o700 })
   fs.writeFileSync(path.join(dir, 'app.json'), '{"key":"the only copy"}', { mode: 0o600 })
@@ -62,11 +62,11 @@ function places(t) {
   const auth = path.join(root, 'auth'), base = path.join(root, 'plugins', 'data')
   fs.mkdirSync(auth, { mode: 0o700 })
   fs.mkdirSync(base, { recursive: true })
-  return { root, auth, base, from: path.join(auth, 'foundry'), to: path.join(base, 'foundry') }
+  return { root, auth, base, from: path.join(auth, 'tracker'), to: path.join(base, 'tracker') }
 }
 // A second filesystem is not at hand in a test: the rename of the folder says what the kernel would.
 const exdev = () => { throw Object.assign(new Error('EXDEV: cross-device link not permitted'), { code: 'EXDEV' }) }
-const leftovers = (p) => fs.readdirSync(p.base).filter((n) => n.startsWith('.')).concat(fs.readdirSync(p.auth).filter((n) => n !== 'foundry'))
+const leftovers = (p) => fs.readdirSync(p.base).filter((n) => n.startsWith('.')).concat(fs.readdirSync(p.auth).filter((n) => n !== 'tracker'))
 
 test('the programs\' folders are beside the plugins an admin activated, wherever the deployment keeps those', () => {
   assert.equal(DEFAULT_BASE, '/data/plugins/data')
@@ -258,10 +258,10 @@ test('cut after the copy, with the old place written since: the old place is the
 
 test('the folder is made 0700 for its owner, and what it holds changes hands only when the folder itself did', { skip: !ROOT && 'needs root: it gives files to another user' }, (t) => {
   const p = places(t)
-  const owner = { uid: serviceUid('foundry'), gid: serviceUid('foundry') }
+  const owner = { uid: serviceUid('tracker'), gid: serviceUid('tracker') }
   const logged = []
   const log = (l) => logged.push(l)
-  const dir = prepareData({ base: p.base, id: 'foundry', owner, log })
+  const dir = prepareData({ base: p.base, id: 'tracker', owner, log })
   assert.equal(dir, p.to)
   const st = fs.statSync(dir)
   assert.deepEqual([st.mode & 0o777, st.uid, st.gid], [0o700, owner.uid, owner.gid])
@@ -271,7 +271,7 @@ test('the folder is made 0700 for its owner, and what it holds changes hands onl
   // Its owner's already: nothing in it is touched, whoever's it is (a walk of everything at each start is not paid).
   fs.writeFileSync(path.join(dir, 'roots'), 'x')
   fs.chmodSync(dir, 0o755)
-  prepareData({ base: p.base, id: 'foundry', owner, log })
+  prepareData({ base: p.base, id: 'tracker', owner, log })
   assert.equal(fs.statSync(path.join(dir, 'roots')).uid, 0)
   assert.equal(fs.statSync(dir).mode & 0o777, 0o700, 'its mode is put right each time')
   assert.equal(logged.length, 1)
@@ -283,7 +283,7 @@ test('the folder is made 0700 for its owner, and what it holds changes hands onl
   assert.equal(handBack({ dir, owner: { uid: 0, gid: 0 }, log }), false, 'once')
   assert.deepEqual([fs.statSync(dir).uid, logged.length], [0, 2])
   assert.match(logged[1], /was taken back by the harness \(it was uid \d+'s\): its program is off$/)
-  prepareData({ base: p.base, id: 'foundry', owner, log })
+  prepareData({ base: p.base, id: 'tracker', owner, log })
   for (const name of ['', 'roots', 'sub', 'sub/deep']) assert.equal(fs.lstatSync(path.join(dir, name)).uid, owner.uid, name)
   // A link is given as a link: where it leads is not touched.
   assert.equal(fs.lstatSync(path.join(dir, 'out')).uid, owner.uid)
@@ -301,7 +301,7 @@ test('the folder is made 0700 for its owner, and what it holds changes hands onl
 
 test('the folder itself changes hands last, so a walk cut short is made again at the next start', (t) => {
   const p = places(t)
-  const dir = path.join(p.base, 'foundry')
+  const dir = path.join(p.base, 'tracker')
   fs.mkdirSync(path.join(dir, 'sub'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'app.json'), '{}', { mode: 0o600 })
   fs.writeFileSync(path.join(dir, 'sub', 'deep'), 'x', { mode: 0o600 })
@@ -312,12 +312,12 @@ test('the folder itself changes hands last, so a walk cut short is made again at
   assert.ok(order.indexOf('sub/deep') < order.indexOf('sub'), 'and so is each folder within it')
   if (!ROOT) return
   // Cut at the first file: the folder is still the harness's, which is what makes the next start walk it again.
-  const owner = { uid: serviceUid('foundry'), gid: serviceUid('foundry') }
+  const owner = { uid: serviceUid('tracker'), gid: serviceUid('tracker') }
   let cut = true
   const chown = (file, uid, gid) => { if (cut) { cut = false; throw Object.assign(new Error('EIO: cut'), { code: 'EIO' }) } fs.lchownSync(file, uid, gid) }
-  assert.throws(() => prepareData({ base: p.base, id: 'foundry', owner, ops: { chown } }), /EIO: cut/)
+  assert.throws(() => prepareData({ base: p.base, id: 'tracker', owner, ops: { chown } }), /EIO: cut/)
   assert.equal(fs.statSync(dir).uid, 0, 'not the program\'s yet')
-  prepareData({ base: p.base, id: 'foundry', owner })
+  prepareData({ base: p.base, id: 'tracker', owner })
   for (const name of ['', 'app.json', 'sub', 'sub/deep']) assert.equal(fs.lstatSync(path.join(dir, name)).uid, owner.uid, name)
 })
 
@@ -332,7 +332,7 @@ function fakeSpawn() {
   return { spawn, calls, last: () => calls.at(-1) }
 }
 
-test('a service never runs under the number of another account: 199000 is the Superagent\'s, and an id that falls on it gets another, always the same', (t) => {
+test('a service never runs under the number of another account: 199000 is kept for a former account, and an id that falls on it gets another, always the same', (t) => {
   assert.deepEqual([...RESERVED_UIDS], [199_000])
   // An id whose own number is the reserved one, found by trying: the first hash of its id gives 199000.
   let unlucky = null
@@ -350,7 +350,7 @@ test('a service never runs under the number of another account: 199000 is the Su
     if (n < 190_000 || n > 199_999 || RESERVED_UIDS.has(n)) assert.fail(`plugin-${i} gives ${n}`)
   }
   // The ids in use keep the numbers they had.
-  assert.deepEqual([serviceUid('steel'), serviceUid('foundry')].map((n) => n >= 190_000 && n <= 199_999 && n !== 199_000), [true, true])
+  assert.deepEqual([serviceUid('steel'), serviceUid('tracker')].map((n) => n >= 190_000 && n <= 199_999 && n !== 199_000), [true, true])
   // An account handed in from outside is held to the same: never that number, as uid or as gid.
   const dir = temp(t)
   const { spawn, calls } = fakeSpawn()
@@ -384,10 +384,10 @@ test('memory, the folder and the public address: what the supervisor is asked is
   assert.equal(fs.statSync(path.join(dataDir, 'keeper')).mode & 0o777, 0o700)
   assert.equal(fs.existsSync(authDir), false, 'nothing of the gate\'s own is touched')
   // Taking over: its own name only, and only where the gate said where its own folders are.
-  services.start('foundry', { ...ok, data: { adopt: 'foundry' } })
-  assert.equal(last().opts.env.VERTEX_SERVICE_DATA, path.join(dataDir, 'foundry'))
-  assert.equal(fs.readlinkSync(path.join(authDir, 'foundry')), path.join(dataDir, 'foundry'))
-  for (const data of [{ adopt: 'foundry' }, { adopt: '../auth' }, { adopt: 'tokens' }, { adopt: '' }, { adopt: null }, {}, { dir: '/etc' }, { adopt: 'thief', dir: '/etc' }, 'yes', 1, []]) {
+  services.start('tracker', { ...ok, data: { adopt: 'tracker' } })
+  assert.equal(last().opts.env.VERTEX_SERVICE_DATA, path.join(dataDir, 'tracker'))
+  assert.equal(fs.readlinkSync(path.join(authDir, 'tracker')), path.join(dataDir, 'tracker'))
+  for (const data of [{ adopt: 'tracker' }, { adopt: '../auth' }, { adopt: 'tokens' }, { adopt: '' }, { adopt: null }, {}, { dir: '/etc' }, { adopt: 'thief', dir: '/etc' }, 'yes', 1, []]) {
     assert.throws(() => services.start('thief', { ...ok, data }), /^Error: The service of thief may have a folder of its own \(true\), or take over the one of its own name \(\{ adopt: "thief" \}\)$/, JSON.stringify(data))
   }
   // A program named like a folder of the harness's own: its name does not make people's tokens its own.
@@ -400,7 +400,7 @@ test('memory, the folder and the public address: what the supervisor is asked is
   assert.equal(fs.lstatSync(path.join(authDir, 'tokens')).isDirectory(), true, 'the folder of the tokens is where it was')
   assert.equal(fs.readFileSync(path.join(authDir, 'tokens', 'alice'), 'utf8'), 'a token')
   assert.equal(fs.existsSync(path.join(dataDir, 'tokens')), false)
-  assert.throws(() => createServices({ spawn, env: {}, dir, dataDir, isRoot: false }).start('foundry', { ...ok, data: { adopt: 'foundry' } }), /cannot take over a folder: this harness did not say where its own are$/)
+  assert.throws(() => createServices({ spawn, env: {}, dir, dataDir, isRoot: false }).start('tracker', { ...ok, data: { adopt: 'tracker' } }), /cannot take over a folder: this harness did not say where its own are$/)
   assert.throws(() => createServices({ spawn, env: {}, dir, dataDir: 'relative', isRoot: false }).start('keeper', { ...ok, data: true }), /has nowhere to keep its files$/)
   assert.equal(calls.length, 6)
   assert.equal(services.status('thief').state, 'stopped')
@@ -516,11 +516,11 @@ test('a real program with a folder of its own: 0700 and its user\'s, told where 
 test('taking a folder over, a withdrawal and a new approval: the program owns its files, the module finds them through the link and writes as root, and the program owns them again', async (t) => {
   const w = world(t)
   const old = oldFolder(w.auth)
-  const dir = path.join(w.data, 'foundry')
-  const uid = ROOT ? serviceUid('foundry') : process.getuid()
-  const start = () => w.services.start('foundry', { entry: 'service.mjs', cwd: w.plugin, data: { adopt: 'foundry' } })
+  const dir = path.join(w.data, 'tracker')
+  const uid = ROOT ? serviceUid('tracker') : process.getuid()
+  const start = () => w.services.start('tracker', { entry: 'service.mjs', cwd: w.plugin, data: { adopt: 'tracker' } })
   start()
-  let socket = await w.up('foundry')
+  let socket = await w.up('tracker')
   // Moved, not copied: the old place is a link, and the one copy is the program's, every file of it.
   assert.deepEqual([kind(old), fs.readlinkSync(old)], ['link', dir])
   assert.deepEqual(await ask(socket, '/read?name=app.json'), { text: '{"key":"the only copy"}' })
@@ -528,19 +528,19 @@ test('taking a folder over, a withdrawal and a new approval: the program owns it
   for (const name of ['', 'app.json', 'items', 'items/one.json', 'items/deep/big.bin', 'latest']) assert.equal(fs.lstatSync(path.join(dir, name)).uid, uid, name)
   assert.equal(fs.statSync(path.join(dir, 'app.json')).mode & 0o777, 0o600, 'a key stays its owner\'s alone')
   assert.equal(fs.statSync(dir).mode & 0o777, 0o700)
-  assert.ok(w.logged.some((l) => l === `service foundry: the files of ${old} were moved to ${dir} (renamed), and a link is left at the old place`), w.logged.join('\n'))
+  assert.ok(w.logged.some((l) => l === `service tracker: the files of ${old} were moved to ${dir} (renamed), and a link is left at the old place`), w.logged.join('\n'))
   assert.deepEqual(await ask(socket, '/write?name=items/two.json&text=by-the-program'), { ok: true })
   if (ROOT) for (const other of [serviceUid('another'), 200_001]) assert.equal(asUid(other, tryRead(path.join(dir, 'app.json'))), 'EACCES')
 
   // The approval is withdrawn: the program ends, and the folder itself goes back to the harness.
-  await w.services.release('foundry')
-  assert.equal(w.services.status('foundry').state, 'stopped')
+  await w.services.release('tracker')
+  assert.equal(w.services.status('tracker').state, 'stopped')
   if (ROOT) {
     assert.equal(fs.statSync(dir).uid, 0)
     assert.equal(fs.statSync(path.join(dir, 'app.json')).uid, uid, 'the folder alone: nothing in it is walked')
-    assert.ok(w.logged.some((l) => /^service foundry: .* was taken back by the harness/.test(l)))
+    assert.ok(w.logged.some((l) => /^service tracker: .* was taken back by the harness/.test(l)))
   }
-  await w.services.release('foundry')
+  await w.services.release('tracker')
   assert.equal(w.logged.filter((l) => /was taken back by the harness/.test(l)).length, ROOT ? 1 : 0, 'asked again, nothing more is done')
   // The plugin's module, in the gate (root there), at the old address: it finds everything, the program's writes too, and writes its own.
   assert.equal(fs.readFileSync(path.join(old, 'app.json'), 'utf8'), '{"key":"the only copy"}')
@@ -553,7 +553,7 @@ test('taking a folder over, a withdrawal and a new approval: the program owns it
 
   // Approved again: nothing is moved a second time, and the program owns everything, what the module wrote as root included.
   start()
-  socket = await w.up('foundry')
+  socket = await w.up('tracker')
   assert.deepEqual(await ask(socket, '/read?name=runs/r1.json'), { text: 'by-the-module' })
   assert.deepEqual(await ask(socket, '/read?name=app.json'), { text: '{"key":"rotated by the module"}' })
   assert.deepEqual(await ask(socket, '/read?name=items/two.json'), { text: 'by-the-program' })
@@ -563,35 +563,35 @@ test('taking a folder over, a withdrawal and a new approval: the program owns it
   assert.equal(w.logged.filter((l) => /were given to the program's user/.test(l)).length, ROOT ? 2 : 0, 'at the first start and after the folder came back, not in between')
   assert.equal(kind(old), 'link')
   // A plain stop (the gate going down) is no withdrawal: the folder stays the program's, and the next start walks nothing.
-  await w.services.stop('foundry')
+  await w.services.stop('tracker')
   assert.equal(fs.statSync(dir).uid, uid)
   start()
-  await w.up('foundry')
+  await w.up('tracker')
   assert.equal(w.logged.filter((l) => /were given to the program's user/.test(l)).length, ROOT ? 2 : 0)
   // Released while a new start already runs: the folder is not taken from under the program.
-  const gone = w.services.release('foundry')
+  const gone = w.services.release('tracker')
   start()
   await gone
-  await w.up('foundry')
+  await w.up('tracker')
   assert.equal(fs.statSync(dir).uid, uid)
 })
 
 test('a move cut by a crash is finished by the next start of the program, which never starts on half a folder', async (t) => {
   const w = world(t)
   const old = oldFolder(w.auth)
-  const dir = path.join(w.data, 'foundry')
+  const dir = path.join(w.data, 'tracker')
   // The gate died after the copy was made, compared and put in place, before the old folder was taken away.
   assert.throws(() => adoptFolder({ from: old, to: dir, ops: { rename: exdev, step: (name) => { if (name === 'placed') throw new Error('the gate died') } } }), /the gate died/)
   assert.deepEqual([kind(old), kind(dir)], ['dir', 'dir'])
-  w.services.start('foundry', { entry: 'service.mjs', cwd: w.plugin, data: { adopt: 'foundry' } })
-  const socket = await w.up('foundry')
+  w.services.start('tracker', { entry: 'service.mjs', cwd: w.plugin, data: { adopt: 'tracker' } })
+  const socket = await w.up('tracker')
   assert.deepEqual(await ask(socket, '/read?name=app.json'), { text: '{"key":"the only copy"}' })
   assert.deepEqual([kind(old), fs.readlinkSync(old)], ['link', dir])
-  assert.deepEqual(fs.readdirSync(w.auth), ['foundry'])
-  assert.deepEqual(fs.readdirSync(w.data), ['foundry'])
+  assert.deepEqual(fs.readdirSync(w.auth), ['tracker'])
+  assert.deepEqual(fs.readdirSync(w.data), ['tracker'])
   assert.deepEqual(tree(dir), HELD)
-  assert.ok(w.logged.some((l) => /^service foundry: .* a move cut short was finished/.test(l)))
-  if (ROOT) assert.equal(fs.statSync(path.join(dir, 'app.json')).uid, serviceUid('foundry'))
+  assert.ok(w.logged.some((l) => /^service tracker: .* a move cut short was finished/.test(l)))
+  if (ROOT) assert.equal(fs.statSync(path.join(dir, 'app.json')).uid, serviceUid('tracker'))
 })
 
 /** A plugin folder whose one bundle declares `block`, with the program; optionally a gate module. */
@@ -626,16 +626,16 @@ test('the block decides: its memory and its folder are what the program is start
   const keeper = gateOf('keeper', { data: true })
   keeper.gate.sync()
   assert.deepEqual(started.pop(), ['keeper', { entry: 'service.mjs', cwd: cwd('keeper'), env: [], data: true }])
-  const foundry = gateOf('foundry', { data: { adopt: 'auth:foundry' }, memory: 1024 })
-  foundry.gate.sync()
-  assert.deepEqual(started.pop(), ['foundry', { entry: 'service.mjs', cwd: cwd('foundry'), env: [], memory: 1024, data: { adopt: 'foundry' } }])
+  const tracker = gateOf('tracker', { data: { adopt: 'auth:tracker' }, memory: 1024 })
+  tracker.gate.sync()
+  assert.deepEqual(started.pop(), ['tracker', { entry: 'service.mjs', cwd: cwd('tracker'), env: [], memory: 1024, data: { adopt: 'tracker' } }])
   // Withdrawn: a program that only had a folder of its own is stopped; one that took a folder over hands it back.
   keeper.withdraw()
   keeper.gate.sync()
   assert.deepEqual([stopped, released], [['keeper'], []])
-  foundry.withdraw()
-  foundry.gate.sync()
-  assert.deepEqual([stopped, released], [['keeper'], ['foundry']])
+  tracker.withdraw()
+  tracker.gate.sync()
+  assert.deepEqual([stopped, released], [['keeper'], ['tracker']])
 })
 
 test('a plugin back on its module: the folder its program took over is the harness\'s again before the module is loaded', async (t) => {
@@ -643,21 +643,21 @@ test('a plugin back on its module: the folder its program took over is the harne
   const order = []
   const services = { status: () => ({ state: 'stopped' }), start: () => {}, stop: () => Promise.resolve(), endpoint: () => null, release: async (id) => { await new Promise((r) => setTimeout(r, 20)); order.push(`released ${id}`) } }
   const module = 'export function createGatePlugin() { return {} }\n'
-  const adopting = pluginOf(root, 'foundry', blockOf('foundry', { data: { adopt: 'auth:foundry' } }), { module })
+  const adopting = pluginOf(root, 'tracker', blockOf('tracker', { data: { adopt: 'auth:tracker' } }), { module })
   const keeping = pluginOf(root, 'keeper', blockOf('keeper', { data: true }), { module })
   const plain = pluginOf(root, 'plain', blockOf('plain'), { module })
   const importer = async (file) => { order.push(`loaded ${path.basename(path.dirname(file))}`); return { createGatePlugin: () => ({}) } }
   const errors = []
   // No block is approved: every one of them runs its module.
   const set = await loadPlugins({ manifests: [adopting, keeping, plain], ctx: {}, importer, onError: (m, e, what) => errors.push(`${m.id} (${what}): ${e.message}`), declared: { ids: new Set(), approved: () => null, env: {}, services } })
-  assert.deepEqual(order, ['released foundry', 'loaded foundry', 'loaded keeper', 'loaded plain'])
+  assert.deepEqual(order, ['released tracker', 'loaded tracker', 'loaded keeper', 'loaded plain'])
   assert.deepEqual([errors, [...set.gates().values()].map((g) => g.mode)], [[], ['code', 'code', 'code']])
   // Approved as it is: the block runs, the module is not loaded, and nothing is handed back.
   order.length = 0
-  await loadPlugins({ manifests: [adopting], ctx: {}, importer, declared: { ids: new Set(), approved: () => blockHash(blockOf('foundry', { data: { adopt: 'auth:foundry' } })), env: {}, services } })
+  await loadPlugins({ manifests: [adopting], ctx: {}, importer, declared: { ids: new Set(), approved: () => blockHash(blockOf('tracker', { data: { adopt: 'auth:tracker' } })), env: {}, services } })
   assert.deepEqual(order, [])
   // A hand-back that fails is said, and the module is loaded all the same: the harness goes on.
   const failing = { ...services, release: async () => { throw new Error('EROFS') } }
   await loadPlugins({ manifests: [adopting], ctx: {}, importer, onError: (m, e, what) => errors.push(`${m.id} (${what}): ${e.message}`), declared: { ids: new Set(), approved: () => null, env: {}, services: failing } })
-  assert.deepEqual([errors, order], [['foundry (data folder): EROFS'], ['loaded foundry']])
+  assert.deepEqual([errors, order], [['tracker (data folder): EROFS'], ['loaded tracker']])
 })

@@ -78,7 +78,6 @@ test('what the gate asks of the plugins together: in order, the first that answe
       publicRoute: () => { throw new Error('boom') },
       harnessRoute: async () => { calls.push('one'); return false },
       route: async () => { throw new Error('async boom') },
-      view: () => { throw new Error('view boom') },
       env: () => ({ ONE: '1' }),
       attention: () => [{ id: 'a1' }],
       checks: [{ id: 'one-check' }],
@@ -90,7 +89,6 @@ test('what the gate asks of the plugins together: in order, the first that answe
       publicRoute: () => true,
       harnessRoute: async () => { calls.push('two'); return true },
       route: async () => true,
-      view: () => ({ ensure: async () => ({ port: 1 }) }),
       env: () => { throw new Error('env boom') },
       attention: async () => { throw new Error('attention boom') },
       console: () => ({ canAct: true }),
@@ -106,7 +104,6 @@ test('what the gate asks of the plugins together: in order, the first that answe
   assert.equal(await set.harnessRoute({}, {}, {}), true)
   assert.deepEqual(calls, ['one', 'two'])
   assert.equal(await set.route({}, {}, {}), true)
-  assert.equal(typeof set.view({}, {}, {}).ensure, 'function')
   assert.deepEqual(set.env({ role: 'member' }), { ONE: '1' })
   assert.deepEqual(await set.attention('ada'), [{ id: 'a1' }])
   assert.deepEqual(set.checks().map((c) => c.id), ['one-check'])
@@ -115,7 +112,7 @@ test('what the gate asks of the plugins together: in order, the first that answe
   set.revoke({})
   await set.stop()
   assert.deepEqual(calls.slice(2).sort(), ['stop one', 'stop two'])
-  assert.deepEqual(errors, ['one.publicRoute: boom', 'one.route: async boom', 'one.view: view boom', 'two.env: env boom', 'two.attention: attention boom', 'two.revoke: revoke boom'])
+  assert.deepEqual(errors, ['one.publicRoute: boom', 'one.route: async boom', 'two.env: env boom', 'two.attention: attention boom', 'two.revoke: revoke boom'])
 })
 
 test('readManifest says what is wrong in a sentence', (t) => {

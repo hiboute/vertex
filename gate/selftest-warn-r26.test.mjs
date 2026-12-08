@@ -66,9 +66,8 @@ test('Self-test, nightly: a warning of the release notes or of the files kept fo
   assert.equal(told.length, 2)
 })
 
-test('Self-test: the intro of the page names Foundry, which the gate asks too', () => {
+test('Self-test: the intro of the page names what the gate asks', () => {
   const intro = SELFTEST_BODY.match(/<p class="mut"[^>]*>(One click asks[\s\S]*?)<\/p>/)[1]
-  assert.match(intro, /Foundry/)
   assert.match(intro, /the backups, the release notes and the files kept for notifications\./)
   assert.ok(!intro.includes(DASH))
 })

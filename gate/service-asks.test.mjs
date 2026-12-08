@@ -39,25 +39,25 @@ const until = async (what, fn, ms = 10_000) => {
   }
 }
 
-// A block as the Foundry plugin's would be: a program that keeps files and asks the gate for all four.
+// A block as the Tracker plugin's would be: a program that keeps files and asks the gate for all four.
 const BLOCK = () => ({
   schema: 1,
   audience: 'admins',
   service: {
-    name: 'Foundry', entry: 'service.mjs',
-    asks: { people: true, audit: true, status: true, dsh: { of: 'admins', start: true, paths: ['/api/capability-profiles', '/api/foundry', '/api/missions'] } },
+    name: 'Tracker', entry: 'service.mjs',
+    asks: { people: true, audit: true, status: true, dsh: { of: 'admins', start: true, paths: ['/api/capability-profiles', '/api/tracker', '/api/missions'] } },
   },
-  proxy: [{ at: '/api/foundry', name: 'Foundry', target: { service: true }, attest: { claims: ['login', 'role'] }, maxBody: 65536 }],
-  switches: [{ id: 'foundry-runs', name: 'Foundry runs', routes: ['/api/foundry'], rows: [] }],
+  proxy: [{ at: '/api/tracker', name: 'Tracker', target: { service: true }, attest: { claims: ['login', 'role'] }, maxBody: 65536 }],
+  switches: [{ id: 'tracker-runs', name: 'Tracker runs', routes: ['/api/tracker'], rows: [] }],
 })
 const change = (fn) => { const b = BLOCK(); fn(b); return b }
-const OWN = { bundles: ['foundry'], id: 'foundry' }
+const OWN = { bundles: ['tracker'], id: 'tracker' }
 
 test('a block may list what its program asks the gate: people, audit, status, and paths in the dsh of an admin', () => {
   assert.deepEqual(ASKS, ['people', 'audit', 'status', 'dsh'])
   assert.deepEqual(validateBlock(BLOCK(), OWN).service, {
-    name: 'Foundry', entry: 'service.mjs', env: [],
-    asks: { people: true, audit: true, status: true, dsh: { of: 'admins', start: true, paths: ['/api/capability-profiles', '/api/foundry', '/api/missions'] } },
+    name: 'Tracker', entry: 'service.mjs', env: [],
+    asks: { people: true, audit: true, status: true, dsh: { of: 'admins', start: true, paths: ['/api/capability-profiles', '/api/tracker', '/api/missions'] } },
   })
   // Each alone, and only what is written: a key left out is not there, and nothing is asked by default.
   for (const key of ['people', 'audit', 'status']) assert.deepEqual(validateBlock(change((b) => { b.service.asks = { [key]: true } }), OWN).service.asks, { [key]: true })
@@ -93,7 +93,7 @@ test('every way "asks" can be wrong is refused with a sentence', () => {
       7, null, {}, ['/api/x'],
     ].map((p) => [(b) => { b.service.asks.dsh.paths = [p] }, paths]),
     [(b) => { b.service.asks.dsh.paths = ['/api/missions', '/api/__harness'] }, paths],
-    [(b) => { b.service.asks.dsh.paths = ['/api/missions', '/api/foundry', '/api/missions'] }, /^"service"\.asks\.dsh\.paths names a path twice$/],
+    [(b) => { b.service.asks.dsh.paths = ['/api/missions', '/api/tracker', '/api/missions'] }, /^"service"\.asks\.dsh\.paths names a path twice$/],
   ]
   for (const [edit, why] of refused) assert.throws(() => validateBlock(change(edit), OWN), (e) => why.test(e.message), `${edit}\n${why}`)
   // "asks" is the program's: a block without one has nowhere to say it.
@@ -109,9 +109,9 @@ test('what a program may ask is said in sentences, each one only when asked, and
     'May read who the people of the harness are: login, GitHub number and role. No email, no token.',
     'May write lines in the audit trail, each marked as written by this plugin.',
     'May raise a problem on the Status page, under its own name.',
-    'May call /api/capability-profiles, /api/foundry, /api/missions in the dsh of any admin, as the harness itself, and start that dsh when it is not running: it can start agent runs there in that admin\'s name.',
-    'Answers /api/foundry/... itself, for admins only, in place of each person\'s dsh, and sends it to that program with the harness\'s word for who asks (login, role), signed per request. No cookie or sign-in reaches it. A write must come from the harness\'s own pages and is at most 64 KB.',
-    'Feature switch "Foundry runs" (foundry-runs): off, it refuses /api/foundry.',
+    'May call /api/capability-profiles, /api/tracker, /api/missions in the dsh of any admin, as the harness itself, and start that dsh when it is not running: it can start agent runs there in that admin\'s name.',
+    'Answers /api/tracker/... itself, for admins only, in place of each person\'s dsh, and sends it to that program with the harness\'s word for who asks (login, role), signed per request. No cookie or sign-in reaches it. A write must come from the harness\'s own pages and is at most 64 KB.',
+    'Feature switch "Tracker runs" (tracker-runs): off, it refuses /api/tracker.',
   ])
   // Without the right to start one, the sentence says only what is left.
   assert.equal(lines((b) => { b.service.asks.dsh = { of: 'admins', start: false, paths: ['/api/missions'] } })[5], 'May call /api/missions in the dsh of any admin, as the harness itself: it can start agent runs there in that admin\'s name.')
@@ -123,8 +123,8 @@ test('what a program may ask is said in sentences, each one only when asked, and
   }
   assert.deepEqual(lines((b) => { delete b.service.asks }).slice(2, -2), [])
   // After the folder and the memory, before what the block answers.
-  const full = lines((b) => { b.service.data = { adopt: 'auth:foundry' }; b.service.memory = 1024 })
-  assert.deepEqual(full.slice(2, 5), ['Keeps its own files in a folder of the data volume that only it and the harness can open.', 'Takes over the folder foundry of the harness\'s own data, which this plugin kept there until now.', 'May use up to 1024 MB of memory.'])
+  const full = lines((b) => { b.service.data = { adopt: 'auth:tracker' }; b.service.memory = 1024 })
+  assert.deepEqual(full.slice(2, 5), ['Keeps its own files in a folder of the data volume that only it and the harness can open.', 'Takes over the folder tracker of the harness\'s own data, which this plugin kept there until now.', 'May use up to 1024 MB of memory.'])
   assert.deepEqual(full.slice(5, 9), [said.people, said.audit, said.status, said.dsh])
   // Its own switches may always be asked about, and that is not said: no sentence names a switch call.
   for (const line of all.slice(0, 7)) assert.doesNotMatch(line, /switch/i)
@@ -134,7 +134,7 @@ test('what a program may ask is said in sentences, each one only when asked, and
 })
 
 test('a path for a dsh is made plain before it is matched: nothing climbs or hides, and a prefix ends on a segment', () => {
-  for (const [written, plain] of [['/api/missions', '/api/missions'], ['/api/missions/act', '/api/missions/act'], ['/api/missions/', '/api/missions/'], ['/api/foundry/watch', '/api/foundry/watch'], ['/api/m%69ssions/state', '/api/missions/state'], ['/api/missions/a%20b', '/api/missions/a b'], ['/api/missions/%2561', '/api/missions/a']]) assert.equal(plainPath(written), plain, written)
+  for (const [written, plain] of [['/api/missions', '/api/missions'], ['/api/missions/act', '/api/missions/act'], ['/api/missions/', '/api/missions/'], ['/api/tracker/watch', '/api/tracker/watch'], ['/api/m%69ssions/state', '/api/missions/state'], ['/api/missions/a%20b', '/api/missions/a b'], ['/api/missions/%2561', '/api/missions/a']]) assert.equal(plainPath(written), plain, written)
   for (const bad of [
     '/api/missions/..', '/api/missions/../x', '/api/../__harness/api/users', '/api/./missions', '/api/missions/.',
     '/api/missions/%2e%2e/x', '/api/missions/%2E%2E', '/api/missions/%252e%252e/x', '/api/missions/%25252e%25252e/x', '/api/missions/.%2e/x', '/api/%2e/x',
@@ -142,9 +142,9 @@ test('a path for a dsh is made plain before it is matched: nothing climbs or hid
     '/api//missions', '/api/missions//act', '//api/missions', '/api/missions/%00', '/api/missions/\n', '/api/missions/%0a', '/api/missions/%', '/api/missions/%zz', '/api/%25%32%35%32%35%32%35%32%65',
     'api/missions', '', null, 7, `/${'a'.repeat(2001)}`,
   ]) assert.equal(plainPath(bad), null, String(bad))
-  const prefixes = ['/api/missions', '/api/foundry/watch']
-  for (const p of ['/api/missions', '/api/missions/', '/api/missions/act', '/api/missions/a/b/c', '/api/foundry/watch', '/api/foundry/watch/1']) assert.equal(underAny(p, prefixes), true, p)
-  for (const p of ['/api/mission', '/api/missions-x', '/api/missionsx/act', '/api/missions.json', '/api/foundry', '/api/foundry/watcher', '/api/foundry/state', '/api', '/api/', '/__harness/api/missions', '/x/api/missions', '/api/workbench/processes']) assert.equal(underAny(p, prefixes), false, p)
+  const prefixes = ['/api/missions', '/api/tracker/watch']
+  for (const p of ['/api/missions', '/api/missions/', '/api/missions/act', '/api/missions/a/b/c', '/api/tracker/watch', '/api/tracker/watch/1']) assert.equal(underAny(p, prefixes), true, p)
+  for (const p of ['/api/mission', '/api/missions-x', '/api/missionsx/act', '/api/missions.json', '/api/tracker', '/api/tracker/watcher', '/api/tracker/state', '/api', '/api/', '/__harness/api/missions', '/x/api/missions', '/api/workbench/processes']) assert.equal(underAny(p, prefixes), false, p)
 })
 
 // The people of the harness as the gate holds them: what a program must never see is all here.
@@ -188,7 +188,7 @@ function core(t) {
 }
 
 /** The answers of the gate for one plugin, served on a socket as gate/services.mjs serves them, and the kit's client on it. */
-async function served(t, w, { asks = BLOCK().service.asks, id = 'foundry', name = 'Foundry', switches = ['foundry', 'foundry-runs'], active = () => true, limits } = {}) {
+async function served(t, w, { asks = BLOCK().service.asks, id = 'tracker', name = 'Tracker', switches = ['tracker', 'tracker-runs'], active = () => true, limits } = {}) {
   const dir = temp(t)
   const socketPath = path.join(dir, GATE_SOCKET_NAME)
   const handle = createAsks({ id, name, asks, switches, active, core: w.core, log: (l) => w.logged.push(l), ...(limits ? { limits } : {}) })
@@ -220,14 +220,14 @@ test('people: the login, the GitHub number and the role of each, and nothing els
   for (const login of ['nobody', 'constructor', '__proto__', '../ada', 'ada/../bob', 'a'.repeat(40), '', 'ada?x=1']) assert.equal(await client.person(login), null, login)
   assert.equal((await raw('GET', '/v1/people/ada/token')).status, 404)
   assert.equal((await raw('POST', '/v1/people', {})).status, 405)
-  assert.deepEqual(await client.allowed(), { id: 'foundry', asks: ['people', 'audit', 'status', 'dsh'], switches: ['foundry', 'foundry-runs'] })
+  assert.deepEqual(await client.allowed(), { id: 'tracker', asks: ['people', 'audit', 'status', 'dsh'], switches: ['tracker', 'tracker-runs'] })
   for (const text of texts) for (const never of NEVER) assert.equal(text.includes(never), false, `${never} in ${text}`)
   // Not asked: refused, with the reason, and nothing of the people is said.
   const quiet = await served(t, w, { asks: { audit: true } })
-  await assert.rejects(quiet.client.people(), refusedWith(403, 'The harness refuses: the approved part of Foundry in the harness does not ask to read who the people of the harness are ("asks": "people").'))
+  await assert.rejects(quiet.client.people(), refusedWith(403, 'The harness refuses: the approved part of Tracker in the harness does not ask to read who the people of the harness are ("asks": "people").'))
   await assert.rejects(quiet.client.person('ada'), refusedWith(403, /does not ask to read who the people of the harness are/))
   assert.deepEqual((await quiet.raw('GET', '/v1/people')).json.notAsked, 'people')
-  assert.deepEqual(await quiet.client.allowed(), { id: 'foundry', asks: ['audit'], switches: ['foundry', 'foundry-runs'] })
+  assert.deepEqual(await quiet.client.allowed(), { id: 'tracker', asks: ['audit'], switches: ['tracker', 'tracker-runs'] })
 })
 
 test('people as a snapshot: the whole list in one call, kept, read again by itself and when asked, and looked up at once', async (t) => {
@@ -299,53 +299,51 @@ test('audit: a line of the trail whose kind is the plugin\'s and no other, marke
   const w = core(t)
   const { client, raw } = await served(t, w)
   const out = await client.audit({ who: 'ada', detail: 'Design gate of acme/app#3 approved with /approve' })
-  assert.deepEqual([out.ok, out.entry.kind, out.entry.who], [true, 'plugin:foundry', 'ada'])
+  assert.deepEqual([out.ok, out.entry.kind, out.entry.who], [true, 'plugin:tracker', 'ada'])
   // Whatever kind, source or name the program sends, the line is its plugin's: it cannot write the gate's own kinds.
-  for (const kind of ['admin', 'sign-in', 'foundry-gate', 'plugin:steel', 'plugin:foundry']) {
-    assert.equal((await raw('POST', '/v1/audit', { kind, source: 'gate', plugin: 'Harness', who: 'ada', detail: `claims the kind ${kind}` })).json.entry.kind, 'plugin:foundry')
+  for (const kind of ['admin', 'sign-in', 'tracker-gate', 'plugin:steel', 'plugin:tracker']) {
+    assert.equal((await raw('POST', '/v1/audit', { kind, source: 'gate', plugin: 'Harness', who: 'ada', detail: `claims the kind ${kind}` })).json.entry.kind, 'plugin:tracker')
   }
   // No name given: the plugin's own id. A detail longer than the trail keeps is cut there, and secrets are cut as in any line.
   await client.audit({ detail: `${'long '.repeat(200)}end` })
   await client.audit({ detail: 'used token=ghp_abcdefghijklmnopqrstuvwxyz0123456789 once' })
   const lines = fs.readFileSync(path.join(w.authDir, 'audit.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
   assert.equal(lines.length, 8)
-  for (const line of lines) assert.deepEqual([line.kind, line.source, line.plugin], ['plugin:foundry', 'plugin', 'Foundry'])
+  for (const line of lines) assert.deepEqual([line.kind, line.source, line.plugin], ['plugin:tracker', 'plugin', 'Tracker'])
   assert.deepEqual(lines.slice(0, 2).map((l) => [l.who, l.detail]), [['ada', 'Design gate of acme/app#3 approved with /approve'], ['ada', 'claims the kind admin']])
-  assert.deepEqual([lines[6].who, lines[6].detail.length], ['foundry', 400])
+  assert.deepEqual([lines[6].who, lines[6].detail.length], ['tracker', 400])
   assert.doesNotMatch(lines[7].detail, /ghp_abcdefghijklmnopqrstuvwxyz/)
-  // Read back by kind, as the page asks; the old kinds are untouched and still read.
-  w.audit.record({ who: 'ada', kind: 'admin', detail: 'Turned Foundry off (feature switch)' })
-  w.audit.record({ who: 'ada', kind: 'foundry-gate', detail: 'an old line of the module' })
-  assert.equal(w.audit.list({ kind: 'plugin:foundry' }).length, 8)
-  assert.deepEqual(w.audit.list({ kind: 'admin' }).map((e) => [e.detail, e.source, 'plugin' in e]), [['Turned Foundry off (feature switch)', 'gate', false]])
-  assert.equal(w.audit.list({ kind: 'foundry-gate' }).length, 1)
+  // Read back by kind, as the page asks; the gate's own kinds are untouched and still read.
+  w.audit.record({ who: 'ada', kind: 'admin', detail: 'Turned Tracker off (feature switch)' })
+  assert.equal(w.audit.list({ kind: 'plugin:tracker' }).length, 8)
+  assert.deepEqual(w.audit.list({ kind: 'admin' }).map((e) => [e.detail, e.source, 'plugin' in e]), [['Turned Tracker off (feature switch)', 'gate', false]])
   assert.equal(w.audit.list({ q: 'design gate' }).length, 1)
   // The kinds: the list as it was, and a plugin's by its form. The gate alone writes them: a dsh that prints one is not believed.
-  assert.deepEqual([isKind('admin'), isKind('foundry-gate'), isKind('plugin:foundry'), isKind('plugin:'), isKind('plugin:Bad Id'), isKind('plugin'), isKind('other'), isKind('constructor'), isKind(null)], [true, true, true, false, false, false, false, false, false])
-  assert.deepEqual([kindName('admin'), kindName('plugin:foundry', 'Foundry'), kindName('plugin:foundry'), kindName('gone-kind')], ['Admin action', 'Plugin: Foundry', 'Plugin: foundry', 'gone-kind'])
+  assert.deepEqual([isKind('admin'), isKind('studio'), isKind('plugin:tracker'), isKind('plugin:'), isKind('plugin:Bad Id'), isKind('plugin'), isKind('other'), isKind('constructor'), isKind(null)], [true, true, true, false, false, false, false, false, false])
+  assert.deepEqual([kindName('admin'), kindName('plugin:tracker', 'Tracker'), kindName('plugin:tracker'), kindName('gone-kind')], ['Admin action', 'Plugin: Tracker', 'Plugin: tracker', 'gone-kind'])
   assert.equal(Object.keys(KINDS).some((k) => k.startsWith('plugin:')), false)
-  assert.equal(w.audit.agentLine('bob', '[audit] {"kind":"plugin:foundry","detail":"forged by an agent"}'), true)
-  assert.equal(w.audit.list({ kind: 'plugin:foundry' }).length, 8)
-  assert.ok(w.logged.some((l) => l === 'audit: the dsh of @bob printed a line of the kind "plugin:foundry", which only the gate records: not kept'))
+  assert.equal(w.audit.agentLine('bob', '[audit] {"kind":"plugin:tracker","detail":"forged by an agent"}'), true)
+  assert.equal(w.audit.list({ kind: 'plugin:tracker' }).length, 8)
+  assert.ok(w.logged.some((l) => l === 'audit: the dsh of @bob printed a line of the kind "plugin:tracker", which only the gate records: not kept'))
   // A line of the gate's own kinds never carries a plugin's mark, whatever asks.
-  assert.deepEqual([w.audit.record({ who: 'x', kind: 'admin', detail: 'd', source: 'plugin', plugin: 'Foundry' }).source, 'plugin' in w.audit.record({ who: 'x', kind: 'admin', detail: 'd', plugin: 'Foundry' })], ['gate', false])
+  assert.deepEqual([w.audit.record({ who: 'x', kind: 'admin', detail: 'd', source: 'plugin', plugin: 'Tracker' }).source, 'plugin' in w.audit.record({ who: 'x', kind: 'admin', detail: 'd', plugin: 'Tracker' })], ['gate', false])
   assert.equal(w.audit.record({ who: 'x', kind: 'plugin:Bad', detail: 'd' }), null)
   // The export: the kind under the plugin's name, and who recorded it.
   let csv = ''
-  for await (const piece of csvLines(w.audit.files, { kind: 'plugin:foundry' })) csv += piece
+  for await (const piece of csvLines(w.audit.files, { kind: 'plugin:tracker' })) csv += piece
   const rows = csv.trim().split('\r\n')
   assert.equal(rows.length, 9)
-  assert.match(rows[1], /^[^,]+,ada,Plugin: Foundry,Design gate of acme\/app#3 approved with \/approve,,plugin Foundry$/)
+  assert.match(rows[1], /^[^,]+,ada,Plugin: Tracker,Design gate of acme\/app#3 approved with \/approve,,plugin Tracker$/)
   let old = ''
   for await (const piece of csvLines(w.audit.files, { kind: 'admin' })) old += piece
-  assert.match(old.trim().split('\r\n')[1], /,ada,Admin action,Turned Foundry off \(feature switch\),,gate$/)
+  assert.match(old.trim().split('\r\n')[1], /,ada,Admin action,Turned Tracker off \(feature switch\),,gate$/)
   // The page: the plugin's kind among the filters and in the names, beside the harness's own, which a plugin's name cannot replace.
-  const page = auditPage({ 'plugin:foundry': 'Plugin: Foundry', admin: 'Forged', 'not-a-plugin-kind': 'x', 'plugin:sly': 'Plugin: </script><b>' })
+  const page = auditPage({ 'plugin:tracker': 'Plugin: Tracker', admin: 'Forged', 'not-a-plugin-kind': 'x', 'plugin:sly': 'Plugin: </script><b>' })
   assert.match(page, /<option value="admin">Admin action<\/option>/)
-  assert.match(page, /<option value="plugin:foundry">Plugin: Foundry<\/option>/)
-  assert.match(page, /"plugin:foundry":"Plugin: Foundry"/)
+  assert.match(page, /<option value="plugin:tracker">Plugin: Tracker<\/option>/)
+  assert.match(page, /"plugin:tracker":"Plugin: Tracker"/)
   assert.doesNotMatch(page, /Forged|not-a-plugin-kind|<b>/)
-  assert.match(auditPage(), /<option value="foundry-gate">Foundry decision<\/option>/)
+  assert.match(auditPage(), /<option value="studio">Studio on the Sparks<\/option>/)
   assert.doesNotMatch(auditPage(), /"plugin:/)
 
   // What is not a line is refused; what the block did not ask for is refused and writes nothing.
@@ -354,7 +352,7 @@ test('audit: a line of the trail whose kind is the plugin\'s and no other, marke
   assert.equal((await raw('GET', '/v1/audit')).status, 405)
   const before = fs.readFileSync(path.join(w.authDir, 'audit.jsonl'), 'utf8')
   const quiet = await served(t, w, { asks: { people: true } })
-  await assert.rejects(quiet.client.audit({ detail: 'x' }), refusedWith(403, 'The harness refuses: the approved part of Foundry in the harness does not ask to write in the audit trail ("asks": "audit").'))
+  await assert.rejects(quiet.client.audit({ detail: 'x' }), refusedWith(403, 'The harness refuses: the approved part of Tracker in the harness does not ask to write in the audit trail ("asks": "audit").'))
   assert.equal(fs.readFileSync(path.join(w.authDir, 'audit.jsonl'), 'utf8'), before)
 })
 
@@ -365,8 +363,8 @@ test('status: a problem raised under the plugin\'s own name and taken off again,
   assert.deepEqual(await client.report('GitHub refused the App key', { detail: 'POST /app/installations/1/access_tokens' }), { ok: true })
   await client.report('GitHub refused the App key')
   await client.report('The webhook secret is missing')
-  const mine = () => w.status.errors().filter((g) => g.source === 'plugin:foundry').map((g) => [g.message, g.detail, g.count])
-  assert.deepEqual(mine(), [['Foundry: The webhook secret is missing', null, 1], ['Foundry: GitHub refused the App key', 'POST /app/installations/1/access_tokens', 2]])
+  const mine = () => w.status.errors().filter((g) => g.source === 'plugin:tracker').map((g) => [g.message, g.detail, g.count])
+  assert.deepEqual(mine(), [['Tracker: The webhook secret is missing', null, 1], ['Tracker: GitHub refused the App key', 'POST /app/installations/1/access_tokens', 2]])
   // A secret in a message is cut as in any error.
   await client.report('failed with token=ghp_abcdefghijklmnopqrstuvwxyz0123456789')
   assert.doesNotMatch(JSON.stringify(w.status.errors()), /ghp_abcdefghijklmnopqrstuvwxyz/)
@@ -378,7 +376,7 @@ test('status: a problem raised under the plugin\'s own name and taken off again,
   assert.deepEqual(mine(), [])
   assert.deepEqual(w.status.errors().map((g) => [g.source, g.message]), [['gate', 'The model route does not answer']])
   for (const body of [{ source: 'gate', message: 'The model route does not answer' }, { message: 'x', source: 'agent', who: 'ada' }]) await raw('POST', '/v1/status', body)
-  assert.deepEqual(w.status.errors().map((g) => [g.source, g.who]), [['plugin:foundry', null], ['plugin:foundry', null], ['gate', null]])
+  assert.deepEqual(w.status.errors().map((g) => [g.source, g.who]), [['plugin:tracker', null], ['plugin:tracker', null], ['gate', null]])
   await raw('POST', '/v1/status/clear', { source: 'gate' })
   assert.deepEqual(w.status.errors().map((g) => g.source), ['gate'])
   // Another plugin's problems are another source: not this one's to take off.
@@ -389,7 +387,7 @@ test('status: a problem raised under the plugin\'s own name and taken off again,
   assert.equal((await raw('POST', '/v1/status/clear', { message: 7 })).status, 400)
   assert.equal((await raw('GET', '/v1/status')).status, 405)
   const quiet = await served(t, w, { asks: { people: true } })
-  await assert.rejects(quiet.client.report('x'), refusedWith(403, 'The harness refuses: the approved part of Foundry in the harness does not ask to raise a problem on the Status page ("asks": "status").'))
+  await assert.rejects(quiet.client.report('x'), refusedWith(403, 'The harness refuses: the approved part of Tracker in the harness does not ask to raise a problem on the Status page ("asks": "status").'))
   await assert.rejects(quiet.client.clearReports(), refusedWith(403, /does not ask to raise a problem on the Status page/))
   assert.equal(w.status.errors().length, 2)
 })
@@ -398,19 +396,19 @@ test('switches: whether one of the plugin\'s own is off, with no key in the bloc
   const w = core(t)
   // Nothing asked at all: its own switches are still its own.
   const { client, raw } = await served(t, w, { asks: {} })
-  assert.equal(await client.switchOff('foundry'), false)
-  w.off.add('foundry')
+  assert.equal(await client.switchOff('tracker'), false)
+  w.off.add('tracker')
   w.off.add('missions')
-  assert.equal(await client.switchOff('foundry'), true)
-  assert.equal(await client.switchOff('foundry-runs'), false)
-  for (const other of ['missions', 'automations', 'steel', 'voice-studio', 'nothing', '../foundry', 'FOUNDRY', 'foundry/x', '']) {
-    await assert.rejects(client.switchOff(other), refusedWith(other === '' ? 403 : 403, 'The harness refuses: Foundry declares no feature switch of that name, and may ask about its own only.'), other)
+  assert.equal(await client.switchOff('tracker'), true)
+  assert.equal(await client.switchOff('tracker-runs'), false)
+  for (const other of ['missions', 'automations', 'steel', 'voice-studio', 'nothing', '../tracker', 'TRACKER', 'tracker/x', '']) {
+    await assert.rejects(client.switchOff(other), refusedWith(other === '' ? 403 : 403, 'The harness refuses: Tracker declares no feature switch of that name, and may ask about its own only.'), other)
   }
-  assert.equal((await raw('POST', '/v1/switches/foundry', {})).status, 405)
+  assert.equal((await raw('POST', '/v1/switches/tracker', {})).status, 405)
   assert.equal((await raw('GET', '/v1/switches')).status, 404)
   // A plugin that declares none has none to ask about.
   const none = await served(t, w, { asks: {}, switches: [] })
-  await assert.rejects(none.client.switchOff('foundry'), refusedWith(403, /declares no feature switch of that name/))
+  await assert.rejects(none.client.switchOff('tracker'), refusedWith(403, /declares no feature switch of that name/))
 })
 
 test('dsh: a call into the dsh of an admin, under the block\'s paths only, started only when the block says so, and answered with a status and JSON alone', async (t) => {
@@ -422,7 +420,7 @@ test('dsh: a call into the dsh of an admin, under the block\'s paths only, start
   assert.deepEqual(made, { status: 200, body: { agent: true, path: '/api/missions/act', method: 'POST', got: { action: 'mission.create', mission: { objective: 'ship it' } } } })
   assert.deepEqual(w.calls.map((c) => [c.dsh.port, c.method, c.path, c.headers?.['content-type'] ?? null, c.signal instanceof AbortSignal]), [[31999, 'GET', '/api/missions/state', null, true], [31999, 'POST', '/api/missions/act', 'application/json', true]])
   // The query goes with it; each prefix lets through itself and what is below.
-  for (const p of ['/api/foundry/watch?session=abc&after=3', '/api/capability-profiles/state', '/api/missions', '/api/missions/', '/api/foundry']) assert.equal((await client.dsh('ada', { path: p })).body.path, p, p)
+  for (const p of ['/api/tracker/watch?session=abc&after=3', '/api/capability-profiles/state', '/api/missions', '/api/missions/', '/api/tracker']) assert.equal((await client.dsh('ada', { path: p })).body.path, p, p)
   // What the dsh answers is passed on as it is: its status, and its JSON; null when it is not JSON. Never a header.
   const usual = w.answer
   w.answer = () => ({ status: 404, headers: { 'set-cookie': ['dsh-auth-1=secret'] }, body: Buffer.from('{"error":"no such mission"}') })
@@ -435,8 +433,8 @@ test('dsh: a call into the dsh of an admin, under the block\'s paths only, start
   const sent = w.calls.length
 
   // Paths: not under a prefix, a prefix that only looks alike, another module's, the harness's own. Refused, and nothing is sent.
-  for (const p of ['/api/workbench/processes', '/api/missions-x', '/api/missionsx/act', '/api/mission', '/api/foundryx', '/api', '/api/', '/api/runtime-tools/busy', '/api/harness-account/x', '/api/automations/act']) {
-    await assert.rejects(client.dsh('ada', { path: p }), refusedWith(403, /^The harness refuses: Foundry may call \/api\/capability-profiles, \/api\/foundry, \/api\/missions in a dsh and what is below, not \//), p)
+  for (const p of ['/api/workbench/processes', '/api/missions-x', '/api/missionsx/act', '/api/mission', '/api/trackerx', '/api', '/api/', '/api/runtime-tools/busy', '/api/harness-account/x', '/api/automations/act']) {
+    await assert.rejects(client.dsh('ada', { path: p }), refusedWith(403, /^The harness refuses: Tracker may call \/api\/capability-profiles, \/api\/tracker, \/api\/missions in a dsh and what is below, not \//), p)
   }
   for (const p of ['/__harness/api/users', '/__harness', '/?token=x', '/', '/page', '/__hooks/ada/task', '/__preview/x']) await assert.rejects(client.dsh('ada', { path: p }), refusedWith(403, /in a dsh and what is below, not/), p)
   // Paths that climb or hide something, plain or encoded once, twice or more: refused before any matching.
@@ -448,7 +446,7 @@ test('dsh: a call into the dsh of an admin, under the block\'s paths only, start
   ]) await assert.rejects(client.dsh('ada', { path: p }), (e) => e instanceof GateError && e.status === 400, JSON.stringify(p))
   for (const p of [undefined, null, 7, {}, ['/api/missions']]) assert.equal((await raw('POST', '/v1/dsh', { login: 'ada', path: p })).status, 400, String(p))
   // Whose: an admin's, by login. A member, nobody, and a name that is no login get the same refusal.
-  for (const login of ['bob', 'nobody', 'constructor', '__proto__', '../ada', '', 'ada bob']) await assert.rejects(client.dsh(login, { path: '/api/missions/state' }), refusedWith(403, /^The harness refuses: Foundry may call the dsh of an admin only, and @.* is not one\.$|nobody named is not one\.$/), login)
+  for (const login of ['bob', 'nobody', 'constructor', '__proto__', '../ada', '', 'ada bob']) await assert.rejects(client.dsh(login, { path: '/api/missions/state' }), refusedWith(403, /^The harness refuses: Tracker may call the dsh of an admin only, and @.* is not one\.$|nobody named is not one\.$/), login)
   for (const login of [undefined, null, 7, ['ada'], { login: 'ada' }]) assert.deepEqual([(await raw('POST', '/v1/dsh', { login, path: '/api/missions/state' })).status], [403], String(login))
   // The call itself: its method, its body, how long it may take.
   for (const method of ['HEAD', 'OPTIONS', 'CONNECT', 'TRACE', 'get', 'post', '', 7, null]) assert.equal((await raw('POST', '/v1/dsh', { login: 'ada', path: '/api/missions/state', method })).status, 400, String(method))
@@ -475,7 +473,7 @@ test('dsh: a call into the dsh of an admin, under the block\'s paths only, start
   // A dsh that cannot be reached, or does not answer in time: said without its port, its token or the error of the connection.
   w.core.dsh.request = async () => { throw Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:31999'), { code: 'ECONNREFUSED' }) }
   await assert.rejects(client.dsh('ada', { path: '/api/missions/state' }), refusedWith(502, 'The dsh of @ada could not be reached.'))
-  assert.ok(w.logged.some((l) => l === 'service foundry: its call to the dsh of @ada (GET /api/missions/state) failed: connect ECONNREFUSED 127.0.0.1:31999'), 'the reason is in the gate\'s log')
+  assert.ok(w.logged.some((l) => l === 'service tracker: its call to the dsh of @ada (GET /api/missions/state) failed: connect ECONNREFUSED 127.0.0.1:31999'), 'the reason is in the gate\'s log')
   w.core.dsh.request = (dsh, request) => new Promise((resolve, reject) => { request.signal.addEventListener('abort', () => reject(request.signal.reason)) })
   const started = Date.now()
   await assert.rejects(client.dsh('ada', { path: '/api/missions/state', timeoutMs: 1000 }), refusedWith(504, 'The dsh of @ada did not answer in 1 s.'))
@@ -492,12 +490,12 @@ test('dsh without the right to start one, and without the key at all', async (t)
   const { client } = await served(t, w, { asks: { dsh: { of: 'admins', start: false, paths: ['/api/missions/state'] } } })
   // The one path, and below it; a running dsh only.
   assert.equal((await client.dsh('ada', { path: '/api/missions/state' })).status, 200)
-  await assert.rejects(client.dsh('ada', { path: '/api/missions/act', method: 'POST', body: {} }), refusedWith(403, 'The harness refuses: Foundry may call /api/missions/state in a dsh and what is below, not /api/missions/act.'))
+  await assert.rejects(client.dsh('ada', { path: '/api/missions/act', method: 'POST', body: {} }), refusedWith(403, 'The harness refuses: Tracker may call /api/missions/state in a dsh and what is below, not /api/missions/act.'))
   await assert.rejects(client.dsh('cyd', { path: '/api/missions/state' }), refusedWith(409, 'The dsh of @cyd is not running.'))
-  await assert.rejects(client.dsh('cyd', { path: '/api/missions/state', start: true }), refusedWith(403, 'The harness refuses: the approved part of Foundry in the harness does not ask to start a dsh ("asks": "dsh", "start").'))
+  await assert.rejects(client.dsh('cyd', { path: '/api/missions/state', start: true }), refusedWith(403, 'The harness refuses: the approved part of Tracker in the harness does not ask to start a dsh ("asks": "dsh", "start").'))
   assert.deepEqual(w.starts, [])
   const none = await served(t, w, { asks: { people: true, audit: true, status: true } })
-  await assert.rejects(none.client.dsh('ada', { path: '/api/missions/state' }), refusedWith(403, 'The harness refuses: the approved part of Foundry in the harness does not ask to call a person\'s dsh ("asks": "dsh").'))
+  await assert.rejects(none.client.dsh('ada', { path: '/api/missions/state' }), refusedWith(403, 'The harness refuses: the approved part of Tracker in the harness does not ask to call a person\'s dsh ("asks": "dsh").'))
   assert.equal(w.calls.length, 1)
 })
 
@@ -525,22 +523,22 @@ test('what is never offered has no call, a block that went off is answered nothi
   assert.deepEqual(LIMITS, { call: 16 * 1024, dshBody: 256 * 1024, dshAnswer: 4 * 1024 * 1024, dshTimeout: 60_000, dshTimeoutMax: 120_000 })
   // The approval is withdrawn while the program still runs: every call is refused at once, whatever the block listed.
   active = false
-  const off = 'The harness refuses: the part of Foundry in the harness is off.'
+  const off = 'The harness refuses: the part of Tracker in the harness is off.'
   await assert.rejects(client.people(), refusedWith(403, off))
   await assert.rejects(client.audit({ detail: 'x' }), refusedWith(403, off))
   await assert.rejects(client.report('x'), refusedWith(403, off))
-  await assert.rejects(client.switchOff('foundry'), refusedWith(403, off))
+  await assert.rejects(client.switchOff('tracker'), refusedWith(403, off))
   await assert.rejects(client.dsh('ada', { path: '/api/missions/state' }), refusedWith(403, off))
   await assert.rejects(client.allowed(), refusedWith(403, off))
   assert.deepEqual([w.calls.length, fs.existsSync(path.join(w.authDir, 'audit.jsonl')), w.status.errors().length], [0, false, 0])
   active = true
   // A part of the gate that is not there (a harness without it): said, and nothing breaks.
   const bare = await served(t, { ...w, core: {} })
-  for (const ask of [() => bare.client.people(), () => bare.client.audit({ detail: 'x' }), () => bare.client.report('x'), () => bare.client.switchOff('foundry'), () => bare.client.dsh('ada', { path: '/api/missions/state' })]) await assert.rejects(ask(), refusedWith(503, 'This harness cannot answer that.'))
+  for (const ask of [() => bare.client.people(), () => bare.client.audit({ detail: 'x' }), () => bare.client.report('x'), () => bare.client.switchOff('tracker'), () => bare.client.dsh('ada', { path: '/api/missions/state' })]) await assert.rejects(ask(), refusedWith(503, 'This harness cannot answer that.'))
   // A part that throws is the gate's failure, said as such and logged: the program learns nothing of why.
   const broken = await served(t, { ...w, core: { ...w.core, users: { listUsers: () => { throw new Error('users.json: secret path /data/auth') }, getUser: () => null } } })
   await assert.rejects(broken.client.people(), refusedWith(500, 'The harness could not answer.'))
-  assert.ok(w.logged.some((l) => /^service foundry: a call to the harness failed: Error: users\.json/.test(l)))
+  assert.ok(w.logged.some((l) => /^service tracker: a call to the harness failed: Error: users\.json/.test(l)))
   for (const text of texts) for (const never of NEVER) assert.equal(text.includes(never), false, never)
   // The client without a socket (the program run by hand), and with one nothing listens on.
   await assert.rejects(gateClient({ socketPath: '' }).people(), (e) => e instanceof GateError && e.status === 0 && /gave this program no gate socket/.test(e.message))
@@ -578,7 +576,7 @@ const post = (socketPath, url, body) => new Promise((resolve, reject) => {
 function install(root, id, block, manifest = {}) {
   const dir = path.join(root, 'plugins', id)
   fs.mkdirSync(path.join(dir, 'page'), { recursive: true })
-  fs.writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ id, name: id === 'foundry' ? 'Foundry' : id, bundles: ['page'], ...manifest }))
+  fs.writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ id, name: id === 'tracker' ? 'Tracker' : id, bundles: ['page'], ...manifest }))
   fs.writeFileSync(path.join(dir, 'page', 'package.json'), JSON.stringify({ name: `@local/${id}`, vertex: block }))
   fs.writeFileSync(path.join(dir, 'service.mjs'), PROGRAM)
   fs.copyFileSync(KIT_GATE, path.join(dir, 'gate.js'))
@@ -588,11 +586,11 @@ function install(root, id, block, manifest = {}) {
 test('a real program asks the gate over its own socket: made for it before it starts, its user\'s alone, closed to a second program, gone when it stops', async (t) => {
   const root = temp(t)
   const w = core(t)
-  const foundryBlock = change((b) => { b.service.asks.dsh.start = false })
+  const trackerBlock = change((b) => { b.service.asks.dsh.start = false })
   const steelBlock = { schema: 1, audience: 'admins', service: { name: 'Steel', entry: 'service.mjs', asks: { people: true } }, proxy: [{ at: '/api/steel', name: 'Steel', target: { service: true }, attest: { claims: ['login'] }, maxBody: 1024 }] }
   const plainBlock = { schema: 1, audience: 'admins', service: { name: 'Plain', entry: 'service.mjs' }, proxy: [{ at: '/api/plain', name: 'Plain', target: { service: true }, attest: { claims: ['login'] }, maxBody: 1024 }] }
-  const dirs = [install(root, 'foundry', foundryBlock, { switches: [{ id: 'foundry', name: 'Foundry' }] }), install(root, 'steel', steelBlock), install(root, 'plain', plainBlock)]
-  const approved = { foundry: blockHash(foundryBlock), steel: blockHash(steelBlock), plain: blockHash(plainBlock) }
+  const dirs = [install(root, 'tracker', trackerBlock, { switches: [{ id: 'tracker', name: 'Tracker' }] }), install(root, 'steel', steelBlock), install(root, 'plain', plainBlock)]
+  const approved = { tracker: blockHash(trackerBlock), steel: blockHash(steelBlock), plain: blockHash(plainBlock) }
   const run = path.join(root, 'run')
   const services = createServices({ env: { PATH: process.env.PATH }, dir: run, log: (l) => w.logged.push(l), backoff: { min: 50, max: 200, stable: 60_000 } })
   const errors = []
@@ -604,39 +602,39 @@ test('a real program asks the gate over its own socket: made for it before it st
   assert.deepEqual(errors, [])
   set.start()
   const up = async (id) => { const at = await until(`the program of ${id}`, () => { const e = services.endpoint(id); return e && fs.existsSync(e.socketPath) ? e : null }); return at.socketPath }
-  const foundry = await up('foundry'), steel = await up('steel'), plain = await up('plain')
+  const tracker = await up('tracker'), steel = await up('steel'), plain = await up('plain')
 
   // The socket: in the program's own folder, beside the one it listens on, a socket of its user's alone, there before the program is.
-  const me = await post(foundry, '/me')
-  const uid = ROOT ? serviceUid('foundry') : process.getuid()
-  assert.equal(me.socket, path.join(run, 'foundry', 'gate.sock'))
+  const me = await post(tracker, '/me')
+  const uid = ROOT ? serviceUid('tracker') : process.getuid()
+  assert.equal(me.socket, path.join(run, 'tracker', 'gate.sock'))
   assert.deepEqual([me.isSocket, me.mode, me.owner, me.uid], [true, 0o600, uid, uid])
   assert.deepEqual(me.env, ['PATH', 'VERTEX_ATTEST_KEY', 'VERTEX_GATE_SOCKET', 'VERTEX_SERVICE_ID', 'VERTEX_SERVICE_SOCKET'])
-  assert.equal(fs.statSync(path.join(run, 'foundry')).mode & 0o777, 0o700)
+  assert.equal(fs.statSync(path.join(run, 'tracker')).mode & 0o777, 0o700)
   // A program that asked for nothing has one too: its own switches may always be asked about, and it has none.
   assert.equal((await post(plain, '/me')).socket, path.join(run, 'plain', 'gate.sock'))
   assert.deepEqual(await post(plain, '/do', { fn: 'allowed' }), { value: { id: 'plain', asks: [], switches: [] } })
   assert.equal((await post(plain, '/do', { fn: 'people' })).error.status, 403)
 
   // Each call the block asked for, made by the program itself with the kit's client.
-  assert.deepEqual(await post(foundry, '/do', { fn: 'allowed' }), { value: { id: 'foundry', asks: ['people', 'audit', 'status', 'dsh'], switches: ['foundry', 'foundry-runs'] } })
-  assert.deepEqual(await post(foundry, '/do', { fn: 'people' }), { value: [{ login: 'ada', id: 4242, role: 'admin' }, { login: 'bob', id: 7, role: 'member' }, { login: 'cyd', id: null, role: 'admin' }] })
-  assert.deepEqual(await post(foundry, '/do', { fn: 'person', args: ['bob'] }), { value: { login: 'bob', id: 7, role: 'member' } })
-  assert.equal((await post(foundry, '/do', { fn: 'audit', args: [{ who: 'ada', detail: 'Release gate approved' }] })).value.entry.kind, 'plugin:foundry')
-  assert.deepEqual(w.audit.list().map((e) => [e.who, e.kind, e.detail, e.source, e.plugin]), [['ada', 'plugin:foundry', 'Release gate approved', 'plugin', 'Foundry']])
-  assert.deepEqual(await post(foundry, '/do', { fn: 'report', args: ['No App key', { detail: 'app.json' }] }), { value: { ok: true } })
-  assert.deepEqual(w.status.errors().map((g) => [g.source, g.message, g.detail]), [['plugin:foundry', 'Foundry: No App key', 'app.json']])
-  assert.deepEqual(await post(foundry, '/do', { fn: 'clearReports' }), { value: 1 })
+  assert.deepEqual(await post(tracker, '/do', { fn: 'allowed' }), { value: { id: 'tracker', asks: ['people', 'audit', 'status', 'dsh'], switches: ['tracker', 'tracker-runs'] } })
+  assert.deepEqual(await post(tracker, '/do', { fn: 'people' }), { value: [{ login: 'ada', id: 4242, role: 'admin' }, { login: 'bob', id: 7, role: 'member' }, { login: 'cyd', id: null, role: 'admin' }] })
+  assert.deepEqual(await post(tracker, '/do', { fn: 'person', args: ['bob'] }), { value: { login: 'bob', id: 7, role: 'member' } })
+  assert.equal((await post(tracker, '/do', { fn: 'audit', args: [{ who: 'ada', detail: 'Release gate approved' }] })).value.entry.kind, 'plugin:tracker')
+  assert.deepEqual(w.audit.list().map((e) => [e.who, e.kind, e.detail, e.source, e.plugin]), [['ada', 'plugin:tracker', 'Release gate approved', 'plugin', 'Tracker']])
+  assert.deepEqual(await post(tracker, '/do', { fn: 'report', args: ['No App key', { detail: 'app.json' }] }), { value: { ok: true } })
+  assert.deepEqual(w.status.errors().map((g) => [g.source, g.message, g.detail]), [['plugin:tracker', 'Tracker: No App key', 'app.json']])
+  assert.deepEqual(await post(tracker, '/do', { fn: 'clearReports' }), { value: 1 })
   // Its own switches: the one plugin.json declares and the one its block declares.
-  w.off.add('foundry-runs')
-  assert.deepEqual([await post(foundry, '/do', { fn: 'switchOff', args: ['foundry'] }), await post(foundry, '/do', { fn: 'switchOff', args: ['foundry-runs'] })], [{ value: false }, { value: true }])
-  assert.equal((await post(foundry, '/do', { fn: 'switchOff', args: ['missions'] })).error.status, 403)
+  w.off.add('tracker-runs')
+  assert.deepEqual([await post(tracker, '/do', { fn: 'switchOff', args: ['tracker'] }), await post(tracker, '/do', { fn: 'switchOff', args: ['tracker-runs'] })], [{ value: false }, { value: true }])
+  assert.equal((await post(tracker, '/do', { fn: 'switchOff', args: ['missions'] })).error.status, 403)
   // Into the dsh of an admin, on the block's paths; this block may not start one.
-  assert.deepEqual(await post(foundry, '/do', { fn: 'dsh', args: ['ada', { method: 'POST', path: '/api/missions/act', body: { action: 'mission.start' } }] }), { value: { status: 200, body: { agent: true, path: '/api/missions/act', method: 'POST', got: { action: 'mission.start' } } } })
-  assert.deepEqual((await post(foundry, '/do', { fn: 'dsh', args: ['ada', { path: '/api/workbench/feed' }] })).error.status, 403)
-  assert.deepEqual((await post(foundry, '/do', { fn: 'dsh', args: ['ada', { path: '/api/missions/%2e%2e/workbench/feed' }] })).error.status, 400)
-  assert.deepEqual((await post(foundry, '/do', { fn: 'dsh', args: ['bob', { path: '/api/missions/state' }] })).error.status, 403)
-  const cold = (await post(foundry, '/do', { fn: 'dsh', args: ['cyd', { path: '/api/missions/state' }] })).error
+  assert.deepEqual(await post(tracker, '/do', { fn: 'dsh', args: ['ada', { method: 'POST', path: '/api/missions/act', body: { action: 'mission.start' } }] }), { value: { status: 200, body: { agent: true, path: '/api/missions/act', method: 'POST', got: { action: 'mission.start' } } } })
+  assert.deepEqual((await post(tracker, '/do', { fn: 'dsh', args: ['ada', { path: '/api/workbench/feed' }] })).error.status, 403)
+  assert.deepEqual((await post(tracker, '/do', { fn: 'dsh', args: ['ada', { path: '/api/missions/%2e%2e/workbench/feed' }] })).error.status, 400)
+  assert.deepEqual((await post(tracker, '/do', { fn: 'dsh', args: ['bob', { path: '/api/missions/state' }] })).error.status, 403)
+  const cold = (await post(tracker, '/do', { fn: 'dsh', args: ['cyd', { path: '/api/missions/state' }] })).error
   assert.deepEqual([cold.status, cold.body.notRunning, w.starts], [409, true, []])
 
   // The socket is who asks: the Steel program's own socket answers for Steel, which asked for the people and nothing else.
@@ -645,7 +643,7 @@ test('a real program asks the gate over its own socket: made for it before it st
   assert.equal((await post(steel, '/do', { fn: 'dsh', args: ['ada', { path: '/api/missions/state' }] })).error.status, 403)
   assert.equal(w.audit.list().length, 1)
   if (ROOT) {
-    // And it cannot open the Foundry program's: not the socket, not the folder it is in. Nor can a person's dsh.
+    // And it cannot open the Tracker program's: not the socket, not the folder it is in. Nor can a person's dsh.
     assert.notEqual((await post(steel, '/me')).uid, me.uid)
     const tried = (await post(steel, `/open?socket=${encodeURIComponent(me.socket)}`)).error
     assert.deepEqual([tried.status, /EACCES/.test(tried.message)], [0, true], JSON.stringify(tried))
@@ -654,20 +652,20 @@ test('a real program asks the gate over its own socket: made for it before it st
       assert.equal(got, 'EACCES', String(other))
     }
     // The program itself opens only its own.
-    assert.deepEqual((await post(foundry, `/open?socket=${encodeURIComponent(me.socket)}`)).value.id, 'foundry')
+    assert.deepEqual((await post(tracker, `/open?socket=${encodeURIComponent(me.socket)}`)).value.id, 'tracker')
   }
 
   // The program dies: its socket goes with it, and a new one is there before it is back.
   process.kill(me.pid, 'SIGKILL')
-  const again = await until('the restart', async () => { const e = services.endpoint('foundry'); if (!e || !fs.existsSync(e.socketPath)) return null; const now = await post(e.socketPath, '/me').catch(() => null); return now && now.pid !== me.pid ? now : null })
+  const again = await until('the restart', async () => { const e = services.endpoint('tracker'); if (!e || !fs.existsSync(e.socketPath)) return null; const now = await post(e.socketPath, '/me').catch(() => null); return now && now.pid !== me.pid ? now : null })
   assert.deepEqual([again.isSocket, again.mode, again.owner], [true, 0o600, uid])
-  assert.deepEqual((await post(services.endpoint('foundry').socketPath, '/do', { fn: 'person', args: ['ada'] })).value, { login: 'ada', id: 4242, role: 'admin' })
+  assert.deepEqual((await post(services.endpoint('tracker').socketPath, '/do', { fn: 'person', args: ['ada'] })).value, { login: 'ada', id: 4242, role: 'admin' })
   // The approval is withdrawn: the program is stopped, and its gate socket is gone; nothing answers there.
-  approved.foundry = null
-  set.declared().find((d) => d.id === 'foundry').sync()
-  await until('the program to end', () => services.status('foundry').state === 'stopped' && !fs.existsSync(me.socket))
+  approved.tracker = null
+  set.declared().find((d) => d.id === 'tracker').sync()
+  await until('the program to end', () => services.status('tracker').state === 'stopped' && !fs.existsSync(me.socket))
   await assert.rejects(gateClient({ socketPath: me.socket }).allowed(), (e) => e instanceof GateError && e.status === 0)
-  assert.equal(fs.existsSync(path.join(run, 'foundry', 'http.sock')), false)
+  assert.equal(fs.existsSync(path.join(run, 'tracker', 'http.sock')), false)
   // The others go on.
   assert.deepEqual((await post(steel, '/do', { fn: 'person', args: ['ada'] })).value, { login: 'ada', id: 4242, role: 'admin' })
 })

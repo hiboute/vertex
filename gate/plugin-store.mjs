@@ -42,13 +42,6 @@
 // module runs again if the plugin ships one, and the page asks for a new approval. Like `native`,
 // it outlives an update or a deactivation. VERTEX_DECLARED_GATE (ids) is the deployment's own way to
 // keep a plugin's module from ever loading; its block still runs only once approved.
-//
-// `copies` in plugins.json (id -> {list: [{key, port, uid, at, by}], uids: {key: uid}}) is the copies
-// of a plugin's own dsh an admin added (gate/agent.mjs, a block whose "agent" has "copies"): the name
-// the admin chose, and the port and the Linux user it was given then, the same at every start. `uids`
-// keeps the user of every name that was ever added, removed ones too: the folder a removed copy left
-// is still that user's, so the same name added again finds it its own, and no other name is ever
-// given that user. It outlives an update, a withdrawal and a deactivation, as the folders do.
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -57,7 +50,6 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { declaredGateIds, nativePluginIds, readManifest } from './plugins.mjs'
 import { declaredState, describeBlock, readDeclared } from './declared-gate.mjs'
-import { AGENT_COPY_UIDS, AGENT_PORTS, COPY_KEY } from './agent.mjs'
 
 const run = promisify(execFile)
 const ID = /^[a-z0-9][a-z0-9-]{0,39}$/
@@ -156,8 +148,6 @@ export function createPluginStore({
   let loaded = null
   // The approved blocks as plugins.json has them, read once per change: asked at each request of a declared gate part.
   let approvals = null
-  // The copies of each plugin's own dsh, read once per change as well.
-  let copyLists = null
   // How each gate part runs since this start (markGates): id -> {mode: 'declared', hash} | {mode: 'code'}.
   let loadedGates = null
 
@@ -177,36 +167,18 @@ export function createPluginStore({
       for (const [id, on] of Object.entries(raw?.native ?? {})) if (ID.test(id) && typeof on === 'boolean') native[id] = on
       const declared = {}
       for (const [id, a] of Object.entries(raw?.declared ?? {})) if (ID.test(id) && a && typeof a.hash === 'string' && SHA.test(a.hash)) declared[id] = { hash: a.hash, at: a.at ?? null, by: a.by ?? null }
-      // Only what a copy can be is read: a name, a port and a user of the ones copies are given, none of them twice.
-      const copies = {}
-      const ports = new Set(), users = new Set()
-      const user = (uid) => Number.isInteger(uid) && uid >= AGENT_COPY_UIDS.min && uid <= AGENT_COPY_UIDS.max
-      for (const [id, c] of Object.entries(raw?.copies ?? {})) {
-        if (!ID.test(id) || !c || typeof c !== 'object') continue
-        const uids = {}
-        for (const [key, uid] of Object.entries(c.uids ?? {})) if (COPY_KEY.test(key) && user(uid) && !users.has(uid)) { uids[key] = uid; users.add(uid) }
-        const list = []
-        for (const one of Array.isArray(c.list) ? c.list : []) {
-          if (!one || typeof one.key !== 'string' || !COPY_KEY.test(one.key) || list.some((o) => o.key === one.key)) continue
-          if (uids[one.key] !== one.uid || !Number.isInteger(one.port) || one.port < AGENT_PORTS.min || one.port > AGENT_PORTS.max || ports.has(one.port)) continue
-          ports.add(one.port)
-          list.push({ key: one.key, port: one.port, uid: one.uid, at: one.at ?? null, by: one.by ?? null })
-        }
-        copies[id] = { list, uids }
-      }
-      return { exists: true, wanted, history, seeded: [...seeded], native, declared, copies }
+      return { exists: true, wanted, history, seeded: [...seeded], native, declared }
     } catch (e) {
-      if (e.code === 'ENOENT') return { exists: false, wanted: {}, history: [], seeded: [], native: {}, declared: {}, copies: {} }
+      if (e.code === 'ENOENT') return { exists: false, wanted: {}, history: [], seeded: [], native: {}, declared: {} }
       throw new PluginError(`plugins.json cannot be read: ${e.message}`, 500)
     }
   }
   function write(state) {
     fs.mkdirSync(authDir, { recursive: true })
     const tmp = `${file}.${process.pid}.tmp`
-    fs.writeFileSync(tmp, JSON.stringify({ version: 1, wanted: state.wanted, seeded: state.seeded ?? [], native: state.native ?? {}, declared: state.declared ?? {}, ...(Object.keys(state.copies ?? {}).length ? { copies: state.copies } : {}), history: state.history.slice(-50) }, null, 2) + '\n', { mode: 0o600 })
+    fs.writeFileSync(tmp, JSON.stringify({ version: 1, wanted: state.wanted, seeded: state.seeded ?? [], native: state.native ?? {}, declared: state.declared ?? {}, history: state.history.slice(-50) }, null, 2) + '\n', { mode: 0o600 })
     fs.renameSync(tmp, file)
     approvals = null
-    copyLists = null
   }
 
   const headers = (accept) => ({ accept, 'user-agent': 'vertex-harness', 'x-github-api-version': '2022-11-28', ...(token ? { authorization: `Bearer ${token}` } : {}) })
@@ -668,60 +640,6 @@ export function createPluginStore({
     return { id, name, hash: approval.hash, changed: true, applies, message }
   }
 
-  /** The copies of the dsh of `id` an admin added, oldest first: `[{key, port, uid, at, by}]`. Never throws: an unreadable plugins.json has none. */
-  function copiesOf(id) {
-    if (!copyLists) { try { copyLists = read().copies } catch (e) { log(`plugins: ${e.message}`); return [] } }
-    return (Object.hasOwn(copyLists, id) ? copyLists[id].list : []).map((one) => ({ ...one }))
-  }
-
-  /**
-   * An admin adds a copy of the dsh of `id`, under the name `key`. `max`: how many its block allows;
-   * `port`: the block's own, the first one a copy is given; `taken`: the folder names the one dsh of
-   * a block without "copies" keeps right in the plugin's folder, which no copy is called. The copy
-   * gets the lowest free port from `port` up, and the user its name had before, or the lowest one no
-   * name ever had.
-   */
-  function addCopy(id, key, by, { max, port, taken = [] } = {}) {
-    if (typeof id !== 'string' || !ID.test(id)) throw new PluginError('Which plugin?', 400)
-    if (typeof key !== 'string' || !COPY_KEY.test(key)) throw new PluginError('A name is 1 to 31 lowercase letters, digits and dashes, and starts with a letter or a digit.', 400)
-    if (taken.includes(key)) throw new PluginError(`${key} is a folder name this plugin's dsh uses itself: choose another name.`, 400)
-    const state = read()
-    const mine = Object.hasOwn(state.copies, id) ? state.copies[id] : { list: [], uids: {} }
-    if (mine.list.some((one) => one.key === key)) throw new PluginError(`${key} is there already.`, 409)
-    if (mine.list.length >= max) throw new PluginError(`There are ${mine.list.length} already, and that is the most this plugin's declaration allows.`, 409)
-    const all = Object.values(state.copies)
-    const ports = new Set(all.flatMap((c) => c.list.map((one) => one.port)))
-    let at = null
-    for (let n = port; n <= AGENT_PORTS.max && at === null; n++) if (!ports.has(n)) at = n
-    if (at === null) throw new PluginError('No port is free for one more.', 409)
-    // Its own entry only: a name such as "constructor" is a valid one, and not a number.
-    let uid = Object.hasOwn(mine.uids, key) ? mine.uids[key] : null
-    if (uid === null) {
-      const users = new Set(all.flatMap((c) => Object.values(c.uids)))
-      for (let n = AGENT_COPY_UIDS.min; n <= AGENT_COPY_UIDS.max && uid === null; n++) if (!users.has(n)) uid = n
-      // A removed name keeps its user with its folder, so the users run out after that many names, removed ones counted.
-      if (uid === null) throw new PluginError(`Every Linux user kept for copies (${AGENT_COPY_UIDS.max - AGENT_COPY_UIDS.min + 1}) belongs to a name that was added here, the removed ones too: add one of those names again.`, 409)
-    }
-    const one = { key, port: at, uid, at: new Date(now()).toISOString(), by }
-    state.copies[id] = { list: [...mine.list, one], uids: { ...mine.uids, [key]: uid } }
-    record(state, { action: 'add-copy', id, key, by })
-    write(state)
-    return { ...one }
-  }
-
-  /** An admin removes a copy: forgotten here, its user kept for its name. Its folder is not touched. */
-  function removeCopy(id, key, by) {
-    if (typeof id !== 'string' || !ID.test(id)) throw new PluginError('Which plugin?', 400)
-    const state = read()
-    const mine = Object.hasOwn(state.copies, id) ? state.copies[id] : undefined
-    const one = mine?.list.find((o) => o.key === key)
-    if (!one) throw new PluginError(`There is no ${String(key).slice(0, 40)} here.`, 404)
-    mine.list = mine.list.filter((o) => o !== one)
-    record(state, { action: 'remove-copy', id, key, by })
-    write(state)
-    return { ...one }
-  }
-
   /** Everything the Plugins page shows: the catalog (or why it cannot be read) beside what is active and running. */
   const key = (v) => (v ? `${v.from}:${v.version}` : 'none')
   async function list({ builtin = [] } = {}) {
@@ -772,5 +690,5 @@ export function createPluginStore({
     return { repo: repo || null, release: cat ? { tag: cat.tag, publishedAt: cat.publishedAt } : null, catalogError, problems, plugins: rows, history: state.history.slice(-20).reverse(), restartNeeded: rows.some((r) => r.restart) }
   }
 
-  return { activeDir, ensure, catalog, activate, autoUpdate, deactivate, setNative, nativeIds, approveDeclared, withdrawDeclared, approvedHash, copiesOf, addCopy, removeCopy, markGates, list, markLoaded, problems: () => [...problems], sync, read }
+  return { activeDir, ensure, catalog, activate, autoUpdate, deactivate, setNative, nativeIds, approveDeclared, withdrawDeclared, approvedHash, markGates, list, markLoaded, problems: () => [...problems], sync, read }
 }

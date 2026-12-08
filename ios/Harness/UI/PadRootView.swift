@@ -134,7 +134,6 @@ struct PadRootView: View {
                 case .voice: VoiceView()
                 case .train: TrainView()
                 case .knowledge: KnowledgeView()
-                case .foundry: FoundryView()
                 case .redteam: RedTeamView()
                 case .compute: ComputeView()
                 case .today: TodayView()

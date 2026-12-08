@@ -82,9 +82,9 @@ test('what the gate asks and the door are said in sentences', () => {
     'Adds one line of its own to the self-test.',
     'Gives the dsh of each admin, and nobody else\'s, an address and a key (FORGE_BROKER_URL, FORGE_BROKER_TOKEN) to reach the program: only /submit, /ping and /sandbox, and what is below them, at most 128 bytes.',
   ])
-  // Foundry's own door.
-  const foundry = describeBlock(validateBlock(change((b) => { b.service.door = { env: 'FOUNDRY_BROKER', audience: 'admins', paths: ['/submit', '/ping', '/sandbox'], maxBody: 98304 } }), OWN))
-  assert.equal(foundry[4], 'Gives the dsh of each admin, and nobody else\'s, an address and a key (FOUNDRY_BROKER_URL, FOUNDRY_BROKER_TOKEN) to reach the program: only /submit, /ping and /sandbox, and what is below them, at most 96 KB.')
+  // Tracker's own door.
+  const tracker = describeBlock(validateBlock(change((b) => { b.service.door = { env: 'TRACKER_BROKER', audience: 'admins', paths: ['/submit', '/ping', '/sandbox'], maxBody: 98304 } }), OWN))
+  assert.equal(tracker[4], 'Gives the dsh of each admin, and nobody else\'s, an address and a key (TRACKER_BROKER_URL, TRACKER_BROKER_TOKEN) to reach the program: only /submit, /ping and /sandbox, and what is below them, at most 96 KB.')
   assert.match(describeBlock(validateBlock(change((b) => { b.service.door.paths = ['/submit'] }), OWN))[4], /to reach the program: only \/submit and what is below it, at most 128 bytes\.$/)
   // Each sentence only when asked.
   const bare = describeBlock(validateBlock(change((b) => { delete b.service.inbox; delete b.service.check; delete b.service.door }), OWN)).join('\n')
@@ -351,7 +351,7 @@ test('door: the dsh of each admin is given an address and a key of its own, and 
   // A member's dsh, and a dsh of nobody, get no variable at all.
   assert.deepEqual([w.set.env(w.people.bob), w.set.env(null), w.set.env({ role: 'admin' })], [{}, {}, {}])
 
-  // As Foundry's bundle calls it: <url>/submit with the key as a bearer, and JSON.
+  // As Tracker's bundle calls it: <url>/submit with the key as a bearer, and JSON.
   const sent = await w.knock(ada, '/submit', { method: 'POST', body: '{"sessionId":"s-1","doc":{"kind":"done"}}', headers: { 'content-type': 'application/json', accept: 'application/json', cookie: 'a=b', 'x-harness': '1', 'x-vertex-attest': 'v1.forged.word', 'x-other': 'no' } })
   assert.equal(sent.status, 201, sent.text)
   assert.deepEqual([sent.json.url, sent.json.method, sent.json.body], ['/submit', 'POST', '{"sessionId":"s-1","doc":{"kind":"done"}}'])

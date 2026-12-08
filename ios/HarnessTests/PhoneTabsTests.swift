@@ -64,7 +64,6 @@ final class PhoneTabsTests: XCTestCase {
         XCTAssertEqual(WebSidebar.native("Today"), .today)
         XCTAssertEqual(WebSidebar.native("Compute"), .compute)
         XCTAssertEqual(WebSidebar.native("Red team"), .redteam)
-        XCTAssertEqual(WebSidebar.native("Foundry"), .foundry)
         let v: JSONValue = .object([
             "projects": .array([.object(["id": "p1", "name": "Infra", "memoryCount": 2])]),
             "project": .object(["id": "p1", "name": "Infra", "revision": 2, "staleAfterDays": 90]),
