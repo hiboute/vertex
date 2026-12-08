@@ -30,7 +30,7 @@ Open `.env` and set the **Required** block:
 | Setting | Example | What |
 | --- | --- | --- |
 | `PUBLIC_HOST` | `vertex.example.com` | The address people open, without `https://`. |
-| `HARNESS_ADMINS` | `octocat` | GitHub login(s) of the admins, comma-separated. |
+| `VERTEX_ADMINS` | `octocat` | GitHub login(s) of the admins, comma-separated. Recommended: left empty, the first person to set up GitHub sign-in becomes the admin. |
 | `LLM_BASE_URL` | `https://api.openai.com/v1` | The model endpoint, ending in `/v1`. |
 | `LLM_API_KEY` | (your key) | Its key. Leave empty for an endpoint without one (Ollama). |
 | `LLM_MODEL` | `gpt-5` | The model id everyone gets by default. |
@@ -56,19 +56,15 @@ The first start pulls the image (a few minutes on a slow link) and prepares the 
 
 ## 5. First sign-in: create the GitHub App
 
-No GitHub App exists yet, so nobody can sign in. The gate prints a one-time setup link in its log:
+No GitHub App exists yet, so nobody can sign in. Make sure you are signed in to github.com as one of the logins in `VERTEX_ADMINS`, then open `https://<PUBLIC_HOST>`: the sign-in page shows **Set up GitHub sign-in**. Press it, press **Create the GitHub App**, confirm on GitHub, and you come back signed in.
 
-```sh
-docker compose logs harness | grep -o '/__harness/setup?key=[A-Za-z0-9_-]*' | tail -n1
-```
-
-Open `https://<PUBLIC_HOST>/__harness/setup?key=<key>` in your browser, press **Create the GitHub App**, confirm on GitHub, and you come back signed in. GitHub hands the app's keys straight to the server (they stay in the data volume, readable by root only); nothing to copy. Details and the manual alternative: [GitHub sign-in](github-sign-in.md).
+The server keeps the app only when its owner (the GitHub account that created it) is in `VERTEX_ADMINS`, so a stranger who finds your new server first cannot claim it. Left `VERTEX_ADMINS` empty? Then the server is first come, first served: whoever sets up GitHub sign-in first becomes its admin, so do it right after the first start. GitHub hands the app's keys straight to the server (they stay in the data volume, readable by root only); nothing to copy. Details and the manual alternative: [GitHub sign-in](github-sign-in.md).
 
 After the first sign-in GitHub asks you to **install** the app on your account (choose the repositories the agent may work on, or all). Each person does this once.
 
 ## 6. Add people and admins
 
-- **Admins** are the logins in `HARNESS_ADMINS`, plus anyone an admin promotes on the People page. Admins in `HARNESS_ADMINS` cannot be removed from the page; to change that list, edit `.env` and run `docker compose up -d`.
+- **Admins** are the logins in `VERTEX_ADMINS`, plus anyone an admin promotes on the People page. Admins in `VERTEX_ADMINS` cannot be removed from the page; to change that list, edit `.env` and run `docker compose up -d`.
 - **Everyone else** signs in at `https://<PUBLIC_HOST>` and waits on the People page (`/__harness/admin`) until an admin lets them in. Each person gets their own agent, folders and Linux user.
 
 ## 7. Next steps
