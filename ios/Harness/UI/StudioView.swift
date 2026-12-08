@@ -435,7 +435,7 @@ struct StudioView: View {
                 Picker("Rewrite before render", selection: d.rewrite) {
                     ForEach(Studio.rewrites, id: \.0) { Text($0.1).tag($0.0) }
                 }
-                Text("The rewriter runs inside ComfyUI on gpu-1 and adds about a minute; Auto uses it only for prompts under 25 words.")
+                Text("The rewriter runs inside ComfyUI on the Spark and adds about a minute; Auto uses it only for prompts under 25 words.")
                     .font(Typo.footnote).foregroundStyle(Theme.secondary)
             }
         }
