@@ -9,7 +9,7 @@ import {createECDH, randomBytes} from 'node:crypto';
 import {WORKER, createPushGate, decrypt} from './push.mjs';
 import {createPwa} from './pwa.mjs';
 import {ACTS_MAX, ACT_DAYS, LATER_MS, createRemindersKept} from './reminders-kept.mjs';
-import {aheadNotices, changeReminders, dueNotices, remindersOf, remindersView} from '../workbench/reminders.js';
+import {aheadNotices, changeReminders, dueNotices, remindersOf, remindersView} from '../lib/reminders.js';
 
 const DAY = 86_400_000, HOUR = 3_600_000, T0 = Date.parse('2026-11-10T09:00:00Z'), iso = (ms) => new Date(ms).toISOString();
 const tagOf = (id, ms) => `reminder:${id}:${Math.floor(ms / 60_000).toString(36)}`;

@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import test from 'node:test';
 import {createPushGate, decrypt} from './push.mjs';
 import {AHEAD_MAX, FORGET_AT_ONCE, TOLD_DAYS, TOLD_MAX, createRemindersKept} from './reminders-kept.mjs';
-import {aheadNotices, changeReminders, dueNotices, remindersView} from '../workbench/reminders.js';
+import {aheadNotices, changeReminders, dueNotices, remindersView} from '../lib/reminders.js';
 
 const at = (iso) => Date.parse(iso), iso = (ms) => new Date(ms).toISOString();
 const item = (id, dueAt, extra = {}) => ({id: `reminder:${id}`, sessionId: 's1', title: 'Reminder: Budget', dueAt, ...extra});

@@ -101,7 +101,7 @@ export function createUpkeep({storagePath, repo = 'hiboute/vertex', check, agent
       const record = {at, by: user.login, manual, found: [], mission: null, note: null};
       const probe = {};
       let ask = null;
-      try { ({ask} = await agent(user)); await ask({path: '/api/workbench/feed'}); probe.dsh = {ok: true}; } catch (error) { probe.dsh = {ok: false, error: String(error?.message ?? error)}; }
+      try { ({ask} = await agent(user)); await ask({path: '/api/runtime-tools/busy'}); probe.dsh = {ok: true}; } catch (error) { probe.dsh = {ok: false, error: String(error?.message ?? error)}; }
       const {snapshot, errors, stopped} = await check();
       record.found = findings({snapshot, errors, stopped, probe, since: data.lastAt, now: now()});
       if (!record.found.length) record.note = 'Nothing to look at.';

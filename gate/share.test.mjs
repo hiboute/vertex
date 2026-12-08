@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {validateCapture} from '../workbench/index.js';
 import {MAX_FILE_BYTES, carryQuery, createShareBox, draftOf, fileName, isEmpty, parseMultipart, parseShared, sharePage, shareSignInPage, titleFor} from './share.mjs';
 
 /** A form as a browser posts it. */
@@ -75,17 +74,6 @@ test('files beyond what Capture takes are left out, and the form says why', () =
   assert.equal(fileName('a\u0000b\n.txt'), 'ab.txt');
   assert.equal(fileName('x'.repeat(300) + '.pdf').length, 160);
   assert.ok(fileName('x'.repeat(300) + '.pdf').endsWith('.pdf'));
-});
-
-test('a tidied draft is one Capture accepts as it is', () => {
-  const draft = draftOf({title: '', text: 'Read this\nhttps://example.com/a', files: [{name: 'dir/photo.jpg', type: 'image/jpeg', data: Buffer.from('jpeg')}]});
-  const checked = validateCapture({requestId: 'a'.repeat(32), title: titleFor(draft), text: draft.text, url: draft.url, workspaceId: '', files: draft.files.map((file) => ({name: file.name, data: file.data.toString('base64')}))});
-  assert.deepEqual([checked.title, checked.url, checked.files[0].name, checked.files[0].size], ['Read this', 'https://example.com/a', 'photo.jpg', 4]);
-  assert.equal(titleFor(draftOf({title: 'Mine', text: 'x'})), 'Mine');
-  assert.equal(titleFor(draftOf({text: 'https://www.example.com/a/b'})), 'Shared from www.example.com');
-  assert.equal(titleFor(draftOf({files: [{name: 'scan.pdf', data: Buffer.from('x')}]})), 'scan.pdf');
-  assert.equal(titleFor(draftOf({})), 'Shared item');
-  assert.equal(titleFor(draftOf({text: `${'word '.repeat(40)}`})).length <= 80, true);
 });
 
 test('a draft waits for its own person only, a few minutes, a few at a time', () => {

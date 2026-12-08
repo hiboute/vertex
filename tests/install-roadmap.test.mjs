@@ -144,6 +144,68 @@ test('a bundle the person installed as a package is left alone: not replaced, no
   assert.throws(() => installRoadmap(profile, source, plugins), /non-symlink/);
 });
 
+test('a bundle, plugin or community plugin the image no longer ships leaves the profile, whatever its name; links elsewhere and installed packages stay', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'vertex-install-gone-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  // source plays /opt/harness: roadmap folders, plugins/<dir> and catalog/<name> are all under it.
+  const profile = join(root, 'profile'), source = join(root, 'source'), plugins = join(source, 'plugins'), elsewhere = join(root, 'elsewhere');
+  mkdirSync(join(source, 'feature'), { recursive: true }); mkdirSync(join(source, 'catalog/kept'), { recursive: true }); mkdirSync(plugins);
+  mkdirSync(join(elsewhere, 'own'), { recursive: true });
+  writeFileSync(join(source, 'roadmap-bundles.json'), JSON.stringify([{ name: '@local/feature', directory: 'feature' }]));
+  writeFileSync(join(source, 'feature/package.json'), JSON.stringify({ name: '@local/feature' }));
+  const gone = {
+    '@local/workbench': `link:${join(source, 'workbench')}`, // a roadmap bundle taken out of the image
+    '@local/chat-mode': `link:${join(plugins, 'chat/chat-mode')}`, // a bundle of a plugin the image no longer ships
+    '@local/lean-preset': `link:${join(source, 'lean-preset')}`, // linked by an earlier profile-setup.sh
+    'dsh-file-review': `link:${join(source, 'catalog/dsh-file-review')}`, // a community plugin of catalog/
+    '@someone/dsh-notify': `link:${join(source, 'catalog/@someone/dsh-notify')}`,
+  };
+  const stays = {
+    '@local/voice': '1.0.0', // installed by the person's dsh from an index: never touched
+    'dsh-kept': `link:${join(source, 'catalog/kept')}`, // still there
+    'dsh-own': `link:${join(elsewhere, 'own')}`, // the person's own link, there
+    'dsh-own-gone': `link:${join(elsewhere, 'missing')}`, // the person's own link outside the image: not ours to judge
+  };
+  mkdirSync(join(profile, 'node_modules/@local/voice'), { recursive: true });
+  writeFileSync(join(profile, 'node_modules/@local/voice/package.json'), JSON.stringify({ name: '@local/voice', version: '1.0.0' }));
+  for (const name of Object.keys(gone)) { mkdirSync(join(profile, 'node_modules', name, '..'), { recursive: true }); symlinkSync(gone[name].slice(5), join(profile, 'node_modules', name)); }
+  const names = [...Object.keys(gone), ...Object.keys(stays)];
+  writeFileSync(join(profile, 'package.json'), JSON.stringify({ dependencies: { ...gone, ...stays }, dsh: { profile: { bundles: names } } }));
+  assert.deepEqual(installRoadmap(profile, source, plugins), ['@local/feature']);
+  const pkg = JSON.parse(readFileSync(join(profile, 'package.json'), 'utf8'));
+  for (const name of Object.keys(gone)) {
+    assert.equal(pkg.dependencies[name], undefined, name);
+    assert.ok(!pkg.dsh.profile.bundles.includes(name), name);
+    assert.throws(() => lstatSync(join(profile, 'node_modules', name)), /ENOENT/, name);
+  }
+  for (const [name, spec] of Object.entries(stays)) {
+    assert.equal(pkg.dependencies[name], spec, name);
+    assert.ok(pkg.dsh.profile.bundles.includes(name), name);
+  }
+  assert.equal(JSON.parse(readFileSync(join(profile, 'node_modules/@local/voice/package.json'), 'utf8')).version, '1.0.0');
+  // Once taken out, the next start changes nothing.
+  const first = readFileSync(join(profile, 'package.json'), 'utf8');
+  installRoadmap(profile, source, plugins);
+  assert.equal(readFileSync(join(profile, 'package.json'), 'utf8'), first);
+});
+
+test('a native install of a package the image used to link is never taken out, even with the image\'s folder gone', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'vertex-install-native-gone-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const profile = join(root, 'profile'), source = join(root, 'source');
+  mkdirSync(source, { recursive: true });
+  writeFileSync(join(source, 'roadmap-bundles.json'), '[]');
+  // The person installed the workbench plugin from an index: pnpm's folder and a version, no link.
+  mkdirSync(join(profile, 'node_modules/@local/workbench'), { recursive: true });
+  writeFileSync(join(profile, 'node_modules/@local/workbench/package.json'), JSON.stringify({ name: '@local/workbench', version: '1.0.0' }));
+  writeFileSync(join(profile, 'package.json'), JSON.stringify({ dependencies: { '@local/workbench': '1.0.0' }, dsh: { profile: { bundles: ['@local/workbench'] } } }));
+  assert.deepEqual(installRoadmap(profile, source, join(source, 'plugins')), []);
+  const pkg = JSON.parse(readFileSync(join(profile, 'package.json'), 'utf8'));
+  assert.equal(pkg.dependencies['@local/workbench'], '1.0.0');
+  assert.deepEqual(pkg.dsh.profile.bundles, ['@local/workbench']);
+  assert.ok(existsSync(join(profile, 'node_modules/@local/workbench/package.json')));
+});
+
 function profileWith(t, pkg, patch) {
   const root = mkdtempSync(join(tmpdir(), 'vertex-market-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));

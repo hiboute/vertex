@@ -57,7 +57,7 @@ const PASS_ENV = [
   'PATH', 'LANG', 'LC_ALL', 'TZ', 'NODE_ENV',
   'LITELLM_API_KEY', 'LITELLM_BASE_URL', 'LITELLM_PUBLIC_BASE_URL', 'LITELLM_MODEL',
   'CONTEXT_WINDOW_CAP', 'CONTEXT_SYNC_SECONDS',
-  // Dictation in the composer (voice/index.js): the speech model's name, and
+  // Dictation in the composer (the voice plugin's index.js): the speech model's name, and
   // its own route or key when the deployment sets them.
   'VOICE_STT_MODEL', 'VOICE_BASE_URL', 'VOICE_API_KEY',
   // The optional second model: its own LiteLLM key, limited to that model.

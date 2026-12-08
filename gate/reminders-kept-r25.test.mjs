@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
 import {ACT_DAYS, HANDED_MAX, LATER_MS, createRemindersKept} from './reminders-kept.mjs';
-import {aheadNotices, changeReminders, dueNotices, remindersOf, remindersView} from '../workbench/reminders.js';
+import {aheadNotices, changeReminders, dueNotices, remindersOf, remindersView} from '../lib/reminders.js';
 
 const iso = (ms) => new Date(ms).toISOString(), MIN = 60_000, DAY = 86_400_000;
 const tagOf = (id, ms) => `reminder:${id}:${Math.floor(ms / 60_000).toString(36)}`;

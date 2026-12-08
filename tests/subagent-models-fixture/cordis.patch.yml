@@ -1,7 +1,0 @@
-- id: agent-default-model
-  config:
-    provider: spark-fixture
-    model: spark
-- insert:
-    - id: subagent-models-runtime-test
-      name: '@local/subagent-models-test'

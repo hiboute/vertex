@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-08-features-are-plugins",
+    "date": "2026-12-08",
+    "title": "Projects, Today, voice and the other extras are plugins you install",
+    "items": [
+      "Projects, artifacts, automations, Today and the workbench, voice, chat mode, the sidebar and composer extras, sub-agent models and the Lean mode are no longer part of the server: each is a plugin of the harness's plugin index, which you install, or not, from the Discover tab of your own Plugins page.",
+      "Your data stays where it was: once you install a plugin again, its pages show what they showed before.",
+      "The community plugins the server used to add for everyone (file review, message edit, notify me, shortcut extensions) are in the Awesome DSH index: install the ones you want from Discover."
+    ]
+  },
+  {
     "id": "2026-12-08-native-plugins",
     "date": "2026-12-08",
     "title": "Plugins are installed from Discover, like any dsh plugin",

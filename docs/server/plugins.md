@@ -1,6 +1,6 @@
 # Plugins on Vertex Server
 
-A plugin adds something to Vertex without changing it: a page, a sidebar tab, agent tools. A blank Vertex Server has one plugin built in (Chat mode). Every other plugin is a native dsh plugin: each person's own dsh installs it from a **plugin index**, on dsh's own **Plugins** page, **Discover** tab, exactly as on a plain `dsh web` ([Plugins without the server](../plugins-only.md)).
+A plugin adds something to Vertex without changing it: a page, a sidebar tab, agent tools. A blank Vertex Server has none built in: projects, artifacts, automations, Today, the workbench, voice, Chat mode and the sidebar and composer extras are plugins too (hiboute/vertex-plugins), and the community plugins the image used to ship (file review, message edit, notify me, shortcut extensions) are in the Awesome DSH index. Every plugin is a native dsh plugin: each person's own dsh installs it from a **plugin index**, on dsh's own **Plugins** page, **Discover** tab, exactly as on a plain `dsh web` ([Plugins without the server](../plugins-only.md)).
 
 ## Adding a plugin index
 

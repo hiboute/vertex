@@ -1,8 +1,7 @@
 name: Upgrade check
 # Every night: what would the newest agent runtime (npm @deepseek-ai/dsh) and
-# plugins break? The pins (Dockerfile, package.json, catalog-plugins.txt) are
-# moved to the newest versions in the job's working tree, the Lean preset is
-# rebuilt from the new dsh, the suites run on that, and the result is written
+# plugins break? The pins (Dockerfile, package.json) are moved to the newest
+# versions in the job's working tree, the suites run on that, and the result is written
 # into one issue, "Runtime upgrade check". When every suite passes, the same
 # tree goes up as a pull request (branch upgrade/runtime), for a person to
 # merge: nothing merges by itself. Installs made with
@@ -44,7 +43,6 @@ jobs:
           }
           suite install npm install --ignore-scripts --no-audit --no-fund
           if [ "$(cat .upgrade-check/install.status)" = passed ]; then
-            node lean-preset/build.mjs --write > .upgrade-check/lean.log 2>&1 || echo "lean preset: not rebuilt (see lean.log)"
             npx playwright install --with-deps chromium > /dev/null 2>&1
             suite unit npm test
             suite browser npm run test:browser
@@ -85,7 +83,7 @@ jobs:
           title="Runtime: @deepseek-ai/dsh $version"
           if gh pr list --state open --head upgrade/runtime --json title --jq '.[].title' | grep -qxF "$title"; then echo "already open: $title"; exit 0; fi
           git checkout -B upgrade/runtime
-          git add Dockerfile package.json package-lock.json catalog-plugins.txt lean-preset
+          git add Dockerfile package.json package-lock.json
           # The commit identity comes from the repository variables
           # UPGRADE_COMMIT_NAME and UPGRADE_COMMIT_EMAIL (default: the Actions bot).
           GIT_AUTHOR_NAME="$NAME" GIT_AUTHOR_EMAIL="$EMAIL" \

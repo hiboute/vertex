@@ -106,9 +106,11 @@ test('every way the addresses of the harness and the public ones can be wrong is
   }
 })
 
+// The workbench plugin's page (hiboute/vertex-plugins) calls the gate's own addresses too (rooms, shares,
+// push...): they are the gate's, so they are found here.
 test('the names under /__harness/api/ and /__harness/setup/ that are the core\'s cover what the gate answers itself', () => {
   const root = fileURLToPath(new URL('..', import.meta.url))
-  const sources = ['gate.mjs', ...fs.readdirSync(path.join(root, 'gate')).filter((f) => f.endsWith('.mjs') && !f.endsWith('.test.mjs')).map((f) => `gate/${f}`), 'workbench/client.js', 'workbench/index.js']
+  const sources = ['gate.mjs', ...fs.readdirSync(path.join(root, 'gate')).filter((f) => f.endsWith('.mjs') && !f.endsWith('.test.mjs')).map((f) => `gate/${f}`)]
   const found = { api: new Set(), setup: new Set() }
   for (const file of sources) for (const [, kind, name] of fs.readFileSync(path.join(root, file), 'utf8').matchAll(/\/__harness\/(api|setup)\/([a-z0-9][a-z0-9-]*)/g)) found[kind].add(name)
   // What a comment gives as an example of a plugin's own address is not the gate's.

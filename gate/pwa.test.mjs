@@ -152,7 +152,6 @@ test('the shortcuts on the icon: four, with icons the gate serves, each leading 
   const manifest = JSON.parse((await ask(pwa, {path: '/__harness/manifest.webmanifest'})).body);
   assert.deepEqual(manifest.shortcuts.map((shortcut) => shortcut.name), ['New chat', 'Capture', 'Missions', 'Today']);
   // What sign-in accepts as `next` (gate/next.mjs `safeNext`): a path of the app itself.
-  const client = readFileSync(new URL('../workbench/client.js', import.meta.url), 'utf8');
   const places = {};
   for (const shortcut of manifest.shortcuts) {
     assert.ok(shortcut.url.startsWith(manifest.scope) && shortcut.short_name && shortcut.description, shortcut.name);
@@ -175,11 +174,8 @@ test('the shortcuts on the icon: four, with icons the gate serves, each leading 
     Today: ['/#vx-panel=workbench', '/#vx-panel=workbench'],
   });
   assert.deepEqual(Object.keys(SHORTCUTS), manifest.shortcuts.map((shortcut) => new URL(shortcut.url, 'https://harness.example').searchParams.get('to')));
-  // The page reads each mark: the app's own for a panel and a new chat, the gate's own for Capture.
-  assert.ok(client.includes("location.hash==='#vx-new=1'") && client.includes('ctx.uiWorkspace.startSession()'));
-  assert.match('#vx-panel=workbench', /^#vx-(open|panel)=([\w.:-]{1,160})$/);
-  assert.ok(client.includes('/^#vx-(open|panel)=([\\w.:-]{1,160})$/'));
-  for (const [dir, panel] of [['today', 'workbench']]) assert.ok(readFileSync(new URL(`../${dir}/client.js`, import.meta.url), 'utf8').replace(/\s+/g, '').includes(`name:'sidebar.panellist',id:'${panel}'`), `${panel} is a panel of the app`);
+  // The app's marks (#vx-new, #vx-panel) are read by the workbench plugin's page (hiboute/vertex-plugins,
+  // plugins/workbench): its tests check them. The gate's own mark, Capture's, is read here.
   // The Capture mark comes back from sign-in and the page moves on to the empty form.
   let moved = null;
   new Function('window', 'navigator', 'document', 'fetch', 'setInterval', 'clearInterval', 'location', PAGE_JS)({}, {}, {visibilityState: 'visible', addEventListener() {}}, async () => ({ok: false}), () => 1, () => {}, {hash: '#vx-share=new%3D1', replace(to) { moved = to; }});

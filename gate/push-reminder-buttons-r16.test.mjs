@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {WORKER, changes} from './push.mjs';
-import {changeReminders, dueNotices, remindersView} from '../workbench/reminders.js';
+import {changeReminders, dueNotices, remindersView} from '../lib/reminders.js';
 
 const DAY = 86_400_000, T0 = Date.parse('2026-11-10T09:00:00Z'), iso = (ms) => new Date(ms).toISOString();
 

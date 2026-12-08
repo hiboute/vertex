@@ -33,15 +33,16 @@ test('the core exports the kit under its old paths: one source', async () => {
   await same('../lib/markdown.js', markdown);
   assert.equal((await import('../lib/markdown.js')).markdownFilename, markdownFilename);
   await same('../runtime-tools/runner.js', runners);
-  await same('../automations/acceptance.js', acceptance);
-  await same('../automations/schedule.js', schedule);
+  await same('../lib/reminders.js', await import('./reminders.js'));
+  await same('../lib/speech.js', await import('./speech.js'));
+  await same('../lib/voice-text.js', await import('./voice-text.js'));
   await same('../compute-queue/store.js', jsonStore);
   // The core's runCase is the kit's, with the queue's background mark set.
   await same('../compute-queue/evaluation.js', evaluation, ['runCase']);
 });
 
 test('every name of the package is importable as a plugin imports it', async () => {
-  for (const name of ['redact', 'markdown', 'store', 'search', 'runners', 'acceptance', 'schedule', 'json-store', 'evaluation', 'session-inspect', 'services', 'attest', 'gate', 'tools', 'models']) {
+  for (const name of ['redact', 'markdown', 'store', 'search', 'runners', 'acceptance', 'schedule', 'json-store', 'evaluation', 'session-inspect', 'services', 'attest', 'gate', 'tools', 'models', 'reminders', 'speech', 'voice-text']) {
     assert.ok(Object.keys(await import(`@local/vertex-kit/${name}`)).length, name);
   }
   assert.equal((await import('@local/vertex-kit')).schedule.nextRun, kit.schedule.nextRun);

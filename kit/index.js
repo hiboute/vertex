@@ -23,6 +23,9 @@
  *   @local/vertex-kit/gate             gateClient, GateError
  *   @local/vertex-kit/tools            toolSchemas, toolNames, canListTools
  *   @local/vertex-kit/models           modelCatalog
+ *   @local/vertex-kit/reminders        changeReminders, remindersView, dueNotices, nextTime, REMINDER_ACTIONS, ...
+ *   @local/vertex-kit/speech           createSpeech, voiceConfig, audioType, waveSeconds, MAX_AUDIO_BYTES, ...
+ *   @local/vertex-kit/voice-text       speakable, chunks, languageOf, voiceFor
  *
  * What keeps something (the model queue and its lanes, the runners and the
  * Macs that poll for work, the missions) is not here: a bundle asks the service
@@ -48,3 +51,6 @@ export * as attest from './attest.js';
 export * as gate from './gate.js';
 export * as tools from './tools.js';
 export * as models from './models.js';
+export * as reminders from './reminders.js';
+export * as speech from './speech.js';
+export * as voiceText from './voice-text.js';

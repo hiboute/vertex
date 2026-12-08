@@ -68,6 +68,6 @@ Two build arguments at the top of the [`Dockerfile`](../Dockerfile):
 
 Only the chosen source is pulled; this needs BuildKit (Docker 23 and later build with it by default). To build from a dist image of your own, change the `FROM ghcr.io/hiboute/vertex-dsh` line.
 
-In both cases dsh's `node_modules` folder is `/opt/dsh/node_modules` (`ENV DSH_NODE_MODULES`; with `npm` it is a link to `npm root -g`). The untouched check, `context-sync.mjs` and `lean-preset/build.mjs` read it.
+In both cases dsh's `node_modules` folder is `/opt/dsh/node_modules` (`ENV DSH_NODE_MODULES`; with `npm` it is a link to `npm root -g`). The untouched check and `context-sync.mjs` read it.
 
 The tests install dsh from `package.json`, so with an off-tag pin they would not run the same code as the image; pin release tags (`dsh-v*`), whose npm version is the same build.

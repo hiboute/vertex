@@ -139,14 +139,15 @@ try {
   await say(view.page, 'hello');
   await answered(view.page, 60_000).catch(() => failures.push('no answer to the first message'));
 
-  step('the notification worker, the signing key and the feed are served');
+  // The feed the notifications read (/api/workbench/feed) is the workbench plugin's, which a person
+  // installs from an index: the image alone serves the worker and the key.
+  step('the notification worker and the signing key are served');
   const push = await view.page.evaluate(async () => {
     const worker = await fetch('/__harness/sw.js');
     const state = await fetch('/__harness/api/push', {headers: {'x-harness': '1'}}).then((response) => response.json()).catch(() => ({}));
-    const feed = await fetch('/api/workbench/feed').then((response) => response.json()).catch(() => ({}));
-    return {worker: worker.status, type: worker.headers.get('content-type') ?? '', key: String(state.publicKey ?? '').length, feed: Array.isArray(feed.running) && Array.isArray(feed.pending) && Array.isArray(feed.runs)};
+    return {worker: worker.status, type: worker.headers.get('content-type') ?? '', key: String(state.publicKey ?? '').length};
   });
-  if (push.worker !== 200 || !/javascript/.test(push.type) || push.key < 80 || !push.feed) failures.push(`notifications: ${JSON.stringify(push)}`);
+  if (push.worker !== 200 || !/javascript/.test(push.type) || push.key < 80) failures.push(`notifications: ${JSON.stringify(push)}`);
 
   // The optional plugins are not in the image: each person's dsh installs them from a plugin
   // index (install-roadmap.mjs). The gate's own Plugins page of earlier releases is gone.
@@ -177,13 +178,14 @@ try {
     for (const broken of prefix.broken) failures.push(`request ${broken.request} does not extend the previous request of its chat: it differs at character ${broken.at} of ${broken.of} (was ${JSON.stringify(broken.was)}, now ${JSON.stringify(broken.now)}). A local model reads the whole prompt again from there.`);
   }
   // At phone width the chat takes the whole screen and the sidebar is a
-  // drawer above it (workbench/client.js, installPhone). The rules lean on
-  // dsh's slot names: this step says so when a runtime update moves them.
+  // drawer above it (dsh's own, or the workbench plugin's installPhone). The
+  // rules lean on dsh's slot names: this step says so when a runtime update
+  // moves them.
   step('at phone width the chat is full width and the sidebar is a drawer');
   await view.page.setViewportSize({width: 390, height: 800});
   await view.page.waitForTimeout(800);
   // dsh 0.2.2 has its own phone drawer (data-sidebar-drawer: the sidebar column slides over the chat, a
-  // mask closes it, its "Open sidebar" sits in shell.leading); before it, workbench/client.js made one.
+  // mask closes it, its "Open sidebar" sits in shell.leading); before it, the workbench plugin's client.js made one.
   // Either way: closed, the chat is full width and no more than the button of the sidebar shows; open,
   // the sidebar lies above a full-width chat; a tap on the dimmed chat closes it.
   const phone = () => view.page.evaluate(() => {

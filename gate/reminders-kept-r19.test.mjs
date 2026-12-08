@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
 import {createRemindersKept} from './reminders-kept.mjs';
-import {aheadNotices, changeReminders, dueNotices, remindersOf, remindersView} from '../workbench/reminders.js';
+import {aheadNotices, changeReminders, dueNotices, remindersOf, remindersView} from '../lib/reminders.js';
 
 const at = (iso) => Date.parse(iso), iso = (ms) => new Date(ms).toISOString();
 const rows = [{id: 's1', title: 'Budget'}];

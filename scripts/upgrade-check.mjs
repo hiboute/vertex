@@ -70,8 +70,11 @@ export function applyBase({ dockerfile, base }, plan) {
   return { dockerfile: dockerfile.replace(/^ARG DSH_BASE_SHA=\S+$/m, `ARG DSH_BASE_SHA=${pin.sha}`), base: `${JSON.stringify(pin, null, 2)}\n` };
 }
 
-/** The versions this repository pins: the runtime (Dockerfile, package.json) and the catalog plugins. */
-export function readPins({ dockerfile, catalog, pkg }) {
+/**
+ * The versions this repository pins: the runtime (Dockerfile, package.json) and the plugins of a
+ * catalog-plugins.txt, if the image ships one again (none since the community plugins left the image).
+ */
+export function readPins({ dockerfile, catalog = '', pkg }) {
   const runtime = /^ARG DSH_VERSION=(\S+)$/m.exec(dockerfile)?.[1];
   if (!runtime) throw new Error('The Dockerfile has no ARG DSH_VERSION line.');
   const declared = JSON.parse(pkg).devDependencies?.[RUNTIME] ?? JSON.parse(pkg).dependencies?.[RUNTIME];
@@ -90,7 +93,7 @@ export function makePlan(pins, latest) {
 }
 
 /** The three pin files with every row that is behind moved to its newest version. */
-export function applyPlan({ dockerfile, catalog, pkg }, plan) {
+export function applyPlan({ dockerfile, catalog = '', pkg }, plan) {
   const next = Object.fromEntries(plan.rows.filter((item) => item.behind).map((item) => [item.name, item.latest]));
   const data = JSON.parse(pkg);
   if (next[RUNTIME]) {
@@ -158,7 +161,7 @@ export function reportNext({ version, pinned, base, suites, runUrl, date }) {
 
 const SUITES = [['install', 'Install with the newest versions'], ['unit', 'Unit tests'], ['browser', 'Browser tests'], ['runtime', 'Runtime tests'], ['image', 'Image smoke test']];
 const NEXT_SUITES = [['unit', 'Unit tests'], ['browser', 'Browser tests'], ['runtime', 'Runtime tests'], ['image', 'Image smoke test']];
-const files = () => ({ dockerfile: readFileSync(join(root, 'Dockerfile'), 'utf8'), catalog: readFileSync(join(root, 'catalog-plugins.txt'), 'utf8'), pkg: readFileSync(join(root, 'package.json'), 'utf8'), base: readFileSync(join(root, 'dsh-base.json'), 'utf8') });
+const files = () => ({ dockerfile: readFileSync(join(root, 'Dockerfile'), 'utf8'), catalog: existsSync(join(root, 'catalog-plugins.txt')) ? readFileSync(join(root, 'catalog-plugins.txt'), 'utf8') : '', pkg: readFileSync(join(root, 'package.json'), 'utf8'), base: readFileSync(join(root, 'dsh-base.json'), 'utf8') });
 const readSuites = (dir, list) => list.filter(([id]) => existsSync(join(dir, `${id}.status`))).map(([id, name]) => {
   const log = existsSync(join(dir, `${id}.log`)) ? readFileSync(join(dir, `${id}.log`), 'utf8') : '';
   const status = readFileSync(join(dir, `${id}.status`), 'utf8').trim();
@@ -187,7 +190,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     writeFileSync(join(root, 'Dockerfile'), next.dockerfile); writeFileSync(join(root, 'dsh-base.json'), next.base);
   } else if (command === 'apply') {
     const next = applyPlan(files(), JSON.parse(readFileSync(planFile, 'utf8')));
-    writeFileSync(join(root, 'Dockerfile'), next.dockerfile); writeFileSync(join(root, 'catalog-plugins.txt'), next.catalog); writeFileSync(join(root, 'package.json'), next.pkg);
+    writeFileSync(join(root, 'Dockerfile'), next.dockerfile); writeFileSync(join(root, 'package.json'), next.pkg);
+    if (existsSync(join(root, 'catalog-plugins.txt'))) writeFileSync(join(root, 'catalog-plugins.txt'), next.catalog);
   } else if (command === 'report') {
     const plan = JSON.parse(readFileSync(planFile, 'utf8'));
     process.stdout.write(`${report({ plan, suites: readSuites(dir, SUITES), runUrl: process.env.RUN_URL, date: new Date().toISOString().slice(0, 10) })}\n`);

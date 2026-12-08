@@ -1429,7 +1429,8 @@ const selfTest = createSelfTest({
   // The nightly run: as the first admin, told to every admin when a check starts to fail.
   admins: () => users.listUsers().filter((person) => person.role === 'admin').flatMap((person) => users.getUser(person.login) ?? []),
   notify: (user, notice) => pushGate.notify(user, notice),
-  agent: async (user) => ({ status: (await hooks.dshRequest(await users.ensureDsh(user, PUBLIC_HOST), PUBLIC_HOST, { path: '/api/workbench/feed' })).status }),
+  // A route of runtime-tools, a bundle of the core every profile has: the workbench plugin may not be installed.
+  agent: async (user) => ({ status: (await hooks.dshRequest(await users.ensureDsh(user, PUBLIC_HOST), PUBLIC_HOST, { path: '/api/runtime-tools/busy' })).status }),
   push: (user) => pushGate.state(user),
   // What push.json keeps, once the keys exist: the self-test signs with them and counts the devices, and sends nothing.
   signing: async (user) => { await pushGate.state(user); return store.readJson('push.json', null) },

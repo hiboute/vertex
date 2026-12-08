@@ -180,10 +180,13 @@ export const PUBLIC = { concurrent: 32, bodyTimeout: 30 }
 // A prefix a program may call in the dsh of an admin: /api/ and plain segments.
 const DSH_PATH = /^\/api(?:\/[A-Za-z0-9][A-Za-z0-9._-]*)+$/
 // The names under /api/ that are never a plugin's to answer from the gate: the core's own bundles
-// (roadmap-bundles.json and every bundle folder of the core, whose pages and tools call
-// /api/<their name> in the person's dsh) and what the gate answers itself before a plugin is asked
-// (gate/rooms.mjs, gate/shares.mjs, gate/compute.mjs). A plugin bundle named like one of the core's
-// may take its place in a dsh (install-roadmap.mjs); it still cannot take its address here.
+// (roadmap-bundles.json and every bundle folder of the core) and the ones that left the image for
+// hiboute/vertex-plugins (projects, artifacts, automations, Today, the workbench, voice, the sidebar
+// and composer extras), whose pages and tools call /api/<their name> in the person's dsh, some of
+// them asked by the gate itself (gate/push.mjs reads /api/workbench), and what the gate answers
+// itself before a plugin is asked (gate/rooms.mjs, gate/shares.mjs, gate/compute.mjs). A plugin
+// bundle named like one of these may take its place in a dsh (install-roadmap.mjs); it still cannot
+// take its address here.
 export const CORE_API = new Set([
   'artifacts', 'automations', 'capability-profiles', 'compute-queue', 'environments', 'gate-auth', 'git-pr-status', 'git-workspace', 'harness-account',
   'lean-preset', 'llm-stream-retry', 'mcp-connectors', 'project-memory', 'project-settings', 'project-threads', 'runtime-tools', 'sidebar-more', 'sidebar-tools',

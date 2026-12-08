@@ -22,7 +22,7 @@ function rig({errors = [], snapshot = {model: {configured: true, ok: true}}, dsh
         if (dshFails) throw new Error('dsh did not start');
         return {ask: async (request) => {
           calls.push(request);
-          if (request.path === '/api/workbench/feed') return {};
+          if (request.path === '/api/runtime-tools/busy') return {busy: 0};
           if (request.path === '/api/missions/state') return state;
           if (request.body?.action === 'mission.create') return {mission: {id: 'm1', revision: 1, title: request.body.mission.title}};
           return {run: {id: 'r1'}};

@@ -137,9 +137,8 @@ Read inside each person's agent by the bundles Vertex ships.
 | `GIT_APP_SECRET` | no | unset | **Secret.** That app's private key (PEM, `\n` escapes allowed). |
 | `GITHUB_TOKEN` | no | unset | **Secret.** A fallback GitHub token for git and the GitHub tools when a person has none. Not passed to agents by the gate; only useful in a single-person dsh. |
 | `GH_TOKEN` | no | unset | **Secret.** Same as `GITHUB_TOKEN`, read second. |
-| `GIT_PR_STATUS_GITHUB_API` | no | `https://api.github.com` | API address the pull request status chips read. |
+| `GIT_PR_STATUS_GITHUB_API` | no | `https://api.github.com` | API address the pull request status chips of the git-pr-status plugin read. |
 | `CHAT_MODE_DIR` | no | `~/chats` | Folder of the Chat mode plugin's chats in each person's HOME. |
-| `LEAN_PRESET` | no | on | `0` leaves the Lean mode (the Standard preset without schedules, goals, workflows and forks) out of each person's web profile. |
 
 ## Plugins
 
@@ -212,7 +211,6 @@ The image, the gate or a bundle sets these for the processes it starts. Do not s
 | `VERTEX_COMPUTE_URL`, `VERTEX_COMPUTE_TOKEN` | gate | Each agent's address and token for the gate's model queue. |
 | `VERTEX_SBX_N` | runtime tools | Internal counter of a sandboxed session. |
 | `GIT_TERMINAL_PROMPT` | git workspace | Set to `0` so git never waits for a password. |
-| `DSH_NODE_MODULES` | image (`/opt/dsh/node_modules`) | The node_modules folder that holds dsh, from npm or from a build of upstream's source (`DSH_SOURCE`). Read by `context-sync.mjs`, the untouched check and `lean-preset/build.mjs`; passed to each agent. |
-| `PROJECT_MEMORY_VAULT` | `notes` | The Obsidian vault a project's knowledge is written to until a person picks another one (`project-memory/vault.js`). Passed to each agent. |
+| `DSH_NODE_MODULES` | image (`/opt/dsh/node_modules`) | The node_modules folder that holds dsh, from npm or from a build of upstream's source (`DSH_SOURCE`). Read by `context-sync.mjs` and the untouched check; passed to each agent. |
+| `PROJECT_MEMORY_VAULT` | `notes` | The Obsidian vault a project's knowledge is written to until a person picks another one (the projects plugin, `project-memory/vault.js`). Passed to each agent. |
 | `VERTEX_GATE_AUTH_SECRET`, `VERTEX_GATE_AUTH_LOGIN` | gate | The per-person key and login the gate-auth bundle checks the gate's signed requests with. The bundle removes them from its dsh's environment at load, so no command inherits them. |
-| `LEAN_DSH` | nobody (a by-hand override) | The `@deepseek-ai/dsh` package folder `lean-preset/build.mjs` reads the Standard preset from, in place of `DSH_NODE_MODULES` or the repository's `node_modules`. |
