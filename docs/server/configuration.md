@@ -4,7 +4,7 @@ Every environment variable Vertex Server reads, grouped by feature. With [`insta
 
 Columns: **Required** (the server refuses to start without it), **Default** (what applies when the variable is unset or empty), and what it does. "In code" defaults are the gate's or the bundle's own; where `install/compose.yaml` or `.env.example` sets another value, both are given.
 
-The settings were named `HARNESS_*` before; a server still reads the old name when the `VERTEX_*` one is unset, so an existing `.env` keeps working: `HARNESS_ADMINS`, `HARNESS_MEMORY`, `HARNESS_NAME`, `HARNESS_GITHUB_APP_NAME`, `HARNESS_REFRESH_SECONDS`, `HARNESS_LEGACY_USER`, `HARNESS_LEGACY_HOME`, `HARNESS_LEGACY_DSH_HOME`, `HARNESS_LEGACY_UID`, `HARNESS_BACKUP_ACCESS_KEY_ID`, `HARNESS_BACKUP_SECRET_ACCESS_KEY`, `HARNESS_BACKUP_REPOSITORY`, `HARNESS_BACKUP_PASSWORD`.
+The settings were named `HARNESS_*` before; a server still reads the old name when the `VERTEX_*` one is unset, so an existing `.env` keeps working: `HARNESS_ADMINS`, `HARNESS_MEMORY`, `HARNESS_NAME`, `HARNESS_GITHUB_APP_NAME`, `HARNESS_REFRESH_SECONDS`, `HARNESS_LEGACY_USER`, `HARNESS_LEGACY_HOME`, `HARNESS_LEGACY_DSH_HOME`, `HARNESS_LEGACY_UID`, `HARNESS_BACKUP_ACCESS_KEY_ID`, `HARNESS_BACKUP_SECRET_ACCESS_KEY`, `HARNESS_BACKUP_REPOSITORY`, `HARNESS_BACKUP_PASSWORD`, and for the ones set by Vertex itself, `HARNESS_USERS_DIR`, `HARNESS_PROFILE_SETUP`, `HARNESS_CONTEXT_SYNC`, `HARNESS_USER`.
 
 Never put secret values in a file you commit. Variables marked **secret** hold keys or tokens.
 
@@ -203,11 +203,11 @@ The image, the gate or a bundle sets these for the processes it starts. Do not s
 | Variable | Set by | What |
 | --- | --- | --- |
 | `AUTH_DIR` | gate (default `/data/auth`) | The gate's sign-in state: GitHub App, people, sessions, tokens. |
-| `HARNESS_USERS_DIR` | gate (default `/data/users`) | Per-person folders. |
-| `HARNESS_PROFILE_SETUP` | gate (default `/opt/harness/profile-setup.sh`) | Script that prepares a person's dsh profile. |
-| `HARNESS_CONTEXT_SYNC` | gate (default `/opt/harness/context-sync.mjs`) | Script that keeps a profile in step with the endpoint. |
-| `HARNESS_USER` | gate | The GitHub login an agent belongs to. |
-| `HARNESS_GIT_NAME`, `HARNESS_GIT_EMAIL` | gate | A person's git identity, from GitHub. |
+| `VERTEX_USERS_DIR` | gate (default `/data/users`) | Per-person folders. |
+| `VERTEX_PROFILE_SETUP` | gate (default `/opt/harness/profile-setup.sh`) | Script that prepares a person's dsh profile. |
+| `VERTEX_CONTEXT_SYNC` | gate (default `/opt/harness/context-sync.mjs`) | Script that keeps a profile in step with the endpoint. |
+| `VERTEX_USER` | gate | The GitHub login an agent belongs to. The gate also sets it as `HARNESS_USER`, its old name, while plugins still read that one. |
+| `VERTEX_GIT_NAME`, `VERTEX_GIT_EMAIL` | gate | A person's git identity, from GitHub. |
 | `DSH_HOME` | gate | A person's dsh state folder. |
 | `NODE_OPTIONS` | image | Preloads `fetch-timeouts.mjs` in every Node process. |
 | `BASH_ENV` | image | Exports a session environment's variables in every agent shell command. |

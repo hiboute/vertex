@@ -31,15 +31,15 @@ const log = (...a) => console.log(new Date().toISOString(), 'gate:', ...a)
 // The settings were HARNESS_*; those names are still read when the VERTEX_* one is unset.
 export const ADMINS = (env.VERTEX_ADMINS || env.HARNESS_ADMINS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
 const LEGACY = (env.VERTEX_LEGACY_USER || env.HARNESS_LEGACY_USER || '').trim().toLowerCase()
-const USERS_ROOT = env.HARNESS_USERS_DIR || '/data/users'
+const USERS_ROOT = env.VERTEX_USERS_DIR || env.HARNESS_USERS_DIR || '/data/users'
 const LEGACY_HOME = env.VERTEX_LEGACY_HOME || env.HARNESS_LEGACY_HOME || '/data/home'
 const LEGACY_DSH = env.VERTEX_LEGACY_DSH_HOME || env.HARNESS_LEGACY_DSH_HOME || '/data/dsh'
 const LEGACY_UID = Number(env.VERTEX_LEGACY_UID || env.HARNESS_LEGACY_UID || 1000)
 const FIRST_UID = 200001
 const FIRST_PORT = 3101
 const LEGACY_PORT = Number(env.DSH_PORT || 3080)
-const SETUP = env.HARNESS_PROFILE_SETUP || '/opt/harness/profile-setup.sh'
-const CONTEXT_SYNC = env.HARNESS_CONTEXT_SYNC || '/opt/harness/context-sync.mjs'
+const SETUP = env.VERTEX_PROFILE_SETUP || env.HARNESS_PROFILE_SETUP || '/opt/harness/profile-setup.sh'
+const CONTEXT_SYNC = env.VERTEX_CONTEXT_SYNC || env.HARNESS_CONTEXT_SYNC || '/opt/harness/context-sync.mjs'
 const IS_ROOT = typeof process.getuid === 'function' && process.getuid() === 0
 
 // Gate-owned runtime capabilities are minted for each person. They grant only
@@ -324,6 +324,8 @@ function childEnv(u) {
     USER: u.legacy ? 'node' : `h${u.uid}`,
     LOGNAME: u.legacy ? 'node' : `h${u.uid}`,
     SHELL: '/bin/bash',
+    // VERTEX_USER, and HARNESS_USER (its old name) for plugins that still read that one.
+    VERTEX_USER: u.login,
     HARNESS_USER: u.login,
     // The compute broker's, and the image plugins' (gate/plugins.mjs). ADMIN_ENV
     // and a variable a plugin hands to admins only never reach a member's dsh.
@@ -331,7 +333,7 @@ function childEnv(u) {
     ...runtimeEnvironmentFor(u),
     // Only once GitHub told us who they are (first sign-in): profile-setup.sh
     // sets an identity only where none exists, so no placeholder may stick.
-    ...(u.id ? { HARNESS_GIT_NAME: u.name || u.login, HARNESS_GIT_EMAIL: noreply(u) } : {}),
+    ...(u.id ? { VERTEX_GIT_NAME: u.name || u.login, VERTEX_GIT_EMAIL: noreply(u) } : {}),
   }
 }
 

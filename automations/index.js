@@ -335,7 +335,7 @@ function lastTurnEnd(agent, after = 0) {
 
 /** Public view of a task, with what the list needs. */
 function view(task, running) {
-	const login = process.env.HARNESS_USER;
+	const login = process.env.VERTEX_USER || process.env.HARNESS_USER;
 	return {
 		...task,
 		label: task.schedule ? describe(task.schedule) : '',

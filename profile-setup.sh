@@ -16,7 +16,7 @@
 # vertex-defaults, git-workspace, git-pr-status, mcp-connectors, the dsh
 # community catalog plugins) and points git at the harness credential helper,
 # which answers with the person's own GitHub token (gate.mjs keeps it fresh in
-# $DSH_HOME/git-workspace/github.json). HARNESS_GIT_NAME / HARNESS_GIT_EMAIL
+# $DSH_HOME/git-workspace/github.json). VERTEX_GIT_NAME / VERTEX_GIT_EMAIL
 # become the git identity when none is set yet.
 
 set -eu
@@ -645,9 +645,9 @@ fi
 
 # Git identity for the agent's commits: the person's GitHub name and noreply
 # address, unless they set their own.
-if [ -n "${HARNESS_GIT_NAME:-}" ] && ! git config --global user.name >/dev/null 2>&1; then
-  git config --global user.name "$HARNESS_GIT_NAME"
+if [ -n "${VERTEX_GIT_NAME:-}" ] && ! git config --global user.name >/dev/null 2>&1; then
+  git config --global user.name "$VERTEX_GIT_NAME"
 fi
-if [ -n "${HARNESS_GIT_EMAIL:-}" ] && ! git config --global user.email >/dev/null 2>&1; then
-  git config --global user.email "$HARNESS_GIT_EMAIL"
+if [ -n "${VERTEX_GIT_EMAIL:-}" ] && ! git config --global user.email >/dev/null 2>&1; then
+  git config --global user.email "$VERTEX_GIT_EMAIL"
 fi
