@@ -65,9 +65,6 @@ const PASS_ENV = [
   'VOICE_STT_MODEL', 'VOICE_BASE_URL', 'VOICE_API_KEY',
   // The optional second model: its own LiteLLM key, limited to that model.
   'SECOND_MODEL', 'SECOND_MODEL_API_KEY', 'SECOND_MODEL_NAME',
-  // The key of the `cloud` provider rows older images wrote into profiles
-  // (nothing creates them any more; other providers are added in Settings).
-  'SUBAGENT_API_KEY',
   // fetch-timeouts.mjs (preloaded through NODE_OPTIONS) and the LiteLLM
   // providers' timeouts that context-sync.mjs keeps.
   'NODE_OPTIONS', 'FETCH_TIMEOUT_MS', 'STREAM_IDLE_TIMEOUT_MS',
@@ -96,6 +93,9 @@ export const ADMIN_ENV = [
   'STEEL_API_URL', 'STEEL_VIEWER_URL',
   'STUDIO_CONSOLE_URL', 'STUDIO_CONSOLE_TOKEN', 'STUDIO_MAX_GB', 'STUDIO_COMFY_URL', 'STUDIO_COMFY_PAIR_URL', 'STUDIO_PAIR',
   'VOICEBOX_URL', 'VOICEBOX_TOKEN', 'VOICEBOX_MCP_URL', 'VOICEBOX_MCP_KEY', 'VOICE_RECIPE',
+  // The key of the `cloud` provider rows older images wrote into the first admin's profile (nothing creates them any
+  // more; other providers are added in Settings). Those rows call LiteLLM straight, not the gate's model route.
+  'SUBAGENT_API_KEY',
 ]
 
 // ------------------------------------------------------------------ registry
@@ -433,7 +433,18 @@ function ensureFolders(u) {
   ensureDir(u.home, u.uid)
   ensureDir(u.dshHome, u.uid)
   ensureDir(path.join(u.home, 'workspace'), u.uid, 0o755)
+  ensureDir(tmpDir(u), u.uid)
 }
+
+// The person's own temporary folder, inside their 0700 home. /tmp is shared by everyone in the
+// container: what an agent writes there would be readable by the others, and a folder one person
+// names after another's uid there (node-addon-native-custom-loader's cache) could be filled by them.
+const tmpDir = (u) => path.join(u.home, '.tmp')
+
+// Starts a person's program with umask 077, so a file it makes outside its home (in /dev/shm, say)
+// is its own only. spawn() has no umask option, so a shell sets it and then becomes the program.
+const PRIVATE = ['-c', 'umask 077 && exec "$0" "$@"']
+const spawnPrivate = (command, args, options) => spawn('/bin/sh', [...PRIVATE, command, ...args], options)
 
 const noreply = (u) => (u.id ? `${u.id}+${u.login}@users.noreply.github.com` : `${u.login}@users.noreply.github.com`)
 
@@ -449,6 +460,7 @@ function childEnv(u) {
     USER: u.legacy ? 'node' : `h${u.uid}`,
     LOGNAME: u.legacy ? 'node' : `h${u.uid}`,
     SHELL: '/bin/bash',
+    TMPDIR: tmpDir(u),
     // VERTEX_USER, and HARNESS_USER (its old name) for plugins that still read that one.
     VERTEX_USER: u.login,
     HARNESS_USER: u.login,
@@ -545,7 +557,7 @@ async function startDsh(u, publicHost, p) {
   const e = childEnv(u)
   // Not spawnSync: the gate keeps serving everyone else while this runs.
   const status = await new Promise((resolve) => {
-    const setup = spawn('/bin/sh', [SETUP], { env: e, cwd: u.home, stdio: ['ignore', 'pipe', 'pipe'], ...asUser(u) })
+    const setup = spawnPrivate('/bin/sh', [SETUP], { env: e, cwd: u.home, stdio: ['ignore', 'pipe', 'pipe'], ...asUser(u) })
     const timer = setTimeout(() => setup.kill('SIGKILL'), 180_000)
     relay(u, setup.stdout, process.stdout, () => {})
     relay(u, setup.stderr, process.stderr, () => {})
@@ -566,7 +578,7 @@ async function startDsh(u, publicHost, p) {
   // the setup's, not context-sync's), and in no log (gate/gate-auth.mjs).
   const auth = createDshAuth({ login: u.login, port: u.port, log })
   p.auth = auth
-  const child = spawn('dsh', args, { env: { ...e, ...auth.env() }, cwd: path.join(u.home, 'workspace'), stdio: ['ignore', 'pipe', 'pipe'], detached: true, ...asUser(u) })
+  const child = spawnPrivate('dsh', args, { env: { ...e, ...auth.env() }, cwd: path.join(u.home, 'workspace'), stdio: ['ignore', 'pipe', 'pipe'], detached: true, ...asUser(u) })
   p.child = child
   log(`started dsh for @${u.login} (uid ${u.uid}, port ${u.port})`)
   const handle = { port: u.port, get token() { return p.token }, generation: `${p.startedAt}:${child.pid}`, auth }
@@ -614,7 +626,7 @@ async function startDsh(u, publicHost, p) {
   // The LiteLLM models' context window follows LiteLLM, in this person's
   // profile, written as them (see context-sync.mjs).
   if (fs.existsSync(CONTEXT_SYNC) && env.LITELLM_BASE_URL) {
-    const sync = spawn(process.execPath, [CONTEXT_SYNC], { env: e, stdio: ['ignore', 'pipe', 'pipe'], ...asUser(u) })
+    const sync = spawnPrivate(process.execPath, [CONTEXT_SYNC], { env: e, stdio: ['ignore', 'pipe', 'pipe'], ...asUser(u) })
     relay(u, sync.stdout, process.stdout, () => {})
     relay(u, sync.stderr, process.stderr, () => {})
     p.sync = sync

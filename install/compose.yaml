@@ -48,6 +48,11 @@ services:
     stop_grace_period: 11m
     mem_limit: ${VERTEX_MEMORY:-${HARNESS_MEMORY:-4g}}
     pids_limit: 1024
+    # For the gate only (root in the container): it closes the server's internal
+    # network to people's agents (gate/network-policy.mjs). People's processes
+    # run as their own users and get no capability.
+    cap_add:
+      - NET_ADMIN
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/__probe').then(r=>process.exit(r.status===404?0:1),()=>process.exit(1))"]
       interval: 30s
