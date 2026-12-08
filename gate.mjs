@@ -139,10 +139,9 @@ const APP_NAME = env.VERTEX_GITHUB_APP_NAME || env.HARNESS_GITHUB_APP_NAME || `V
 const INSECURE = env.GATE_INSECURE_NO_ACCESS === '1'
 const ACCESS_ON = Boolean(TEAM) && !INSECURE
 const ORIGIN = INSECURE ? null : `https://${PUBLIC_HOST}`
-if (users.ADMINS.length === 0) {
-  console.error('gate: VERTEX_ADMINS (GitHub logins of the admins) is required')
-  process.exit(2)
-}
+// Without VERTEX_ADMINS (and no admin kept from before), the server is first come, first served:
+// whoever sets up GitHub sign-in becomes its admin (setupRoute).
+if (users.ADMINS.length === 0) console.error('gate: VERTEX_ADMINS is not set; until someone is admin, the first person to set up GitHub sign-in becomes the admin')
 
 const log = (...a) => console.log(new Date().toISOString(), 'gate:', ...a)
 
@@ -897,7 +896,9 @@ async function setupRoute(req, res, access, url, me) {
   // setup page (the sign-in page links to it): nobody can sign in yet, so
   // there is no one else to ask. What keeps a stranger from claiming a fresh
   // server is the done step: the new app is kept only when its owner, the
-  // GitHub account that pressed Create on github.com, is one of VERTEX_ADMINS.
+  // GitHub account that pressed Create on github.com, is an admin
+  // (VERTEX_ADMINS, or one kept from before). A server with no admin at all is
+  // first come, first served: the app is kept and its owner becomes the admin.
   // The one-time key the gate logs at start, or an email from ACCESS_EMAILS,
   // still vouches for whoever holds it: their app is kept whatever its owner.
   // Once the app exists the page only says so.
@@ -925,14 +926,21 @@ async function setupRoute(req, res, access, url, me) {
     return html(res, 502, pages.messagePage('Setup failed', 'GitHub did not hand over the new app. Open the setup page again.', '/__harness/setup'))
   }
   const owner = String(created.owner || '').toLowerCase()
-  if (!want.vouched && !users.ADMINS.includes(owner)) {
-    log(`refused the sign-in GitHub App ${created.slug}: its owner @${created.owner || '?'} is not in VERTEX_ADMINS`)
+  const admins = users.listUsers().filter((u) => u.role === 'admin').map((u) => u.login)
+  if (!want.vouched && admins.length > 0 && !admins.includes(owner)) {
+    log(`refused the sign-in GitHub App ${created.slug}: its owner @${created.owner || '?'} is not an admin`)
     return html(res, 403, pages.setupRefusedPage({ owner: created.owner, slug: created.slug, githubUrl: gh.GITHUB_URL }), { 'set-cookie': cookie(SETUP_COOKIE, '', 0) })
   }
   if (app) return redirect(res, '/__harness/login')
   store.writeJson('github-app.json', created)
   app = created
   log(`created the sign-in GitHub App ${created.slug} (id ${created.id}, owner ${created.owner})`)
+  // No admin yet: the person who set it up is the admin.
+  if (admins.length === 0 && owner) {
+    users.addUser({ login: owner }, 'admin', 'first setup')
+    log(`@${owner} is the admin: first to set up a server with no admin`)
+    audit.record({ who: owner, kind: 'admin', detail: 'Became admin by setting up GitHub sign-in on a server with no admin' })
+  }
   // Straight on to signing in (and from there to installing the app).
   return redirect(res, '/__harness/auth/start?next=%2F', { 'set-cookie': cookie(SETUP_COOKIE, '', 0) })
 }
@@ -1693,7 +1701,7 @@ for (const sig of ['SIGTERM', 'SIGINT']) {
 
 server.listen(GATE_PORT, '0.0.0.0', () =>
   log(
-    `listening on :${GATE_PORT}; Cloudflare Access check: ${ACCESS_ON ? TEAM : 'off'}; sign-in app: ${app ? app.slug : `not set up yet (an admin opens https://${PUBLIC_HOST}/ and presses Set up GitHub sign-in; or /__harness/setup?key=${SETUP_KEY} to create it on any account)`}; admins: ${users.ADMINS.join(', ')}`,
+    `listening on :${GATE_PORT}; Cloudflare Access check: ${ACCESS_ON ? TEAM : 'off'}; sign-in app: ${app ? app.slug : `not set up yet (an admin opens https://${PUBLIC_HOST}/ and presses Set up GitHub sign-in; or /__harness/setup?key=${SETUP_KEY} to create it on any account)`}; admins: ${users.ADMINS.join(', ') || 'none set (first to set up becomes admin)'}`,
   ),
 )
 

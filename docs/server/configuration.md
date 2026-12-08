@@ -27,7 +27,7 @@ Never put secret values in a file you commit. Variables marked **secret** hold k
 | Variable | Required | Default | What |
 | --- | --- | --- | --- |
 | `PUBLIC_HOST` | yes | none (the gate falls back to `localhost` and logs a warning) | The address people and the apps open, `host` or `host:port`, without `https://`. The GitHub callback URL, the cookie origin, the setup page and Caddy's certificate are built from it. |
-| `VERTEX_ADMINS` | yes | none (the gate exits) | GitHub logins of the admins, comma-separated, case-insensitive. They are admins from the first start and cannot be removed or demoted on the People page. |
+| `VERTEX_ADMINS` | no, but recommended | none: the first person to set up GitHub sign-in becomes the admin | GitHub logins of the admins, comma-separated, case-insensitive. They are admins from the first start and cannot be removed or demoted on the People page. |
 | `LLM_BASE_URL` | yes (install compose) | none | The model endpoint, OpenAI-compatible, ending in `/v1`. `install/compose.yaml` passes it to the harness as `LITELLM_BASE_URL`. |
 | `LLM_API_KEY` | no | `none` | **Secret.** The endpoint's key, passed as `LITELLM_API_KEY`. |
 | `LLM_MODEL` | yes (install compose) | none | The model id everyone gets by default, passed as `LITELLM_MODEL`. |

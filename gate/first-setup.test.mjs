@@ -34,7 +34,7 @@ async function fakeGitHub(t) {
   return `http://127.0.0.1:${port}`
 }
 
-async function startGate(t) {
+async function startGate(t, extra = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-first-setup-'))
   const auth = path.join(dir, 'auth'), bin = path.join(dir, 'bin')
   fs.mkdirSync(auth, { recursive: true })
@@ -49,7 +49,7 @@ async function startGate(t) {
     VERTEX_ADMINS: 'Alice', VERTEX_LEGACY_USER: 'alice', VERTEX_LEGACY_UID: String(process.getuid()),
     VERTEX_LEGACY_HOME: path.join(dir, 'home'), VERTEX_LEGACY_DSH_HOME: path.join(dir, 'dsh'), HARNESS_USERS_DIR: path.join(dir, 'users'),
     DSH_PORT: String(await freePort()), HARNESS_PROFILE_SETUP: path.join(dir, 'setup.sh'), HARNESS_CONTEXT_SYNC: path.join(dir, 'absent.mjs'),
-    DRAIN_MAX_MS: '0', TESTSET_EVERY_MS: '0', GITHUB_API_URL: api, GITHUB_URL: 'https://github.example',
+    DRAIN_MAX_MS: '0', TESTSET_EVERY_MS: '0', GITHUB_API_URL: api, GITHUB_URL: 'https://github.example', ...extra,
   }
   const child = spawn(process.execPath, [GATE], { env, stdio: ['ignore', 'pipe', 'pipe'] })
   let output = ''
@@ -140,4 +140,18 @@ test('the one-time key from the log still vouches for an app on any account', as
   const done = await gate.get(`/__harness/setup/done?code=botaccount-1&state=${state}`, cookie)
   assert.equal(done.status, 302)
   assert.equal(JSON.parse(fs.readFileSync(gate.appFile, 'utf8')).owner, 'botaccount')
+})
+
+test('with no admin set, the first to set up keeps the app and becomes the admin', async (t) => {
+  const gate = await startGate(t, { VERTEX_ADMINS: '', HARNESS_LEGACY_USER: '' })
+  assert.match(gate.output(), /VERTEX_ADMINS is not set/)
+  const { page, state, cookie } = await openSetup(gate)
+  assert.match(page.text, /with no admin set, that account becomes the admin/)
+  const done = await gate.get(`/__harness/setup/done?code=zoe-1&state=${state}`, cookie)
+  assert.equal(done.status, 302)
+  assert.equal(JSON.parse(fs.readFileSync(gate.appFile, 'utf8')).owner, 'zoe')
+  const people = JSON.parse(fs.readFileSync(path.join(path.dirname(gate.appFile), 'users.json'), 'utf8')).users
+  assert.equal(people.zoe.role, 'admin')
+  assert.equal(people.zoe.addedBy, 'first setup')
+  assert.match(gate.output(), /@zoe is the admin: first to set up/)
 })

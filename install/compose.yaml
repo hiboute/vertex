@@ -35,7 +35,7 @@ services:
       LITELLM_API_KEY: ${LLM_API_KEY:-none}
       LITELLM_MODEL: ${LLM_MODEL:?set LLM_MODEL in .env}
       PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST in .env}
-      VERTEX_ADMINS: ${VERTEX_ADMINS:-${HARNESS_ADMINS:?set VERTEX_ADMINS (GitHub logins) in .env}}
+      VERTEX_ADMINS: ${VERTEX_ADMINS:-${HARNESS_ADMINS:-}}
       CONTEXT_WINDOW_CAP: ${CONTEXT_WINDOW_CAP:-0}
     # Lets LLM_BASE_URL reach a model server on this machine (Ollama, vLLM).
     extra_hosts:

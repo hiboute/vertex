@@ -16,7 +16,7 @@ One app serves the whole server. Its keys live in the data volume, in `/data/aut
 
 The setup page creates the app on **your personal account**. For an app owned by an organization, use the manual way below.
 
-Who may set it up: while no app exists, anyone can open the setup page, but the server keeps the app GitHub creates only when its owner is one of `VERTEX_ADMINS` (compared without regard to case). An app created on any other account is not kept: the page says so, and asks to delete that app on GitHub. So a stranger who reaches a new server first cannot claim it. Once the app exists the page only says which app is in use.
+Who may set it up: while no app exists, anyone can open the setup page, but the server keeps the app GitHub creates only when its owner is an admin: one of `VERTEX_ADMINS` (compared without regard to case), or an admin kept from before. A server with no admin at all (`VERTEX_ADMINS` empty) is first come, first served: the app is kept and its owner becomes the admin. An app created on any other account is not kept: the page says so, and asks to delete that app on GitHub. So a stranger who reaches a new server first cannot claim it. Once the app exists the page only says which app is in use.
 
 To create the app on an account that is not in `VERTEX_ADMINS` (a bot account, say), use the one-time link the gate logs at each start while no app exists; whoever holds its key is trusted, whatever account the app lands on:
 

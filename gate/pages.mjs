@@ -69,7 +69,7 @@ ${error ? `<div class="err">${esc(error)}</div>` : ''}
 ${ready ? `<a class="btn" href="${esc(href)}">${GITHUB_MARK}Continue with GitHub</a>
 <p class="mut small" style="margin-top:22px;line-height:1.5">Only accounts an admin has allowed can sign in.<br>You stay signed in on this device until you sign out.</p>` : `<p class="err">GitHub sign-in is not set up yet on this server.</p>
 <a class="btn" href="/__harness/setup">${GITHUB_MARK}Set up GitHub sign-in</a>
-<p class="mut small" style="margin-top:22px;line-height:1.5">For the server's admin, once. Sign in to GitHub as one of the admins named in its settings (VERTEX_ADMINS) first: the sign-in app is kept only when an admin creates it.</p>`}
+<p class="mut small" style="margin-top:22px;line-height:1.5">For the server's admin, once. Sign in to GitHub as one of its admins (VERTEX_ADMINS) first: the sign-in app is kept only when an admin creates it. On a server with no admin set, whoever sets it up becomes the admin.</p>`}
 </div></main>`)
 }
 
@@ -151,7 +151,7 @@ export function setupPage({ manifest, state, githubUrl, vouched = false }) {
 <input type="hidden" name="manifest" value="${esc(JSON.stringify(manifest))}">
 <button class="btn" style="width:100%" type="submit">${GITHUB_MARK}Create the GitHub App</button></form>
 <p class="mut small" style="margin-top:22px;line-height:1.5">App name: ${esc(manifest.name)}. It asks for repository contents, pull requests, issues and workflows, used with each person's own sign-in only.</p>
-${vouched ? '' : `<p class="mut small" style="margin-top:12px;line-height:1.5">The app is created on the GitHub account you are signed in to on github.com, and the server keeps it only if that account is one of its admins (VERTEX_ADMINS). Wrong account? Switch on github.com first.</p>`}
+${vouched ? '' : `<p class="mut small" style="margin-top:12px;line-height:1.5">The app is created on the GitHub account you are signed in to on github.com, and the server keeps it only if that account is one of its admins (VERTEX_ADMINS); with no admin set, that account becomes the admin. Wrong account? Switch on github.com first.</p>`}
 </div></main>`)
 }
 

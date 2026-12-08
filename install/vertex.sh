@@ -85,7 +85,7 @@ cmd_install() {
   [ -f "$ENV_FILE" ] || { cp "$HERE/.env.example" "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
   say "Vertex server setup (Enter keeps the value in brackets)"
   ask PUBLIC_HOST "Address of this server, e.g. vertex.example.com (its DNS must point here)"
-  ask VERTEX_ADMINS "GitHub login(s) of the admins, comma-separated"
+  ask VERTEX_ADMINS "GitHub login(s) of the admins, comma-separated (empty: the first person to set up sign-in becomes admin)"
   ask LLM_BASE_URL "Model endpoint (OpenAI-compatible, ends in /v1)"
   ask LLM_API_KEY "Model API key" secret
   ask LLM_MODEL "Model id"
