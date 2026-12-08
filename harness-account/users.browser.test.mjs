@@ -36,9 +36,9 @@ users.recordRequest({id: 77, login: 'Grace', name: 'Grace Hopper', avatar: null}
 users.recordRequest({id: 78, login: 'mallory', name: 'Mallory', avatar: null});
 
 const client = await readFile(new URL('./client.js', import.meta.url), 'utf8');
-// A shell in small: User access is drawn into #root, Account into #account, and the launcher's openSettings is recorded.
+// A shell in small: User access is drawn into #root, Account into #account, Brand into #brand, and the launcher's openSettings is recorded.
 const bundle = (await build({stdin: {contents: `import React from 'react';import{createRoot}from'react-dom/client';
-const dictionaries={};const places={'harness-users':'root','harness-account':'account'};
+const dictionaries={};const places={'harness-users':'root','harness-account':'account','harness-brand':'brand'};
 window.__opened=[];
 window.__ModuleLoader__={load(def){def.factory((name)=>{if(name==='react')return React;throw Error(name)}).apply({
  effect(run){run()},
@@ -93,7 +93,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname === '/bundle.js') { res.writeHead(200, {'content-type': 'text/javascript'}); return res.end(bundle); }
     if (url.pathname.startsWith('/__harness/')) return json(404, {error: 'not found'});
     res.writeHead(200, {'content-type': 'text/html'});
-    res.end('<!doctype html><title>Settings</title><div id="launcher"></div><div id="root"></div><div id="account"></div><script src="/bundle.js"></script>');
+    res.end('<!doctype html><title>Settings</title><div id="launcher"></div><div id="root"></div><div id="account"></div><div id="brand"></div><script src="/bundle.js"></script>');
   } catch (e) { return json(e.status || 500, {error: e.message}); }
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -114,7 +114,7 @@ test('User access: each person with badge, last seen and seven days, and allowin
   const {page, errors} = await open();
   const section = page.locator('#root [data-harness-users]');
   await section.waitFor();
-  assert.deepEqual(await page.evaluate(() => window.__sections), [{id: 'harness-account', order: 1, label: 'Account'}, {id: 'harness-users', order: 2, label: 'User access'}]);
+  assert.deepEqual(await page.evaluate(() => window.__sections), [{id: 'harness-account', order: 1, label: 'Account'}, {id: 'harness-users', order: 2, label: 'User access'}, {id: 'harness-brand', order: 3, label: 'Brand'}]);
   const person = (login) => page.locator(`#root [data-person="${login}"]`);
   assert.deepEqual(await page.locator('#root [data-person]').evaluateAll((rows) => rows.map((row) => row.dataset.person)), ['ada', 'carol', 'bob', 'dave']);
   assert.match(await person('ada').textContent(), /^AadaAdmin@adaYouActive now/);
@@ -302,7 +302,7 @@ test('User access: the old address lands on it, Account has no button for it, an
 test('User access: the section speaks Chinese too', async () => {
   const {page, errors} = await open('/?lang=zh');
   await page.locator('#root [data-harness-users]').waitFor();
-  assert.deepEqual(await page.evaluate(() => window.__sections.map((s) => s.label)), ['账户', '用户访问']);
+  assert.deepEqual(await page.evaluate(() => window.__sections.map((s) => s.label)), ['账户', '用户访问', '品牌']);
   assert.match(await page.locator('#root [data-teams]').textContent(), /^团队/);
   assert.deepEqual(errors, []);
 });

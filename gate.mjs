@@ -81,6 +81,7 @@ import { createPushGate } from './gate/push.mjs'
 // Only same-site paths as a post-login destination.
 import { safeNext } from './gate/next.mjs'
 import { createPwa } from './gate/pwa.mjs'
+import { createBrand } from './gate/brand.mjs'
 import { createWaits } from './gate/waits.mjs'
 import { createGuard } from './gate/guard.mjs'
 import { createLimits, parseLimits } from './gate/limits.mjs'
@@ -450,6 +451,46 @@ async function refreshAll() {
 setTimeout(refreshAll, 10_000).unref()
 setInterval(refreshAll, REFRESH_EVERY_MS).unref()
 
+// ----------------------------------------------------------------- brand
+// GET for everyone (the apps and the sign-in page read it before any sign-in); changes for admins only.
+async function brandRoute(req, res, url, me, access) {
+  const slot = decodeURIComponent(url.pathname.slice('/__harness/api/brand'.length).replace(/^\//, ''))
+  if (req.method === 'GET' && !slot) return json(res, 200, brand.info(), { 'cache-control': 'no-cache' })
+  if (!me || access.service) return json(res, 401, { error: 'signed out' })
+  if (me.role !== 'admin') return json(res, 403, { error: 'admins only' })
+  if (!sameOrigin(req, true)) return json(res, 403, { error: 'cross-site request refused' })
+  const said = (detail) => { log(`@${me.login}: ${detail}`); audit.record({ who: me.login, kind: 'admin', detail }) }
+  try {
+    if (!slot && req.method === 'POST') {
+      const body = await readBody(req)
+      const before = brand.info()
+      const out = brand.set({ name: body.name, colors: body.colors, fonts: body.fonts })
+      if (body.name !== undefined && out.name !== before.name) said(out.customName ? `Named the server "${out.name}" (Brand)` : 'Put the server name back to Vertex (Brand)')
+      for (const kind of ['colors', 'fonts']) {
+        for (const key of Object.keys(body[kind] ?? {})) {
+          const was = before[kind][key].value, now = out[kind][key].value
+          if (was !== now) said(`${now ? `Set ${out[kind][key].label} to ${now}` : `Put ${out[kind][key].label} back to Vertex's`} (Brand)`)
+        }
+      }
+      return json(res, 200, out)
+    }
+    if (slot && req.method === 'PUT') {
+      const out = brand.put(slot, await readBodyBytes(req, 6 << 20))
+      said(`Replaced the picture "${out.images[slot].label}" (Brand)`)
+      return json(res, 200, out)
+    }
+    if (slot && req.method === 'DELETE') {
+      const out = brand.remove(slot)
+      said(`Put the picture "${out.images[slot].label}" back to Vertex's (Brand)`)
+      return json(res, 200, out)
+    }
+    return json(res, 405, { error: 'method not allowed' })
+  } catch (e) {
+    if (!e.status) log(`brand: ${e.stack || e.message}`)
+    return json(res, e.status || 500, { error: e.status ? e.message : 'The change did not go through' })
+  }
+}
+
 // --------------------------------------------------------- /__harness/ pages
 async function harnessRoute(req, res, access, url) {
   const p = url.pathname
@@ -463,6 +504,13 @@ async function harnessRoute(req, res, access, url) {
     const headers = { 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex, nofollow', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" }
     return found?.share ? html(res, 200, pages.sharePage(found.share), headers) : html(res, 404, pages.shareGonePage(), headers)
   }
+
+  // The brand (gate/brand.mjs): its pictures and name for everyone, changed by admins.
+  if (p.startsWith('/__harness/brand/')) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'method not allowed\n', { 'content-type': 'text/plain' })
+    return brand.serve(req, res, decodeURIComponent(p.slice('/__harness/brand/'.length)), url) ? undefined : send(res, 404, 'not found\n', { 'content-type': 'text/plain' })
+  }
+  if (p === '/__harness/api/brand' || p.startsWith('/__harness/api/brand/')) return brandRoute(req, res, url, me, access)
 
   if (pages.FAVICONS[p.slice('/__harness/'.length)]) {
     return send(res, 200, pages.FAVICONS[p.slice('/__harness/'.length)], { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' })
@@ -1183,6 +1231,16 @@ async function readBodyText(req, limit) {
   }
   return Buffer.concat(chunks).toString('utf8')
 }
+async function readBodyBytes(req, limit) {
+  const chunks = []
+  let size = 0
+  for await (const c of req) {
+    size += c.length
+    if (size > limit) throw Object.assign(new Error('The file is too large'), { status: 413 })
+    chunks.push(c)
+  }
+  return Buffer.concat(chunks)
+}
 const ACCOUNT_VERSION = crypto.createHash('sha256').update(pages.ACCOUNT_JS).digest('hex').slice(0, 12)
 const ACCOUNT_TAG = `<script src="/__harness/account.js?v=${ACCOUNT_VERSION}" defer></script>`
 function injectAccount(htmlText) {
@@ -1445,8 +1503,12 @@ const pushGate = createPushGate({
   aloneOf: async (user, { runId }) => { const open = await waitsGate.open(user); return open ? open.alone(runId) : null },
 })
 pushGate.start()
+// The server's brand: pictures and name an admin can replace from Settings > Brand (gate/brand.mjs).
+const brand = createBrand({ log })
+pages.useBrand(brand)
 let waitsGate
 const pwa = createPwa({
+  manifest: (text) => brand.manifest(text),
   badge: (user) => pushGate.badge(user), seen: (login, how) => pushGate.seen(login, how), inbox: pushGate.inbox, log,
   // Go or Stop from the inbox goes through the person's own dsh when it is running: never started for it.
   waits: (waitsGate = createWaits({
@@ -1578,6 +1640,8 @@ const server = http.createServer(async (req, res) => {
     }
     slideCookie(req, res)
     const url = new URL(req.url, 'http://x')
+    // Icons an admin replaced (Settings > Brand): before any sign-in, as dsh serves its own.
+    if (brand.serveReplaced(req, res, url)) return
     if (url.pathname.startsWith('/__harness/')) return await harnessRoute(req, res, access, url)
 
     const u = personOf(req, access)

@@ -103,7 +103,7 @@ async function readJson(req, limit = 64 * 1024) {
  *   (same origin and the `x-harness` header).
  * @param waitMs - how long the inbox page waits for the person's dsh to say which waits are open.
  */
-export function createPwa({badge = async () => ({count: 0}), seen = () => {}, capture = async () => ({status: 503, value: {}}), box = createShareBox(), inbox = {list: () => [], read: () => 0, readAll: () => 0}, waits = {open: async () => null, answer: async () => 'away'}, waitMs = 3000, log = () => {}} = {}) {
+export function createPwa({badge = async () => ({count: 0}), seen = () => {}, capture = async () => ({status: 503, value: {}}), box = createShareBox(), inbox = {list: () => [], read: () => 0, readAll: () => 0}, waits = {open: async () => null, answer: async () => 'away'}, waitMs = 3000, log = () => {}, manifest = (text) => text} = {}) {
   /** What a promise gives, or null when it took longer than `ms`. */
   const soon = (promise, ms) => { let timer; return Promise.race([promise, new Promise((done) => { timer = setTimeout(done, ms, null); })]).finally(() => clearTimeout(timer)); };
   // The readings of a page left open (every 20 seconds, per tab) and each load of the page ask the person's agent which waits are open. One that is slow
@@ -182,7 +182,7 @@ export function createPwa({badge = async () => ({count: 0}), seen = () => {}, ca
     // `service-worker-allowed` lets a page register it for the whole site: it is served under /__harness/.
     if (path === '/__harness/sw.js') return send(res, 200, WORKER, {'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'service-worker-allowed': '/'}), true;
     if (path === OFFLINE_PATH) return html(res, 200, OFFLINE_PAGE, {'cache-control': 'no-cache', 'x-robots-tag': 'noindex'}), true;
-    if (path === '/__harness/manifest.webmanifest') return send(res, 200, MANIFEST, {'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff'}), true;
+    if (path === '/__harness/manifest.webmanifest') return send(res, 200, manifest(MANIFEST), {'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff'}), true;
     if (path === '/__harness/icon.png') return send(res, 200, ICONS['icon-192.png'], {'content-type': 'image/png', 'cache-control': 'public, max-age=86400'}), true;
     if (Object.hasOwn(ICONS, path.slice('/__harness/'.length))) return send(res, 200, ICONS[path.slice('/__harness/'.length)], {'content-type': 'image/png', 'cache-control': 'public, max-age=86400'}), true;
     if (path === '/__harness/go') {

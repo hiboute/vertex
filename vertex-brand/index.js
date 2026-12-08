@@ -25,7 +25,7 @@
  * too); `manifestHref`, where the page's manifest link points (default
  * `/__harness/manifest.webmanifest`).
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,6 +37,36 @@ export const inject = ['webServer', 'systemPrompt'];
 export const TITLE = 'Vertex';
 /** The agent's identity line (dsh's own says "powered by DeepSeek Harness"). */
 export const IDENTITY = 'You are an AI agent powered by Vertex.';
+/** The identity line for another product name. */
+export const identityFor = (product) => `You are an AI agent powered by ${product}.`;
+/**
+ * Where Vertex Server keeps the name an admin set in Settings > Brand
+ * (`brand.json`, gate/brand.mjs; readable by every person's dsh).
+ */
+export const DEFAULT_BRAND_DIR = process.env.VERTEX_BRAND_DIR || '/data/brand';
+const NAME_MAX = 40;
+
+/**
+ * The product name of this server: the admin's (brand.json in `dir`), else
+ * Vertex. Read again only when the file changed.
+ * @param {string} dir
+ * @returns {() => string}
+ */
+export function brandName(dir) {
+  const file = join(dir, 'brand.json');
+  let seen = null;
+  let value = TITLE;
+  return () => {
+    let mtime = 0;
+    try { mtime = statSync(file).mtimeMs; } catch { /* no brand set: Vertex */ }
+    if (mtime === seen) return value;
+    seen = mtime;
+    let read = '';
+    try { read = String(JSON.parse(readFileSync(file, 'utf8')).name ?? '').replace(/[<>]/g, '').trim().slice(0, NAME_MAX); } catch { /* unreadable or absent: Vertex */ }
+    value = read || TITLE;
+    return value;
+  };
+}
 /** dsh's name for the identity section and its order key (dsh-system-prompt). */
 export const IDENTITY_SECTION = 'harness:identity';
 export const IDENTITY_ORDER = 'HARNESS_IDENTITY';
@@ -62,17 +92,17 @@ const escapeAttribute = (value) => value.replaceAll('&', '&amp;').replaceAll('"'
 /**
  * Check and complete the row's config.
  * @param {unknown} config - the `vertex-brand` row's config, if any.
- * @returns {{assetsDir: string, manifestHref: string}}
+ * @returns {{assetsDir: string, manifestHref: string, brandDir: string}}
  * @throws when a field is set to something other than a non-empty string.
  */
 export function resolveConfig(config = {}) {
   const value = config ?? {};
-  for (const key of ['assetsDir', 'manifestHref']) {
+  for (const key of ['assetsDir', 'manifestHref', 'brandDir']) {
     if (value[key] !== undefined && (typeof value[key] !== 'string' || value[key] === '')) {
       throw new TypeError(`vertex-brand: config.${key} must be a non-empty string`);
     }
   }
-  return { assetsDir: value.assetsDir ?? DEFAULT_ASSETS_DIR, manifestHref: value.manifestHref ?? DEFAULT_MANIFEST_HREF };
+  return { assetsDir: value.assetsDir ?? DEFAULT_ASSETS_DIR, manifestHref: value.manifestHref ?? DEFAULT_MANIFEST_HREF, brandDir: value.brandDir ?? DEFAULT_BRAND_DIR };
 }
 
 /**
@@ -80,19 +110,19 @@ export function resolveConfig(config = {}) {
  * right after it) and the manifest link. Markup it does not find is left as
  * it is, so a changed page still loads.
  * @param {string} html - the page as dsh renders it.
- * @param {{manifestHref?: string}} [options]
+ * @param {{manifestHref?: string, product?: string}} [options] - `product`: the name in the title (default Vertex).
  * @returns {{html: string, missing: string[]}} the page, and which of `title`
  * and `manifest` were not found.
  */
-export function brandIndex(html, { manifestHref = DEFAULT_MANIFEST_HREF } = {}) {
+export function brandIndex(html, { manifestHref = DEFAULT_MANIFEST_HREF, product = TITLE } = {}) {
   const missing = [];
   let out = html;
   if (TITLE_TAG.test(out)) {
-    out = out.replace(TITLE_TAG, () => `<title>${TITLE}</title>`
+    out = out.replace(TITLE_TAG, () => `<title>${escapeAttribute(product)}</title>`
       + '<link rel="apple-touch-icon" href="./apple-touch-icon.png" />'
       + '<link rel="icon" type="image/x-icon" href="./favicon.ico" sizes="any" />'
       + '<meta name="apple-mobile-web-app-title" content="Vertex" />'
-      + `<meta name="application-name" content="${TITLE}" />`);
+      + `<meta name="application-name" content="${escapeAttribute(product)}" />`);
   } else missing.push('title');
   if (MANIFEST_LINK.test(out)) out = out.replace(MANIFEST_LINK, () => `<link rel="manifest" href="${escapeAttribute(manifestHref)}" />`);
   else missing.push('manifest');
@@ -127,7 +157,8 @@ export function serveAsset(request, asset) {
 }
 
 export function apply(ctx, config) {
-  const { assetsDir, manifestHref } = resolveConfig(config);
+  const { assetsDir, manifestHref, brandDir } = resolveConfig(config);
+  const product = brandName(brandDir);
   const assets = loadAssets(assetsDir);
   // Icons and the manifest are fetched without the sign-in cookie (manifest requests omit
   // credentials, iOS fetches the touch icon on its own), like dsh's own dist files: anonymous.
@@ -137,7 +168,7 @@ export function apply(ctx, config) {
   }
   let warned = false;
   ctx.effect(() => ctx.webServer.tapIndex((html) => {
-    const branded = brandIndex(html, { manifestHref });
+    const branded = brandIndex(html, { manifestHref, product: product() });
     if (branded.missing.length && !warned) {
       warned = true;
       ctx.logger?.('vertex-brand').warn?.(`dsh's page has no ${branded.missing.join(' or ')} tag to rebrand`);
@@ -147,6 +178,7 @@ export function apply(ctx, config) {
   ctx.effect(() => ctx.systemPrompt.section({
     name: IDENTITY_SECTION,
     order: ctx.systemPrompt.getSectionOrder(IDENTITY_ORDER),
-    text: IDENTITY,
+    // Read at each assembly, so a name set in Settings > Brand reaches the next answer.
+    text: () => identityFor(product()),
   }), 'vertex-brand: agent identity');
 }
