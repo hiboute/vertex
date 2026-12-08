@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { createPluginStore, readIndex } from './plugin-store.mjs'
+import { createPluginStore, readIndex, iconData, iconOf, MAX_ICON_BYTES } from './plugin-store.mjs'
 import { findPluginsIn, findPlugins } from './plugins.mjs'
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'plugin-store-'))
@@ -24,7 +24,7 @@ function archive(id, { manifestId = id, files = {}, gate } = {}) {
 
 /** A fake GitHub: one release with index.json and the archives. */
 function github(plugins, { tag = 'v1', token } = {}) {
-  const assets = { 'index.json': Buffer.from(JSON.stringify({ format: 1, plugins: plugins.map((p) => ({ id: p.id, name: p.name ?? p.id, version: p.version, asset: `${p.id}-${p.version}.tgz`, sha256: p.sha ?? crypto.createHash('sha256').update(p.bytes).digest('hex'), size: p.bytes.length })) })) }
+  const assets = { 'index.json': Buffer.from(JSON.stringify({ format: 1, plugins: plugins.map((p) => ({ id: p.id, name: p.name ?? p.id, version: p.version, asset: `${p.id}-${p.version}.tgz`, sha256: p.sha ?? crypto.createHash('sha256').update(p.bytes).digest('hex'), size: p.bytes.length, ...(p.icon ? { icon: p.icon } : {}) })) })) }
   for (const p of plugins) assets[`${p.id}-${p.version}.tgz`] = p.bytes
   const calls = []
   const fetchImpl = async (url, opts) => {
@@ -598,4 +598,41 @@ test('auto-update holds a plugin it cannot fetch and goes on with the others', a
   assert.deepEqual(out.updated.map((u) => u.id), ['b'])
   assert.deepEqual([out.held[0].id, /sha256/.test(out.held[0].why)], ['a', true])
   assert.equal(later.read().wanted.a.version, '1')
+})
+
+test('each plugin has the icon dsh would show: its bundle\'s icon.svg once it is here, else the catalog\'s, else none', async () => {
+  const svg = (fill) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="${fill}"/></svg>`
+  const url = (text) => `data:image/svg+xml;base64,${Buffer.from(text).toString('base64')}`
+  const { store } = setup([
+    { id: 'steel', version: '1.0', bytes: archive('steel', { files: { 'b/icon.svg': svg('red') } }), icon: url(svg('blue')) },
+    { id: 'studio', version: '1.0', bytes: archive('studio'), icon: url(svg('green')) },
+    { id: 'plain', version: '1.0', bytes: archive('plain') },
+    { id: 'odd', version: '1.0', bytes: archive('odd'), icon: 'https://example.test/icon.svg' },
+  ])
+  let rows = (await store.list()).plugins
+  const icon = (id) => rows.find((r) => r.id === id).icon
+  // Not here yet: what the catalog says, and only an SVG data URL.
+  assert.equal(icon('steel'), url(svg('blue')))
+  assert.equal(icon('studio'), url(svg('green')))
+  assert.equal(icon('plain'), null)
+  assert.equal(icon('odd'), null)
+  await store.activate('steel', 'admin')
+  rows = (await store.list()).plugins
+  // Here: the bundle's own file, the one the agent shows.
+  assert.equal(icon('steel'), url(svg('red')))
+  // A file that is too big, that is no SVG, or that leaves the bundle through a link is not read.
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'icon-')), 'p')
+  fs.mkdirSync(path.join(dir, 'b'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ id: 'p', bundles: ['b'] }))
+  fs.writeFileSync(path.join(dir, 'b', 'icon.svg'), `<svg>${'x'.repeat(MAX_ICON_BYTES)}</svg>`)
+  assert.equal(iconOf(dir), null)
+  fs.writeFileSync(path.join(dir, 'b', 'icon.svg'), 'not an svg')
+  assert.equal(iconOf(dir), null)
+  fs.rmSync(path.join(dir, 'b', 'icon.svg'))
+  fs.writeFileSync(path.join(dir, 'secret.svg'), svg('black'))
+  fs.symlinkSync(path.join(dir, 'secret.svg'), path.join(dir, 'b', 'icon.svg'))
+  assert.equal(iconOf(dir), null)
+  assert.equal(iconOf(path.join(dir, 'none')), null)
+  assert.equal(iconData(url('x'.repeat(MAX_ICON_BYTES + 1))), null)
+  assert.equal(iconData('data:image/png;base64,AAAA'), null)
 })

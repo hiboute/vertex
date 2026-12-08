@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Settings -> Account: who is signed in to the harness, People for admins, and Sign out.",
+  "description": "Settings -> Account: who is signed in to the harness, People for admins, and Sign out; and, for admins, the Vertex tab of the Plugins page (the harness's plugins).",
   "keywords": [
     "dsh-plugin",
     "dsh",
@@ -40,7 +40,9 @@
       "platform": "web",
       "inject": [
         "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-ui-settings-general"
+        "@deepseek-ai/dsh-client-ui-settings-general",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
       ]
     }
   }

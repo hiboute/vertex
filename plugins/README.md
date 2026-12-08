@@ -14,8 +14,9 @@ deployment from its catalog, below.
 
 ## Activating plugins
 
-Admins pick the plugins of a harness on the Plugins page (`/__harness/plugins`,
-`gate/plugin-store.mjs`): the catalog is a release of `VERTEX_PLUGINS_REPO` (an
+Admins pick the plugins of a harness in the **Vertex** tab of dsh's own Plugins
+page (`harness-account`), or on the gate's page `/__harness/plugins`; both use
+`gate/plugin-store.mjs`: the catalog is a release of `VERTEX_PLUGINS_REPO` (an
 `index.json` and one archive per plugin), read with `VERTEX_PLUGINS_TOKEN`.
 An activated plugin is kept under `/data/plugins` and replaces one of the same id
 in the image; a change applies at the next start, which the page offers.
