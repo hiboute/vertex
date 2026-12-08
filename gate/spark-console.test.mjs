@@ -5,7 +5,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { modelIdentity, placementFor } from '../compute-queue/identity.js'
-import { consoleCheck, createConsole, createConsoleSource, summarize } from './spark-console.mjs'
+import http from 'node:http'
+import { CONSOLE_ENV, CORE_CHECK_ID, consoleCheck, createConsole, createConsoleSource, createCoreConsole, summarize } from './spark-console.mjs'
 
 const cluster = {
   ts: 1_800_000_000,
@@ -107,4 +108,47 @@ test('the client reads no variable by itself, and says what stands between the h
   assert.deepEqual(await refusing.post({ action: 'refresh' }), { status: 403, data: { error: 'not allowed' } })
   const check = consoleCheck(() => null, { id: 'p', names: { url: 'X_URL' }, off: () => 'Off for a reason of its own.' })
   assert.deepEqual([check.id, await check.run()], ['p', { state: 'off', says: 'Off for a reason of its own.' }])
+})
+
+test('the harness reads the console with its own variables: what serves, the rollback client, the check, the admins\' link', async (t) => {
+  const seen = []
+  const server = http.createServer((req, res) => {
+    seen.push({ method: req.method, url: req.url, authorization: req.headers.authorization, id: req.headers['cf-access-client-id'], secret: req.headers['cf-access-client-secret'] })
+    const send = (v, status = 200) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(v)) }
+    if (req.url === '/api/cluster') return send(cluster)
+    if (req.url === '/api/control' && req.method === 'GET') return send(control)
+    if (req.url === '/api/control') return send({ ok: true, job: 'j1' }, 202)
+    send({ error: 'nothing here' }, 404)
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => { server.closeAllConnections(); server.close() })
+  const url = `http://127.0.0.1:${server.address().port}`
+  const env = {}
+  const core = createCoreConsole({ env })
+  assert.deepEqual(CONSOLE_ENV, { url: 'SPARK_CONSOLE_URL', token: 'SPARK_CONSOLE_TOKEN', accessId: 'SPARK_CONSOLE_ACCESS_ID', accessSecret: 'SPARK_CONSOLE_ACCESS_SECRET' })
+  assert.deepEqual(core.secrets, ['SPARK_CONSOLE_TOKEN', 'SPARK_CONSOLE_ACCESS_ID', 'SPARK_CONSOLE_ACCESS_SECRET'])
+  // Not set up: nothing to ask, no link, the check says off, and the console sees nothing.
+  assert.deepEqual([core.console(), core.serving(), core.link({ role: 'admin' })], [null, null, null])
+  assert.deepEqual(core.checks(), [])
+  const unknown = modelIdentity({}, { source: () => core.serving() })
+  assert.deepEqual(await unknown({ provider: 'litellm', model: 'spark' }), { actualModel: null, recipe: null, identitySource: 'unavailable' })
+  // Set up, read at each call: the variables of the deployment, trimmed, and the Access token sent whole.
+  Object.assign(env, { SPARK_CONSOLE_URL: ` ${url}/ `, SPARK_CONSOLE_TOKEN: 'tok', SPARK_CONSOLE_ACCESS_ID: 'id-1', SPARK_CONSOLE_ACCESS_SECRET: 'secret-1' })
+  const state = await core.serving().read()
+  assert.deepEqual(state, summarize(cluster, control))
+  const identity = modelIdentity(env, { source: () => core.serving() })
+  assert.equal((await identity({ provider: 'litellm', model: 'spark' })).identitySource, 'spark-console')
+  assert.deepEqual(await core.console().post({ action: 'update_rollback', repo: 'a/b', revision: 'r' }), { status: 202, data: { ok: true, job: 'j1' } })
+  assert.equal(core.console().canAct, true)
+  assert.deepEqual(seen.map((s) => [s.method, s.url, s.authorization, s.id, s.secret]).slice(0, 2).sort(), [['GET', '/api/cluster', 'Bearer tok', 'id-1', 'secret-1'], ['GET', '/api/control', 'Bearer tok', 'id-1', 'secret-1']])
+  assert.deepEqual([CORE_CHECK_ID, core.checks()[0].id, (await core.checks()[0].run()).state], ['sparks', 'sparks', 'ok'])
+  // The link: admins only, an http(s) address only.
+  assert.deepEqual([core.link({ role: 'admin' }), core.link({ role: 'member' }), core.link(null)], [`${url}/`, null, null])
+  env.SPARK_CONSOLE_URL = 'javascript:alert(1)'
+  assert.equal(core.link({ role: 'admin' }), null)
+  // Without its token the harness reads and cannot roll back.
+  env.SPARK_CONSOLE_URL = url
+  env.SPARK_CONSOLE_TOKEN = ''
+  assert.equal(core.console().canAct, false)
+  assert.equal((await core.checks()[0].run()).todo, 'To switch models from the harness, set SPARK_CONSOLE_TOKEN in the server environment (.env).')
 })

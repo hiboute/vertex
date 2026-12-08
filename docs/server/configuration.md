@@ -176,7 +176,7 @@ Only needed with the plugin active. They go in `.env` like the rest; the gate ha
 | Voice page (Voicebox) | `VOICEBOX_URL`, `VOICEBOX_TOKEN` | The Voicebox server and its token (**secret**). |
 | | `VOICEBOX_MCP_URL`, `VOICEBOX_MCP_KEY` | The Voicebox MCP for "Find a voice" and its key (**secret**). |
 | | `VOICE_RECIPE` | Model-server recipe that serves Voicebox, when a Spark Console powers it. |
-| Sparks, Studio, Train | `SPARK_CONSOLE_URL`, `SPARK_CONSOLE_TOKEN` | A Spark Console and its token (**secret**). |
+| Sparks, Studio, Train | `SPARK_CONSOLE_URL`, `SPARK_CONSOLE_TOKEN` | A Spark Console and its token (**secret**). The gate also reads them itself, with or without a plugin: what each Spark serves for the scheduler and the model picker, the test set's rollback of a model update, the self-test's Spark Console check, and the console address admins' apps open. |
 | | `SPARK_CONSOLE_ACCESS_ID`, `SPARK_CONSOLE_ACCESS_SECRET` | Cloudflare Access service token for that console (**secret**). |
 | Studio | `STUDIO_CONSOLE_URL`, `STUDIO_CONSOLE_TOKEN` | Console for ComfyUI when not the Spark Console (**secret** token). |
 | | `STUDIO_COMFY_URL`, `STUDIO_COMFY_PAIR_URL`, `STUDIO_PAIR` | ComfyUI addresses; `off` hides a link. |
