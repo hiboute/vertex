@@ -126,14 +126,14 @@ const GATE_PORT = Number(env.GATE_PORT || 8080)
 // callback URL, the cookie origin and the setup page are built from it.
 const PUBLIC_HOST = (env.PUBLIC_HOST || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '') || 'localhost'
 if (!env.PUBLIC_HOST) console.error('gate: PUBLIC_HOST is not set; using localhost (set it to the address people open, e.g. vertex.example.com)')
-// What the server-info route tells an app before anyone signs in (HARNESS_NAME: how the apps name it).
-const SERVER_NAME = (env.HARNESS_NAME || '').trim() || 'Vertex'
+// What the server-info route tells an app before anyone signs in (VERTEX_NAME: how the apps name it).
+const SERVER_NAME = (env.VERTEX_NAME || env.HARNESS_NAME || '').trim() || 'Vertex'
 const TEAM = (env.ACCESS_TEAM_DOMAIN || '').replace(/^https?:\/\//, '').replace(/\/$/, '')
 const EMAILS = (env.ACCESS_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
 const SERVICE_TOKENS = (env.ACCESS_SERVICE_TOKENS || '').split(',').map((s) => s.trim()).filter(Boolean)
 const SERVICE_TOKEN_USER = (env.ACCESS_SERVICE_TOKEN_USER || '').trim().toLowerCase()
 const AUD = (env.ACCESS_AUD || '').split(',').map((s) => s.trim()).filter(Boolean)
-const APP_NAME = env.HARNESS_GITHUB_APP_NAME || `Vertex Harness (${PUBLIC_HOST})`
+const APP_NAME = env.VERTEX_GITHUB_APP_NAME || env.HARNESS_GITHUB_APP_NAME || `Vertex Harness (${PUBLIC_HOST})`
 // Local testing only: GATE_INSECURE_NO_ACCESS=1 skips the Access check, the
 // Secure cookie flag and the same-origin checks, for a plain-HTTP test run.
 const INSECURE = env.GATE_INSECURE_NO_ACCESS === '1'
@@ -141,10 +141,9 @@ const ACCESS_ON = Boolean(TEAM) && !INSECURE
 const ORIGIN = INSECURE ? null : `https://${PUBLIC_HOST}`
 // Where admins manage people: dsh's Settings, opened at User access (harness-account/client.js reads `settings`).
 const USER_ACCESS = '/?settings=harness-users'
-if (users.ADMINS.length === 0) {
-  console.error('gate: HARNESS_ADMINS (GitHub logins of the admins) is required')
-  process.exit(2)
-}
+// Without VERTEX_ADMINS (and no admin kept from before), the server is first come, first served:
+// whoever sets up GitHub sign-in becomes its admin (setupRoute).
+if (users.ADMINS.length === 0) console.error('gate: VERTEX_ADMINS is not set; until someone is admin, the first person to set up GitHub sign-in becomes the admin')
 
 const log = (...a) => console.log(new Date().toISOString(), 'gate:', ...a)
 
@@ -414,7 +413,7 @@ function saveToken(u, rec) {
 // Refresh every signed-in person's token a while before it expires (GitHub
 // App user tokens last 8 h; the refresh token lasts 6 months and is replaced
 // each time), and put it back in their profile if something removed it.
-const REFRESH_EVERY_MS = Number(env.HARNESS_REFRESH_SECONDS || 300) * 1000
+const REFRESH_EVERY_MS = Number(env.VERTEX_REFRESH_SECONDS || env.HARNESS_REFRESH_SECONDS || 300) * 1000
 const REFRESH_AHEAD_MS = 60 * 60_000
 const refreshing = new Map()
 async function refreshUser(u, force = false) {
@@ -900,34 +899,54 @@ async function authCallback(req, res, url) {
 }
 
 async function setupRoute(req, res, access, url, me) {
-  // Who may open the setup page: an admin already signed in, or, before any
-  // app exists (nobody can sign in yet), whoever has the one-time key the gate
-  // logs at start (or, with Access on, an email from ACCESS_EMAILS). The
-  // done step needs the signed state cookie that page set, nothing else.
+  // While no sign-in app exists, anyone who reaches the server may open the
+  // setup page (the sign-in page links to it): nobody can sign in yet, so
+  // there is no one else to ask. What keeps a stranger from claiming a fresh
+  // server is the done step: the new app is kept only when its owner, the
+  // GitHub account that pressed Create on github.com, is an admin
+  // (VERTEX_ADMINS, or one kept from before). A server with no admin at all is
+  // first come, first served: the app is kept and its owner becomes the admin.
+  // The one-time key the gate logs at start, or an email from ACCESS_EMAILS,
+  // still vouches for whoever holds it: their app is kept whatever its owner.
+  // Once the app exists the page only says so.
   if (url.pathname === '/__harness/setup') {
+    if (access.service) return html(res, 403, pages.messagePage('Admins only', 'Setting up the GitHub sign-in is for admins.', '/__harness/login'))
+    if (app) return html(res, 200, pages.messagePage('Already set up', `People sign in with the GitHub App "${app.name}" (github.com/apps/${app.slug}).`, '/__harness/login'))
     const key = url.searchParams.get('key') || ''
     const keyOk = Boolean(SETUP_KEY) && key.length === SETUP_KEY.length && crypto.timingSafeEqual(Buffer.from(key), Buffer.from(SETUP_KEY))
-    const trusted = (me && me.role === 'admin') || keyOk || (!access.service && (INSECURE || (ACCESS_ON && EMAILS.length > 0 && EMAILS.includes(access.email))))
-    if (!trusted) return html(res, 403, pages.messagePage('Admins only', 'Setting up the GitHub sign-in is for admins.', '/__harness/login'))
-    if (app) return html(res, 200, pages.messagePage('Already set up', `People sign in with the GitHub App "${app.name}" (github.com/apps/${app.slug}).`, '/__harness/login'))
+    const vouched = keyOk || (ACCESS_ON && EMAILS.length > 0 && EMAILS.includes(access.email))
     const state = crypto.randomBytes(18).toString('base64url')
-    return html(res, 200, pages.setupPage({ manifest: gh.appManifest(PUBLIC_HOST, APP_NAME), state, githubUrl: gh.GITHUB_URL }), {
-      'set-cookie': cookie(SETUP_COOKIE, store.sign(state, 60 * 60_000), 3600),
+    return html(res, 200, pages.setupPage({ manifest: gh.appManifest(PUBLIC_HOST, APP_NAME), state, githubUrl: gh.GITHUB_URL, vouched }), {
+      'set-cookie': cookie(SETUP_COOKIE, store.sign({ state, vouched }, 60 * 60_000), 3600),
     })
   }
   // /__harness/setup/done?code=&state=: GitHub created the app.
   const want = store.unsign(cookies(req)[SETUP_COOKIE])
   const code = url.searchParams.get('code')
   if (app) return redirect(res, '/__harness/login')
-  if (!code || !want || want !== url.searchParams.get('state')) return redirect(res, '/__harness/setup')
+  if (!code || !want?.state || want.state !== url.searchParams.get('state')) return redirect(res, '/__harness/setup')
+  let created
   try {
-    const created = await gh.convertManifest(code)
-    store.writeJson('github-app.json', created)
-    app = created
-    log(`created the sign-in GitHub App ${created.slug} (id ${created.id}, owner ${created.owner})`)
+    created = await gh.convertManifest(code)
   } catch (e) {
     log(`app creation failed: ${e.message}`)
     return html(res, 502, pages.messagePage('Setup failed', 'GitHub did not hand over the new app. Open the setup page again.', '/__harness/setup'))
+  }
+  const owner = String(created.owner || '').toLowerCase()
+  const admins = users.listUsers().filter((u) => u.role === 'admin').map((u) => u.login)
+  if (!want.vouched && admins.length > 0 && !admins.includes(owner)) {
+    log(`refused the sign-in GitHub App ${created.slug}: its owner @${created.owner || '?'} is not an admin`)
+    return html(res, 403, pages.setupRefusedPage({ owner: created.owner, slug: created.slug, githubUrl: gh.GITHUB_URL }), { 'set-cookie': cookie(SETUP_COOKIE, '', 0) })
+  }
+  if (app) return redirect(res, '/__harness/login')
+  store.writeJson('github-app.json', created)
+  app = created
+  log(`created the sign-in GitHub App ${created.slug} (id ${created.id}, owner ${created.owner})`)
+  // No admin yet: the person who set it up is the admin.
+  if (admins.length === 0 && owner) {
+    users.addUser({ login: owner }, 'admin', 'first setup')
+    log(`@${owner} is the admin: first to set up a server with no admin`)
+    audit.record({ who: owner, kind: 'admin', detail: 'Became admin by setting up GitHub sign-in on a server with no admin' })
   }
   // Straight on to signing in (and from there to installing the app).
   return redirect(res, '/__harness/auth/start?next=%2F', { 'set-cookie': cookie(SETUP_COOKIE, '', 0) })
@@ -1735,7 +1754,7 @@ for (const sig of ['SIGTERM', 'SIGINT']) {
 
 server.listen(GATE_PORT, '0.0.0.0', () =>
   log(
-    `listening on :${GATE_PORT}; Cloudflare Access check: ${ACCESS_ON ? TEAM : 'off'}; sign-in app: ${app ? app.slug : `not set up yet (open /__harness/setup?key=${SETUP_KEY})`}; admins: ${users.ADMINS.join(', ')}`,
+    `listening on :${GATE_PORT}; Cloudflare Access check: ${ACCESS_ON ? TEAM : 'off'}; sign-in app: ${app ? app.slug : `not set up yet (an admin opens https://${PUBLIC_HOST}/ and presses Set up GitHub sign-in; or /__harness/setup?key=${SETUP_KEY} to create it on any account)`}; admins: ${users.ADMINS.join(', ') || 'none set (first to set up becomes admin)'}`,
   ),
 )
 
