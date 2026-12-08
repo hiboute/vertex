@@ -1,0 +1,9 @@
+# vertex-onboarding: the "Choose your plugins" window a person sees the first
+# time they open Vertex, and its row in Settings. See README.md.
+#
+# Config: `done`, set once the person installed or skipped. The client writes
+# it through Settings, into the person's profile patch, so it follows them from
+# one browser to the next and the window does not show again.
+- insert:
+    - id: vertex-onboarding
+      name: '@local/vertex-onboarding'

@@ -150,6 +150,7 @@ See [Plugins](plugins.md).
 | --- | --- | --- | --- |
 | `VERTEX_DECLARED_GATE` | no | unset | Ids of plugins built into the image whose coded gate module never loads; their declared block runs instead. |
 | `VERTEX_PLUGINS_DIR` | no | `/opt/harness/plugins` | Folder of the plugins built into the image. |
+| `VERTEX_PLUGIN_INDEXES` | no | `git+https://github.com/hiboute/vertex-plugins-public.git?ref=market` | Plugin indexes listed in each person's Discover, once per profile, and in the first-run **Choose your plugins** window: comma or newline separated, `https://…/index.json` or a git address in dsh's form. Empty: none, and the window does not open. An index a person removes is not added again. |
 | `VERTEX_PLUGINS_DATA_DIR` | no | `/data/plugins` | Where the plugin programs keep their data, and where earlier releases kept the plugin catalog. |
 | `VERTEX_SERVICES_DIR` | no | `/run/vertex/services` | Folder of the plugin programs' sockets. |
 
@@ -162,6 +163,7 @@ Only needed for the plugins people install. They go in `.env` like the rest; the
 | Steel browser | `STEEL_API_URL` | The Steel server's API address. |
 | | `STEEL_VIEWER_URL` | Steel's own viewer page, linked from the tab and, for admins, from the apps (`/__harness/api/me` `links.steelViewer`, read by the server itself). |
 | | (none) | No Steel credential goes here: each person pastes their own Steel API key (role agent, which cannot approve reviews) in the plugin's settings, and their dsh calls Steel with it. |
+| Coder dev box | `CODER_URL` | The Coder server's address, for admins' agents; the first-run **Choose your plugins** window prefills it in the Coder step of an admin (a member types it). Each person pastes their own Coder token there or in the plugin's settings. |
 | Voice page (Voicebox) | `VOICEBOX_URL`, `VOICEBOX_TOKEN` | The Voicebox server and its token (**secret**). |
 | | `VOICEBOX_MCP_URL`, `VOICEBOX_MCP_KEY` | The Voicebox MCP for "Find a voice" and its key (**secret**). |
 | | `VOICE_RECIPE` | Model-server recipe that serves Voicebox, when a Spark Console powers it. |
