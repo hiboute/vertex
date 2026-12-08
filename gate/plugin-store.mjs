@@ -90,8 +90,42 @@ export function readIndex(raw) {
       description: typeof p.description === 'string' ? p.description.slice(0, 400) : '',
       version: p.version, asset: p.asset, sha256: p.sha256,
       size: Number.isFinite(p.size) ? p.size : null,
+      icon: iconData(p.icon),
     }
   })
+}
+
+/** Upstream's limit on an inline plugin icon (dsh-plugin-market-index MAX_INLINE_ICON_BYTES). */
+export const MAX_ICON_BYTES = 32 * 1024
+const ICON_URL = /^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+={0,2}$/
+
+/** An icon as a catalog or a page may carry it: an SVG data URL under the size limit, else null. */
+export function iconData(value) {
+  if (typeof value !== 'string' || !ICON_URL.test(value)) return null
+  return Buffer.from(value.slice(value.indexOf(',') + 1), 'base64').length <= MAX_ICON_BYTES ? value : null
+}
+
+/**
+ * The icon of the plugin in `dir`: the `icon.svg` of its first bundle that has one (the file dsh shows
+ * on its own Plugins page), as an SVG data URL, or null. Read from disk only: never through a link
+ * that leaves the bundle, never a file over the size limit.
+ */
+export function iconOf(dir) {
+  let manifest
+  try { manifest = readManifest(dir) } catch { return null }
+  for (const bundle of manifest.bundles) {
+    const file = path.join(bundle, 'icon.svg')
+    try {
+      const real = fs.realpathSync(file)
+      if (!real.startsWith(fs.realpathSync(bundle) + path.sep)) continue
+      const stat = fs.statSync(real)
+      if (!stat.isFile() || stat.size > MAX_ICON_BYTES) continue
+      const bytes = fs.readFileSync(real)
+      if (!/<svg[\s>]/.test(bytes.toString('utf8'))) continue
+      return `data:image/svg+xml;base64,${bytes.toString('base64')}`
+    } catch { /* no icon in this bundle */ }
+  }
+  return null
 }
 
 const seedOf = (value) => String(value || '').split(',').map((s) => s.trim()).filter((s) => ID.test(s))
@@ -706,8 +740,11 @@ export function createPluginStore({
       const local = kept(id)
       let name = null
       if (!entry && !w && local.length) { try { name = readManifest(versionDir(id, local[0])).name } catch {} }
+      // What it looks like: the copy here (active, kept or in the image), else the catalog's.
+      const here = w && isInstalled(id, w.version) ? versionDir(id, w.version) : local.length ? versionDir(id, local[local.length - 1]) : shipped?.dir ?? null
       return {
         id,
+        icon: (here && iconOf(here)) ?? entry?.icon ?? null,
         name: entry?.name ?? w?.name ?? shipped?.name ?? name ?? id,
         description: entry?.description ?? '',
         available: entry?.version ?? null,

@@ -22,10 +22,10 @@ Then `docker compose up -d`. Without `VERTEX_PLUGINS_REPO` the Plugins page list
 
 ## Activating a plugin
 
-1. Sign in as an admin and open **Plugins** (`https://<PUBLIC_HOST>/__harness/plugins`).
-2. Press **Activate** on a plugin. The server downloads its archive, checks its sha256 against the catalog, and keeps it under `/data/plugins`.
+1. Sign in as an admin and open dsh's own **Plugins** page, **Vertex** tab (beside Installed and Discover; Settings, Account, Plugins opens it, and so does `https://<PUBLIC_HOST>/#vertex-plugins`). The same controls are on the gate's page `https://<PUBLIC_HOST>/__harness/plugins`.
+2. Turn a plugin's switch on (the gate's page: **Activate**). The server downloads its archive, checks its sha256 against the catalog, and keeps it under `/data/plugins`.
 3. Some plugins have a part that runs in the gate (a proxy, a program of their own, public routes). The page shows exactly what that part asks for (routes, people data, audit, a public URL...); **Approve its part in the harness** to let the gate carry it out. A plugin update that changes this part asks again (unless `VERTEX_PLUGINS_AUTO_APPROVE` is on, the default, which approves and audits it).
-4. Press **Restart now** when the page offers it: plugins apply at the next start of the gate, which waits for answers in progress first.
+4. Press **Restart now** when the tab offers it: plugins apply at the next start of the gate, which waits for answers in progress first.
 5. Set the plugin's variables in `.env` (table below and [Configuration](configuration.md#plugin-variables)) and run `docker compose up -d`. A plugin whose variables are empty stays visible on the page but its feature stays off, and the Status page says why.
 
 **Deactivate** removes the plugin from everyone's agent at the next start. Its data (in people's folders and in the gate's state) is kept, so activating it again finds everything as it was.
