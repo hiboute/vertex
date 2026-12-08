@@ -182,7 +182,7 @@ struct KnowledgeView: View {
             error = nil
         } catch HarnessError.remote(let code, let message) where code == "http-404" {
             FeatureAvailability.shared.note(HarnessError.remote(code: code, message: message), for: .projects)
-            error = "Update the harness to get project knowledge."
+            error = "Update the server to get project knowledge."
         } catch {
             self.error = error.localizedDescription
             // The other project could not be read: go back to the one shown.

@@ -242,7 +242,7 @@ export async function createComputeBroker({
         req.headers.origin !== origin ||
         req.headers["x-harness"] !== "1"
       )
-        return reply(403, { error: "Use the signed-in harness page." });
+        return reply(403, { error: "Use the signed-in Vertex page." });
       try {
         let size = 0;
         const chunks = [];
@@ -332,7 +332,7 @@ export async function createComputeBroker({
         await give(status);
       };
     },
-    /** Model requests running now, per person: `{login: count}` (the People page). */
+    /** Model requests running now, per person: `{login: count}` (Settings, User access). */
     async holding() {
       const out = {};
       for (const [owner, count] of Object.entries(await scheduler.holding())) {

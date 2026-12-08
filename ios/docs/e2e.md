@@ -14,7 +14,7 @@ e2e/run.sh
 `e2e/cordis.patch.yml` (a `litellm` route to the mock, model `spark`) in a
 scratch `DSH_HOME`, reads the printed `/?token=` link and passes it to the
 test runner as `TEST_RUNNER_E2E_LINK`. The app signs in through the new
-"Local harness link" field, the same way a person would.
+"Local server link" field, the same way a person would.
 
 The mock answers by keyword in the user's message:
 
@@ -32,7 +32,7 @@ What the suites cover:
 - `EndToEndTests`: sign-in, Markdown reply, approve and reject a command,
   answer a question, model and permission sheet, slash commands, stop a
   turn, files and file viewer, changes, pin from the session menu, drawer
-  and workspaces, settings and a harness settings form, plugins, and the
+  and workspaces, settings and a server settings form, plugins, and the
   keyboard closing when the drawer opens (menu button and edge swipe).
 - `ScreenshotTour`: every screen in light and dark, attached to the result
   bundle as `<screen>-<light|dark>` (screenshots are not kept in the repository).

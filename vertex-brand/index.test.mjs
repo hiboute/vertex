@@ -32,7 +32,7 @@ const RC5_HEAD = `<!doctype html>
 /** What brand/apply.sh's two seds made of that page (the build-time rebrand this bundle replaces). */
 function applyShOutput(html) {
   return html
-    .replace('<title>DeepSeek Harness</title>', '<title>Vertex Harness</title><link rel="apple-touch-icon" href="./apple-touch-icon.png" /><link rel="icon" type="image/x-icon" href="./favicon.ico" sizes="any" /><meta name="apple-mobile-web-app-title" content="Vertex" /><meta name="application-name" content="Vertex Harness" />')
+    .replace('<title>DeepSeek Harness</title>', '<title>Vertex</title><link rel="apple-touch-icon" href="./apple-touch-icon.png" /><link rel="icon" type="image/x-icon" href="./favicon.ico" sizes="any" /><meta name="apple-mobile-web-app-title" content="Vertex" /><meta name="application-name" content="Vertex" />')
     .replace('<link rel="manifest" href="./manifest.webmanifest" />', '<link rel="manifest" href="/__harness/manifest.webmanifest" />');
 }
 
@@ -57,7 +57,7 @@ test('the page head is what apply.sh wrote into dsh 0.2.2-rc.5', () => {
   const { html, missing } = brandIndex(RC5_HEAD);
   assert.deepEqual(missing, []);
   assert.equal(html, applyShOutput(RC5_HEAD));
-  assert.match(html, /<title>Vertex Harness<\/title>/);
+  assert.match(html, /<title>Vertex<\/title>/);
   assert.doesNotMatch(html, /DeepSeek Harness|\.\/manifest\.webmanifest/);
   // Another manifest href is escaped into the attribute.
   assert.match(brandIndex(RC5_HEAD, { manifestHref: '/app.webmanifest?a=1&b="2"' }).html, /<link rel="manifest" href="\/app\.webmanifest\?a=1&amp;b=&quot;2&quot;" \/>/);
@@ -101,7 +101,7 @@ test('apply: icon routes from brand/, the page tap and the identity line', async
   assert.equal(h.taps.length, 1);
   assert.equal(h.taps[0](RC5_HEAD), applyShOutput(RC5_HEAD));
   assert.deepEqual(h.sections, [{ name: 'harness:identity', order: -1000, text: IDENTITY }]);
-  assert.equal(IDENTITY, 'You are an AI agent powered by Vertex Harness.');
+  assert.equal(IDENTITY, 'You are an AI agent powered by Vertex.');
   h.dispose();
   assert.equal(h.routes.size, 0);
   assert.equal(h.taps.length, 0);
@@ -132,7 +132,7 @@ test('the patch turns dsh\'s brand and identity off and inserts the plugin', () 
 
 /** Runs client.js against a page made of what it touches. */
 function client() {
-  let title = 'Vertex Harness';
+  let title = 'Vertex';
   class Document {}
   Object.defineProperty(Document.prototype, 'title', { configurable: true, get() { return title; }, set(v) { title = v; } });
   const document = new Document();
@@ -162,15 +162,15 @@ test('client: brand slots, window title and dsh strings', () => {
   assert.deepEqual([...c.face.inject], ['slots', 'locale']);
   assert.deepEqual(c.slots.sort(), ['conversation.hero.brand.mark', 'sidebar.brand.mark', 'sidebar.brand.name']);
   c.document.title = 'DeepSeek Harness';
-  assert.equal(c.document.title, 'Vertex Harness');
+  assert.equal(c.document.title, 'Vertex');
   c.document.title = 'Notes on DeepSeek Harness \u2014 DeepSeek Harness';
-  assert.equal(c.document.title, 'Notes on DeepSeek Harness \u2014 Vertex Harness');
+  assert.equal(c.document.title, 'Notes on DeepSeek Harness \u2014 Vertex');
   c.document.title = 'Other page';
   assert.equal(c.document.title, 'Other page');
   // Dictionary text is renamed; what fills its parameters is not.
-  assert.equal(c.locale.translate('pm', 'safety', { what: 'DeepSeek Harness data' }), 'can damage Vertex Harness or leak DeepSeek Harness data');
+  assert.equal(c.locale.translate('pm', 'safety', { what: 'DeepSeek Harness data' }), 'can damage Vertex or leak DeepSeek Harness data');
   assert.equal(c.locale.translate('pm', 'missing'), 'missing');
-  assert.deepEqual(JSON.parse(JSON.stringify(c.locale.registered)), [['vertex-brand', 'en', { name: 'Vertex Harness' }]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(c.locale.registered)), [['vertex-brand', 'en', { name: 'Vertex' }]]);
   c.dispose();
   c.document.title = 'DeepSeek Harness';
   assert.equal(c.document.title, 'DeepSeek Harness');

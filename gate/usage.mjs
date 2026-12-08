@@ -237,7 +237,7 @@ export function createUsage({ authDir, now = Date.now, keepDays = 120, saveMs = 
     },
     /**
      * What each person did in the last `days` days (today included), for the
-     * People page: `{<login>: {chats, tokens, calls}}`. A chat counts when one
+     * User access: `{<login>: {chats, tokens, calls}}`. A chat counts when one
      * of its model requests finished in those days; requests outside a chat,
      * and the chats past the 300 kept per day, add tokens but no chat.
      */
@@ -287,7 +287,7 @@ export function createUsage({ authDir, now = Date.now, keepDays = 120, saveMs = 
 export const USAGE_BODY = `<div style="max-width:980px;margin:0 auto;padding:40px 16px">
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:36px;gap:12px"><!--wordmark--><span class="small"><span id="adminlinks" hidden><a class="mut" href="/__harness/status" style="text-decoration:none">Status</a> · <a class="mut" href="/__harness/audit" style="text-decoration:none">Audit trail</a> · </span><a class="mut" href="/" style="text-decoration:none">← Back to sessions</a></span></div>
 <h1 style="font-size:24px;font-weight:600;margin:0 0 6px">Usage</h1>
-<p class="mut" style="margin:0 0 20px;line-height:1.5">Model requests counted by the harness: tokens read and written, time spent waiting for a slot and time with the model. <span id="scope"></span></p>
+<p class="mut" style="margin:0 0 20px;line-height:1.5">Model requests counted by the server: tokens read and written, time spent waiting for a slot and time with the model. <span id="scope"></span></p>
 <div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;align-items:center"><span id="spans" style="display:flex;gap:8px"></span><span id="scopes" style="display:flex;gap:8px;margin-left:8px"></span><span style="flex:1"></span><a class="ghost" id="csv" href="/__harness/api/usage/export?days=30" style="display:inline-flex;align-items:center;text-decoration:none" title="One line per day, person and model. Days are counted in UTC.">Download CSV</a></div>
 <div id="tiles" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:26px"></div>
 <h2 id="chartsHead" hidden style="font-size:15px;font-weight:600;margin:0 0 4px">Tokens per day</h2>

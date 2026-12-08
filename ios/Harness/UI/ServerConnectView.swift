@@ -73,7 +73,7 @@ struct ServerConnectView: View {
             }
             if let info = model.notReady {
                 VStack(spacing: 8) {
-                    Text("\(info.host) is a Vertex server, but its GitHub sign-in isn't set up yet. An admin opens the setup link the install printed.")
+                    Text("\(info.host) is a Vertex server, but its GitHub sign-in isn't set up yet. An admin opens https://\(info.host) in a browser and presses Set up GitHub sign-in.")
                         .font(Typo.footnote).foregroundStyle(Theme.warnText).multilineTextAlignment(.center)
                     Button("Use it anyway") { model.useAnyway() }.font(Typo.footnote)
                 }

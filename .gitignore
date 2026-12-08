@@ -10,6 +10,5 @@ __pycache__/
 install/.env
 install/update.log
 dist/
-lean-preset/cordis.patch.yml
 ios/build/
 ios/*.xcodeproj/

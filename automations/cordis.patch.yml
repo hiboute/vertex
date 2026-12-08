@@ -1,9 +1,0 @@
-# automations: the Automation tasks page (scheduled prompts, each run in a new
-# session). The Client half fills `sidebar.panellist` and `main`; the Host half
-# answers /api/automations/* and runs the timer. See README.md.
-#
-# No config keys. Drafting reads LITELLM_BASE_URL, LITELLM_API_KEY and
-# AUTOMATIONS_DRAFT_MODEL (default: LITELLM_MODEL, then `spark`).
-- insert:
-    - id: automations
-      name: '@local/automations'

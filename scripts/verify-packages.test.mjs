@@ -53,7 +53,7 @@ test('verify-packages: a missing file, a stale files entry and a packed test are
 
 test('verify-packages: every local bundle and the kit pack what they load', async () => {
   const folders = packageFolders();
-  assert.ok(folders.includes('kit') && folders.length >= 20, 'found the @local packages');
+  assert.ok(folders.includes('kit') && folders.length >= 7, 'found the @local packages');
   const failed = (await checkAll(folders)).filter((result) => result.problems.length);
   assert.deepEqual(failed.map((result) => `${result.folder}: ${result.problems.join(' ')}`), []);
 });

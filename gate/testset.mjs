@@ -194,7 +194,7 @@ export function createTestSet({
     if (!settings().rollback) return
     if (!updates.window?.inside) return
     if (await busy()) return
-    if (!client()?.canAct) return set({ state: 'failed', detail: 'The harness has no console token: roll back from the Spark Console.' })
+    if (!client()?.canAct) return set({ state: 'failed', detail: 'The server has no console token: roll back from the Spark Console.' })
     const post = async (body) => {
       const { status, data: answer } = await client().post(body)
       if (status >= 400 || answer?.ok === false) throw new Error(clip(answer?.error ?? answer?.detail ?? `The Spark Console answered ${status}.`, 300))
@@ -345,7 +345,7 @@ const ROLLBACK={waiting:'Rollback waits for the update window',running:'Rolling 
 async function act(body){
   const r=await fetch('/__harness/api/testset',{method:'POST',headers:{'content-type':'application/json','x-harness':'1'},body:JSON.stringify(body)});
   const data=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error(data.error||('The harness answered '+r.status));
+  if(!r.ok)throw new Error(data.error||('The server answered '+r.status));
   return data;
 }
 let open=new Set(),timer=null;

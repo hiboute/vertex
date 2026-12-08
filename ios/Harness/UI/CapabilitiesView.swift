@@ -136,7 +136,7 @@ struct CapabilitiesView: View {
         do { state = try await store.rpc.http("GET", "api/capability-profiles/state"); error = nil }
         catch HarnessError.remote(let code, let message) where code == "http-404" {
             FeatureAvailability.shared.note(HarnessError.remote(code: code, message: message), for: .projects)
-            error = "Capability profiles are not on this harness."
+            error = "Capability profiles are not on this server."
         }
         catch { self.error = error.localizedDescription }
     }

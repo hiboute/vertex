@@ -54,7 +54,7 @@ export function createRoomsGate({storagePath, users = () => []}) {
         }
         if (req.method !== 'POST' || url.pathname !== '/api/rooms/act') return send(405, {error:'Method not allowed.'});
         // Root mutations require a browser action from the configured origin.
-        if (!origin || req.headers.origin !== origin || req.headers['x-harness'] !== '1') throw new InputError('Use the signed-in harness page for room changes.', 403);
+        if (!origin || req.headers.origin !== origin || req.headers['x-harness'] !== '1') throw new InputError('Use the signed-in Vertex page for room changes.', 403);
         const body = await bodyOf(req);
         const result = await store.change(async (data) => {
           const now = new Date().toISOString();
@@ -71,7 +71,7 @@ export function createRoomsGate({storagePath, users = () => []}) {
           if (body.action === 'rename') room.title = sharingText(body.title, 'Title', 160);
           else if (body.action === 'member.add') {
             const member = (await people()).find((person) => person.login.toLowerCase() === String(body.login || '').toLowerCase());
-            if (!member) throw new InputError('Choose an account that has signed in to this harness.');
+            if (!member) throw new InputError('Choose an account that has signed in to this server.');
             if (member.id !== actor && !room.members.some((item) => item.id === member.id)) {
               if (room.members.length >= 100) throw new InputError('Member limit reached.');
               room.members.push(member);

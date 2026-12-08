@@ -23,4 +23,6 @@ chown node:node /data/dsh /data/home
 chmod 0700 /data/dsh /data/home
 
 cd /data
-exec node /opt/harness/gate.mjs
+# --disable-sigusr1: a SIGUSR1 (sent by tracing agents of the host to every Node process they find) does not open
+# Node's debugger on 127.0.0.1:9229, where any person's agent could attach to the gate, which runs as root.
+exec node --disable-sigusr1 /opt/harness/gate.mjs

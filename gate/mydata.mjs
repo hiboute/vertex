@@ -63,8 +63,8 @@ export const NEVER = [
   'The files of your workspaces and repositories. They are on the data volume, and in git where you pushed them.',
   'Secrets: your GitHub tokens, the keys for outside agents (only their names and dates are here), the secret of your webhook, the addresses and keys of your push devices, sign-in cookies.',
   'Rooms: they are shared with other people.',
-  'Your reminders on chats, with their notes: Today lists them. What the harness told you in the last 14 days: Settings, Account, Notifications lists it.',
-  'The content of shared links (only their titles and dates are here), and lines of the audit trail and of the error log that are about other people or older than what the harness keeps.',
+  'Your reminders on chats, with their notes: Today lists them. What Vertex told you in the last 14 days: Settings, Account, Notifications lists it.',
+  'The content of shared links (only their titles and dates are here), and lines of the audit trail and of the error log that are about other people or older than what the server keeps.',
 ]
 
 /**
@@ -195,9 +195,9 @@ const own = (object, keys) => Object.fromEntries(keys.filter((key) => object && 
 export function createMyData({ account, browsers, usage, notifications, voice, keys, links, audit, agent, running = null, summaryKeepMs = SUMMARY_KEEP_MS, summaryTimeoutMs = SUMMARY_TIMEOUT_MS, lightTimeoutMs = LIGHT_TIMEOUT_MS, wholeTimeoutMs = WHOLE_TIMEOUT_MS, now = Date.now, log = () => {}, maxPartBytes = MAX_PART_BYTES, maxFileBytes = MAX_FILE_BYTES, waitMs = WAIT_MS, maxPerHour = MAX_PER_HOUR, hourMs = HOUR_MS }) {
   // What each part of the file is, in the words `about.included` shows.
   const GATE_PARTS = [
-    ['account', 'Your account: who you are for the harness, your role, and your limits.', (user) => account(user), () => null],
+    ['account', 'Your account: who you are for Vertex, your role, and your limits.', (user) => account(user), () => null],
     ['browsers', 'The browsers and apps where you are signed in (no cookie, no address).', (user, context) => browsers(user, context), (value) => many(value)],
-    ['usage', 'Your usage: tokens and model calls per day, model and chat, for as long as the harness keeps them.', (user) => usage(user), (value) => many(value?.days)],
+    ['usage', 'Your usage: tokens and model calls per day, model and chat, for as long as the server keeps them.', (user) => usage(user), (value) => many(value?.days)],
     ['notifications', 'Your notification settings: devices by name, the kinds of events, quiet hours, and your webhook without its secret.', async (user) => {
       const state = await notifications(user)
       return { devices: state?.devices ?? [], ...own(state, ['events', 'quiet', 'held', 'webhook']) }
@@ -291,13 +291,13 @@ export function createMyData({ account, browsers, usage, notifications, voice, k
     const madeAt = new Date(now()).toISOString()
     return {
       about: {
-        file: 'What Vertex Harness keeps about you, as far as the harness itself can read it. Made for you alone, at your request.',
+        file: 'What Vertex keeps about you, as far as the server itself can read it. Made for you alone, at your request.',
         person: `@${user.login}`,
         madeAt,
         ...(zone ? { madeAtLocal: localTime(madeAt, zone), timeZone: zone, times: `Each time is written in UTC (it ends with "Z"), and once more right after it in your time zone, ${zone}, under the same name with "Local" at the end: there it ends with how far that clock is from UTC.` } : {}),
         included,
         notIncluded: [...missing, ...NEVER],
-        secrets: `No secret of the harness is written here. Each part is the view the harness shows you on its own pages, and every text was checked once more: what looks like a token, a key or a password setting reads "${REMOVED}" or "[credential removed]". A password you wrote in plain words inside a text can still be there: read the file before you pass it on.`,
+        secrets: `No secret of the server is written here. Each part is the view the server shows you on its own pages, and every text was checked once more: what looks like a token, a key or a password setting reads "${REMOVED}" or "[credential removed]". A password you wrote in plain words inside a text can still be there: read the file before you pass it on.`,
       },
       ...parts,
     }

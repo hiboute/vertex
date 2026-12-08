@@ -222,9 +222,9 @@ enum HarnessEnvironments {
             guard let env = v["environment"].flatMap(HarnessEnvironment.init) else { throw HarnessError.badResponse("environment") }
             return env
         } catch HarnessError.remote(code: "http-404", _) {
-            throw HarnessError.remote(code: "environment", message: "This harness doesn't support Mac sessions yet.")
+            throw HarnessError.remote(code: "environment", message: "This server doesn't support Mac sessions yet.")
         } catch HarnessError.remote(_, let m) where m.contains("Unknown action") {
-            throw HarnessError.remote(code: "environment", message: "This harness doesn't support Mac sessions yet.")
+            throw HarnessError.remote(code: "environment", message: "This server doesn't support Mac sessions yet.")
         }
     }
 
@@ -263,7 +263,7 @@ enum HarnessEnvironments {
         // for): the harness answers once it is ready, so wait as long as it may take.
         let started = try await store.rpc.http("POST", "api/environments/start", json: body, timeout: startTimeout)
         guard let workspaceId = started["workspaceId"]?.string else {
-            throw HarnessError.remote(code: "environment", message: "The harness did not open a workspace for \(label).")
+            throw HarnessError.remote(code: "environment", message: "The server did not open a workspace for \(label).")
         }
         await store.refresh()
         let sid = try await store.createSession(in: workspaceId)
@@ -318,7 +318,7 @@ enum HarnessEnvironments {
         do {
             res = try await store.rpc.http("POST", "api/environments/start", json: body)
         } catch HarnessError.remote(code: "http-404", _) {
-            throw HarnessError.remote(code: "environment", message: "This harness doesn't support sandboxed sessions yet.")
+            throw HarnessError.remote(code: "environment", message: "This server doesn't support sandboxed sessions yet.")
         }
         let until = Date().addingTimeInterval(sandboxLimit)
         while res["sandbox"]?["state"]?.string == "creating", let key = res["sandbox"]?["key"]?.string {
@@ -544,7 +544,7 @@ enum SessionMove {
         } catch let e as HarnessError where FeatureAvailability.isRouteMissing(e) {
             throw HarnessError.remote(code: "environment", message: "Install the Runners & environments plugin to move sessions.")
         } catch HarnessError.remote(code: "http-404", _) {
-            throw HarnessError.remote(code: "environment", message: "This harness can't move sessions yet.")
+            throw HarnessError.remote(code: "environment", message: "This server can't move sessions yet.")
         }
     }
 

@@ -68,7 +68,7 @@ struct PluginChange: Equatable {
     var message: String? {
         switch application {
         case "applied": nil
-        case "restart-required": "Saved. The harness applies it after a restart."
+        case "restart-required": "Saved. The server applies it after a restart."
         case "overridden": "Saved, but the running profile overrides this plugin."
         case "cancelled": "The change was cancelled."
         default: error.map { "The change failed: \($0)" } ?? "The change failed."

@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createVoiceGate, createLimiter, cleanSettings, PATH } from './voice.mjs';
-import { startFakeLiteLLM } from '../voice/fake-litellm.mjs';
+import { startFakeLiteLLM } from '../tests/fake-litellm.mjs';
 
 const json = (res, status, value) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(value)); };
 async function readBody(req, limit = 64 * 1024) {
@@ -328,7 +328,7 @@ test('nothing is on while LiteLLM refuses or hangs, and both come back when it l
   const llm = await startFakeLiteLLM();
   const dir = mkdtempSync(join(tmpdir(), 'voice-gate-'));
   let at = 1_000_000;
-  const { createSpeech } = await import('../voice/lib/speech.js');
+  const { createSpeech } = await import('../lib/speech.js');
   const env = { LITELLM_BASE_URL: llm.base, LITELLM_API_KEY: llm.key };
   const gate = createVoiceGate({ storagePath: join(dir, 'voice.json'), env, now: () => at, speech: createSpeech({ env, now: () => at, modelsTimeoutMs: 150 }) });
   t.after(async () => { await llm.close(); rmSync(dir, { recursive: true, force: true }); });

@@ -16,7 +16,7 @@ import { createStore, InputError } from '../lib/store.js';
 import { createKept } from './kept.mjs';
 import { createInbox } from './inbox.mjs';
 import { createRemindersKept } from './reminders-kept.mjs';
-import { REMINDER_ACTIONS } from '../workbench/reminders.js';
+import { REMINDER_ACTIONS } from '../lib/reminders.js';
 import { createWebhooks } from './webhook.mjs';
 import { EVENTS, PAUSE_HOURS, allows, digest, eventsOf, hold, inQuiet, knownZone, pauseOf, personIn, personMade, quietAt, quietOf, setEvents, setPause, setQuiet } from './notify.mjs';
 import { SOON_TITLE, soonDue, soonNotice } from './wait-soon.mjs';
@@ -82,7 +82,7 @@ export function decrypt({ecdh, auth}, record) {
 }
 
 const ACTIVE = new Set(['queued', 'running']), QUIET = new Set(['cancelled', 'tonight']);
-// A reminder the person set on a chat (workbench/reminders.js) is what they asked to be told at that
+// A reminder the person set on a chat (kit/reminders.js) is what they asked to be told at that
 // time: a page in front does not swallow it.
 const ALWAYS = new Set(['reminder']);
 // One reading tells this many things at most. When other news comes with reminders, this many places are theirs.
@@ -208,7 +208,7 @@ export function changes(before, feed, {kept = () => false, waited = [], timeZone
   // then told by the next ones, as for reminders.
   const notices = [], later = [];
   for (const notice of late) { only?.add(notice.tag); later.push(() => snapshot.late.push(lateOf.get(notice))); notices.push(notice); }
-  for (const item of feed.pending ?? []) if (!before.pending.has(item.id)) later.push(() => snapshot.pending.delete(item.id)), notices.push({kind: item.kind === 'question' ? 'question' : 'approval', title: short(item.title || 'The harness needs you', 90), body: short(item.message, 180), tag: item.id, sessionId: item.sessionId ?? null});
+  for (const item of feed.pending ?? []) if (!before.pending.has(item.id)) later.push(() => snapshot.pending.delete(item.id)), notices.push({kind: item.kind === 'question' ? 'question' : 'approval', title: short(item.title || 'The server needs you', 90), body: short(item.message, 180), tag: item.id, sessionId: item.sessionId ?? null});
   const asked = new Set((feed.pending ?? []).map((item) => item.sessionId));
   for (const [id, title] of before.running) if (!snapshot.running.has(id) && !asked.has(id)) later.push(() => snapshot.running.set(id, title)), notices.push({kind: 'answer', title: 'Answer ready', body: short(title, 180), tag: `turn:${id}`, sessionId: id});
   for (const run of feed.runs ?? []) {
@@ -267,7 +267,7 @@ export function attentionChanges(before, items) {
   // Three at a reading: the others are not marked as seen, so the next readings tell them.
   const ids = new Set(), fresh = items.filter((item) => !before.has(item.id) && !ids.has(item.id) && Boolean(ids.add(item.id)));
   for (const item of fresh.slice(3)) seen.delete(item.id);
-  return {seen, notices: fresh.slice(0, 3).map((item) => ({kind: 'upkeep', title: short(item.title || 'The harness needs attention', 90), body: short(item.message, 180), tag: short(item.id, 60), ...(item.sessionId ? {sessionId: item.sessionId} : {})}))};
+  return {seen, notices: fresh.slice(0, 3).map((item) => ({kind: 'upkeep', title: short(item.title || 'The server needs attention', 90), body: short(item.message, 180), tag: short(item.id, 60), ...(item.sessionId ? {sessionId: item.sessionId} : {})}))};
 }
 
 // What a notice tells that is over when read (an answer, a run that ended): counted on the app's
@@ -580,7 +580,7 @@ export function createPushGate({storagePath, subject, origin = subject, webhook 
   }
 
   async function test(user) {
-    const result = await deliver(owner(user), {title: 'Notifications are on', body: 'This device will hear from the harness when no tab is open.', tag: 'test'});
+    const result = await deliver(owner(user), {title: 'Notifications are on', body: 'This device will hear from Vertex when no tab is open.', tag: 'test'});
     if (!result.devices) throw new InputError('Turn notifications on in this browser first.', 409);
     if (!result.sent) throw new InputError('The push service did not accept the test.', 502);
     return result;
@@ -891,7 +891,7 @@ export function createPushGate({storagePath, subject, origin = subject, webhook 
 export const ACT_MAX = 64 * 1024;
 /**
  * Whether a body sent to `POST /api/workbench/act` can change the reminders: its action is one of
- * `REMINDER_ACTIONS` (workbench/reminders.js), the only ones the workbench sends to `changeReminders`.
+ * `REMINDER_ACTIONS` (kit/reminders.js), the only ones the workbench sends to `changeReminders`.
  * `raw` is the body as it was sent (a Buffer or a text). A body that can not be read here says yes:
  * in doubt the reminders are read again, a reading too many costs nothing and one too few loses a reminder.
  */
@@ -917,9 +917,9 @@ self.addEventListener('push',(event)=>{
   // Buttons on the notification, where the browser shows them (two or more): Done and In an hour on a
   // reminder, Go and Stop on a step that waits. Elsewhere the notification is as it always was.
   const buttons=vxButtons(notice);
-  event.waitUntil(self.registration.showNotification(String(notice.title||'Vertex Harness'),{body:String(notice.body||''),tag:String(notice.tag||'harness'),renotify:true,icon:'/__harness/icon.png',...(buttons.length?{actions:buttons}:{}),data:{sessionId:notice.sessionId||null,panel:notice.panel||null,kind:notice.kind||null,tag:notice.tag||null,of:notice.of||null,inbox:notice.inbox===true,waitId:notice.waitId||null}}));
+  event.waitUntil(self.registration.showNotification(String(notice.title||'Vertex'),{body:String(notice.body||''),tag:String(notice.tag||'harness'),renotify:true,icon:'/__harness/icon.png',...(buttons.length?{actions:buttons}:{}),data:{sessionId:notice.sessionId||null,panel:notice.panel||null,kind:notice.kind||null,tag:notice.tag||null,of:notice.of||null,inbox:notice.inbox===true,waitId:notice.waitId||null}}));
 });
-// A reminder is named by its tag: "reminder:<id>:<the minute it was due>" (workbench/reminders.js dueNotices).
+// A reminder is named by its tag: "reminder:<id>:<the minute it was due>" (kit/reminders.js dueNotices).
 const vxReminder=(tag)=>/^reminder:([^:]{1,40}):([0-9a-z]{1,12})$/.exec(String(tag||''));
 function vxButtons(notice){
   let max=0;try{max=Number(self.Notification&&self.Notification.maxActions)||0;}catch{}

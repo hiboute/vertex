@@ -11,7 +11,7 @@ The files here:
 | `compose.yaml` | Standalone: the published image behind Caddy. Download it with `.env.example` and run `docker compose up -d` ([quick start](../docs/server/quick-start.md)). |
 | `.env.example` | Every setting, commented. Copied to `.env`. |
 | `vertex.sh` | Install and update from a checkout (below). |
-| `compose.checkout.yaml`, `compose.source.yaml` | Added by `vertex.sh`: the backup image built from `./backup`, and the harness built from source when `VERTEX_IMAGE` is empty. |
+| `compose.checkout.yaml`, `compose.source.yaml` | Added by `vertex.sh`: the backup image built from `./backup`, and the server built from source when `VERTEX_IMAGE` is empty. |
 
 ## 1. Install from a checkout
 
@@ -39,13 +39,15 @@ apply a change.
 
 ## 2. Sign-in
 
-Sign-in is GitHub only. When the install ends it prints a one-time link,
-`https://<your address>/__harness/setup?key=...`: open it and GitHub creates
-the sign-in app in one click (its keys stay on the server, in the data
-volume). Lost the link? `./vertex.sh setup-link`.
+Sign-in is GitHub only. Signed in to github.com as one of the admins you
+named (`VERTEX_ADMINS`), open `https://<your address>` and press **Set up
+GitHub sign-in**: GitHub creates the sign-in app in one click (its keys stay
+on the server, in the data volume). The server keeps the app only when an
+admin created it, so nobody else can claim a new server.
 
-Then sign in as one of the admins. Other people sign in too and wait on the
-People page (`/__harness/admin`) until an admin lets them in.
+Then sign in as one of the admins. Other people sign in too and wait until an
+admin lets them in from Settings > User access (the old `/__harness/admin`
+address opens it).
 
 ## 3. Apps
 
@@ -90,11 +92,11 @@ install takes it with its next update.
 
 ```sh
 ./vertex.sh status       # containers and the Vertex version running
-./vertex.sh logs         # the harness log (add caddy or backup for those)
+./vertex.sh logs         # the server log (add caddy or backup for those)
 ./vertex.sh stop | start
 ```
 
-Back up with the four `HARNESS_BACKUP_*` values (restic to any S3 bucket): a
+Back up with the four `VERTEX_BACKUP_*` values (restic to any S3 bucket): a
 nightly encrypted copy of the data volume, shown on the Status page. `vertex.sh`
 always runs the backup service (it idles until they are set); with the
 standalone compose, add `COMPOSE_PROFILES=backup` to `.env`. Restore and

@@ -540,7 +540,7 @@ private struct ProjectMemoryPage: View {
                     HStack(spacing: Space.s) {
                         Menu {
                             Button("Markdown (MEMORY.md and notes)") { export(json: false) }
-                            Button("Harness package (JSON)") { export(json: true) }
+                            Button("Vertex package (JSON)") { export(json: true) }
                         } label: { Label("Export", systemImage: "square.and.arrow.down") }
                         #if os(macOS)
                         .menuStyle(.borderlessButton).fixedSize()
@@ -1158,7 +1158,7 @@ private struct ProjectUsagePage: View {
                     EmptyView()
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Tokens count every model request of the project chat, its threads and its recurring runs on this harness.")
+                        Text("Tokens count every model request of the project chat, its threads and its recurring runs on this server.")
                         Text("Cache write is counted since 6 Dec 2026; earlier cache writes are in Input.")
                         Text("Pull requests and code changes cover the last pull requests each thread linked.")
                     }

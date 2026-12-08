@@ -6,7 +6,7 @@ A Vertex Server image is three layers ([upstream alignment](../upstream-alignmen
 
 1. **The DeepSeek base**: `@deepseek-ai/dsh` at a pinned version, unmodified.
 2. **The core bundles**: the dsh plugins built into the image (automations, environments, project threads, voice...).
-3. **The server layer**: the gate (sign-in, one dsh per person, People and Status pages) and the start scripts.
+3. **The server layer**: the gate (sign-in, one dsh per person, the people and teams behind Settings > User access, the Status page) and the start scripts.
 
 Optional plugins from the catalog update on their own schedule ([Plugins](plugins.md)).
 
@@ -87,10 +87,10 @@ The `backup` service copies the volume every night with [restic](https://restic.
 
    ```sh
    COMPOSE_PROFILES=backup
-   HARNESS_BACKUP_ACCESS_KEY_ID=<access key id>
-   HARNESS_BACKUP_SECRET_ACCESS_KEY=<secret key>
-   HARNESS_BACKUP_REPOSITORY=s3:https://<endpoint>/<bucket>
-   HARNESS_BACKUP_PASSWORD=<a long random password: store it elsewhere too>
+   VERTEX_BACKUP_ACCESS_KEY_ID=<access key id>
+   VERTEX_BACKUP_SECRET_ACCESS_KEY=<secret key>
+   VERTEX_BACKUP_REPOSITORY=s3:https://<endpoint>/<bucket>
+   VERTEX_BACKUP_PASSWORD=<a long random password: store it elsewhere too>
    #BACKUP_HOUR_UTC=22
    ```
 

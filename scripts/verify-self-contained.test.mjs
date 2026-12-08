@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { bundleDirs, selfContainedProblems } from './verify-self-contained.mjs';
 
 test('no bundle of this repository reaches outside its folder', () => {
-  assert.ok(bundleDirs().length > 10, 'found the bundles');
+  assert.ok(bundleDirs().length >= 6, 'found the bundles');
   assert.deepEqual(selfContainedProblems(), []);
 });
 

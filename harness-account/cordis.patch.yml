@@ -1,6 +1,6 @@
-# harness-account: the Settings -> Account section (who is signed in, People
-# for admins, Sign out). Client only; the data comes from the gate's
-# /__harness/api/me, outside dsh.
+# harness-account: the Settings -> Account section (who is signed in, Sign
+# out) and, for admins, Settings -> User access (people, teams, limits).
+# Client only; the data comes from the gate's /__harness/api/*, outside dsh.
 - insert:
     - id: harness-account
       name: '@local/harness-account'

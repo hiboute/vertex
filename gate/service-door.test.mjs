@@ -49,21 +49,21 @@ test('every way "inbox", "check" and "door" can be wrong is refused with a sente
   const bad = [undefined, '/', '', 'inbox', '/inbox/', '/inbox?x=1', '/../inbox', '/a/../b', '/a//b', '/%69nbox', '/inbox#x', 7, `/${'a'.repeat(200)}`]
   const refused = [
     [(b) => { b.service.inbox = true }, /^"service"\.inbox must be an object$/],
-    [(b) => { b.service.inbox.every = 5 }, /^"service"\.inbox has a key this harness does not know: "every"$/],
+    [(b) => { b.service.inbox.every = 5 }, /^"service"\.inbox has a key this server does not know: "every"$/],
     ...bad.map((p) => [(b) => { b.service.inbox.path = p }, path_('"service"\\.inbox\\.path')]),
     [(b) => { b.service.check = '/check' }, /^"service"\.check must be an object$/],
-    [(b) => { b.service.check.id = 'forge' }, /^"service"\.check has a key this harness does not know: "id"$/],
+    [(b) => { b.service.check.id = 'forge' }, /^"service"\.check has a key this server does not know: "id"$/],
     ...bad.map((p) => [(b) => { b.service.check.path = p }, path_('"service"\\.check\\.path')]),
     ...[undefined, '', '   ', 'x'.repeat(81), 'a\nb', 7].map((name) => [(b) => { b.service.check.name = name }, /^"service"\.check\.name must be a sentence of at most 80 characters$/]),
     [(b) => { b.service.door = true }, /^"service"\.door must be an object$/],
-    [(b) => { b.service.door.port = 8080 }, /^"service"\.door has a key this harness does not know: "port"$/],
+    [(b) => { b.service.door.port = 8080 }, /^"service"\.door has a key this server does not know: "port"$/],
     ...[undefined, '', 'forge_broker', 'Forge', '1FORGE', 'FORGE-BROKER', 'FORGE BROKER', 7].map((name) => [(b) => { b.service.door.env = name }, /^"service"\.door\.env must be the name of a variable \(capitals, digits and _\)$/]),
-    ...['VERTEX_COMPUTE', 'HARNESS_DOOR', 'GITHUB_APP', 'LITELLM_DOOR', 'DSH_HOME', 'NODE_OPTIONS', 'PATH', 'HOME', 'SESSION_SECRET'].map((name) => [(b) => { b.service.door.env = name }, new RegExp(`^"service"\\.door\\.env names ${name}, a variable of the harness itself$`)]),
+    ...['VERTEX_COMPUTE', 'HARNESS_DOOR', 'GITHUB_APP', 'LITELLM_DOOR', 'DSH_HOME', 'NODE_OPTIONS', 'PATH', 'HOME', 'SESSION_SECRET'].map((name) => [(b) => { b.service.door.env = name }, new RegExp(`^"service"\\.door\\.env names ${name}, a variable of the server itself$`)]),
     // A name that is no variable of the harness by itself, and gives one with its ending.
-    ...['LITELLM', 'VERTEX', 'GITHUB'].map((name) => [(b) => { b.service.door.env = name }, new RegExp(`^"service"\\.door\\.env gives ${name}_URL, a variable of the harness itself$`)]),
+    ...['LITELLM', 'VERTEX', 'GITHUB'].map((name) => [(b) => { b.service.door.env = name }, new RegExp(`^"service"\\.door\\.env gives ${name}_URL, a variable of the server itself$`)]),
     [(b) => { b.service.door.env = 'F'.repeat(71) }, /^"service"\.door\.env must be a name of at most 70 characters$/],
     // The two variables are the gate's to make: never ones the deployment sets through plugin.json.
-    [(b) => { b.service.door.env = 'FORGE_SET' }, /^"service"\.door\.env gives FORGE_SET_URL, which the plugin's plugin\.json declares as a variable of the deployment: the harness makes this one itself$/],
+    [(b) => { b.service.door.env = 'FORGE_SET' }, /^"service"\.door\.env gives FORGE_SET_URL, which the plugin's plugin\.json declares as a variable of the deployment: the server makes this one itself$/],
     ...[undefined, 'everyone', 'members', ['admins'], true].map((a) => [(b) => { b.service.door.audience = a }, /^"service"\.door\.audience must be "admins": the only people whose dsh is given the door$/]),
     ...[undefined, [], '/submit', Array.from({ length: 17 }, (_, i) => `/p${i}`)].map((paths) => [(b) => { b.service.door.paths = paths }, /^"service"\.door\.paths must be a list of 1 to 16 paths$/]),
     ...bad.filter((p) => p !== undefined).map((p) => [(b) => { b.service.door.paths = ['/submit', p] }, path_('"service"\\.door\\.paths')]),
@@ -78,7 +78,7 @@ test('every way "inbox", "check" and "door" can be wrong is refused with a sente
 test('what the gate asks and the door are said in sentences', () => {
   const said = describeBlock(validateBlock(BLOCK(), OWN))
   assert.deepEqual(said.slice(2, 5), [
-    'Tells the harness what waits on each admin, shown in their Inbox and notifications.',
+    'Tells the server what waits on each admin, shown in their Inbox and notifications.',
     'Adds one line of its own to the self-test.',
     'Gives the dsh of each admin, and nobody else\'s, an address and a key (FORGE_BROKER_URL, FORGE_BROKER_TOKEN) to reach the program: only /submit, /ping and /sandbox, and what is below them, at most 128 bytes.',
   ])
@@ -258,7 +258,7 @@ test('inbox: a program that fails, is slow or is not there gives no row, and nev
   const w = await world(t)
   w.set.start()
   await w.up()
-  for (const [inbox, why] of [['error', /an answer the harness cannot read \(HTTP 500\)/], ['text', /an answer the harness cannot read \(HTTP 200\)/], ['list', /an answer the harness cannot read/], ['huge', /an answer of more than 4 KB/], ['slow', /no answer in 300 ms/]]) {
+  for (const [inbox, why] of [['error', /an answer the server cannot read \(HTTP 500\)/], ['text', /an answer the server cannot read \(HTTP 200\)/], ['list', /an answer the server cannot read/], ['huge', /an answer of more than 4 KB/], ['slow', /no answer in 300 ms/]]) {
     w.mode({ inbox })
     const began = Date.now()
     assert.deepEqual(await w.set.attention('ada'), [], inbox)
@@ -307,13 +307,13 @@ test('check: one line of the self-test in the program\'s own words, beside the l
     assert.deepEqual(await check.run(), { state, says: 'In its own words.' })
   }
   // What is no self-test line fails, in the gate's words, and tells where to look.
-  const todo = 'Read the harness\'s log, the lines that start with "service forge:".'
+  const todo = 'Read the server\'s log, the lines that start with "service forge:".'
   for (const bad of [{ state: 'great', says: 'x' }, { state: 'ok' }, { state: 'ok', says: '' }, { state: 'ok', says: 's'.repeat(601) }, { says: 'no state' }, 'text', []]) {
     w.mode({ check: bad })
-    assert.deepEqual(await check.run(), { state: 'fail', says: 'Forge (work items) answered something the harness cannot read as a self-test line (HTTP 200).', todo }, JSON.stringify(bad))
+    assert.deepEqual(await check.run(), { state: 'fail', says: 'Forge (work items) answered something the server cannot read as a self-test line (HTTP 200).', todo }, JSON.stringify(bad))
   }
   w.mode({ check: { state: 'ok', says: 'Fine.' }, checkStatus: 500 })
-  assert.equal((await check.run()).says, 'Forge (work items) answered something the harness cannot read as a self-test line (HTTP 500).')
+  assert.equal((await check.run()).says, 'Forge (work items) answered something the server cannot read as a self-test line (HTTP 500).')
   w.mode({ check: { state: 'ok', says: 'Fine.', todo: 't'.repeat(601) } })
   assert.deepEqual(await check.run(), { state: 'ok', says: 'Fine.' })
   w.mode({ check: 'slow' })
@@ -325,7 +325,7 @@ test('check: one line of the self-test in the program\'s own words, beside the l
   w.mode({})
   const before = (await w.up()).asked.check
   w.off.add('forge')
-  assert.deepEqual(await check.run(), { state: 'off', says: 'Forge is turned off by an admin of this harness.' })
+  assert.deepEqual(await check.run(), { state: 'off', says: 'Forge is turned off by an admin of this server.' })
   w.off.clear()
   w.approved = null
   assert.equal((await check.run()).state, 'off')
@@ -374,7 +374,7 @@ test('door: the dsh of each admin is given an address and a key of its own, and 
   const wrong = 'f'.repeat(64)
   for (const [key, headers] of [[null, {}], [wrong, {}], ['short', {}], [ada.FORGE_BROKER_TOKEN.toUpperCase(), {}], [`${ada.FORGE_BROKER_TOKEN}00`, {}], [null, { authorization: ada.FORGE_BROKER_TOKEN }], [null, { authorization: `Basic ${ada.FORGE_BROKER_TOKEN}` }], [null, { 'x-key': ada.FORGE_BROKER_TOKEN }]]) {
     const out = await w.knock(ada, '/ping', { key, headers })
-    assert.deepEqual([out.status, out.json], [401, { error: 'This key is not one the harness gave.' }], String(key))
+    assert.deepEqual([out.status, out.json], [401, { error: 'This key is not one the server gave.' }], String(key))
   }
   // Paths: only the listed ones, on a segment boundary, as written. Anything else is "not found", key or not.
   for (const route of ['/', '', '/other', '/submitx', '/submit-all', '/pingpong', '/sandbox/../submit', '/sandbox/%2e%2e/inbox', '/sandbox/..%2finbox', '/%73ubmit', '/sandbox//exec', '/sandbox/a%2fb', '/sandbox\\x', '/inbox', '/check', '/api/forge-panel/stats', '/stats']) {
@@ -436,7 +436,7 @@ test('door: a key is forgotten when its dsh stops or its person is no longer an 
   const key = w.set.env(w.people.ada)
   w.off.add('forge')
   const off = await w.knock(key, '/submit', { method: 'POST', body: '{}' })
-  assert.deepEqual([off.status, off.json], [503, { error: 'Forge is turned off by an admin of this harness.' }])
+  assert.deepEqual([off.status, off.json], [503, { error: 'Forge is turned off by an admin of this server.' }])
   w.off.clear()
   w.approved = null
   assert.equal((await w.knock(key, '/ping')).status, 404)
@@ -463,8 +463,8 @@ test('door: nothing listens before a block with a door runs, and two plugins can
   const set = change((b) => { b.proxy[0].at = '/api/press-panel'; b.service.door.env = 'HAMMER' })
   const two = await world(t, { others: [['anvil', same], ['hammer', { schema: 1, audience: 'admins', links: [{ key: 'hammer', target: { url: 'https://hammer.example' } }] }, { env: { admins: ['HAMMER_TOKEN'] } }], ['press', set]] })
   assert.deepEqual(two.errors, [
-    'anvil (declared gate): its declared part in the harness is off: its door gives FORGE_BROKER_URL, which the door of the plugin forge already gives',
-    'press (declared gate): its declared part in the harness is off: its door gives HAMMER_TOKEN, which the plugin hammer hands out as a variable of the deployment',
+    'anvil (declared gate): its declared part in the server is off: its door gives FORGE_BROKER_URL, which the door of the plugin forge already gives',
+    'press (declared gate): its declared part in the server is off: its door gives HAMMER_TOKEN, which the plugin hammer hands out as a variable of the deployment',
   ])
   assert.deepEqual(Object.keys(two.set.env(two.people.ada)).sort(), ['FORGE_BROKER_TOKEN', 'FORGE_BROKER_URL'])
 })

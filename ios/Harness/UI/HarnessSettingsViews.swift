@@ -15,7 +15,7 @@ struct HarnessSettingsView: View {
                 }
                 if let s = settings {
                     if !s.writable {
-                        Label("This harness profile is read-only.", systemImage: "lock")
+                        Label("This server profile is read-only.", systemImage: "lock")
                             .font(Typo.footnote).foregroundStyle(Theme.secondary)
                     }
                     ForEach(s.namespaces.filter { query.isEmpty || $0.ns.localizedCaseInsensitiveContains(query) }) { n in
@@ -38,7 +38,7 @@ struct HarnessSettingsView: View {
         .overlay { if settings == nil && error == nil { ProgressView() } }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
         .refreshable { await load() }
-        .navigationTitle("Harness settings").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Server settings").navigationBarTitleDisplayMode(.inline)
         .task { if settings == nil { await load() } }
     }
 

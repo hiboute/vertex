@@ -34,7 +34,7 @@ export const EVENTS = [
   {id: 'mission_failed', label: 'A mission failed or stopped'},
   {id: 'night', label: 'The night queue is done'},
   {id: 'reminder', label: 'A reminder you set on a chat is due'},
-  {id: 'upkeep', label: 'The harness needs attention (nightly upkeep, commands stopped)'},
+  {id: 'upkeep', label: 'The server needs attention (nightly upkeep, commands stopped)'},
   {id: 'weekly', label: 'Your week in short, on Monday morning'},
   {id: 'budget', label: 'A budget or your daily limit is nearly used up'},
 ];

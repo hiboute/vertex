@@ -196,7 +196,7 @@ private struct RunnerPane: View {
                     }
                 }
             } footer: {
-                Text("Pick This Mac as the environment of a new session: its commands and files run here, in the folder you pick for it, and the session itself on the harness. System locations are refused, and so are paths and symlinks that lead out of the session's folder.")
+                Text("Pick This Mac as the environment of a new session: its commands and files run here, in the folder you pick for it, and the session itself on the server. System locations are refused, and so are paths and symlinks that lead out of the session's folder.")
             }
             Section {
                 Toggle("Open at login", isOn: Binding(
@@ -219,8 +219,8 @@ private struct RunnerPane: View {
                 }
             } footer: {
                 Text(runner.refusedAccount != nil
-                     ? "The harness says another Vertex app uses this Mac's id (a copy of this Mac's settings, or a second app). Reset it to serve again under a new id."
-                     : "Reset is available when the harness says another Vertex app uses this Mac's id: this Mac then gets a new id and a new key.")
+                     ? "The server says another Vertex app uses this Mac's id (a copy of this Mac's settings, or a second app). Reset it to serve again under a new id."
+                     : "Reset is available when the server says another Vertex app uses this Mac's id: this Mac then gets a new id and a new key.")
             }
         }
         .formStyle(.grouped)
@@ -284,7 +284,7 @@ private struct UpdatesPane: View {
                     .disabled(!updater.automaticChecks)
                 Toggle("Include beta versions", isOn: $updater.beta).toggleStyle(.switch)
             } footer: {
-                Text("Releases come from GitHub through your harness, so checking needs you signed in. Beta versions are the pre-releases (for example 0.3.0-rc.1).")
+                Text("Releases come from GitHub through your Vertex server, so checking needs you signed in. Beta versions are the pre-releases (for example 0.3.0-rc.1).")
             }
             .disabled(!updater.isAvailable)
         }

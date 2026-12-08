@@ -44,7 +44,7 @@ export function createDoors({ log = () => {}, host = '127.0.0.1', port = 0 } = {
       await handle(req, res, { rest: at[2] ?? '/', search: at[3] ?? '' })
     } catch (e) {
       log(`door ${at[1]}: ${e?.stack || e?.message || e}`)
-      reply(res, 500, { error: 'The harness could not answer.' })
+      reply(res, 500, { error: 'The server could not answer.' })
     }
   }
 

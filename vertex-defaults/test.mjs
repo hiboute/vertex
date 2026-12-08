@@ -51,7 +51,7 @@ test('the message layout defaults to Claude, and a choice already stored is kept
   assert.doesNotThrow(() => page({ storage: 'throws' }));
 });
 
-test('Ctrl+K (Cmd+K on a Mac) opens the harness palette, once, in the capture phase', () => {
+test('Ctrl+K (Cmd+K on a Mac) opens the Vertex palette, once, in the capture phase', () => {
   const p = page({ palette: true });
   assert.equal(p.listeners.length, 1);
   assert.equal(p.listeners[0].capture, true);

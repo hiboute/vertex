@@ -112,7 +112,7 @@ final class SteelPanelTests: XCTestCase {
         XCTAssertNil(SteelWebPanel.pageAnswer(status: 503))
         XCTAssertEqual(SteelWebPanel.pageAnswer(status: 401), .signedOut)
         XCTAssertEqual(SteelWebPanel.pageAnswer(status: 403), .signedOut)
-        XCTAssertEqual(SteelWebPanel.pageAnswer(status: 502), .failed("The harness answered HTTP 502."))
+        XCTAssertEqual(SteelWebPanel.pageAnswer(status: 502), .failed("The server answered HTTP 502."))
     }
 
     // MARK: Availability
@@ -154,7 +154,7 @@ final class SteelPanelTests: XCTestCase {
 
     func testUnavailableReasonsSayWhy() {
         XCTAssertEqual(SteelWebPanel.Unavailable.notAdmin("No identity.").detail, "No identity.")
-        XCTAssertEqual(SteelWebPanel.Unavailable.notAdmin(nil).detail, "The Steel browser is for the harness's admins.")
+        XCTAssertEqual(SteelWebPanel.Unavailable.notAdmin(nil).detail, "The Steel browser is for the server's admins.")
         XCTAssertFalse(SteelWebPanel.Unavailable.notInstalled.title.isEmpty)
     }
 

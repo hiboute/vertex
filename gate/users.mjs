@@ -3,14 +3,15 @@
 // Everyone who may sign in has a record in /data/auth/users.json, keyed by
 // lowercase GitHub login, with their GitHub id once they first sign in (a
 // renamed or recreated account with the same login does not inherit access).
-// Admins (role `admin`) manage the list from /__harness/admin; the logins in
-// HARNESS_ADMINS are admins that the page cannot remove or demote.
+// Admins (role `admin`) manage the list from Settings > User access (the
+// harness-account bundle); the logins in VERTEX_ADMINS are admins that
+// nobody can remove or demote. Teams (/data/auth/teams.json) group people.
 //
 // Each person gets their own dsh on their own loopback port, running as their
 // own Linux user, with their own DSH_HOME (sessions, settings, plugins) and
 // HOME (git config, repositories, workspace). Folders are 0700, so one
 // person's agent cannot read another's files or token. The first admin, named
-// by HARNESS_LEGACY_USER, keeps the layout the harness had before sign-in
+// by VERTEX_LEGACY_USER, keeps the layout the harness had before sign-in
 // existed (uid 1000, /data/dsh, /data/home, port 3080), so their sessions and
 // worktrees, which store absolute paths, stay where they are.
 //
@@ -19,6 +20,7 @@
 // person stops it.
 
 import { spawn, spawnSync } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -28,17 +30,18 @@ import { createDshAuth, untilSignIn } from './gate-auth.mjs'
 const env = process.env
 const log = (...a) => console.log(new Date().toISOString(), 'gate:', ...a)
 
-export const ADMINS = (env.HARNESS_ADMINS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
-const LEGACY = (env.HARNESS_LEGACY_USER || '').trim().toLowerCase()
-const USERS_ROOT = env.HARNESS_USERS_DIR || '/data/users'
-const LEGACY_HOME = env.HARNESS_LEGACY_HOME || '/data/home'
-const LEGACY_DSH = env.HARNESS_LEGACY_DSH_HOME || '/data/dsh'
-const LEGACY_UID = Number(env.HARNESS_LEGACY_UID || 1000)
+// The settings were HARNESS_*; those names are still read when the VERTEX_* one is unset.
+export const ADMINS = (env.VERTEX_ADMINS || env.HARNESS_ADMINS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
+const LEGACY = (env.VERTEX_LEGACY_USER || env.HARNESS_LEGACY_USER || '').trim().toLowerCase()
+const USERS_ROOT = env.VERTEX_USERS_DIR || env.HARNESS_USERS_DIR || '/data/users'
+const LEGACY_HOME = env.VERTEX_LEGACY_HOME || env.HARNESS_LEGACY_HOME || '/data/home'
+const LEGACY_DSH = env.VERTEX_LEGACY_DSH_HOME || env.HARNESS_LEGACY_DSH_HOME || '/data/dsh'
+const LEGACY_UID = Number(env.VERTEX_LEGACY_UID || env.HARNESS_LEGACY_UID || 1000)
 const FIRST_UID = 200001
 const FIRST_PORT = 3101
 const LEGACY_PORT = Number(env.DSH_PORT || 3080)
-const SETUP = env.HARNESS_PROFILE_SETUP || '/opt/harness/profile-setup.sh'
-const CONTEXT_SYNC = env.HARNESS_CONTEXT_SYNC || '/opt/harness/context-sync.mjs'
+const SETUP = env.VERTEX_PROFILE_SETUP || env.HARNESS_PROFILE_SETUP || '/opt/harness/profile-setup.sh'
+const CONTEXT_SYNC = env.VERTEX_CONTEXT_SYNC || env.HARNESS_CONTEXT_SYNC || '/opt/harness/context-sync.mjs'
 const IS_ROOT = typeof process.getuid === 'function' && process.getuid() === 0
 
 // Gate-owned runtime capabilities are minted for each person. They grant only
@@ -57,7 +60,7 @@ const PASS_ENV = [
   'PATH', 'LANG', 'LC_ALL', 'TZ', 'NODE_ENV',
   'LITELLM_API_KEY', 'LITELLM_BASE_URL', 'LITELLM_PUBLIC_BASE_URL', 'LITELLM_MODEL',
   'CONTEXT_WINDOW_CAP', 'CONTEXT_SYNC_SECONDS',
-  // Dictation in the composer (voice/index.js): the speech model's name, and
+  // Dictation in the composer (the voice plugin's index.js): the speech model's name, and
   // its own route or key when the deployment sets them.
   'VOICE_STT_MODEL', 'VOICE_BASE_URL', 'VOICE_API_KEY',
   // The optional second model: its own LiteLLM key, limited to that model.
@@ -73,8 +76,8 @@ const PASS_ENV = [
   'DSH_NODE_MODULES',
   // project-memory/vault.js: the Obsidian vault a project's knowledge goes to by default.
   'PROJECT_MEMORY_VAULT',
-  // environments/bash-env.sh: exports the session environment's variables
-  // in every agent shell command.
+  // shell/bash-env.sh: per-person install paths, and the variables of the session's
+  // environment (the environments bundle of the runners plugin), in every agent shell command.
   'BASH_ENV',
   // Where the image's own plugins are (gate/plugins.mjs), so profile-setup.sh links the bundles of the same ones
   // the gate loads.
@@ -106,7 +109,7 @@ function load() {
     if (login === '__proto__') continue
     const u = Object.hasOwn(db.users, login) ? db.users[login] : null
     if (!u) {
-      db.users[login] = blank(login, 'admin', 'HARNESS_ADMINS')
+      db.users[login] = blank(login, 'admin', 'VERTEX_ADMINS')
       changed = true
     } else if (u.role !== 'admin') {
       u.role = 'admin'
@@ -139,6 +142,7 @@ const publicView = (u) => ({
   login: u.login, id: u.id, name: u.name, avatar: u.avatar, role: u.role,
   addedBy: u.addedBy, addedAt: u.addedAt, lastSeen: u.lastSeen,
   protected: ADMINS.includes(u.login), running: Boolean(procs.get(u.login)?.up),
+  teams: teamsOf(u.login),
 })
 
 export function listUsers() {
@@ -205,7 +209,7 @@ function pruneRequests() {
   return changed
 }
 
-/** Remember a denied sign-in so admins can allow it from the People page. */
+/** Remember a denied sign-in so admins can allow it from User access. */
 export function recordRequest(gh) {
   loadRequests()
   const key = String(gh.id)
@@ -280,8 +284,130 @@ export async function removeUser(login, { deleteData = false } = {}) {
   await stopDsh(u)
   delete db.users[u.login]
   save()
+  leaveTeams(u.login)
   if (deleteData && !u.legacy) fs.rmSync(path.join(USERS_ROOT, u.login), { recursive: true, force: true })
   return u
+}
+
+// --------------------------------------------------------------------- teams
+// Admins group people in teams, kept in /data/auth/teams.json:
+//
+//   { "teams": { "<id>": { "id", "name", "members": ["<login>", ...], "createdBy", "createdAt" } } }
+//
+// The id (`t` and ten hex digits) never changes; the name can, and is unique
+// without regard to case. A person can be in several teams. Teams only
+// organize the list: they grant nothing and limit nothing. Taking someone off
+// the list takes them out of every team. Like users.json, the file is read
+// once and written whole after each change, from this one process.
+const MAX_TEAMS = 200
+const MAX_TEAM_NAME = 60
+const TEAM_ID = /^t[0-9a-f]{10}$/
+let tdb = null
+function loadTeams() {
+  if (tdb) return tdb
+  const read = readJson('teams.json', null)
+  tdb = { teams: {} }
+  // Only well-formed entries are kept: a hand-edited file cannot add a key that every object has.
+  const teams = read && typeof read.teams === 'object' && read.teams && !Array.isArray(read.teams) ? read.teams : {}
+  for (const [id, team] of Object.entries(teams)) {
+    if (!TEAM_ID.test(id) || !team || typeof team.name !== 'string') continue
+    tdb.teams[id] = { id, name: team.name, members: Array.isArray(team.members) ? [...new Set(team.members.filter((m) => typeof m === 'string').map((m) => m.toLowerCase()))] : [], createdBy: team.createdBy ?? null, createdAt: team.createdAt ?? null }
+  }
+  return tdb
+}
+const saveTeams = () => writeJson('teams.json', tdb)
+const teamFail = (status, message) => Object.assign(new Error(message), { status })
+
+function teamName(name, except) {
+  const clean = String(name ?? '').replace(/\s+/g, ' ').trim()
+  if (!clean) throw teamFail(400, 'Give the team a name.')
+  if (clean.length > MAX_TEAM_NAME) throw teamFail(400, `A team name has ${MAX_TEAM_NAME} characters at most.`)
+  if (/[\u0000-\u001f\u007f]/.test(clean)) throw teamFail(400, 'A team name cannot hold control characters.')
+  const lower = clean.toLowerCase()
+  const taken = Object.values(loadTeams().teams).find((t) => t.id !== except && t.name.toLowerCase() === lower)
+  if (taken) throw teamFail(409, `There is already a team called ${taken.name}.`)
+  return clean
+}
+
+function teamById(id) {
+  const all = loadTeams().teams, key = String(id ?? '')
+  const team = TEAM_ID.test(key) && Object.hasOwn(all, key) ? all[key] : null
+  if (!team) throw teamFail(404, 'That team is gone.')
+  return team
+}
+
+// The members still on the list, in order: a file edited by hand may name someone who left.
+const teamView = (team) => ({ id: team.id, name: team.name, members: team.members.filter((login) => getUser(login)).sort(), createdBy: team.createdBy, createdAt: team.createdAt })
+
+/** Every team, by name. */
+export function listTeams() {
+  return Object.values(loadTeams().teams).map(teamView).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) || a.id.localeCompare(b.id))
+}
+
+/** The ids of the teams one person is in. */
+export function teamsOf(login) {
+  const key = String(login || '').toLowerCase()
+  return Object.values(loadTeams().teams).filter((t) => t.members.includes(key)).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })).map((t) => t.id)
+}
+
+export function createTeam(name, createdBy) {
+  loadTeams()
+  if (Object.keys(tdb.teams).length >= MAX_TEAMS) throw teamFail(409, `The server keeps ${MAX_TEAMS} teams at most.`)
+  const clean = teamName(name)
+  let id
+  do id = 't' + crypto.randomBytes(5).toString('hex'); while (Object.hasOwn(tdb.teams, id))
+  tdb.teams[id] = { id, name: clean, members: [], createdBy: createdBy ?? null, createdAt: new Date().toISOString() }
+  saveTeams()
+  return teamView(tdb.teams[id])
+}
+
+export function renameTeam(id, name) {
+  const team = teamById(id)
+  const clean = teamName(name, team.id)
+  const before = team.name
+  team.name = clean
+  saveTeams()
+  return { ...teamView(team), before }
+}
+
+export function deleteTeam(id) {
+  const team = teamById(id)
+  delete tdb.teams[team.id]
+  saveTeams()
+  return teamView(team)
+}
+
+/** Put a person in a team; nothing changes when they already are. */
+export function addToTeam(id, login) {
+  const team = teamById(id)
+  const u = getUser(login)
+  if (!u) throw teamFail(404, 'no such user')
+  if (!team.members.includes(u.login)) {
+    team.members.push(u.login)
+    saveTeams()
+  }
+  return teamView(team)
+}
+
+/** Take a person out of a team; nothing changes when they are not in it. */
+export function removeFromTeam(id, login) {
+  const team = teamById(id)
+  const key = String(login || '').toLowerCase()
+  const at = team.members.indexOf(key)
+  if (at >= 0) {
+    team.members.splice(at, 1)
+    saveTeams()
+  }
+  return teamView(team)
+}
+
+function leaveTeams(login) {
+  let changed = false
+  for (const team of Object.values(loadTeams().teams)) {
+    const at = team.members.indexOf(login)
+    if (at >= 0) (team.members.splice(at, 1), (changed = true))
+  }
+  if (changed) saveTeams()
 }
 
 // ------------------------------------------------------------- unix accounts
@@ -323,6 +449,11 @@ function childEnv(u) {
     USER: u.legacy ? 'node' : `h${u.uid}`,
     LOGNAME: u.legacy ? 'node' : `h${u.uid}`,
     SHELL: '/bin/bash',
+    // Every Node process of the person (their dsh, and what their agent runs) ignores SIGUSR1, which would open Node's
+    // debugger on loopback for anyone in the container to attach to (entrypoint.sh).
+    NODE_OPTIONS: [out.NODE_OPTIONS, '--disable-sigusr1'].filter(Boolean).join(' '),
+    // VERTEX_USER, and HARNESS_USER (its old name) for plugins that still read that one.
+    VERTEX_USER: u.login,
     HARNESS_USER: u.login,
     // The compute broker's, and the image plugins' (gate/plugins.mjs). ADMIN_ENV
     // and a variable a plugin hands to admins only never reach a member's dsh.
@@ -330,7 +461,7 @@ function childEnv(u) {
     ...runtimeEnvironmentFor(u),
     // Only once GitHub told us who they are (first sign-in): profile-setup.sh
     // sets an identity only where none exists, so no placeholder may stick.
-    ...(u.id ? { HARNESS_GIT_NAME: u.name || u.login, HARNESS_GIT_EMAIL: noreply(u) } : {}),
+    ...(u.id ? { VERTEX_GIT_NAME: u.name || u.login, VERTEX_GIT_EMAIL: noreply(u) } : {}),
   }
 }
 
@@ -401,7 +532,7 @@ export function ensureDsh(u, publicHost) {
   if (have) return have.ready
   // Once the gate stops (stopAll), nobody's dsh is started again: a request that still arrives would run a
   // profile setup the exit then cuts midway, with the plugin registry already gone.
-  if (stopping) return Promise.reject(new Error('The harness is stopping: no agent is started now.'))
+  if (stopping) return Promise.reject(new Error('The server is stopping: no agent is started now.'))
   const p = { child: null, sync: null, token: null, startedAt: Date.now() }
   procs.set(u.login, p)
   p.ready = startDsh(u, publicHost, p).catch((e) => {
@@ -425,7 +556,7 @@ async function startDsh(u, publicHost, p) {
     setup.on('exit', (code, signal) => (clearTimeout(timer), resolve(code ?? signal)))
   })
   // The gate began to stop while the setup ran: its dsh is not started.
-  if (stopping) throw new Error(`the harness is stopping: no dsh for @${u.login}`)
+  if (stopping) throw new Error(`the server is stopping: no dsh for @${u.login}`)
   if (status !== 0) throw new Error(`profile setup for @${u.login} failed (${status})`)
 
   const args = [

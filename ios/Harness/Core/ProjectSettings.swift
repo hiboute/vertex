@@ -437,15 +437,15 @@ extension Demo {
         let notes: [(String, String, Bool, Double)] = [
             ("Deploy rules", "A merge to `main` deploys to vertex.example.com within minutes. Releases go out on Tuesdays.", true, 60),
             ("Secrets", "Env values come from the secrets vault only, never a compose file.", true, 300),
-            ("iOS is native", "Every harness page gets a native screen on iPhone, iPad and Mac; never a web view.", true, 900),
+            ("iOS is native", "Every Vertex page gets a native screen on iPhone, iPad and Mac; never a web view.", true, 900),
             ("Test runner", "Node 24 at /opt/node24/bin; the browser group needs CHROME_BIN.", false, 30),
             ("Gate usage", "Cache write is counted apart since 6 Dec 2026.", false, 2000),
             ("Mac runner", "Apps CI runs on a Mac runner; one job folder per run.", false, 9000),
         ]
         var v: [String: JSONValue] = [
             "project": ["id": .string(p.id), "name": .string(p.name), "icon": .string(p.icon), "revision": 4,
-                        "description": "Ship the harness as Claude's: project chat, threads, settings.",
-                        "instructions": "Commit as the owner only. Keep the iOS screens native.", "repo": "acme/vertex-harness"],
+                        "description": "Ship Vertex as Claude's: project chat, threads, settings.",
+                        "instructions": "Commit as the owner only. Keep the iOS screens native.", "repo": "acme/vertex"],
             "defaultModel": ["provider": "anthropic", "model": "claude-opus-5-5"],
             "models": [
                 ["provider": "anthropic", "providerName": "Anthropic", "model": "claude-opus-5-5", "name": "Opus 5.5", "efforts": ["low", "medium", "high", "xhigh"]],

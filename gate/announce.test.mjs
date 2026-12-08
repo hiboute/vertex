@@ -108,7 +108,7 @@ test('the page scripts parse, put the text in as text, and send the header the g
 test('many short announcements never push out one that still shows', async () => {
   const {gate, clock, done} = await rig();
   try {
-    const lasting = await gate.add(admin, {text: 'The harness moves on Friday'});
+    const lasting = await gate.add(admin, {text: 'The server moves on Friday'});
     // More short ones in a week than are kept: each has ended before the next is posted.
     for (let i = 0; i < MAX_KEPT + 3; i += 1) {
       await gate.add(admin, {text: `Restart ${i}`, until: new Date(clock.ms + 60_000).toISOString()});

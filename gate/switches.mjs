@@ -84,7 +84,7 @@ export function changeOf(body) {
 }
 
 /** The sentence a refused request gets. */
-export const refusal = (module) => `${module.name} is turned off by an admin of this harness.`
+export const refusal = (module) => `${module.name} is turned off by an admin of this server.`
 
 /**
  * @param onBack - `(module, entry)`: a module came back on by itself; `entry` is `{by, at, until}` of when it was turned off.
@@ -249,12 +249,12 @@ export const SWITCHES_BODY = `<div style="max-width:880px;margin:0 auto;padding:
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:36px;gap:12px"><!--wordmark--><span class="small"><a class="mut" href="/__harness/status" style="text-decoration:none">Status</a> · <a class="mut" href="/__harness/selftest" style="text-decoration:none">Self-test</a> · <a class="mut" href="/__harness/audit" style="text-decoration:none">Audit trail</a> · <a class="mut" href="/" style="text-decoration:none">← Back to sessions</a></span></div>
 <h1 style="font-size:24px;font-weight:600;margin:0 0 6px">Feature switches</h1>
 <p class="mut" style="margin:0 0 10px;line-height:1.5">Turn a module off for everyone, or back on, without a deploy. A switch acts at once on requests, and on the sidebar and the Cmd+K palette at the next load of the page. Each change is written to the audit trail with your name.</p>
-<p class="mut small" style="margin:0 0 10px;line-height:1.5">A module can be off until a time you choose: it comes back on by itself then, also after a restart of the harness, and the audit trail says so.</p>
-<p class="mut small" style="margin:0 0 20px;line-height:1.5">What a switch is: the harness refuses the module's requests and hides its way in. What it is not: the plugin stays loaded in each agent until that agent restarts, so each row says what keeps working.</p>
+<p class="mut small" style="margin:0 0 10px;line-height:1.5">A module can be off until a time you choose: it comes back on by itself then, also after a restart of the server, and the audit trail says so.</p>
+<p class="mut small" style="margin:0 0 20px;line-height:1.5">What a switch is: the server refuses the module's requests and hides its way in. What it is not: the plugin stays loaded in each agent until that agent restarts, so each row says what keeps working.</p>
 <p id="msg" class="small mut" role="status" style="min-height:18px;margin:0 0 8px"></p>
 <div id="rows"><p class="mut">Loading…</p></div>
 <h2 style="font-size:16px;font-weight:600;margin:32px 0 6px">Last changes</h2>
-<p class="mut small" style="margin:0 0 8px;line-height:1.5">Who turned a module off or back on, and when. The last ${KEEP_CHANGES} changes are kept, also across a restart of the harness. The audit trail keeps them longer.</p>
+<p class="mut small" style="margin:0 0 8px;line-height:1.5">Who turned a module off or back on, and when. The last ${KEEP_CHANGES} changes are kept, also across a restart of the server. The audit trail keeps them longer.</p>
 <div id="hist" class="small"><p class="mut">Loading…</p></div>
 </div>
 <script>

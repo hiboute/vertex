@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync, mkdirSync, symlinkSync, lstatSync, readlinkSync, unlinkSync, renameSync, realpathSync, existsSync } from 'node:fs';
-import { join, resolve, dirname } from 'node:path';
+import { join, resolve, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -25,10 +25,10 @@ export function pluginBundles(pluginsDir) {
 /**
  * Link shipped bundles into a profile without overwriting user dependencies:
  * the ones listed in roadmap-bundles.json under `root`, then the bundles of the
- * plugins the image ships under `pluginsDir`, then the kit. A `@local` link
- * whose folder is gone (a plugin taken out of the image, or the plugin store of
- * earlier releases emptied) is taken out of the profile too, so its dsh never
- * looks for a folder that is gone.
+ * plugins the image ships under `pluginsDir`, then the kit. A link whose folder
+ * is gone (a bundle, plugin or community plugin taken out of the image, or the
+ * plugin store of earlier releases emptied) is taken out of the profile's
+ * dependencies and bundles too, so its dsh never looks for a folder that is gone.
  *
  * Every other plugin is the person's dsh's own: installed from a plugin index
  * (Discover, `dsh plugin add`), so a `@local` dependency the profile holds with
@@ -91,9 +91,17 @@ export function installRoadmap(profile, root = HERE, pluginsDir = process.env.VE
     if (!pkg.dependencies[name] || pkg.dependencies[name].startsWith('link:')) pkg.dependencies[name] = `link:${kit}`;
     names.add(name);
   }
+  // A link whose folder is gone is taken out: one the image made (into `root`: a bundle of
+  // roadmap-bundles.json, a plugin of `pluginsDir`, a community plugin of catalog/ of earlier
+  // releases, whatever its name), or a `@local` one of earlier releases (their plugin store). Only
+  // `link:` lines: a package the person's dsh installed under the same name is never touched.
+  const imageDirs = [root, ...[pluginsDir].flat()].filter(Boolean).map((dir) => resolve(dir));
+  const inImage = (target) => imageDirs.some((dir) => target === dir || target.startsWith(dir.endsWith(sep) ? dir : dir + sep));
   for (const [name, spec] of Object.entries(pkg.dependencies)) {
-    if (names.has(name) || !name.startsWith('@local/') || typeof spec !== 'string' || !spec.startsWith('link:')) continue;
-    if (existsSync(spec.slice('link:'.length))) continue;
+    if (names.has(name) || typeof spec !== 'string' || !spec.startsWith('link:')) continue;
+    const target = resolve(profile, spec.slice('link:'.length));
+    if (!name.startsWith('@local/') && !inImage(target)) continue;
+    if (existsSync(target)) continue;
     delete pkg.dependencies[name];
     pkg.dsh.profile.bundles = pkg.dsh.profile.bundles.filter((b) => b !== name);
     const dest = join(profile, 'node_modules', name);

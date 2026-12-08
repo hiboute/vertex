@@ -136,7 +136,7 @@ struct ComputeView: View {
     @ViewBuilder private var queue: some View {
         let s = state?["scheduler"]
         Section {
-            let scope = s?["scope"]?.string == "shared" ? "Shared across harness users" : "Local to this harness profile"
+            let scope = s?["scope"]?.string == "shared" ? "Shared across Vertex users" : "Local to this server profile"
             let c = s?["counts"]
             Text("\(scope) · \(c?["active"]?.int ?? 0) active · \(c?["queued"]?.int ?? 0) queued · \(c?["uncertain"]?.int ?? 0) uncertain · capacity \(s?["capacity"]?.int ?? 0)")
                 .font(Typo.callout)

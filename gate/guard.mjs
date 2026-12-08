@@ -120,7 +120,7 @@ export function decide(chats, limits, container = null, ticksPerSecond = 100) {
   }
   if (container?.limit && limits.pressurePercent && container.used > container.limit * limits.pressurePercent / 100) {
     const largest = [...chats.values()].filter((chat) => !stopped.has(chat.session)).sort((a, b) => b.rss - a.rss)[0];
-    if (largest && largest.rss > 64 * 1024 * 1024) stop(largest, `the harness was almost out of memory (${size(container.used)} of ${size(container.limit)}) and its commands held the most, ${size(largest.rss)}`);
+    if (largest && largest.rss > 64 * 1024 * 1024) stop(largest, `the server was almost out of memory (${size(container.used)} of ${size(container.limit)}) and its commands held the most, ${size(largest.rss)}`);
   }
   for (const chat of chats.values()) {
     if (stopped.has(chat.session) || !limits.cpuSeconds || chat.ticks / ticksPerSecond <= limits.cpuSeconds) continue;

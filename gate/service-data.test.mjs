@@ -282,7 +282,7 @@ test('the folder is made 0700 for its owner, and what it holds changes hands onl
   assert.equal(handBack({ dir, owner: { uid: 0, gid: 0 }, log }), true)
   assert.equal(handBack({ dir, owner: { uid: 0, gid: 0 }, log }), false, 'once')
   assert.deepEqual([fs.statSync(dir).uid, logged.length], [0, 2])
-  assert.match(logged[1], /was taken back by the harness \(it was uid \d+'s\): its program is off$/)
+  assert.match(logged[1], /was taken back by the server \(it was uid \d+'s\): its program is off$/)
   prepareData({ base: p.base, id: 'tracker', owner, log })
   for (const name of ['', 'roots', 'sub', 'sub/deep']) assert.equal(fs.lstatSync(path.join(dir, name)).uid, owner.uid, name)
   // A link is given as a link: where it leads is not touched.
@@ -369,13 +369,13 @@ test('memory, the folder and the public address: what the supervisor is asked is
   assert.deepEqual([MEMORY, HEAP_MB], [{ min: 64, max: 2048 }, 256])
   // Left out: 256 MB, no folder, as before; the public address is told to every program.
   services.start('plain', ok)
-  assert.deepEqual(last().args, ['--max-old-space-size=256', '/p/service.mjs'])
+  assert.deepEqual(last().args, ['--disable-sigusr1', '--max-old-space-size=256', '/p/service.mjs'])
   assert.deepEqual(Object.keys(last().opts.env).sort(), ['PATH', 'VERTEX_ATTEST_KEY', 'VERTEX_PUBLIC_ORIGIN', 'VERTEX_SERVICE_ID', 'VERTEX_SERVICE_SOCKET'])
   assert.equal(last().opts.env.VERTEX_PUBLIC_ORIGIN, 'https://harness.example')
   assert.equal(fs.existsSync(dataDir), false, 'no folder for a program that asked for none')
   for (const memory of [64, 512, 2048]) {
     services.start(`m${memory}`, { ...ok, memory })
-    assert.equal(last().args[0], `--max-old-space-size=${memory}`)
+    assert.equal(last().args[1], `--max-old-space-size=${memory}`)
   }
   for (const memory of [63, 2049, 0, -1, 512.5, '512', null, NaN, Infinity]) assert.throws(() => services.start('bad', { ...ok, memory }), /^Error: The service of bad may have from 64 to 2048 MB of memory, a whole number$/, String(memory))
   // A folder of its own: under the data folder, by its id, told to it.
@@ -395,12 +395,12 @@ test('memory, the folder and the public address: what the supervisor is asked is
   fs.writeFileSync(path.join(authDir, 'tokens', 'alice'), 'a token')
   fs.writeFileSync(path.join(authDir, 'secret'), 's')
   const before = calls.length
-  for (const name of ['tokens', 'secret']) assert.throws(() => services.start(name, { ...ok, data: { adopt: name } }), new RegExp(`^Error: The service of ${name} cannot take over ${name}: that is the harness's own$`))
+  for (const name of ['tokens', 'secret']) assert.throws(() => services.start(name, { ...ok, data: { adopt: name } }), new RegExp(`^Error: The service of ${name} cannot take over ${name}: that is the server's own$`))
   assert.equal(calls.length, before, 'nothing is started')
   assert.equal(fs.lstatSync(path.join(authDir, 'tokens')).isDirectory(), true, 'the folder of the tokens is where it was')
   assert.equal(fs.readFileSync(path.join(authDir, 'tokens', 'alice'), 'utf8'), 'a token')
   assert.equal(fs.existsSync(path.join(dataDir, 'tokens')), false)
-  assert.throws(() => createServices({ spawn, env: {}, dir, dataDir, isRoot: false }).start('tracker', { ...ok, data: { adopt: 'tracker' } }), /cannot take over a folder: this harness did not say where its own are$/)
+  assert.throws(() => createServices({ spawn, env: {}, dir, dataDir, isRoot: false }).start('tracker', { ...ok, data: { adopt: 'tracker' } }), /cannot take over a folder: this server did not say where its own are$/)
   assert.throws(() => createServices({ spawn, env: {}, dir, dataDir: 'relative', isRoot: false }).start('keeper', { ...ok, data: true }), /has nowhere to keep its files$/)
   assert.equal(calls.length, 6)
   assert.equal(services.status('thief').state, 'stopped')
@@ -476,7 +476,7 @@ test('a real program with a folder of its own: 0700 and its user\'s, told where 
   assert.equal(said.env.VERTEX_SERVICE_DATA, dir)
   assert.equal(said.env.VERTEX_PUBLIC_ORIGIN, 'https://harness.example')
   assert.deepEqual(Object.keys(said.env).sort(), ['PATH', 'TZ', 'VERTEX_ATTEST_KEY', 'VERTEX_PUBLIC_ORIGIN', 'VERTEX_SERVICE_DATA', 'VERTEX_SERVICE_ID', 'VERTEX_SERVICE_SOCKET'])
-  assert.deepEqual(said.execArgv, ['--max-old-space-size=512'])
+  assert.deepEqual(said.execArgv, ['--disable-sigusr1', '--max-old-space-size=512'])
   assert.equal(said.uid, uid)
   assert.deepEqual(said.data, { mode: 0o700, uid, gid: ROOT ? uid : process.getgid() })
   assert.equal(fs.statSync(w.data).mode & 0o011, 0o011)
@@ -509,7 +509,7 @@ test('a real program with a folder of its own: 0700 and its user\'s, told where 
   w.services.start('keeper', { entry: 'service.mjs', cwd: w.plugin, data: true })
   const again = await w.up('keeper')
   assert.deepEqual(await ask(again, '/read?name=state/app.json'), { text: 'mine' })
-  assert.deepEqual((await ask(again)).execArgv, ['--max-old-space-size=256'], 'the default when none is asked')
+  assert.deepEqual((await ask(again)).execArgv, ['--disable-sigusr1', '--max-old-space-size=256'], 'the default when none is asked')
   assert.equal(w.logged.filter((l) => /were given to the program's user/.test(l)).length, ROOT ? 2 : 0, 'once per folder, at its first start')
 })
 
@@ -538,10 +538,10 @@ test('taking a folder over, a withdrawal and a new approval: the program owns it
   if (ROOT) {
     assert.equal(fs.statSync(dir).uid, 0)
     assert.equal(fs.statSync(path.join(dir, 'app.json')).uid, uid, 'the folder alone: nothing in it is walked')
-    assert.ok(w.logged.some((l) => /^service tracker: .* was taken back by the harness/.test(l)))
+    assert.ok(w.logged.some((l) => /^service tracker: .* was taken back by the server/.test(l)))
   }
   await w.services.release('tracker')
-  assert.equal(w.logged.filter((l) => /was taken back by the harness/.test(l)).length, ROOT ? 1 : 0, 'asked again, nothing more is done')
+  assert.equal(w.logged.filter((l) => /was taken back by the server/.test(l)).length, ROOT ? 1 : 0, 'asked again, nothing more is done')
   // The plugin's module, in the gate (root there), at the old address: it finds everything, the program's writes too, and writes its own.
   assert.equal(fs.readFileSync(path.join(old, 'app.json'), 'utf8'), '{"key":"the only copy"}')
   assert.equal(fs.readFileSync(path.join(old, 'items', 'two.json'), 'utf8'), 'by-the-program')
@@ -638,7 +638,7 @@ test('the block decides: its memory and its folder are what the program is start
   assert.deepEqual([stopped, released], [['keeper'], ['tracker']])
 })
 
-test('a plugin back on its module: the folder its program took over is the harness\'s again before the module is loaded', async (t) => {
+test('a plugin back on its module: the folder its program took over is the server\'s again before the module is loaded', async (t) => {
   const root = temp(t)
   const order = []
   const services = { status: () => ({ state: 'stopped' }), start: () => {}, stop: () => Promise.resolve(), endpoint: () => null, release: async (id) => { await new Promise((r) => setTimeout(r, 20)); order.push(`released ${id}`) } }

@@ -26,7 +26,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { notesCheck, scrub } from './status.mjs'
 import { vapid } from './push.mjs'
-import { voiceConfig } from '../voice/lib/speech.js'
+import { voiceConfig } from '../lib/speech.js'
 
 /** ok: works. warn: works, look at it. fail: does not work. off: not set up, nothing is wrong. */
 export const STATES = ['ok', 'warn', 'fail', 'off']
@@ -58,7 +58,7 @@ export function localAt(ms, timeZone) {
 export function nightOf(value) {
   const hour = value?.hour, zone = typeof value?.timeZone === 'string' ? value.timeZone.trim() : ''
   if (!Number.isInteger(hour) || hour < 0 || hour > 23) throw Object.assign(new Error('Choose an hour from 0 to 23.'), { status: 400 })
-  const unknown = () => Object.assign(new Error('This is not a time zone the harness knows. Write it like Europe/Paris, or UTC.'), { status: 400 })
+  const unknown = () => Object.assign(new Error('This is not a time zone the server knows. Write it like Europe/Paris, or UTC.'), { status: 400 })
   if (!/^[A-Za-z][A-Za-z0-9_+\-/]{0,63}$/.test(zone)) throw unknown()
   try { return { hour, timeZone: new Intl.DateTimeFormat('en', { timeZone: zone }).resolvedOptions().timeZone } } catch { throw unknown() }
 }
@@ -204,7 +204,7 @@ export function createSelfTest({ status, agent, push, signing = null, notes = nu
       id: 'model', name: 'Model route (LiteLLM), default model',
       run: async () => {
         const route = await status.modelRoute({ limit: 1000 })
-        if (!route.configured) return { state: 'fail', says: 'No model route is set: the harness does not know where LiteLLM is.', todo: 'Set LITELLM_BASE_URL and LITELLM_API_KEY in the server environment (.env), then restart it.' }
+        if (!route.configured) return { state: 'fail', says: 'No model route is set: the server does not know where LiteLLM is.', todo: 'Set LITELLM_BASE_URL and LITELLM_API_KEY in the server environment (.env), then restart it.' }
         if (!route.ok) return { state: 'fail', ...routeTrouble(route, 'LITELLM_API_KEY') }
         const ids = route.models.map((m) => m.id)
         if (!ids.includes(main())) return { state: 'fail', says: `LiteLLM answers in ${route.ms} ms but does not list the default model "${main()}". It lists: ${ids.slice(0, 12).join(', ') || 'nothing'}.`, todo: `Add the route "${main()}" to LiteLLM, or check on the Sparks panel that a model is serving.` }
@@ -231,7 +231,7 @@ export function createSelfTest({ status, agent, push, signing = null, notes = nu
         const started = now()
         const out = await agent(user)
         if (out.status >= 200 && out.status < 300) return { state: 'ok', says: `Your agent answers (${now() - started} ms).` }
-        return { state: 'fail', says: `Your agent runs but answered HTTP ${out.status} to the harness.`, todo: 'Open the app once. If it does not load, look at the errors on the Status page.' }
+        return { state: 'fail', says: `Your agent runs but answered HTTP ${out.status} to the server.`, todo: 'Open the app once. If it does not load, look at the errors on the Status page.' }
       },
       failed: () => ({ todo: 'Reload the app in a minute. If the agent still does not start, look at the errors on the Status page.' }),
     },
@@ -243,7 +243,7 @@ export function createSelfTest({ status, agent, push, signing = null, notes = nu
           fs.writeFileSync(probe, 'selftest', { mode: 0o600 })
           if (fs.readFileSync(probe, 'utf8') !== 'selftest') throw new Error('what was written did not read back')
         } catch (e) {
-          return { state: 'fail', says: `The harness cannot write on the data volume (${e.code || e.message}).`, todo: e.code === 'ENOSPC' ? 'The volume is full. Free space on the server: old chats, workspaces, caches.' : 'Check the volume of the stack on the server: mounted, writable, not full.' }
+          return { state: 'fail', says: `The server cannot write on the data volume (${e.code || e.message}).`, todo: e.code === 'ENOSPC' ? 'The volume is full. Free space on the server: old chats, workspaces, caches.' : 'Check the volume of the stack on the server: mounted, writable, not full.' }
         } finally { try { fs.unlinkSync(probe) } catch { /* never written */ } }
         const space = status.volume(dataDir)
         if (!space || !space.total) return { state: 'warn', says: 'The volume is writable, but its free space could not be read.', todo: 'Check the free space on the server by hand (df -h).' }
@@ -259,7 +259,7 @@ export function createSelfTest({ status, agent, push, signing = null, notes = nu
         const state = await push(user)
         let bytes = 0
         try { bytes = Buffer.from(String(state?.publicKey ?? ''), 'base64url').length } catch { /* not a key */ }
-        if (bytes !== 65) return { state: 'fail', says: 'The push keys of the harness are missing or damaged.', todo: 'Look at push.json in the auth folder of the data volume. Removing its "keys" makes new ones, and everyone turns notifications on again.' }
+        if (bytes !== 65) return { state: 'fail', says: 'The push keys of the server are missing or damaged.', todo: 'Look at push.json in the auth folder of the data volume. Removing its "keys" makes new ones, and everyone turns notifications on again.' }
         const mine = state.devices?.length ?? 0
         return { state: 'ok', says: `The push keys are present. ${mine === 0 ? 'None of your devices is subscribed' : mine === 1 ? 'One of your devices is subscribed' : `${mine} of your devices are subscribed`}.`, ...(mine === 0 ? { todo: 'To try a real notification: turn notifications on in the Workbench (Today), then use "Send a test" there.' } : {}) }
       },
@@ -274,7 +274,7 @@ export function createSelfTest({ status, agent, push, signing = null, notes = nu
         const devices = count === 0 ? 'No push device is kept' : count === 1 ? 'One push device is kept' : `${count} push devices are kept`
         const found = signProbe(kept?.keys, now())
         const renew = 'Look at push.json in the auth folder of the data volume. Removing its "keys" makes new ones, and everyone turns notifications on again.'
-        if (found === 'none') return { state: 'fail', says: `The harness holds no push signing key, so no notification can be signed. ${devices}.`, todo: renew }
+        if (found === 'none') return { state: 'fail', says: `The server holds no push signing key, so no notification can be signed. ${devices}.`, todo: renew }
         if (found === 'damaged') return { state: 'fail', says: `The push signing key is damaged: a notification could not be signed with it. ${devices}.`, todo: renew }
         if (found === 'mismatch') return { state: 'fail', says: `A notification was signed, but the signature does not match the public key the devices subscribed with: push services would refuse it. ${devices}.`, todo: renew }
         return { state: 'ok', says: `A notification was signed with the push signing key, and the signature was checked. Nothing was sent. ${devices}.` }
@@ -299,7 +299,7 @@ export function createSelfTest({ status, agent, push, signing = null, notes = nu
       id: 'backup', name: 'Backups',
       run: async () => {
         const last = status.backup()
-        if (!last) return { state: 'warn', says: 'No backup has run yet. The harness cannot see from here whether the backup service has its keys.', todo: 'The backup service waits for four values in the server environment (.env): HARNESS_BACKUP_ACCESS_KEY_ID, HARNESS_BACKUP_SECRET_ACCESS_KEY, HARNESS_BACKUP_REPOSITORY and HARNESS_BACKUP_PASSWORD. With them set, the first backup runs the next night.' }
+        if (!last) return { state: 'warn', says: 'No backup has run yet. The server cannot see from here whether the backup service has its keys.', todo: 'The backup service waits for four values in the server environment (.env): HARNESS_BACKUP_ACCESS_KEY_ID, HARNESS_BACKUP_SECRET_ACCESS_KEY, HARNESS_BACKUP_REPOSITORY and HARNESS_BACKUP_PASSWORD. With them set, the first backup runs the next night.' }
         const when = Number.isFinite(Date.parse(last.at)) ? hoursAgo(last.at, now()) : 'at an unknown time'
         if (!last.ok) return { state: 'fail', says: `The last backup failed ${when}: ${last.message || 'no message'}.`, todo: 'Read the log of the backup service. Most often the storage keys or the repository address are wrong.' }
         if (Number.isFinite(Date.parse(last.at)) && now() - Date.parse(last.at) > STALE_BACKUP_MS) return { state: 'warn', says: `The last backup was saved ${when}: one night was missed.`, todo: 'Check that the backup service of the stack is running on the server.' }
@@ -735,8 +735,8 @@ export function summaryWords(result) {
 export const SELFTEST_BODY = `<div style="max-width:880px;margin:0 auto;padding:40px 16px">
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:36px;gap:12px"><!--wordmark--><span class="small"><a class="mut" href="/__harness/status" style="text-decoration:none">Status</a> · <a class="mut" href="/__harness/switches" style="text-decoration:none">Switches</a> · <a class="mut" href="/__harness/audit" style="text-decoration:none">Audit trail</a> · <a class="mut" href="/" style="text-decoration:none">← Back to sessions</a></span></div>
 <h1 style="font-size:24px;font-weight:600;margin:0 0 6px">Self-test</h1>
-<p class="mut" style="margin:0 0 20px;line-height:1.5">One click asks everything the harness depends on, now: the model route, your own agent, the data volume, push and its signing key, voice, the Sparks panel, the backups, the release notes and the files kept for notifications. Each line says what was found and, when something is wrong, what to do. Nothing is changed, and no key is ever shown.</p>
-<p class="mut small" id="night" style="margin:0 0 20px;line-height:1.5">The harness also runs it by itself once a night. The admins get a notification when a check fails that did not fail the night before.</p>
+<p class="mut" style="margin:0 0 20px;line-height:1.5">One click asks everything the server depends on, now: the model route, your own agent, the data volume, push and its signing key, voice, the Sparks panel, the backups, the release notes and the files kept for notifications. Each line says what was found and, when something is wrong, what to do. Nothing is changed, and no key is ever shown.</p>
+<p class="mut small" id="night" style="margin:0 0 20px;line-height:1.5">The server also runs it by itself once a night. The admins get a notification when a check fails that did not fail the night before.</p>
 <form id="sched" class="small" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 20px"><label for="hour">Nightly run from</label><select id="hour" style="width:auto">${Array.from({ length: 24 }, (_, h) => `<option value="${h}">${pad2(h)}:00</option>`).join('')}</select><label for="zone">in the time zone</label><input id="zone" list="zones" value="UTC" maxlength="64" autocomplete="off" spellcheck="false" style="width:200px"><datalist id="zones"></datalist><button class="ghost" id="mine" type="button" hidden></button><button class="ghost" id="save" type="submit">Save</button><span id="schedmsg" class="mut" role="status"></span></form>
 <div style="display:flex;gap:12px;align-items:center;margin:0 0 20px"><button class="btn" id="run" type="button" style="height:40px">Run the self-test</button><span id="msg" class="small mut" role="status"></span></div>
 <div id="out"></div>
@@ -763,7 +763,7 @@ function show(r,earlier){
   $('#out').innerHTML=r.checks.map((c)=>'<div data-check="'+esc(c.id)+'" data-state="'+esc(c.state)+'" style="display:flex;gap:16px;align-items:flex-start;padding:14px 0;border-top:1px solid var(--line)"><div style="width:96px;flex:none;font-weight:600;font-size:13px;'+(TONE[c.state]||'')+'">'+esc(LABEL[c.state]||c.state)+'</div><div style="flex:1;min-width:0"><div style="font-weight:600">'+esc(c.name)+'</div><div class="small" style="line-height:1.5;margin-top:2px;overflow-wrap:anywhere">'+esc(c.says)+'</div>'+(c.todo?'<div class="small mut" style="line-height:1.5;margin-top:2px;overflow-wrap:anywhere"><b>What to do:</b> '+esc(c.todo)+'</div>':'')+'</div></div>').join('');
 }
 function showNight(n,keep){
-  $('#night').textContent='The harness also runs it by itself once a night, from '+String(n.hour).padStart(2,'0')+':00 '+n.timeZone+' on. The admins get a notification when a check fails that did not fail the night before. The last '+keep+' runs are kept.'+(n.by?' The hour was set by @'+n.by+', '+when(n.at)+'.':'');
+  $('#night').textContent='The server also runs it by itself once a night, from '+String(n.hour).padStart(2,'0')+':00 '+n.timeZone+' on. The admins get a notification when a check fails that did not fail the night before. The last '+keep+' runs are kept.'+(n.by?' The hour was set by @'+n.by+', '+when(n.at)+'.':'');
   if($('#hour')&&!TOUCHED){$('#hour').value=String(n.hour);$('#zone').value=n.timeZone}
 }
 // The last nights as a strip. Each night has a sign and a title in words: the colour alone says nothing.
@@ -774,7 +774,7 @@ function nightTitle(n){
   if(n.state==='ran')return d+': ran at its hour, no check fails.';
   if(n.state==='caught')return d+': missed, then caught up the next morning. No check fails.';
   if(n.state==='failed')return d+': '+late+', and '+(n.fails&&n.fails.length?(n.fails.length===1?'one check fails: ':n.fails.length+' checks fail: ')+n.fails.join(', '):'a check fails')+'.';
-  if(n.state==='missed')return d+': missed. The harness did not run the self-test that night.';
+  if(n.state==='missed')return d+': missed. The server did not run the self-test that night.';
   return d+': nothing is kept for this night.';
 }
 function showNights(list){

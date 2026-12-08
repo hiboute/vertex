@@ -21,10 +21,10 @@ enum MacSnapshot {
             func env(_ v: JSONValue) -> HarnessEnvironment { HarnessEnvironment(v)! }
             let id = connection.runner.deviceId
             let envs = [
-                env(["id": "m1", "name": "Mac mini · harness-ios", "kind": "device", "device": ["id": .string(id), "name": "Ada's Mac mini", "root": .string(NSHomeDirectory() + "/harness-ios")]]),
+                env(["id": "m1", "name": "Mac mini · vertex-ios", "kind": "device", "device": ["id": .string(id), "name": "Ada's Mac mini", "root": .string(NSHomeDirectory() + "/vertex-ios")]]),
                 env(["id": "s1", "name": "Infra", "kind": "server", "folders": [["path": "/data/home/infra", "worktree": true]]]),
                 env(["id": "s2", "name": "Red team", "kind": "server", "folders": [["path": "/data/home/redteam", "worktree": false], ["path": "/data/home/notes", "worktree": false]]]),
-                env(["id": "r1", "name": "vertex-harness", "kind": "repos", "repos": ["acme/vertex-harness"]]),
+                env(["id": "r1", "name": "vertex", "kind": "repos", "repos": ["acme/vertex"]]),
                 env(["id": "r2", "name": "Apps", "kind": "repos", "repos": ["acme/jobhub", "acme/infra"]]),
                 env(["id": "h1", "name": "DGX", "kind": "ssh", "ssh": ["host": "gpu.example.com", "user": "agent", "port": 22, "root": "/srv/agent"]]),
             ]
@@ -57,7 +57,7 @@ enum MacSnapshot {
             sidebarWindow?.orderFront(nil)
         }
         if d.bool(forKey: "VertexSnapshotFolderMenu") {
-            let recent = ["harness-ios", "vertex-harness", "Projects/jobhub"].map { NSHomeDirectory() + "/" + $0 }
+            let recent = ["vertex-ios", "vertex", "Projects/jobhub"].map { NSHomeDirectory() + "/" + $0 }
             let host = NSHostingView(rootView: FolderMenu(current: recent[0], recent: recent) { _ in }.padding(1).background(Theme.surface))
             let size = host.fittingSize
             sidebarWindow = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
@@ -69,11 +69,11 @@ enum MacSnapshot {
             func repo(_ n: String, _ d: String, _ p: Bool = false) -> GitWorkspace.Repo {
                 GitWorkspace.Repo(fullName: n, isPrivate: p, summary: d, defaultBranch: "main", updatedAt: nil)
             }
-            let sample = [repo("acme/vertex-harness", "The agent harness", true), repo("acme/harness-ios", "Vertex for iPhone and Mac", true),
+            let sample = [repo("acme/vertex", "The agent server", true), repo("acme/vertex-ios", "Vertex for iPhone and Mac", true),
                           repo("acme/jobhub", "Job search tracker"), repo("acme/infra", "Home lab infrastructure", true),
                           repo("acme/dotfiles", ""), repo("acme/notes", "Notes and drafts", true)]
             struct Holder: View {
-                @State var picked = ["acme/vertex-harness", "acme/harness-ios", "acme/jobhub"]
+                @State var picked = ["acme/vertex", "acme/vertex-ios", "acme/jobhub"]
                 var sample: [GitWorkspace.Repo]
                 var body: some View { RepoPicker(picked: $picked, gear: {}, preset: sample) }
             }
@@ -88,7 +88,7 @@ enum MacSnapshot {
             var draft = HarnessEnvironment(kind: d.string(forKey: "VertexSnapshotEditorKind") ?? "server")
             draft.name = ""
             draft.folders = [.init(path: "/data/home/infra", worktree: true), .init(path: "/data/home/notes", worktree: false)]
-            draft.repos = draft.kind == "repos" ? ["acme/vertex-harness", "acme/harness-ios"] : []
+            draft.repos = draft.kind == "repos" ? ["acme/vertex", "acme/vertex-ios"] : []
             let editor = EnvironmentEditor(initial: draft) { _ in }
                 .environment(connection.store).environment(connection)
             let host = NSHostingView(rootView: editor)

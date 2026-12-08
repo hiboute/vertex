@@ -1,8 +1,10 @@
 # Configuration reference
 
-Every environment variable Vertex Server reads, grouped by feature. With [`install/compose.yaml`](../../install/compose.yaml), you set them in `.env` beside it: the whole file reaches the harness container (`env_file: .env`), so any variable below works there. Then apply with `docker compose up -d`.
+Every environment variable Vertex Server reads, grouped by feature. With [`install/compose.yaml`](../../install/compose.yaml), you set them in `.env` beside it: the whole file reaches the server container (`env_file: .env`), so any variable below works there. Then apply with `docker compose up -d`.
 
 Columns: **Required** (the server refuses to start without it), **Default** (what applies when the variable is unset or empty), and what it does. "In code" defaults are the gate's or the bundle's own; where `install/compose.yaml` or `.env.example` sets another value, both are given.
+
+The settings were named `HARNESS_*` before; a server still reads the old name when the `VERTEX_*` one is unset, so an existing `.env` keeps working: `HARNESS_ADMINS`, `HARNESS_MEMORY`, `HARNESS_NAME`, `HARNESS_GITHUB_APP_NAME`, `HARNESS_REFRESH_SECONDS`, `HARNESS_LEGACY_USER`, `HARNESS_LEGACY_HOME`, `HARNESS_LEGACY_DSH_HOME`, `HARNESS_LEGACY_UID`, `HARNESS_BACKUP_ACCESS_KEY_ID`, `HARNESS_BACKUP_SECRET_ACCESS_KEY`, `HARNESS_BACKUP_REPOSITORY`, `HARNESS_BACKUP_PASSWORD`, and for the ones set by Vertex itself, `HARNESS_USERS_DIR`, `HARNESS_PROFILE_SETUP`, `HARNESS_CONTEXT_SYNC`, `HARNESS_USER`.
 
 Never put secret values in a file you commit. Variables marked **secret** hold keys or tokens.
 
@@ -25,38 +27,38 @@ Never put secret values in a file you commit. Variables marked **secret** hold k
 | Variable | Required | Default | What |
 | --- | --- | --- | --- |
 | `PUBLIC_HOST` | yes | none (the gate falls back to `localhost` and logs a warning) | The address people and the apps open, `host` or `host:port`, without `https://`. The GitHub callback URL, the cookie origin, the setup page and Caddy's certificate are built from it. |
-| `HARNESS_ADMINS` | yes | none (the gate exits) | GitHub logins of the admins, comma-separated, case-insensitive. They are admins from the first start and cannot be removed or demoted on the People page. |
-| `LLM_BASE_URL` | yes (install compose) | none | The model endpoint, OpenAI-compatible, ending in `/v1`. `install/compose.yaml` passes it to the harness as `LITELLM_BASE_URL`. |
+| `VERTEX_ADMINS` | no, but recommended | none: the first person to set up GitHub sign-in becomes the admin | GitHub logins of the admins, comma-separated, case-insensitive (`HARNESS_ADMINS` is still read). They are admins from the first start and cannot be removed or demoted in Settings > User access. |
+| `LLM_BASE_URL` | yes (install compose) | none | The model endpoint, OpenAI-compatible, ending in `/v1`. `install/compose.yaml` passes it to the server as `LITELLM_BASE_URL`. |
 | `LLM_API_KEY` | no | `none` | **Secret.** The endpoint's key, passed as `LITELLM_API_KEY`. |
 | `LLM_MODEL` | yes (install compose) | none | The model id everyone gets by default, passed as `LITELLM_MODEL`. |
 
 ## Image, install and updates
 
-Read by `install/compose.yaml`, not by the harness.
+Read by `install/compose.yaml`, not by the server.
 
 | Variable | Required | Default | What |
 | --- | --- | --- | --- |
 | `VERTEX_IMAGE` | no | `ghcr.io/hiboute/vertex:latest` | The image to run. Tags: `:X.Y.Z` (one release, recommended), `:latest` (newest release), `:main` (every merged change), `:sha-<7>` (one commit). With `install/vertex.sh` from a checkout, empty builds the image from source. |
 | `VERTEX_CHANNEL` | no | `main` | `install/vertex.sh` only, with `VERTEX_IMAGE` empty: the branch an update fetches and builds. |
-| `HARNESS_MEMORY` | no | `4g` | Memory limit of the harness container: the gate, every person's agent and the commands they run. |
+| `VERTEX_MEMORY` | no | `4g` | Memory limit of the server container: the gate, every person's agent and the commands they run. |
 | `COMPOSE_PROFILES` | no | none | Docker Compose's own variable. `backup` adds the nightly backup service. |
 
 ## Server and sign-in
 
 | Variable | Required | Default | What |
 | --- | --- | --- | --- |
-| `HARNESS_NAME` | no | `Vertex` | How the apps and pages name this server (shown before sign-in). |
-| `HARNESS_GITHUB_APP_NAME` | no | `Vertex Harness (<PUBLIC_HOST>)` | Name proposed for the GitHub App the setup page creates. See [GitHub sign-in](github-sign-in.md). |
+| `VERTEX_NAME` | no | `Vertex` | How the apps and pages name this server (shown before sign-in). |
+| `VERTEX_GITHUB_APP_NAME` | no | `Vertex (<PUBLIC_HOST>)` | Name proposed for the GitHub App the setup page creates. See [GitHub sign-in](github-sign-in.md). |
 | `SESSION_DAYS` | no | `365` | Days a browser or app sign-in lasts after its last use. |
-| `HARNESS_REFRESH_SECONDS` | no | `300` | How often the gate refreshes people's GitHub user tokens ahead of their expiry. |
+| `VERTEX_REFRESH_SECONDS` | no | `300` | How often the gate refreshes people's GitHub user tokens ahead of their expiry. |
 | `GITHUB_URL` | no | `https://github.com` | GitHub's web address, for GitHub Enterprise Server. |
 | `GITHUB_API_URL` | no | `https://api.github.com` | GitHub's API address, for GitHub Enterprise Server (`https://<host>/api/v3`). |
 | `GATE_PORT` | no | `8080` | Port the gate listens on inside the container. Caddy and the healthcheck expect 8080. |
 | `GATE_INSECURE_NO_ACCESS` | no | unset | `1` turns off the Secure cookie flag, the same-origin checks and the Access check, for a local plain-HTTP test only. Never on a server people use. |
-| `HARNESS_LEGACY_USER` | no | unset | A GitHub login whose agent keeps the single-user layout of older installs (`/data/dsh`, `/data/home`, uid 1000) instead of `/data/users/<login>/`. Only for servers that existed before the multi-person sign-in. |
-| `HARNESS_LEGACY_HOME` | no | `/data/home` | That person's HOME. |
-| `HARNESS_LEGACY_DSH_HOME` | no | `/data/dsh` | That person's dsh state folder. |
-| `HARNESS_LEGACY_UID` | no | `1000` | That person's Linux uid. |
+| `VERTEX_LEGACY_USER` | no | unset | A GitHub login whose agent keeps the single-user layout of older installs (`/data/dsh`, `/data/home`, uid 1000) instead of `/data/users/<login>/`. Only for servers that existed before the multi-person sign-in. |
+| `VERTEX_LEGACY_HOME` | no | `/data/home` | That person's HOME. |
+| `VERTEX_LEGACY_DSH_HOME` | no | `/data/dsh` | That person's dsh state folder. |
+| `VERTEX_LEGACY_UID` | no | `1000` | That person's Linux uid. |
 | `DSH_PORT` | no | `3080` | Loopback port of that person's dsh. |
 
 ## Cloudflare Access (optional)
@@ -101,7 +103,7 @@ See [Models](models.md) for endpoint examples.
 | --- | --- | --- | --- |
 | `COMPUTE_CAPACITY` | no | `3` (1 to 64) | Model requests in flight at once, for the whole server. Others wait in a queue shown above the composer. |
 | `COMPUTE_MAX_PER_USER` | no | `2` in code; `3` in `.env.example` | Model requests in flight at once for one person (at most `COMPUTE_CAPACITY`). Below the capacity it keeps a slot free for others. |
-| `PERSON_DAILY_TOKENS` | no | `0` (none) | Default daily token cap for members. Admins set each person's own on the People page. |
+| `PERSON_DAILY_TOKENS` | no | `0` (none) | Default daily token cap for members. Admins set each person's own in Settings > User access. |
 | `SESSION_MEMORY_MB` | no | `2048` | Memory one chat's commands may use before they are stopped. |
 | `SESSION_MAX_PROCESSES` | no | `256` | Processes one chat's commands may run at once. |
 | `SESSION_CPU_MINUTES` | no | `10` | CPU minutes after which a chat's commands get a lower priority. |
@@ -137,9 +139,8 @@ Read inside each person's agent by the bundles Vertex ships.
 | `GIT_APP_SECRET` | no | unset | **Secret.** That app's private key (PEM, `\n` escapes allowed). |
 | `GITHUB_TOKEN` | no | unset | **Secret.** A fallback GitHub token for git and the GitHub tools when a person has none. Not passed to agents by the gate; only useful in a single-person dsh. |
 | `GH_TOKEN` | no | unset | **Secret.** Same as `GITHUB_TOKEN`, read second. |
-| `GIT_PR_STATUS_GITHUB_API` | no | `https://api.github.com` | API address the pull request status chips read. |
+| `GIT_PR_STATUS_GITHUB_API` | no | `https://api.github.com` | API address the pull request status chips of the git-pr-status plugin read. |
 | `CHAT_MODE_DIR` | no | `~/chats` | Folder of the Chat mode plugin's chats in each person's HOME. |
-| `LEAN_PRESET` | no | on | `0` leaves the Lean mode (the Standard preset without schedules, goals, workflows and forks) out of each person's web profile. |
 
 ## Plugins
 
@@ -183,16 +184,16 @@ Only needed for the plugins people install. They go in `.env` like the rest; the
 
 ## Backups
 
-The `backup` service ([Upgrading](upgrading.md#backups)). Set all four `HARNESS_BACKUP_*` values, or none.
+The `backup` service ([Upgrading](upgrading.md#backups)). Set all four `VERTEX_BACKUP_*` values, or none.
 
 | Variable | Required | Default | What |
 | --- | --- | --- | --- |
-| `HARNESS_BACKUP_ACCESS_KEY_ID` | for backups | unset | S3 access key id of the bucket. Passed to restic as `AWS_ACCESS_KEY_ID`. |
-| `HARNESS_BACKUP_SECRET_ACCESS_KEY` | for backups | unset | **Secret.** S3 secret key, passed as `AWS_SECRET_ACCESS_KEY`. |
-| `HARNESS_BACKUP_REPOSITORY` | for backups | unset | restic repository, e.g. `s3:https://<account>.r2.cloudflarestorage.com/<bucket>`. Passed as `RESTIC_REPOSITORY`. |
-| `HARNESS_BACKUP_PASSWORD` | for backups | unset | **Secret.** The password restic encrypts with, passed as `RESTIC_PASSWORD`. Without it, the backup cannot be read: keep a copy elsewhere. |
+| `VERTEX_BACKUP_ACCESS_KEY_ID` | for backups | unset | S3 access key id of the bucket. Passed to restic as `AWS_ACCESS_KEY_ID`. |
+| `VERTEX_BACKUP_SECRET_ACCESS_KEY` | for backups | unset | **Secret.** S3 secret key, passed as `AWS_SECRET_ACCESS_KEY`. |
+| `VERTEX_BACKUP_REPOSITORY` | for backups | unset | restic repository, e.g. `s3:https://<account>.r2.cloudflarestorage.com/<bucket>`. Passed as `RESTIC_REPOSITORY`. |
+| `VERTEX_BACKUP_PASSWORD` | for backups | unset | **Secret.** The password restic encrypts with, passed as `RESTIC_PASSWORD`. Without it, the backup cannot be read: keep a copy elsewhere. |
 | `BACKUP_HOUR_UTC` | no | `22` | Hour of the nightly run, UTC. |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `RESTIC_REPOSITORY`, `RESTIC_PASSWORD`, `RESTIC_CACHE_DIR` | no | from the four above; cache `/cache` | The names inside the backup container. Set the `HARNESS_BACKUP_*` ones instead. |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `RESTIC_REPOSITORY`, `RESTIC_PASSWORD`, `RESTIC_CACHE_DIR` | no | from the four above; cache `/cache` | The names inside the backup container. Set the `VERTEX_BACKUP_*` ones instead. |
 
 ## Set by Vertex itself
 
@@ -201,18 +202,17 @@ The image, the gate or a bundle sets these for the processes it starts. Do not s
 | Variable | Set by | What |
 | --- | --- | --- |
 | `AUTH_DIR` | gate (default `/data/auth`) | The gate's sign-in state: GitHub App, people, sessions, tokens. |
-| `HARNESS_USERS_DIR` | gate (default `/data/users`) | Per-person folders. |
-| `HARNESS_PROFILE_SETUP` | gate (default `/opt/harness/profile-setup.sh`) | Script that prepares a person's dsh profile. |
-| `HARNESS_CONTEXT_SYNC` | gate (default `/opt/harness/context-sync.mjs`) | Script that keeps a profile in step with the endpoint. |
-| `HARNESS_USER` | gate | The GitHub login an agent belongs to. |
-| `HARNESS_GIT_NAME`, `HARNESS_GIT_EMAIL` | gate | A person's git identity, from GitHub. |
+| `VERTEX_USERS_DIR` | gate (default `/data/users`) | Per-person folders. |
+| `VERTEX_PROFILE_SETUP` | gate (default `/opt/harness/profile-setup.sh`) | Script that prepares a person's dsh profile. |
+| `VERTEX_CONTEXT_SYNC` | gate (default `/opt/harness/context-sync.mjs`) | Script that keeps a profile in step with the endpoint. |
+| `VERTEX_USER` | gate | The GitHub login an agent belongs to. The gate also sets it as `HARNESS_USER`, its old name, while plugins still read that one. |
+| `VERTEX_GIT_NAME`, `VERTEX_GIT_EMAIL` | gate | A person's git identity, from GitHub. |
 | `DSH_HOME` | gate | A person's dsh state folder. |
 | `NODE_OPTIONS` | image | Preloads `fetch-timeouts.mjs` in every Node process. |
 | `BASH_ENV` | image | Exports a session environment's variables in every agent shell command. |
 | `VERTEX_COMPUTE_URL`, `VERTEX_COMPUTE_TOKEN` | gate | Each agent's address and token for the gate's model queue. |
 | `VERTEX_SBX_N` | runtime tools | Internal counter of a sandboxed session. |
 | `GIT_TERMINAL_PROMPT` | git workspace | Set to `0` so git never waits for a password. |
-| `DSH_NODE_MODULES` | image (`/opt/dsh/node_modules`) | The node_modules folder that holds dsh, from npm or from a build of upstream's source (`DSH_SOURCE`). Read by `context-sync.mjs`, the untouched check and `lean-preset/build.mjs`; passed to each agent. |
-| `PROJECT_MEMORY_VAULT` | `notes` | The Obsidian vault a project's knowledge is written to until a person picks another one (`project-memory/vault.js`). Passed to each agent. |
+| `DSH_NODE_MODULES` | image (`/opt/dsh/node_modules`) | The node_modules folder that holds dsh, from npm or from a build of upstream's source (`DSH_SOURCE`). Read by `context-sync.mjs` and the untouched check; passed to each agent. |
+| `PROJECT_MEMORY_VAULT` | `notes` | The Obsidian vault a project's knowledge is written to until a person picks another one (the projects plugin, `project-memory/vault.js`). Passed to each agent. |
 | `VERTEX_GATE_AUTH_SECRET`, `VERTEX_GATE_AUTH_LOGIN` | gate | The per-person key and login the gate-auth bundle checks the gate's signed requests with. The bundle removes them from its dsh's environment at load, so no command inherits them. |
-| `LEAN_DSH` | nobody (a by-hand override) | The `@deepseek-ai/dsh` package folder `lean-preset/build.mjs` reads the Standard preset from, in place of `DSH_NODE_MODULES` or the repository's `node_modules`. |

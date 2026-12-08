@@ -39,10 +39,9 @@ struct MacWelcomeView: View {
     /// The wordmark (it carries the V) and the tagline, centered against the chooser.
     private var brand: some View {
         VStack(alignment: .leading, spacing: Space.l) {
-            // The wordmark without its HARNESS pill: the artwork's first 62%, about 220 pt wide.
-            Image("VertexWordmark").resizable().aspectRatio(1704.0 / 248.0, contentMode: .fit)
-                .frame(width: 355)
-                .frame(width: 355 * 0.62, alignment: .leading).clipped()
+            // The wordmark, about 220 pt wide.
+            Image("VertexWordmark").resizable().aspectRatio(1028.0 / 248.0, contentMode: .fit)
+                .frame(width: 355 * 0.62, alignment: .leading)
                 .accessibilityLabel("Vertex")
             Text("Your agent on your own server, running on this Mac when you want.")
                 .font(.system(size: 15)).foregroundStyle(Theme.secondary)
@@ -78,7 +77,7 @@ struct MacWelcomeView: View {
             }
             if let e = connect.error { errorText(e) }
             if let info = connect.notReady {
-                Text("\(info.host) is a Vertex server, but its GitHub sign-in isn't set up yet. An admin opens the setup link the install printed.")
+                Text("\(info.host) is a Vertex server, but its GitHub sign-in isn't set up yet. An admin opens https://\(info.host) in a browser and presses Set up GitHub sign-in.")
                     .font(.system(size: 12)).foregroundStyle(Theme.warnText).fixedSize(horizontal: false, vertical: true)
                 Button("Use it anyway") { connect.useAnyway() }.buttonStyle(.borderless).font(.system(size: 12))
             }
@@ -90,7 +89,7 @@ struct MacWelcomeView: View {
 
     private var chooser: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            Text("Sign in to your harness").font(.system(size: 17, weight: .semibold))
+            Text("Sign in to Vertex").font(.system(size: 17, weight: .semibold))
             if let r = reason?.errorDescription {
                 Text("\(r) Sign in to continue.").font(.system(size: 12)).foregroundStyle(Theme.secondary)
             }

@@ -152,7 +152,6 @@ test('the shortcuts on the icon: four, with icons the gate serves, each leading 
   const manifest = JSON.parse((await ask(pwa, {path: '/__harness/manifest.webmanifest'})).body);
   assert.deepEqual(manifest.shortcuts.map((shortcut) => shortcut.name), ['New chat', 'Capture', 'Missions', 'Today']);
   // What sign-in accepts as `next` (gate/next.mjs `safeNext`): a path of the app itself.
-  const client = readFileSync(new URL('../workbench/client.js', import.meta.url), 'utf8');
   const places = {};
   for (const shortcut of manifest.shortcuts) {
     assert.ok(shortcut.url.startsWith(manifest.scope) && shortcut.short_name && shortcut.description, shortcut.name);
@@ -175,11 +174,8 @@ test('the shortcuts on the icon: four, with icons the gate serves, each leading 
     Today: ['/#vx-panel=workbench', '/#vx-panel=workbench'],
   });
   assert.deepEqual(Object.keys(SHORTCUTS), manifest.shortcuts.map((shortcut) => new URL(shortcut.url, 'https://harness.example').searchParams.get('to')));
-  // The page reads each mark: the app's own for a panel and a new chat, the gate's own for Capture.
-  assert.ok(client.includes("location.hash==='#vx-new=1'") && client.includes('ctx.uiWorkspace.startSession()'));
-  assert.match('#vx-panel=workbench', /^#vx-(open|panel)=([\w.:-]{1,160})$/);
-  assert.ok(client.includes('/^#vx-(open|panel)=([\\w.:-]{1,160})$/'));
-  for (const [dir, panel] of [['today', 'workbench']]) assert.ok(readFileSync(new URL(`../${dir}/client.js`, import.meta.url), 'utf8').replace(/\s+/g, '').includes(`name:'sidebar.panellist',id:'${panel}'`), `${panel} is a panel of the app`);
+  // The app's marks (#vx-new, #vx-panel) are read by the workbench plugin's page (hiboute/vertex-plugins,
+  // plugins/workbench): its tests check them. The gate's own mark, Capture's, is read here.
   // The Capture mark comes back from sign-in and the page moves on to the empty form.
   let moved = null;
   new Function('window', 'navigator', 'document', 'fetch', 'setInterval', 'clearInterval', 'location', PAGE_JS)({}, {}, {visibilityState: 'visible', addEventListener() {}}, async () => ({ok: false}), () => 1, () => {}, {hash: '#vx-share=new%3D1', replace(to) { moved = to; }});
@@ -369,7 +365,7 @@ test('the inbox: its page and its routes are for the signed-in person, and readi
   assert.match((await ask(createPwa(), {path: '/__harness/inbox', me: ada})).body, /Nothing yet\./);
 });
 
-test('a shortcut address leads to a place of the harness and nowhere else, however it is written', async () => {
+test('a shortcut address leads to a place of the server and nowhere else, however it is written', async () => {
   const pwa = createPwa();
   const places = new Set(Object.values(SHORTCUTS).map((place) => place.at)), carried = new Set(Object.values(SHORTCUTS).map((place) => place.carried));
   const odd = ['to=//evil.example', 'to=%2F%2Fevil.example', 'to=%252F%252Fevil.example', 'to=/%5Cevil.example', 'to=https://evil.example/', 'to=%09new', 'to=new%00', 'to=NEW', 'to=new/../capture', 'to=__proto__', 'to=toString', 'to=hasOwnProperty',
@@ -411,7 +407,7 @@ test('the inbox of the gate, through its routes: each person reads and marks the
   await push.notify(adaUser, {kind: 'weekly', title: 'Your week <script>alert(1)</script>', body: 'Five chats & "two" missions', tag: 'weekly:2026-11-09', panel: 'workbench'});
   clock += 1000;
   await push.notify(adaUser, {kind: 'budget', title: 'You used 80% of your tokens for today', body: '800 of 1,000 tokens.', tag: 'limit:80'});
-  await push.notify(bob, {kind: 'weekly', title: 'Your week on the harness', body: 'One chat', tag: 'weekly:2026-11-09', panel: 'workbench'});
+  await push.notify(bob, {kind: 'weekly', title: 'Your week on Vertex', body: 'One chat', tag: 'weekly:2026-11-09', panel: 'workbench'});
   const hers = await list(adaUser), his = await list(bob);
   assert.deepEqual([hers.unread, hers.items.map((entry) => entry.kind), his.unread, his.items.length], [2, ['budget', 'weekly'], 1, 1]);
   assert.deepEqual([(await ask(pwa, {path: '/__harness/api/badge', me: adaUser})).json, (await ask(pwa, {path: '/__harness/api/badge', me: bob})).json], [{count: 2}, {count: 1}]);

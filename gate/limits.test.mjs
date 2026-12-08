@@ -25,7 +25,7 @@ test('without limits of their own a person gets the defaults', () => {
   assert.deepEqual(effective({ role: 'member' }, { ...defaults, dailyTokens: 100_000 }), { concurrent: 2, concurrentOwn: false, dailyTokens: 100_000, dailyOwn: false, exempt: false });
 });
 
-test('limits of their own replace the defaults, never beyond what the harness runs at once', () => {
+test('limits of their own replace the defaults, never beyond what the server runs at once', () => {
   assert.deepEqual(effective({ role: 'member', limits: { concurrent: 1, dailyTokens: 5000 } }, { ...defaults, dailyTokens: 100_000 }), { concurrent: 1, concurrentOwn: true, dailyTokens: 5000, dailyOwn: true, exempt: false });
   // Set when the harness ran more requests at once than it does now.
   assert.equal(effective({ role: 'member', limits: { concurrent: 9 } }, defaults).concurrent, 4);
@@ -51,7 +51,7 @@ test('the daily cap stops a request at the limit, with a message that says why',
   assert.equal(stopped.allowed, false);
   assert.match(stopped.message, /50,000 tokens for today/);
   assert.match(stopped.message, /midnight UTC/);
-  assert.match(stopped.message, /People page/);
+  assert.match(stopped.message, /Settings, User access/);
   assert.equal(stopped.message.includes('\u2014'), false);
   assert.deepEqual(decide(effective({ role: 'member' }, defaults), 1e12), { allowed: true });
 });

@@ -37,7 +37,7 @@ test('a block is checked strictly: what it may say, and every other key refused 
     [(b) => { b.code = 'gate.mjs' }, /does not know: "code"/],
     [(b) => { b.env = { admins: ['THING_TOKEN'] } }, /does not know: "env"/],
     [(b) => { b.checks = [{ run: 'x' }] }, /does not know: "checks"/],
-    [(b) => { b.proxy[0].sign = true }, /proxy 1 has a key this harness does not know: "sign"/],
+    [(b) => { b.proxy[0].sign = true }, /proxy 1 has a key this server does not know: "sign"/],
     [(b) => { b.proxy[0].target.headers = {} }, /does not know: "headers"/],
     [(b) => { b.static[0].exec = 'x' }, /does not know: "exec"/],
     [(b) => { b.switches[0].script = 'x' }, /does not know: "script"/],
@@ -47,10 +47,10 @@ test('a block is checked strictly: what it may say, and every other key refused 
     [(b) => { b.mount = '/api/thing' }, /"mount"/],
     [(b) => { b.mount = '/__thing/more' }, /"mount"/],
     [(b) => { b.mount = '/' }, /"mount"/],
-    [(b) => { b.mount = '/__harness' }, /of the harness itself/],
-    [(b) => { b.mount = '/__hooks' }, /of the harness itself/],
+    [(b) => { b.mount = '/__harness' }, /of the server itself/],
+    [(b) => { b.mount = '/__hooks' }, /of the server itself/],
     // Every /__name the gate, its own modules or the core's pages answer: /__preview is the runtime tools', /__mcp-connectors a core page's.
-    ...['/__probe', '/__mcp', '/__app', '/__preview', '/__mcp-connectors'].map((mount) => [(b) => { b.mount = mount }, /of the harness itself/]),
+    ...['/__probe', '/__mcp', '/__app', '/__preview', '/__mcp-connectors'].map((mount) => [(b) => { b.mount = mount }, /of the server itself/]),
     // Paths stay below the mount: nothing that climbs can be written.
     [(b) => { b.proxy[0].path = '/../api' }, /proxy 1\.path/],
     [(b) => { b.proxy[0].path = 'api' }, /proxy 1\.path/],
@@ -75,8 +75,8 @@ test('a block is checked strictly: what it may say, and every other key refused 
     [(b) => { b.proxy[0].bearer = { value: 'secret' } }, /does not know: "value"/],
     [(b) => { b.proxy[0].bearer = { env: 'ELSEWHERE_TOKEN' } }, /which "requires" does not list/],
     // The harness's own variables are not a plugin's to name.
-    [(b) => { b.requires.push('VERTEX_PLUGINS_TOKEN') }, /a variable of the harness itself/],
-    [(b) => { b.requires.push('LITELLM_API_KEY') }, /a variable of the harness itself/],
+    [(b) => { b.requires.push('VERTEX_PLUGINS_TOKEN') }, /a variable of the server itself/],
+    [(b) => { b.requires.push('LITELLM_API_KEY') }, /a variable of the server itself/],
     // Files come from the plugin's own folder: no variable, and no path, can name another.
     [(b) => { b.static[0].dirEnv = 'THING_WEB_DIR' }, /does not know: "dirEnv"/],
     [(b) => { b.static[0].imageDir = '/opt/harness/thing' }, /does not know: "imageDir"/],
@@ -139,7 +139,7 @@ test('a block without a mount answers no address: it has links or a console, and
     [(b) => { b.links[0].target = { env: 'C_URL', url: 'https://x.example' } }, /one of the two/],
     [(b) => { b.links[0].target = { url: 'javascript:alert(1)' } }, /plain http or https address/],
     [(b) => { b.links[0].target = { url: 'https://u:p@x.example' } }, /plain http or https address/],
-    [(b) => { b.links[0].audience = 'everyone' }, /link 1 has a key this harness does not know: "audience"/],
+    [(b) => { b.links[0].audience = 'everyone' }, /link 1 has a key this server does not know: "audience"/],
     [(b) => { b.links[0].value = 'https://x.example' }, /does not know: "value"/],
     [(b) => { b.links = Array.from({ length: 9 }, (_, i) => ({ key: `k${i}`, target: { env: 'C_URL' } })) }, /at most 8/],
     // A console: one the harness has a client for, at a required variable, with variables for its secrets and never values.
@@ -147,16 +147,16 @@ test('a block without a mount answers no address: it has links or a console, and
     [(b) => { b.console.kind = 'other-console' }, /"console"\.kind must be "spark-console"/],
     [(b) => { delete b.console.kind }, /"console"\.kind/],
     [(b) => { delete b.console.url }, /"console"\.url must be an object/],
-    [(b) => { b.console.url = { url: 'https://console.example' } }, /"console"\.url has a key this harness does not know: "url"/],
+    [(b) => { b.console.url = { url: 'https://console.example' } }, /"console"\.url has a key this server does not know: "url"/],
     [(b) => { b.console.url = { env: 'C_TOKEN' } }, /"console"\.url names C_TOKEN, which "requires" does not list/],
     [(b) => { b.console.token = 'secret' }, /"console"\.token must be an object/],
     [(b) => { b.console.token = { value: 'secret' } }, /does not know: "value"/],
-    [(b) => { b.console.token = { env: 'VERTEX_PLUGINS_TOKEN' } }, /a variable of the harness itself/],
+    [(b) => { b.console.token = { env: 'VERTEX_PLUGINS_TOKEN' } }, /a variable of the server itself/],
     [(b) => { b.console.token = { env: 'C_URL' } }, /"console" names a variable twice/],
     [(b) => { b.console.access = { id: { env: 'C_ID' } } }, /"console"\.access\.secret must be an object/],
     [(b) => { b.console.access = { id: { env: 'C_ID' }, secret: { env: 'C_ID' } } }, /"console" names a variable twice/],
-    [(b) => { b.console.access.header = 'x' }, /"console"\.access has a key this harness does not know: "header"/],
-    [(b) => { b.console.module = './client.js' }, /"console" has a key this harness does not know: "module"/],
+    [(b) => { b.console.access.header = 'x' }, /"console"\.access has a key this server does not know: "header"/],
+    [(b) => { b.console.module = './client.js' }, /"console" has a key this server does not know: "module"/],
     [(b) => { b.console.paths = ['/api/cluster'] }, /does not know: "paths"/],
     [(b) => { b.console.actions = ['reboot'] }, /does not know: "actions"/],
   ]
@@ -174,12 +174,12 @@ test('what a console and a link ask is said in sentences: who is read, with whic
   const all = asks.join('\n')
   assert.match(all, /Needs C_URL to be set/)
   assert.match(all, /Gives the apps of admins, and nobody else's, the address in C_URL to open themselves, as "sparkConsole"/)
-  assert.match(all, /Has the harness itself read the Spark Console, at the address in C_URL: what each model server serves, for the scheduler, the model picker and the test set \(everyone's requests are placed by it\), and a self-test check/)
+  assert.match(all, /Has the server itself read the Spark Console, at the address in C_URL: what each model server serves, for the scheduler, the model picker and the test set \(everyone's requests are placed by it\), and a self-test check/)
   assert.match(all, /Sends it C_TOKEN as its token when that is set \(no browser sees it\): with it the test set may roll back a model update that scores worse, stop that model and load its recipe again/)
   assert.match(all, /Sends it C_ID and C_SECRET with each request when both are set, as a Cloudflare Access service token/)
   assert.match(all, /Feature switch "Sparks panel" \(sparks\): off, it refuses \/api\/spark-console and hides Sparks/)
   const readOnly = describeBlock(validateBlock(consoleChange((b) => { delete b.console.token; delete b.console.access; b.links[0].target = { url: 'https://console.example' } }))).join('\n')
-  assert.match(readOnly, /Sends it no token: the harness reads the console and changes nothing there/)
+  assert.match(readOnly, /Sends it no token: the server reads the console and changes nothing there/)
   assert.doesNotMatch(readOnly, /Cloudflare Access/)
   assert.match(readOnly, /https:\/\/console\.example to open themselves, as "sparkConsole"/)
   // A block with a mount says nothing new.
@@ -213,7 +213,7 @@ async function consoleWorld(t, { block = CONSOLE_BLOCK(), env: more = {}, approv
   return { gate, env, seen, approve: (h) => { approved = h } }
 }
 
-test('a console block: the harness\'s own client reads it with the variables named, and gives what serves, the client and the check', async (t) => {
+test('a console block: the server\'s own client reads it with the variables named, and gives what serves, the client and the check', async (t) => {
   const w = await consoleWorld(t)
   assert.deepEqual(w.gate.state(), { active: true })
   const read = await w.gate.serving.read()
@@ -235,7 +235,7 @@ test('a console block: the harness\'s own client reads it with the variables nam
   w.env.C_TOKEN = ''
   w.env.C_ID = 'id-1'
   assert.equal(w.gate.console().canAct, false)
-  assert.deepEqual(await check.run(), { state: 'warn', says: 'The Spark Console answers (7 ms) with 1 Spark. The harness can read it but not switch models.', todo: 'To switch models from the harness, set C_TOKEN in the server environment (.env).' })
+  assert.deepEqual(await check.run(), { state: 'warn', says: 'The Spark Console answers (7 ms) with 1 Spark. The server can read it but not switch models.', todo: 'To switch models from the server, set C_TOKEN in the server environment (.env).' })
   assert.deepEqual([w.seen.at(-1).authorization, w.seen.at(-1).id, w.seen.at(-1).secret], [undefined, undefined, undefined])
   w.env.C_SECRET = 'secret-1'
   await w.gate.console().get('/api/cluster')
@@ -251,7 +251,7 @@ test('a console block that names no token and no Access pair sends none, whateve
   await w.gate.serving.read()
   assert.deepEqual(w.seen.map((s) => [s.authorization, s.id, s.secret]), [[undefined, undefined, undefined], [undefined, undefined, undefined]])
   const [check] = w.gate.checks
-  assert.deepEqual(await check.run(), { state: 'warn', says: 'The Spark Console answers (7 ms) with 1 Spark. The harness can read it but not switch models.' })
+  assert.deepEqual(await check.run(), { state: 'warn', says: 'The Spark Console answers (7 ms) with 1 Spark. The server can read it but not switch models.' })
   assert.deepEqual(check.failed(), { todo: 'Check that the Spark Console is reachable from the server.' })
 })
 
@@ -270,7 +270,7 @@ test('a console block that is off gives nothing: no client, no source, no link, 
   const admin = { login: 'a', role: 'admin' }
   const off = () => [w.gate.console(), w.gate.serving, w.gate.links(admin)]
   assert.deepEqual(off(), [null, null, {}])
-  assert.deepEqual(await w.gate.checks[0].run(), { state: 'off', says: 'Its part in the harness waits for an admin to approve it: it is off until then.' })
+  assert.deepEqual(await w.gate.checks[0].run(), { state: 'off', says: 'Its part in the server waits for an admin to approve it: it is off until then.' })
   w.approve('f'.repeat(64))
   assert.deepEqual(off(), [null, null, {}])
   assert.match((await w.gate.checks[0].run()).says, /changed since an admin approved it/)
@@ -305,12 +305,12 @@ test('links: the address for admins and null for anyone else; only an http or ht
   assert.deepEqual([plain.links({ role: 'admin' }), plain.console(), plain.serving, plain.checks], [{}, null, null, []])
 })
 
-test('a block names only variables its own plugin.json declares, and never the harness\'s, declared or not', () => {
+test('a block names only variables its own plugin.json declares, and never the server\'s, declared or not', () => {
   assert.equal(validateBlock(BLOCK(), { declaredEnv: ['THING_URL', 'THING_TOKEN', 'OTHER'] }).requires.length, 2)
   assert.throws(() => validateBlock(BLOCK(), { declaredEnv: ['THING_URL'] }), /a name in "requires" names THING_TOKEN, which the plugin's plugin\.json does not declare \(env or secrets\)/)
   assert.throws(() => validateBlock(BLOCK(), { declaredEnv: [] }), /names THING_URL, which the plugin's plugin\.json does not declare/)
   // Declaring a variable of the harness in plugin.json does not make it the block's to name.
-  assert.throws(() => validateBlock(change((b) => { b.requires.push('VERTEX_PLUGINS_TOKEN') }), { declaredEnv: ['THING_URL', 'THING_TOKEN', 'VERTEX_PLUGINS_TOKEN'] }), /a variable of the harness itself/)
+  assert.throws(() => validateBlock(change((b) => { b.requires.push('VERTEX_PLUGINS_TOKEN') }), { declaredEnv: ['THING_URL', 'THING_TOKEN', 'VERTEX_PLUGINS_TOKEN'] }), /a variable of the server itself/)
   // A block that names none needs none.
   assert.deepEqual(validateBlock({ schema: 1, mount: '/__a', audience: 'admins' }, { declaredEnv: [] }).requires, [])
 })
@@ -499,7 +499,7 @@ test('the proxy: the token added and the caller\'s own secrets taken off, the pa
   // A token the service refuses, and a service that is not there: said, as a fault of the harness's setup.
   w.env.THING_TOKEN = 'wrong'
   const refused = await w.get('/__thing/api/profiles')
-  assert.deepEqual([refused.status, await refused.json()], [502, { error: 'Thing refused the harness token (THING_TOKEN).' }])
+  assert.deepEqual([refused.status, await refused.json()], [502, { error: 'Thing refused the server token (THING_TOKEN).' }])
   w.env.THING_TOKEN = 's3cret'
   const free = await new Promise((resolve) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)) }) })
   w.env.THING_URL = `http://127.0.0.1:${free}`

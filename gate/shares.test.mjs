@@ -21,7 +21,7 @@ const good={action:'create',kind:'session',title:'Login bug',body:'## Asked\n\nF
 const tokenOf=(url)=>url.slice(('https://harness.example'+PAGE_PREFIX).length);
 let made;
 
-await test('a link is made only by a signed-in person, from the harness page, after a confirmation',async()=>{
+await test('a link is made only by a signed-in person, from the server page, after a confirmation',async()=>{
  actor=null;assert.equal((await call()).status,403);actor=alice;service=true;assert.equal((await call(good)).status,403);service=false;
  assert.equal((await call(good,{origin:'https://other.example'})).status,403);
  assert.equal((await call(good,{'x-harness':''})).status,403);

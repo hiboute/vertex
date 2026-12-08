@@ -21,7 +21,7 @@
 
 # Standard mode's file sandbox lets a command write only under its workspace
 # and a temp area. ~/.local and ~/.cache are the person's own and are where
-# environments/user-tools.sh points installers (npm -g, Go, mise, uv), so they
+# shell/user-tools.sh points installers (npm -g, Go, mise, uv), so they
 # are writable too (profile-setup.sh creates them). mode and workspaceRoot
 # restate dsh-base's values.
 - id: sandbox-policy

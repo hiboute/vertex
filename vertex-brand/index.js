@@ -1,11 +1,11 @@
 /**
- * vertex-brand, Host half: the Vertex Harness name, icons and agent identity
+ * vertex-brand, Host half: the Vertex name, icons and agent identity
  * in place of DeepSeek's, through dsh's own seams (no installed file is
  * written).
  *
  * - The served page (`index.html`, rendered by frontend-static through the
  *   webserver's index render): a `tapIndex` transform sets the title to
- *   "Vertex Harness", adds the Apple touch icon, the `favicon.ico` link and
+ *   "Vertex", adds the Apple touch icon, the `favicon.ico` link and
  *   the `apple-mobile-web-app-title` / `application-name` meta tags, and
  *   points the manifest link at the gate's `/__harness/manifest.webmanifest`
  *   (a browser reads the manifest without the sign-in cookie, so the gate
@@ -17,7 +17,7 @@
  * - The agent's one-line identity: the bundle's patch turns dsh's own line off
  *   (`includeHarnessIdentity: false` on the `system-prompt` row) and this
  *   plugin registers the same section, `harness:identity` at dsh's identity
- *   order, saying "powered by Vertex Harness". A preset's persona replaces
+ *   order, saying "powered by Vertex". A preset's persona replaces
  *   only the persona prefix, so every agent keeps this line, as before.
  *
  * Config (all optional): `assetsDir`, the folder holding the icon files
@@ -34,9 +34,9 @@ export const name = 'vertex-brand';
 export const inject = ['webServer', 'systemPrompt'];
 
 /** The product name the page and the agent use. */
-export const TITLE = 'Vertex Harness';
+export const TITLE = 'Vertex';
 /** The agent's identity line (dsh's own says "powered by DeepSeek Harness"). */
-export const IDENTITY = 'You are an AI agent powered by Vertex Harness.';
+export const IDENTITY = 'You are an AI agent powered by Vertex.';
 /** dsh's name for the identity section and its order key (dsh-system-prompt). */
 export const IDENTITY_SECTION = 'harness:identity';
 export const IDENTITY_ORDER = 'HARNESS_IDENTITY';

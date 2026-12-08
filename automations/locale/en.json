@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Automation tasks",
-    "description": "Scheduled tasks: prompts that run on a schedule, each run in a new session, with pause, run now and a form."
-  }
-}

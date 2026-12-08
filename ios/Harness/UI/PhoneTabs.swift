@@ -261,7 +261,7 @@ struct ProjectsTabView: View {
                 .refreshable { await load() }
                 .overlay {
                     if let unavailable {
-                        ContentUnavailableView("Projects are not on this harness yet", systemImage: "tray.full", description: Text(unavailable))
+                        ContentUnavailableView("Projects are not on this server yet", systemImage: "tray.full", description: Text(unavailable))
                     } else if loaded && projects.isEmpty {
                         ContentUnavailableView("No projects yet", systemImage: "tray.full",
                                                description: Text("A project keeps instructions, files and chats together."))
@@ -318,7 +318,7 @@ struct ProjectsTabView: View {
             FeatureAvailability.shared.noteMissing(.projects)
             unavailable = "Install the Projects plugin to get projects."
         }
-        catch HarnessError.remote(let code, _) where code == "http-404" { unavailable = "Update the harness to get projects with knowledge." }
+        catch HarnessError.remote(let code, _) where code == "http-404" { unavailable = "Update the server to get projects with knowledge." }
         catch { store.report(error) }
         loaded = true
     }
@@ -781,7 +781,7 @@ struct ArtifactsTabView: View {
             .refreshable { await load() }
             .overlay {
                 if let unavailable {
-                    ContentUnavailableView("Artifacts are not on this harness yet", systemImage: "square.on.square", description: Text(unavailable))
+                    ContentUnavailableView("Artifacts are not on this server yet", systemImage: "square.on.square", description: Text(unavailable))
                 } else if loaded && shown.isEmpty {
                     ContentUnavailableView(files.isEmpty ? "No artifacts yet" : "Nothing here", systemImage: "square.on.square",
                                            description: Text(files.isEmpty ? "Make a doc above, or ask a chat for a page, a deck or a sheet." : "No artifact matches this tab, filter or search."))
@@ -802,7 +802,7 @@ struct ArtifactsTabView: View {
             FeatureAvailability.shared.noteMissing(.artifacts)
             unavailable = "Install the Artifacts plugin to get artifacts."
         }
-        catch HarnessError.remote(let code, _) where code == "http-404" { unavailable = "Update the harness to get artifacts." }
+        catch HarnessError.remote(let code, _) where code == "http-404" { unavailable = "Update the server to get artifacts." }
         catch { store.report(error) }
         loaded = true
     }

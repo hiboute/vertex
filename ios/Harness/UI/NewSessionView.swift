@@ -541,12 +541,12 @@ struct NewSessionView: View {
             // The demo pickers of the older chips (a cloned repository's branch, a Mac's folder,
             // the repositories) keep them.
             state.supportsGit = !["cloned", "folder", "repo"].contains(Demo.openPicker ?? "")
-            state.recentRepos = [RecentRepo(repo: "acme/vertex-harness", branch: "main"), RecentRepo(repo: "acme/harness-ios", branch: "main")]
+            state.recentRepos = [RecentRepo(repo: "acme/vertex", branch: "main"), RecentRepo(repo: "acme/vertex-ios", branch: "main")]
             sourceState = state
             #if os(iOS)
             devices = Demo.devices
             #endif
-            if git == nil { git = GitSource(repo: "acme/vertex-harness", branch: "main") }
+            if git == nil { git = GitSource(repo: "acme/vertex", branch: "main") }
             return
         }
         #endif

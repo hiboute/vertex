@@ -2513,7 +2513,7 @@ final class MacRunner {
     private func switchedOff(_ message: String) {
         guard loop != nil else { return }
         stop()
-        status = .paused("Blocked by an admin of the harness: \(message)")
+        status = .paused("Blocked by an admin of the server: \(message)")
         recheckLater(after: 300)
     }
 
@@ -2831,7 +2831,7 @@ final class MacRunner {
                         break
                     }
                     if expiryFirstAt == nil { expiryFirstAt = now }
-                    status = .waiting("The harness asked to sign in again; checking once more")
+                    status = .waiting("The server asked to sign in again; checking once more")
                     await nap(RunnerBackoff.expiryRecheck, generation: gen, kick: false)
                     continue
                 }
@@ -3054,7 +3054,7 @@ final class MacRunner {
             let answer = try await store.rpc.http("POST", "api/runtime-tools/device/events", json: body,
                                                   timeout: 30, runner: true)
             // An answer without `accepted` is not the harness (a captive portal, a proxy page).
-            guard answer["accepted"] != nil else { return .retry("Unexpected answer from the harness") }
+            guard answer["accepted"] != nil else { return .retry("Unexpected answer from the server") }
             return .delivered(Set(answer["unknown"]?.array?.compactMap(\.string) ?? []))
         } catch {
             return EventPost.classify(error)

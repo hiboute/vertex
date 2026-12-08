@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
 import {LATER_MS, createRemindersKept} from './reminders-kept.mjs';
-import {aheadNotices, changeReminders, dueNotices, remindersOf, remindersView} from '../workbench/reminders.js';
+import {aheadNotices, changeReminders, dueNotices, remindersOf, remindersView} from '../lib/reminders.js';
 
 const iso = (ms) => new Date(ms).toISOString(), MIN = 60_000, HOUR = 3_600_000, DAY = 86_400_000;
 const tagOf = (id, ms) => `reminder:${id}:${Math.floor(ms / 60_000).toString(36)}`;
@@ -117,7 +117,7 @@ test('a file written by a gate that did not remember the hours (no `handed`), or
   }
 });
 
-test('someone removed from the harness: the hours remembered for them go with the rest, and nothing is taken for that login after', async (t) => {
+test('someone removed from the server: the hours remembered for them go with the rest, and nothing is taken for that login after', async (t) => {
   const mine = await world(t, [single()]), {first, hour} = await handedOver(mine);
   assert.equal((await mine.file()).handed.length, 1);
   assert.equal(mine.kept.forget('ADA'), 1);

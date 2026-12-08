@@ -1,11 +1,31 @@
 [
   {
+    "id": "2026-12-08-user-access",
+    "date": "2026-12-08",
+    "title": "People are managed in Settings, User access, with teams",
+    "items": [
+      "Admins allow, promote, limit and remove people in a new User access section of Settings, next to Account, instead of a separate page. The Account section's User access button opens it, and the old People page address does too.",
+      "Teams: admins create, rename and delete teams and put people in them; a person can be in several. Each person shows their teams, and the list can show one team or the people in no team. Teams organize the list only: they give no rights and set no limits."
+    ]
+  },
+  {
+    "id": "2026-12-08-features-are-plugins",
+    "date": "2026-12-08",
+    "title": "Projects, Today, voice and the other extras are plugins you install",
+    "items": [
+      "Projects, artifacts, automations, Today and the workbench, voice, chat mode, the sidebar and composer extras, sub-agent models, MCP connectors and the Lean mode are no longer part of the server: each is a plugin of the server's plugin index, which you install, or not, from the Discover tab of your own Plugins page.",
+      "Runners & previews (commands and files on your Macs and dev boxes, previews of the apps you build) and the environment picker of a new session are the Runners & environments plugin: install it to keep them. Without it, every session works on the server, and Vertex for Mac cannot run work for the server.",
+      "Your data stays where it was: once you install a plugin again, its pages show what they showed before.",
+      "The community plugins the server used to add for everyone (file review, message edit, notify me, shortcut extensions) are in the Awesome DSH index: install the ones you want from Discover."
+    ]
+  },
+  {
     "id": "2026-12-08-native-plugins",
     "date": "2026-12-08",
     "title": "Plugins are installed from Discover, like any dsh plugin",
     "items": [
-      "Vertex's plugins (Steel, Studio, Voicebox, Sparks and the others) are installed from the Discover tab of your own Plugins page, which lists the harness's plugin index: you choose which ones you use, and update or remove them yourself.",
-      "The Vertex tab of the Plugins page and the harness's own plugin page are gone. The plugins you had are replaced once by the same plugins installed from the index, where they were and on or off as they were."
+      "Vertex's plugins (Steel, Studio, Voicebox, Sparks and the others) are installed from the Discover tab of your own Plugins page, which lists the server's plugin index: you choose which ones you use, and update or remove them yourself.",
+      "The Vertex tab of the Plugins page and the server's own plugin page are gone. The plugins you had are replaced once by the same plugins installed from the index, where they were and on or off as they were."
     ]
   },
   {
@@ -13,7 +33,7 @@
     "date": "2026-12-08",
     "title": "Superagent and Foundry are gone",
     "items": [
-      "The Superagent and Foundry are no longer part of Vertex: their pages, menu entries and native screens on iPhone, iPad and Mac are gone, and the harness no longer runs a dsh of a plugin's own.",
+      "The Superagent and Foundry are no longer part of Vertex: their pages, menu entries and native screens on iPhone, iPad and Mac are gone, and the server no longer runs a dsh of a plugin's own.",
       "What they kept on the data volume is left in place: nothing is deleted."
     ]
   },
@@ -278,7 +298,7 @@
     "date": "2026-11-12",
     "title": "Round 12: no wait is missed, Move means instead, an hour more on a wait",
     "items": [
-      "Notifications: a mission that began to wait while the harness restarted or your agent was away is told when it is back. After a long downtime every wait that ended is told, a few at a time.",
+      "Notifications: a mission that began to wait while the server restarted or your agent was away is told when it is back. After a long downtime every wait that ended is told, a few at a time.",
       "Notifications page: a moment where the missions could not be read no longer shows a wait as over.",
       "A wait with a limit has \"An hour more\" beside Go and Stop, on the run and on the Notifications page, once per wait. A step can say how many minutes before its limit \"A mission wait ends soon\" comes.",
       "An entry answered with Go also says when its run was interrupted, stopped at a step whose outcome is not known, or ended without passing evidence.",
@@ -294,7 +314,7 @@
     "title": "Fixes after round 11",
     "items": [
       "Notifications page: Go and Stop still answer on a page that was open before \"A mission wait ends soon\" arrived. An entry that said the run is paused or had a problem says \"started\" once the run goes on.",
-      "A wait that ended while the harness or your agent was away is told also when you have just opened the app. In quiet hours \"A mission wait ends soon\" stays in Notifications and is not part of the summary afterwards.",
+      "A wait that ended while the server or your agent was away is told also when you have just opened the app. In quiet hours \"A mission wait ends soon\" stays in Notifications and is not part of the summary afterwards.",
       "Languages written from the right: titles and sentences that wrap stay on the right.",
       "Reminder notifications: after In an hour pressed while your agent was stopped, Done on the notification that comes an hour later works, and a reminder is not told a third time after a long absence.",
       "Next 7 days, Move with the keyboard: the arrows choose a day, Enter moves, Escape gives up, and the choice keeps its place.",
@@ -316,13 +336,13 @@
     "date": "2026-11-12",
     "title": "Round 11: the week's reminders move, waits tell before their limit, Status says what is live",
     "items": [
-      "Notifications: a mission wait tells you once more shortly before its limit, with what happens then. A wait that ended by itself while the harness restarted is told when it is back.",
+      "Notifications: a mission wait tells you once more shortly before its limit, with what happens then. A wait that ended by itself while the server restarted is told when it is back.",
       "Notifications page: the time left on a wait shows also while your agent is stopped. An entry you answered with Go says when its run paused, failed or was cancelled since. The list follows languages written from the right.",
       "Reminder notifications: Done and In an hour work while your agent is stopped, without starting it.",
       "Today, Reminders, Next 7 days: \"Move\" puts a reminder on another day at the same hour. Add on today never offers a time that has passed.",
       "Missions, Numbers per mission: the last 8 weeks download as a CSV file that Excel opens.",
       "Settings, Account, Download my data: a part too large for the file is listed as left out, with its size and the limit.",
-      "Status (admins): what is live, from the release notes, and since when the harness runs. Self-test (admins): a check of the push signing key with the number of devices, and how many nights in a row each failing check has failed."
+      "Status (admins): what is live, from the release notes, and since when the server runs. Self-test (admins): a check of the push signing key with the number of devices, and how many nights in a row each failing check has failed."
     ]
   },
   {
@@ -381,7 +401,7 @@
     "title": "Fixes after a bug hunt in the week view, Go and sign out",
     "items": [
       "What came of Go stays true as the run moves on, and a Go by default that could not start says so instead of claiming the step started.",
-      "Later on a repeating reminder you already marked Done no longer jumps back in time. A reminder changed while the harness was reading the list is no longer lost at a restart.",
+      "Later on a repeating reminder you already marked Done no longer jumps back in time. A reminder changed while the server was reading the list is no longer lost at a restart.",
       "Sign out on This one in Signed-in browsers also turns notifications off in that browser. The Notifications page never shows two Today headings, and follows the day over midnight.",
       "Download my data keeps to its size limit as the file is really sent. For admins: the 14 nights follow a change of time zone."
     ]
@@ -432,7 +452,7 @@
     "date": "2026-11-11",
     "title": "Repeating reminders, quiet for a while, Go from the inbox",
     "items": [
-      "A reminder can repeat every day, every week day or every week, and reaches your phone even when you have not opened the harness for hours.",
+      "A reminder can repeat every day, every week day or every week, and reaches your phone even when you have not opened Vertex for hours.",
       "The Notifications page has chips by kind, a search box and Quiet for 1, 4 or 8 hours. A mission that waits can be answered there with Go or Stop, and you are told at every wait.",
       "Numbers per mission show runs per day, and the CSV opens in Excel with its accents. Admins choose the hour of the nightly self-test and see the last switch changes."
     ]
@@ -452,7 +472,7 @@
     "title": "Reminders, a notification inbox, shortcuts on the icon",
     "items": [
       "Ask to be reminded of a chat in an hour, tomorrow, next week or at a time you choose; due reminders are on Today.",
-      "Settings, Account, Notifications lists what the harness told you in the last 14 days. The installed app's icon has shortcuts to New chat, Capture, Missions and Today, and its number is right after a restart."
+      "Settings, Account, Notifications lists what Vertex told you in the last 14 days. The installed app's icon has shortcuts to New chat, Capture, Missions and Today, and its number is right after a restart."
     ]
   },
   {
@@ -477,7 +497,7 @@
     "date": "2026-11-11",
     "title": "Download my data, a nightly self-test, switches with a return time",
     "items": [
-      "Settings, Account, Download my data: one JSON file with what the harness keeps about you, no chats, no files, no secrets.",
+      "Settings, Account, Download my data: one JSON file with what Vertex keeps about you, no chats, no files, no secrets.",
       "For admins: the self-test runs each night and tells you when a check starts to fail; a module can be switched off for an hour, a day or until a time you choose, and is then also gone from Cmd+K."
     ]
   },
@@ -487,7 +507,7 @@
     "title": "Installed app: badge, sharing, a calm page when away",
     "items": [
       "The icon of the installed app shows how many things wait for you, and on Android or desktop Chrome you can share text, links and files into a new Capture.",
-      "When the network or the harness is away, a quiet page waits and brings you back to where you were."
+      "When the network or Vertex is away, a quiet page waits and brings you back to where you were."
     ]
   },
   {
@@ -523,7 +543,7 @@
     "title": "More fixes: schedules, notifications, sign-in",
     "items": [
       "A recurring mission no longer stops for good after an old chat is removed, and a mission that fails within seconds is now notified.",
-      "The Monday summary arrives at 08:00 in your own time zone, you stay signed in while you keep using the harness, and a long answer read aloud is no longer cut."
+      "The Monday summary arrives at 08:00 in your own time zone, you stay signed in while you keep using Vertex, and a long answer read aloud is no longer cut."
     ]
   },
   {
@@ -663,9 +683,9 @@
   {
     "id": "2026-11-10-upkeep",
     "date": "2026-11-10",
-    "title": "The harness can look after itself",
+    "title": "Vertex can look after itself",
     "items": [
-      "Admins: Status, \"Nightly upkeep\". When on, the harness checks itself every night and, with something to look at, starts a mission that opens a pull request for what it can fix.",
+      "Admins: Status, \"Nightly upkeep\". When on, the server checks itself every night and, with something to look at, starts a mission that opens a pull request for what it can fix.",
       "It never merges and never deploys. What it found is in your Inbox the next morning."
     ]
   },
@@ -681,10 +701,10 @@
   {
     "id": "2026-11-10-chat-limits",
     "date": "2026-11-10",
-    "title": "A runaway command no longer takes the harness down",
+    "title": "A runaway command no longer takes the server down",
     "items": [
       "The commands of one chat may use 2 GB of memory and 256 processes. Above that they are stopped, and you find a note in your Inbox.",
-      "Builds and tests run at a lower priority than the page and the model stream, so the harness stays responsive while they run."
+      "Builds and tests run at a lower priority than the page and the model stream, so the server stays responsive while they run."
     ]
   },
   {
@@ -693,7 +713,7 @@
     "title": "Notifications when the tab is closed",
     "items": [
       "Today, \"Turn on notifications\": this device hears when an answer is ready, when a chat asks you something and when a mission ends, also with the tab closed.",
-      "On an iPhone, add the harness to the home screen first, then turn it on from there."
+      "On an iPhone, add Vertex to the home screen first, then turn it on from there."
     ]
   },
   {
@@ -708,9 +728,9 @@
   {
     "id": "2026-11-10-mcp-server",
     "date": "2026-11-10",
-    "title": "Claude can hand work to the harness",
+    "title": "Claude can hand work to Vertex",
     "items": [
-      "The harness is an MCP server: with a key, Claude in the app or Claude Code starts a chat here, sends it prompts and reads the result.",
+      "Vertex is an MCP server: with a key, Claude in the app or Claude Code starts a chat here, sends it prompts and reads the result.",
       "Make a key with Cmd+K, \"Connect an outside agent\". A key acts as you, and you can revoke it at any time."
     ]
   },
@@ -837,7 +857,7 @@
     "title": "An audit trail for admins",
     "items": [
       "Admins have an Audit trail page (from Status, or Cmd+K): sign-ins, admin changes, commands and files written on remote machines, previews and capability profile changes, with who and when.",
-      "Once a week the newest agent runtime and plugins are tested against the harness, and the result is kept in one GitHub issue, so an upgrade is a known quantity."
+      "Once a week the newest agent runtime and plugins are tested against Vertex, and the result is kept in one GitHub issue, so an upgrade is a known quantity."
     ]
   },
   {
@@ -905,7 +925,7 @@
     "date": "2026-11-10",
     "title": "Safer updates and a status page",
     "items": [
-      "An update now waits for running answers before it restarts the harness.",
+      "An update now waits for running answers before it restarts the server.",
       "A line above the composer says what a running turn is waiting for.",
       "Admins have a Status page in the account menu, with recent errors.",
       "Everyone's data is backed up off the server every night."

@@ -152,7 +152,7 @@ struct MoveSessionView: View {
         VStack(alignment: .leading, spacing: Space.s) {
             sectionTitle("Where to")
             if o.cloud {
-                destinationRow(.cloud, icon: "cloud", title: "Cloud", detail: "The harness server, in a clone of the repository", status: .online)
+                destinationRow(.cloud, icon: "cloud", title: "Cloud", detail: "The Vertex server, in a clone of the repository", status: .online)
             }
             ForEach(ordered(o.devices)) { d in
                 destinationRow(.device(d.id), icon: MovePlace.icon(for: d.name), title: thisMac(d) ? "This Mac" : d.name,
@@ -160,7 +160,7 @@ struct MoveSessionView: View {
                 if target == .device(d.id), d.online { folderField(d) }
             }
             if !o.cloud && o.devices.isEmpty {
-                banner("No Mac has connected yet: open Vertex for Mac, signed in to this harness.", icon: "laptopcomputer.slash", tint: Theme.secondary, fill: Theme.sunken)
+                banner("No Mac has connected yet: open Vertex for Mac, signed in to this server.", icon: "laptopcomputer.slash", tint: Theme.secondary, fill: Theme.sunken)
             }
         }
     }

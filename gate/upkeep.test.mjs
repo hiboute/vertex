@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { clockIn, findings, objective, createUpkeep } from './upkeep.mjs';
+import { clockIn, findings, objective, createUpkeep, DSH_ALIVE_PATH } from './upkeep.mjs';
 
 const NOW = Date.parse('2026-11-10T02:30:00Z');
 const admin = {login: 'ada', role: 'admin'};
@@ -22,7 +22,7 @@ function rig({errors = [], snapshot = {model: {configured: true, ok: true}}, dsh
         if (dshFails) throw new Error('dsh did not start');
         return {ask: async (request) => {
           calls.push(request);
-          if (request.path === '/api/workbench/feed') return {};
+          if (request.path === DSH_ALIVE_PATH) return {};
           if (request.path === '/api/missions/state') return state;
           if (request.body?.action === 'mission.create') return {mission: {id: 'm1', revision: 1, title: request.body.mission.title}};
           return {run: {id: 'r1'}};
@@ -81,6 +81,8 @@ test('a quiet night starts nothing and leaves nothing in the Inbox', () => withD
   const record = await upkeep.tick();
   assert.equal(record.note, 'Nothing to look at.');
   assert.equal(r.calls.some((call) => call.body?.action), false);
+  // The agent is asked on a route dsh itself serves, with no plugin: not one of the runners plugin.
+  assert.deepEqual(r.calls[0], {path: '/'});
   assert.deepEqual(await upkeep.attention('ada'), []);
   assert.equal(await upkeep.tick(), null, 'once a day');
 }));
@@ -91,7 +93,7 @@ test('findings start one mission in the repository workspace and reach the Inbox
   const record = await upkeep.tick();
   assert.equal(record.note, 'A mission was started.');
   const create = r.calls.find((call) => call.body?.action === 'mission.create').body.mission;
-  assert.equal(create.title, 'Harness upkeep 2026-11-10');
+  assert.equal(create.title, 'Vertex upkeep 2026-11-10');
   assert.equal(create.workspaceId, 'w1');
   assert.match(create.objective, /ReferenceError: boom/);
   assert.deepEqual(r.calls.at(-1).body, {action: 'mission.start', id: 'm1', revision: 1});

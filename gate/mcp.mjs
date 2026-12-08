@@ -29,11 +29,11 @@ export const redactPath = (path) => String(path).replace(/^(\/__mcp\/)[^/?]+/, '
 
 const text = (type, description, more = {}) => ({type, description, ...more});
 export const TOOLS = [
-  {name: 'harness_status', title: 'Harness status', description: 'Whether the Vertex Harness is up: when it started, whether an update is waiting for running answers, and (for an admin key) the recent errors. Use it after a deploy.',
+  {name: 'harness_status', title: 'Vertex status', description: 'Whether Vertex is up: when it started, whether an update is waiting for running answers, and (for an admin key) the recent errors. Use it after a deploy.',
     inputSchema: {type: 'object', properties: {}, additionalProperties: false}, annotations: {readOnlyHint: true}},
-  {name: 'list_sessions', title: 'List chats', description: 'The recent chats of this person in the harness, newest first, and the workspaces a new chat can start in.',
+  {name: 'list_sessions', title: 'List chats', description: 'The recent chats of this person in Vertex, newest first, and the workspaces a new chat can start in.',
     inputSchema: {type: 'object', properties: {}, additionalProperties: false}, annotations: {readOnlyHint: true}},
-  {name: 'start_session', title: 'Start a chat', description: 'Start a new chat in the harness with a prompt. The agent there runs on the DGX Sparks with its own tools and works on its own; read its progress with read_session. Returns the sessionId.',
+  {name: 'start_session', title: 'Start a chat', description: 'Start a new chat in Vertex with a prompt. The agent there runs on the DGX Sparks with its own tools and works on its own; read its progress with read_session. Returns the sessionId.',
     inputSchema: {type: 'object', properties: {prompt: text('string', 'What the agent should do, self-contained: it does not see this conversation.'), workspace: text('string', 'Optional: the id or title of a workspace from list_sessions. Left out, the default workspace is used.'), title: text('string', 'Optional: a short title for the chat.')}, required: ['prompt'], additionalProperties: false},
     annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: true}},
   {name: 'send_prompt', title: 'Send a prompt to a chat', description: 'Send a follow-up prompt to an existing chat. It is queued behind the turn that is running, if any.',
@@ -136,8 +136,8 @@ export function createMcpGate({storagePath, getUser, callDsh, status, audit = ()
     if (id === undefined) return null; // a notification: nothing to answer
     if (method === 'initialize') {
       return {jsonrpc: '2.0', id, result: {protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0], capabilities: {tools: {listChanged: false}},
-        serverInfo: {name: 'vertex-harness', title: 'Vertex Harness', version},
-        instructions: 'Hand work to the agent of the Vertex Harness, which runs on the DGX Sparks: start_session with a self-contained prompt, then read_session (with wait_seconds) until it is finished. A long task takes minutes: do other work between reads. harness_status says whether the harness is up after a deploy.'}};
+        serverInfo: {name: 'vertex', title: 'Vertex', version},
+        instructions: 'Hand work to the agent of Vertex, which runs on the DGX Sparks: start_session with a self-contained prompt, then read_session (with wait_seconds) until it is finished. A long task takes minutes: do other work between reads. harness_status says whether the server is up after a deploy.'}};
     }
     if (method === 'ping') return {jsonrpc: '2.0', id, result: {}};
     if (method === 'tools/list') return {jsonrpc: '2.0', id, result: {tools: TOOLS}};
@@ -153,7 +153,7 @@ export function createMcpGate({storagePath, getUser, callDsh, status, audit = ()
         return {jsonrpc: '2.0', id, result: {content: [{type: 'text', text: JSON.stringify(result, null, 1)}]}};
       } catch (error) {
         // A failed tool is an answer the model reads, not a protocol error.
-        return {jsonrpc: '2.0', id, result: {isError: true, content: [{type: 'text', text: error.status ? error.message : 'The harness could not do this now. Try again shortly.'}]}};
+        return {jsonrpc: '2.0', id, result: {isError: true, content: [{type: 'text', text: error.status ? error.message : 'The server could not do this now. Try again shortly.'}]}};
       }
     }
     return rpcError(id, -32601, `Unknown method: ${method.slice(0, 80)}`);
@@ -168,7 +168,7 @@ export function createMcpGate({storagePath, getUser, callDsh, status, audit = ()
       res.end(value === undefined ? '' : JSON.stringify(value)); return true;
     };
     const who = await keyOf(req, url);
-    if (!who) return send(401, {error: 'A valid key is required. Make one in the harness, on the Connect page.'}, {'www-authenticate': 'Bearer realm="vertex-harness"'});
+    if (!who) return send(401, {error: 'A valid key is required. Make one in Vertex, on the Connect page.'}, {'www-authenticate': 'Bearer realm="vertex-harness"'});
     // No stream is offered: a client that asks for one is told so.
     if (req.method !== 'POST') return send(405, {error: 'POST only.'}, {allow: 'POST'});
     let message;

@@ -119,7 +119,7 @@ final class AuthStore {
         }
         let dsh = SessionCookies.dshCookies(from: headers, url: c.url!)
         guard !dsh.isEmpty else {
-            throw HarnessError.badResponse("the harness did not set its session cookie (HTTP \(http.statusCode))")
+            throw HarnessError.badResponse("the server did not set its session cookie (HTTP \(http.statusCode))")
         }
         CookieVault.save(SessionCookies.merge(cookies, dsh), host: host)
         await reloadCookies()

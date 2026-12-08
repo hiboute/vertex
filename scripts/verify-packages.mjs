@@ -53,9 +53,7 @@ export const PENDING_OUTSIDE = new Set([]);
  * counts them as packed: `npm pack` (through the package's prepack script) and
  * the image build both write them first.
  */
-export const GENERATED = {
-  'lean-preset': { 'cordis.patch.yml': 'node lean-preset/build.mjs --install' },
-};
+export const GENERATED = {};
 
 const TEST_FILE = /(?:^|[/.])test\.mjs$|(?:^|\/)tests?\//;
 const SCRIPT = /\.(?:m?js|cjs)$/;

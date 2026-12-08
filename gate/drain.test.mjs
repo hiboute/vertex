@@ -1,6 +1,7 @@
 // The real gate (gate.mjs) stopping as a deploy stops it (SIGTERM): it waits
 // while a person's dsh reports Mac or SSH work in flight
-// (/api/runtime-tools/busy), and only for as long as DRAIN_MAX_MS.
+// (/api/runtime-tools/busy, of the runners plugin), and only for as long as
+// DRAIN_MAX_MS. A dsh without that plugin has nothing in flight.
 //
 // The gate runs as its own process in front of a stand-in dsh, as in
 // gate/ops.test.mjs.
@@ -45,6 +46,8 @@ http.createServer((req, res) => {
   if (req.url === '/api/workbench/bookmarks' && require('node:fs').existsSync(__dirname + '/hold')) { const wait = setInterval(() => { if (!require('node:fs').existsSync(__dirname + '/hold')) { clearInterval(wait); res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"bookmarks":[]}') } }, 30); return }
   // A lot to download, for as long as the test keeps a file named "big" beside this script.
   if ((req.url === '/api/workbench/bookmarks' || req.url === '/api/missions/state') && require('node:fs').existsSync(__dirname + '/big')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ bookmarks: [{ text: 'walrus '.repeat(1000000) }], missions: [{ objective: 'walrus '.repeat(1000000) }] })) }
+  // A dsh without the runners plugin (a file named "no-runners" beside this script): that route is not found.
+  if (req.url === '/api/runtime-tools/busy' && require('node:fs').existsSync(__dirname + '/no-runners')) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('not found') }
   // Mac or SSH work in flight, for as long as the test keeps a file named "busy" beside this script.
   if (req.url === '/api/runtime-tools/busy') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ busy: require('node:fs').existsSync(__dirname + '/busy') ? 2 : 0 })) }
   if (req.url === '/page') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end('<html><head></head><body>page</body></html>') }
@@ -123,6 +126,17 @@ test('a stop waits while a dsh reports Mac or SSH work, then stops once it has b
 
 test('a stop with nothing in flight stops at once', async (t) => {
   const gate = await startGate(t, { env: { DRAIN_MAX_MS: '60000' } })
+  const stopped = exited(gate.child)
+  gate.child.kill('SIGTERM')
+  await stopped
+  assert.match(gate.output(), /SIGTERM: stopping every dsh/)
+  assert.doesNotMatch(gate.output(), /waiting for/)
+})
+
+test('a dsh without the runners plugin (404 on the busy route) has nothing in flight: the stop is at once', async (t) => {
+  const gate = await startGate(t, { env: { DRAIN_MAX_MS: '60000' } })
+  fs.writeFileSync(path.join(gate.bin, 'no-runners'), '')
+  fs.writeFileSync(path.join(gate.bin, 'busy'), '')
   const stopped = exited(gate.child)
   gate.child.kill('SIGTERM')
   await stopped

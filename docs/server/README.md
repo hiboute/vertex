@@ -6,7 +6,7 @@ For one person on their own machine you do not need it: see [Plugins without the
 
 ## Source and image
 
-- The source of Vertex Server is in this repository: the gate (`gate.mjs`, `gate/`), the core bundles (one folder each at the root, such as `automations/`, `environments/`, `project-threads/`), the `Dockerfile`, and the iPhone, iPad and Mac apps (`ios/`). The repository [README](../../README.md#repository-layout) lists every folder.
+- The source of Vertex Server is in this repository: the gate (`gate.mjs`, `gate/`), the core bundles (one folder each at the root, such as `compute-queue/`, `git-workspace/`, `harness-account/`), the `Dockerfile`, and the iPhone, iPad and Mac apps (`ios/`). The repository [README](../../README.md#repository-layout) lists every folder.
 - The image `ghcr.io/hiboute/vertex` is built from this repository's `Dockerfile` by the [`publish` workflow](../../.github/workflows/publish.yml): `:main` on every push to `main`, `:sha-<7>` for each commit, and `:X.Y.Z` plus `:latest` for each `vX.Y.Z` tag. The tags are listed on the [package page](https://github.com/users/hiboute/packages/container/package/vertex).
 - You can also build it yourself: `docker build -t vertex:local .` at the root of a checkout, then set `VERTEX_IMAGE=vertex:local` in `.env` (or use `install/vertex.sh` with `VERTEX_IMAGE` empty, which builds from the checkout).
 
@@ -32,8 +32,8 @@ For one person on their own machine you do not need it: see [Plugins without the
           |  HTTPS (PUBLIC_HOST)
        Caddy  (certificate from Let's Encrypt)
           |
-   harness container (ghcr.io/hiboute/vertex)
-     gate.mjs  -- GitHub sign-in, People page, Status
+   Vertex container (ghcr.io/hiboute/vertex)
+     gate.mjs  -- GitHub sign-in, people and teams API, Status
        |-- dsh web for person A (own Linux user, /data/users/a/)
        |-- dsh web for person B
        '-- plugin programs (optional)

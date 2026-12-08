@@ -44,18 +44,12 @@ test('every module says what its switch does and does not do, and names real rou
   }
 })
 
-// Missions and Compare are plugins now (acme/vertex-plugins): their routes are checked there.
-test('the routes named by the switches exist in the bundles they belong to', () => {
-  const root = new URL('../', import.meta.url)
-  const read = (name) => fs.readFileSync(new URL(name, root), 'utf8')
-  assert.ok(read('project-memory/index.js').includes('/api/project-memory'))
-  assert.ok(read('workbench/index.js').includes("'/api/workbench/journal'"))
-  assert.ok(read('voice/index.js').includes("'/api/voice/answer'"))
+// Missions and Compare are plugins now (acme/vertex-plugins): their routes are checked there. So are
+// the routes and rows of the projects, workbench, voice and automations plugins the switches below
+// name (hiboute/vertex-plugins): the gate's own voice door is the one checked here.
+test('the routes named by the switches exist in the gate parts they belong to', () => {
+  const read = (name) => fs.readFileSync(new URL(name, new URL('../', import.meta.url)), 'utf8')
   assert.ok(read('gate/voice.mjs').includes("PATH = '/__harness/api/voice'"))
-  for (const [dir, route] of [['automations', '/api/automations']]) assert.ok(read(`${dir}/index.js`).includes(route), route)
-  // And the sidebar rows carry the names the style hides.
-  assert.ok(read('project-memory/client.js').includes("label: () => 'Knowledge'"))
-  assert.ok(/'nav': 'Automations'/.test(read('automations/client.js')))
 })
 
 test('everything is on at first: nothing is refused and nothing is hidden', (t) => {
@@ -77,7 +71,7 @@ test('a module turned off refuses its routes and hides its row, with who and whe
   assert.equal(gate.css(), 'nav[aria-label="Global panels"]>button[aria-label="Missions"]{display:none!important}')
   // With the style, the names of the hidden rows for the Cmd+K palette (workbench/client.js).
   assert.equal(gate.tag(), `<style data-harness-switches>${gate.css()}</style><meta name="harness-switched-off" content="[&quot;Missions&quot;]">`)
-  assert.equal(refusal(out.module), 'Missions is turned off by an admin of this harness.')
+  assert.equal(refusal(out.module), 'Missions is turned off by an admin of this server.')
   const row = gate.list().find((m) => m.id === 'missions')
   assert.deepEqual({ on: row.on, by: row.by, at: row.at }, { on: false, by: 'ada', at: '2026-11-11T10:00:00.000Z' })
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { version: 1, off: { missions: { by: 'ada', at: '2026-11-11T10:00:00.000Z' } }, history: [{ id: 'missions', on: false, by: 'ada', at: '2026-11-11T10:00:00.000Z' }] })
@@ -399,7 +393,7 @@ test('the history is bounded, and a file written by hand is not trusted', (t) =>
 test('the page: the last changes as a short history, as text, kept up to date after a click', async () => {
   const html = switchesPage()
   assert.match(html, /<h2[^>]*>Last changes<\/h2>/)
-  assert.match(html, /The last 50 changes are kept, also across a restart of the harness\./)
+  assert.match(html, /The last 50 changes are kept, also across a restart of the server\./)
   const script = SWITCHES_BODY.match(/<script>([\s\S]*?)<\/script>/)[1]
   const handlers = {}, rows = { innerHTML: '', addEventListener: (type, fn) => { handlers[type] = fn } }, msg = { textContent: '', className: '' }, hist = { innerHTML: '' }
   const evil = '<img src=x onerror=alert(1)>'

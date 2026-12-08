@@ -21,7 +21,7 @@ test('a record is read back by the browser it was made for, and by no other', ()
   assert.throws(() => encrypt({p256dh: 'AAAA', auth: keys.auth}, 'x'), /usable keys/);
 });
 
-test('the request is signed for the push service with the harness key', () => {
+test('the request is signed for the push service with the server key', () => {
   const keys = newKeys(), header = vapid({endpoint: 'https://fcm.googleapis.com/send/abc', keys, subject: 'https://harness.example', now: 1_000_000});
   const [, token, key] = /^vapid t=([\w.-]+), k=([\w-]+)$/.exec(header);
   assert.equal(key, keys.publicKey);
@@ -249,7 +249,7 @@ test('what the gate says by itself goes through the same choices, and a page in 
 
   // Ada has a page in front of her: a weekly summary reaches her phone all the same.
   gate.seen('ada');
-  const weekly = {kind: 'weekly', title: 'Your week on the harness', body: '5 chats · 42 k tokens', tag: 'weekly:2026-11-09'};
+  const weekly = {kind: 'weekly', title: 'Your week on Vertex', body: '5 chats · 42 k tokens', tag: 'weekly:2026-11-09'};
   assert.equal(await gate.notify(ada, weekly), 1);
   assert.deepEqual(told(phone), [{...weekly, badge: 1}]);
   // Someone without a device or a webhook: nothing to send, and no error.
@@ -798,7 +798,7 @@ test('the inbox keeps what was told, with or without a device, in quiet hours to
 
     // What the gate says by itself is kept too, also when the push service refuses the device.
     await gate.subscribe(bob, {...browser().subscription(), endpoint: 'https://fcm.googleapis.com/send/refused'}, 'Old phone');
-    assert.equal(await gate.notify(bob, {kind: 'weekly', title: 'Your week on the harness', body: '5 chats', tag: 'weekly:2026-11-09', panel: 'workbench'}), 0);
+    assert.equal(await gate.notify(bob, {kind: 'weekly', title: 'Your week on Vertex', body: '5 chats', tag: 'weekly:2026-11-09', panel: 'workbench'}), 0);
     assert.deepEqual(gate.inbox.list(bob).map((entry) => [entry.kind, entry.link]), [['weekly', '/#vx-panel=workbench'], ['approval', '/#vx-open=s-bob']]);
     assert.deepEqual(await gate.badge(bob), {count: 2});
     // A test notification is not kept.
@@ -1598,7 +1598,7 @@ test('what a tapped summary reads: only an entry of the person who is signed in,
     await gate.subscribe(ada, phone.subscription(), 'Phone');
     const unread = (user) => gate.inbox.list(user).filter((entry) => !entry.read).map((entry) => entry.title);
     // Both were told of the same week (the same kind and tag); hers was held while it was quiet.
-    const week = {kind: 'weekly', title: 'Your week on the harness', body: '3 chats', tag: 'weekly:2026-11-09', panel: 'workbench'};
+    const week = {kind: 'weekly', title: 'Your week on Vertex', body: '3 chats', tag: 'weekly:2026-11-09', panel: 'workbench'};
     await gate.notify(bob, week);
     await gate.inbox.setQuiet(ada, 1);
     await gate.notify(ada, week);
@@ -1608,7 +1608,7 @@ test('what a tapped summary reads: only an entry of the person who is signed in,
     assert.deepEqual(of, {kind: 'weekly', tag: 'weekly:2026-11-09'});
     // The gate reads for whoever asks, by their session: her summary names no person, and his reading leaves her entry as it is.
     assert.equal(gate.inbox.read(bob, of), 1);
-    assert.deepEqual([unread(ada), unread(bob)], [['Your week on the harness'], []]);
+    assert.deepEqual([unread(ada), unread(bob)], [['Your week on Vertex'], []]);
     // Read already (twice the same tap), then no longer kept (14 days later): nothing changes and nothing fails.
     assert.equal(gate.inbox.read(ada, of), 1);
     assert.equal(gate.inbox.read(ada, of), 0);

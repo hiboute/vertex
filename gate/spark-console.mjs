@@ -37,7 +37,7 @@ export function createConsole({
       data = JSON.parse(text)
     } catch {
       // Cloudflare Access answers a sign-in page (HTML) when the route is not admitted.
-      const hint = /cloudflareaccess|<html/i.test(text) ? ': Cloudflare Access did not let the harness through' : ''
+      const hint = /cloudflareaccess|<html/i.test(text) ? ': Cloudflare Access did not let the server through' : ''
       throw new Error(`The Spark Console answered ${response.status} on ${path}${hint}.`)
     }
     return data
@@ -235,7 +235,7 @@ export function consoleCheck(client, { id = 'sparks', names = {}, now = Date.now
       const down = nodes.filter((n) => n?.ok === false).map((n) => String(n.node ?? '?').slice(0, 40))
       if (!nodes.length) return { state: 'warn', says: `The Spark Console answers (${now() - started} ms) but lists no Spark.`, todo: 'Open the Spark Console itself and check that both Sparks report to it.' }
       if (down.length) return { state: 'warn', says: `The Spark Console answers, but ${down.join(' and ')} ${down.length === 1 ? 'does' : 'do'} not report.`, todo: 'Check that this Spark is powered and on the network.' }
-      return { state: c.canAct ? 'ok' : 'warn', says: `The Spark Console answers (${now() - started} ms) with ${nodes.length} Spark${nodes.length === 1 ? '' : 's'}.${c.canAct ? '' : ' The harness can read it but not switch models.'}`, ...(c.canAct || !names.token ? {} : { todo: `To switch models from the harness, set ${names.token} in the server environment (.env).` }) }
+      return { state: c.canAct ? 'ok' : 'warn', says: `The Spark Console answers (${now() - started} ms) with ${nodes.length} Spark${nodes.length === 1 ? '' : 's'}.${c.canAct ? '' : ' The server can read it but not switch models.'}`, ...(c.canAct || !names.token ? {} : { todo: `To switch models from the server, set ${names.token} in the server environment (.env).` }) }
     },
     failed: () => ({ todo: `Check that the Spark Console is reachable from the server${names.accessId && names.accessSecret ? `, and its access values (${names.accessId} and ${names.accessSecret})` : ''}.` }),
   }
