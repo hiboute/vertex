@@ -17,6 +17,36 @@ enum PhoneTab: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The optional plugin behind a tab, nil for the tab every harness has (Code).
+    /// Chat lists the `chat` preset's sessions and starts them in the Chats space,
+    /// both from the chat plugin: without it a session is a plain one, which the
+    /// Code tab lists and starts, so the Chat tab goes too.
+    var feature: ServerFeature? {
+        switch self {
+        case .chat: .chatMode
+        case .projects: .projects
+        case .artifacts: .artifacts
+        case .code: nil
+        }
+    }
+
+    /// The tabs the bar shows: without those of a plugin this person does not have.
+    @MainActor static func offered(_ availability: FeatureAvailability) -> [PhoneTab] {
+        allCases.filter { t in t.feature.map { availability.offers($0) } ?? true }
+    }
+
+    /// Whether the bar shows: only with two tabs or more to choose from. With
+    /// Code alone (no plugin that adds a tab) the screen has no bar.
+    @MainActor static func showsBar(_ availability: FeatureAvailability) -> Bool {
+        offered(availability).count >= 2
+    }
+
+    /// `tab`, or, when its plugin is gone, Chat where the chat plugin answers, else Code (every harness has it).
+    @MainActor static func shown(_ tab: PhoneTab, _ availability: FeatureAvailability) -> PhoneTab {
+        let tabs = offered(availability)
+        return tabs.contains(tab) ? tab : (tabs.contains(.chat) ? .chat : .code)
+    }
+
     var icon: String {
         switch self {
         case .chat: "bubble.left"
@@ -43,7 +73,7 @@ struct PhoneTabBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(PhoneTab.allCases) { t in
+            ForEach(PhoneTab.offered(FeatureAvailability.shared)) { t in
                 Button {
                     tapped(t)
                     if tab == t { reselect(t) } else { withAnimation(Motion.standard) { tab = t } }
@@ -283,6 +313,11 @@ struct ProjectsTabView: View {
 
     private func load() async {
         do { projects = try await Projects.list(store.rpc); unavailable = nil; ProjectIndex.shared.apply(projects) }
+        catch let e as HarnessError where FeatureAvailability.isRouteMissing(e) {
+            // No Projects plugin for this person (any more): the tab or page goes away.
+            FeatureAvailability.shared.noteMissing(.projects)
+            unavailable = "Install the Projects plugin to get projects."
+        }
         catch HarnessError.remote(let code, _) where code == "http-404" { unavailable = "Update the server to get projects with knowledge." }
         catch { store.report(error) }
         loaded = true
@@ -547,7 +582,7 @@ struct CodeTabView: View {
                 }
                 if searching { TabSearchField(query: $query, prompt: "Search sessions") }
                 List {
-                    if !environments.isEmpty && query.isEmpty {
+                    if FeatureAvailability.shared.offers(.runners) && !environments.isEmpty && query.isEmpty {
                         sectionHeader("Environments", plus: { newSession(nil) })
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: Space.s) {
@@ -762,6 +797,11 @@ struct ArtifactsTabView: View {
 
     private func load() async {
         do { files = try await ArtifactLibrary.list(store.rpc); unavailable = nil }
+        catch let e as HarnessError where FeatureAvailability.isRouteMissing(e) {
+            // No Artifacts plugin for this person (any more): the tab or page goes away.
+            FeatureAvailability.shared.noteMissing(.artifacts)
+            unavailable = "Install the Artifacts plugin to get artifacts."
+        }
         catch HarnessError.remote(let code, _) where code == "http-404" { unavailable = "Update the server to get artifacts." }
         catch { store.report(error) }
         loaded = true

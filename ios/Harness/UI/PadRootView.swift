@@ -110,6 +110,10 @@ struct PadRootView: View {
         .background { shortcuts }
         .sheet(isPresented: $showSettings) { SettingsView().dsSheet() }
         .onChange(of: store.current?.sessionId) { _, id in if id != nil { leavePage() } }
+        // A plugin removed since: its page closes.
+        .onChange(of: FeatureAvailability.shared.states) { _, _ in
+            if let p = page, !p.isOffered(FeatureAvailability.shared) { leavePage() }
+        }
         .onAppear(perform: demo)
         .alert("Something went wrong", isPresented: Binding(get: { store.lastError != nil }, set: { if !$0 { store.lastError = nil } })) {
             Button("OK", role: .cancel) {}
@@ -182,8 +186,10 @@ struct PadRootView: View {
                 .keyboardShortcut("b", modifiers: [.command, .option])
             Button("Settings") { showSettings = true }
                 .keyboardShortcut(",", modifiers: .command)
-            Button("Automation Tasks") { show(.automation) }
-                .keyboardShortcut("1", modifiers: [.command, .shift])
+            if FeatureAvailability.shared.offers(.automations) {
+                Button("Automation Tasks") { show(.automation) }
+                    .keyboardShortcut("1", modifiers: [.command, .shift])
+            }
             Button("Archived Sessions") { show(.archived) }
                 .keyboardShortcut("2", modifiers: [.command, .shift])
         }
@@ -194,6 +200,7 @@ struct PadRootView: View {
 
     /// Settings is a sheet; the other drawer entries are pages in the detail area.
     private func show(_ s: RootView.Sheet) {
+        guard s.isOffered(FeatureAvailability.shared) else { return }
         if s == .settings { showSettings = true } else { page = s; webPage = nil }
     }
 

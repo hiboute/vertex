@@ -27,30 +27,16 @@ enum MacMode: String {
 }
 
 /// Whether this harness offers Chat mode: `GET /api/chat-mode/space` answers
-/// 404 without the chat plugin and 403 when an admin turned Chat mode off.
-/// Unknown (a network error) counts as offered, as the web shows the switcher
-/// unless the gate says otherwise.
-@MainActor @Observable
+/// 404 without the chat plugin and 403 when an admin turned Chat mode off
+/// (FeatureAvailability, `.chatMode`). Unknown (a network error) counts as
+/// offered, as the web shows the switcher unless the gate says otherwise.
+@MainActor
 final class ChatModeAvailability {
     static let shared = ChatModeAvailability()
-    private(set) var offered = true
-    private var checkedBase: URL?
+    var offered: Bool { FeatureAvailability.shared.offers(.chatMode) }
 
     func check(_ store: HarnessStore) async {
-        #if DEBUG
-        if Demo.isOn { offered = true; return }
-        #endif
-        guard checkedBase != Config.baseURL else { return }
-        do {
-            _ = try await store.rpc.http("GET", "api/chat-mode/space", headers: ["x-harness": "1"])
-            offered = true
-            checkedBase = Config.baseURL
-        } catch HarnessError.remote(let code, _) where code == "http-404" || code == "http-403" {
-            offered = false
-            checkedBase = Config.baseURL
-        } catch {
-            // Offline or a transient error: keep the switcher, try again next time.
-        }
+        await FeatureAvailability.shared.check(store)
     }
 }
 

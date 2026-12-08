@@ -180,7 +180,8 @@ struct KnowledgeView: View {
             if picked == nil { picked = next.project?.id }
             if let p = next.project { onProject?(p) }
             error = nil
-        } catch HarnessError.remote(let code, _) where code == "http-404" {
+        } catch HarnessError.remote(let code, let message) where code == "http-404" {
+            FeatureAvailability.shared.note(HarnessError.remote(code: code, message: message), for: .projects)
             error = "Update the server to get project knowledge."
         } catch {
             self.error = error.localizedDescription

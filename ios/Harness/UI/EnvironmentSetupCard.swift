@@ -40,8 +40,8 @@ struct EnvironmentSetup: Equatable {
         return rows
     }
 
-    static func load(_ rpc: RPCClient, sessionId: String) async throws -> EnvironmentSetup? {
-        let v = try await rpc.http("GET", "api/environments/session", query: ["sessionId": sessionId])
+    @MainActor static func load(_ rpc: RPCClient, sessionId: String) async throws -> EnvironmentSetup? {
+        let v = try await HarnessEnvironments.call { try await rpc.http("GET", "api/environments/session", query: ["sessionId": sessionId]) }
         return EnvironmentSetup(v["preparing"])
     }
 }

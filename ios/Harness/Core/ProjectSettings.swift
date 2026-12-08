@@ -382,7 +382,8 @@ enum ProjectSettingsAPI {
         #if DEBUG
         if Demo.isOn { return Demo.recurring }
         #endif
-        guard let v = try? await rpc.http("GET", "api/automations/state") else { return [] }
+        guard await FeatureAvailability.shared.offers(.automations),
+              let v = try? await rpc.http("GET", "api/automations/state") else { return [] }
         return (v["tasks"]?.array ?? []).compactMap { ProjectRecurring($0, projectId: projectId) }
     }
 

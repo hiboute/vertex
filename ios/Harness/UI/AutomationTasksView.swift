@@ -193,7 +193,9 @@ struct AutomationTasksView: View {
         do {
             state = try await Automations.state(store.rpc)
             error = nil
-        } catch HarnessError.remote(let code, _) where code == "http-404" {
+        } catch HarnessError.remote(let code, let message) where code == "http-404" {
+            // Without the Automations plugin the page closes (FeatureAvailability).
+            FeatureAvailability.shared.note(HarnessError.remote(code: code, message: message), for: .automations)
             unavailable = true
         } catch let e { if state == nil { error = "Could not load the tasks: \(e.localizedDescription)" } }
     }
@@ -583,17 +585,20 @@ struct AutomationForm: View {
                             Text("Home workspace").tag(String?.none)
                             ForEach(options.workspaces) { w in Text(w.title).tag(Optional(w.id)) }
                         }
-                        Toggle("All connectors", isOn: Binding(get: { draft.connectors == nil }, set: { draft.connectors = $0 ? nil : [] }))
-                        if let picked = draft.connectors {
-                            if options.connectors.isEmpty {
-                                Text("No MCP connector is registered. Add one in Settings → MCP connectors.").font(Typo.footnote).foregroundStyle(Theme.secondary)
+                        // MCP connectors is a plugin of its own.
+                        if FeatureAvailability.shared.offers(.connectors) {
+                            Toggle("All connectors", isOn: Binding(get: { draft.connectors == nil }, set: { draft.connectors = $0 ? nil : [] }))
+                            if let picked = draft.connectors {
+                                if options.connectors.isEmpty {
+                                    Text("No MCP connector is registered. Add one in Settings → MCP connectors.").font(Typo.footnote).foregroundStyle(Theme.secondary)
+                                }
+                                ForEach(options.connectors) { c in
+                                    Toggle(c.enabled ? c.name : "\(c.name) (disabled)", isOn: Binding(
+                                        get: { picked.contains(c.name) },
+                                        set: { on in draft.connectors = on ? picked + [c.name] : picked.filter { $0 != c.name } }))
+                                }
+                                Text("The run is told to use only the ones ticked. This is an instruction, not a lock.").font(Typo.footnote).foregroundStyle(Theme.secondary)
                             }
-                            ForEach(options.connectors) { c in
-                                Toggle(c.enabled ? c.name : "\(c.name) (disabled)", isOn: Binding(
-                                    get: { picked.contains(c.name) },
-                                    set: { on in draft.connectors = on ? picked + [c.name] : picked.filter { $0 != c.name } }))
-                            }
-                            Text("The run is told to use only the ones ticked. This is an instruction, not a lock.").font(Typo.footnote).foregroundStyle(Theme.secondary)
                         }
                         Picker("Notify", selection: $draft.notifyMode) {
                             Text("Only in the sidebar").tag("never")
@@ -794,14 +799,16 @@ extension AutomationForm {
                         ForEach(options.workspaces) { w in Text(w.title).tag(Optional(w.id)) }
                     }
                     .pickerStyle(.menu)
-                    Toggle("All connectors", isOn: Binding(get: { draft.connectors == nil }, set: { draft.connectors = $0 ? nil : [] }))
-                        .toggleStyle(.switch)
-                    if let picked = draft.connectors {
-                        ForEach(options.connectors) { c in
-                            Toggle(c.enabled ? c.name : "\(c.name) (disabled)", isOn: Binding(
-                                get: { picked.contains(c.name) },
-                                set: { on in draft.connectors = on ? picked + [c.name] : picked.filter { $0 != c.name } }))
-                            .toggleStyle(.checkbox)
+                    if FeatureAvailability.shared.offers(.connectors) {
+                        Toggle("All connectors", isOn: Binding(get: { draft.connectors == nil }, set: { draft.connectors = $0 ? nil : [] }))
+                            .toggleStyle(.switch)
+                        if let picked = draft.connectors {
+                            ForEach(options.connectors) { c in
+                                Toggle(c.enabled ? c.name : "\(c.name) (disabled)", isOn: Binding(
+                                    get: { picked.contains(c.name) },
+                                    set: { on in draft.connectors = on ? picked + [c.name] : picked.filter { $0 != c.name } }))
+                                .toggleStyle(.checkbox)
+                            }
                         }
                     }
                     Picker("Notify", selection: $draft.notifyMode) {

@@ -75,14 +75,19 @@ struct NewSessionView: View {
         return store.workspaces.first { $0.path.hasSuffix("/" + repos[0]) }?.path
     }
     private var ready: Bool {
-        style == .chat || environment != nil || !repos.isEmpty || defaultWorkspace != nil || pickedGit != nil
+        // Without Runners & environments a plain session starts in a workspace, made in the server's home when there is none.
+        style == .chat || !runnersOn || environment != nil || !repos.isEmpty || defaultWorkspace != nil || pickedGit != nil
     }
+
+    /// Runners & environments (FeatureAvailability): without it there is no place, repository,
+    /// sandbox or Git source to pick, only the workspace a plain session starts in.
+    private var runnersOn: Bool { FeatureAvailability.shared.offers(.runners) }
 
     /// The place chip is followed by the source chip (Folder or Git) on a harness that knows Git
     /// sources; the phone and the iPad only (the Mac app has its own row).
     private var usesSources: Bool {
         #if os(iOS)
-        return style == .code && sourceState.supportsGit
+        return style == .code && runnersOn && sourceState.supportsGit
         #else
         return false
         #endif
@@ -324,7 +329,7 @@ struct NewSessionView: View {
                     .disabled(!ready || sending)
                     .macColumn()
             }
-            .onAppear { if let initialEnvironment, environment == nil { environment = initialEnvironment } }
+            .onAppear { if runnersOn, let initialEnvironment, environment == nil { environment = initialEnvironment } }
         #endif
     }
 
@@ -466,7 +471,9 @@ struct NewSessionView: View {
     /// otherwise the folder or repository chips.
     @ViewBuilder private var locationChips: some View {
         #if os(iOS)
-        if usesSources {
+        if !runnersOn {
+            workspaceChip
+        } else if usesSources {
             EnvironmentChip(selection: $environment, sandboxed: sandboxedBinding, note: sandboxProgress == nil ? environmentNote : nil)
             SourceChip(mode: sourceModeBinding, git: $git, modes: placeModes, placeName: placeName,
                        folderTitle: folderTitle, folders: folderRows, folderNote: folderNote,
@@ -475,8 +482,17 @@ struct NewSessionView: View {
             legacyLocationChips
         }
         #else
-        legacyLocationChips
+        if runnersOn { legacyLocationChips } else { workspaceChip }
         #endif
+    }
+
+    /// Without Runners & environments: the workspace the session starts in (the latest
+    /// one, or the server's home folder when there is none yet), to pick another.
+    private var workspaceChip: some View {
+        ChipButton(icon: "folder", title: defaultWorkspace?.title ?? "Home folder") { showWorkspaces = true }
+            .accessibilityLabel("Workspace")
+            .accessibilityValue(defaultWorkspace?.title ?? "Home folder")
+            .accessibilityIdentifier("newSession.workspace")
     }
 
     /// Environment, then a Mac's folder or the cloud repositories (the only
@@ -518,7 +534,7 @@ struct NewSessionView: View {
     }
 
     private func loadSources() async {
-        guard style == .code else { return }
+        guard style == .code, runnersOn else { return }
         #if DEBUG
         if Demo.isOn {
             var state = SessionSourceState()
@@ -645,6 +661,11 @@ struct NewSessionView: View {
             if style == .chat {
                 // A chat (the "chat" preset): in the project's folder, or in the Chats space.
                 sid = try await store.createChat(in: project?.workspaceId)
+            } else if !runnersOn {
+                // No Runners & environments: a plain session, nothing asked of the plugin.
+                let w: String
+                if let id = defaultWorkspace?.id { w = id } else { w = try await store.plainWorkspaceId() }
+                sid = try await store.createSession(in: w)
             } else if sandboxed {
                 // Sandboxed: a container of its own (refused by the harness where it cannot be made).
                 sid = try await HarnessEnvironments.startSession(store, environment: env, repos: picked == nil ? repos : [],
@@ -666,7 +687,7 @@ struct NewSessionView: View {
             }
             // The picked branch, before the first model step makes the worktree.
             // (A Git source's branch is picked by the harness at start.)
-            if picked == nil, !sandboxed, gitPath != nil, branches != nil, let choice { try? await GitPR.choose(store.rpc, sessionId: sid, choice) }
+            if runnersOn, picked == nil, !sandboxed, gitPath != nil, branches != nil, let choice { try? await GitPR.choose(store.rpc, sessionId: sid, choice) }
             // Started from a project: linked to it before its first turn, so the turn gets the project.
             if style == .code, let pid = start?.projectId {
                 do { try await Projects.linkSession(store.rpc, projectId: pid, sessionId: sid) }

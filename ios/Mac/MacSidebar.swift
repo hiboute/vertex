@@ -61,10 +61,15 @@ struct MacSidebar: View {
                             .padding(.bottom, 6)
                         if inChat {
                             // Chat mode: the Claude app's Projects and Artifacts, as the iPhone's tabs.
-                            SidebarRow(icon: "tray.full", title: "Projects", selected: page == .projects) { show(.projects) }
-                                .accessibilityIdentifier("drawer.projects")
-                            SidebarRow(icon: "square.on.square", title: "Artifacts", selected: page == .artifacts) { show(.artifacts) }
-                                .accessibilityIdentifier("drawer.artifacts")
+                            // Each only with its plugin (FeatureAvailability).
+                            if FeatureAvailability.shared.offers(.projects) {
+                                SidebarRow(icon: "tray.full", title: "Projects", selected: page == .projects) { show(.projects) }
+                                    .accessibilityIdentifier("drawer.projects")
+                            }
+                            if FeatureAvailability.shared.offers(.artifacts) {
+                                SidebarRow(icon: "square.on.square", title: "Artifacts", selected: page == .artifacts) { show(.artifacts) }
+                                    .accessibilityIdentifier("drawer.artifacts")
+                            }
                         }
                         ForEach(store.navEntries) { e in
                             SidebarRow(entry: e, selected: isOpen(e)) { open(e) }
@@ -144,9 +149,9 @@ struct MacSidebar: View {
             }
             .scrollIndicators(.never)
             // New device / SSH workspaces appear with new sessions: reload then.
-            .task(id: store.workspaces.count) { await loadEnvironments() }
+            .task(id: "\(store.workspaces.count)|\(FeatureAvailability.shared.offers(.runners))") { await loadEnvironments() }
             // Pinned projects and which sessions are in one; again when sessions come and go.
-            .task(id: store.sessions.count) { await index.load(store) }
+            .task(id: "\(store.sessions.count)|\(FeatureAvailability.shared.offers(.projects))") { await index.load(store) }
             .task {
                 // A thread can start waiting on the person at any time: the dot follows.
                 while !Task.isCancelled {
@@ -154,7 +159,7 @@ struct MacSidebar: View {
                     await index.loadWaiting(store)
                 }
             }
-            .task(id: "\(store.sessions.count)-\(store.running.count)") { await tree.load(store) }
+            .task(id: "\(store.sessions.count)-\(store.running.count)|\(FeatureAvailability.shared.offers(.projects))") { await tree.load(store) }
 
             Rectangle().fill(Theme.borderSoft).frame(height: 1).padding(.horizontal, 14)
             MacAccountRow(show: show)
@@ -323,6 +328,8 @@ struct MacSidebar: View {
             return
         }
         #endif
+        // Without Runners & environments every workspace is on the server: no place to label.
+        guard FeatureAvailability.shared.offers(.runners) else { environments = []; return }
         if let list = try? await HarnessEnvironments.places(store.rpc) { environments = list }
     }
 

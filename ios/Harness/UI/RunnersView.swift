@@ -178,7 +178,9 @@ struct RunnersView: View {
     private func close() { if let pageClose { pageClose() } else { dismiss() } }
 
     private func load() async {
-        do { state = try await store.rpc.http("GET", "api/runtime-tools/state"); error = nil }
+        do { state = try await HarnessEnvironments.call { try await store.rpc.http("GET", "api/runtime-tools/state") }; error = nil }
+        // No Runners & environments plugin (any more): the page closes (RootView, PadRootView, MacRootView).
+        catch let e as HarnessError where FeatureAvailability.isRouteMissing(e) { error = "Install the Runners & environments plugin to get runners." }
         catch HarnessError.remote(let code, _) where code == "http-404" { error = "Runners and previews are not on this server." }
         catch { if state == nil { self.error = error.localizedDescription } }
     }

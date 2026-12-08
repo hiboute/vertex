@@ -125,6 +125,10 @@ struct MacRootView: View {
             if id != nil { page = nil; webPage = nil; chatProject = nil; codeStart = nil }
             followSession()
         }
+        // A plugin removed since: its page closes.
+        .onChange(of: FeatureAvailability.shared.states) { _, _ in
+            if let p = page, !p.isOffered(FeatureAvailability.shared) { page = nil }
+        }
         // A session's preset can arrive after it opens (session/control): follow it then too.
         .onChange(of: store.current?.status.agentPreset) { _, _ in followSession() }
         // Whether this harness offers its Steel panel to this account (the globe).
@@ -226,6 +230,7 @@ struct MacRootView: View {
 
     /// Settings is its own window; the other sidebar entries are pages.
     private func show(_ s: RootView.Sheet) {
+        guard s.isOffered(FeatureAvailability.shared) else { return }
         if s == .settings { openSettings() } else { page = s; webPage = nil }
     }
 

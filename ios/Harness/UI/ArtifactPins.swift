@@ -265,8 +265,13 @@ final class ProjectPinsModel {
     init(projectId: String) { self.projectId = projectId }
 
     func load(_ store: HarnessStore) async {
+        // Pins are the Artifacts plugin's: none without it.
+        guard FeatureAvailability.shared.offers(.artifacts) else { pins = []; error = nil; return }
         do { pins = try await ArtifactPins.pins(store.rpc, projectId: projectId); error = nil }
-        catch HarnessError.remote(let code, _) where code == "http-404" { pins = [] }
+        catch HarnessError.remote(let code, let message) where code == "http-404" {
+            FeatureAvailability.shared.note(HarnessError.remote(code: code, message: message), for: .artifacts)
+            pins = []
+        }
         catch { self.error = error.localizedDescription }
     }
 

@@ -97,7 +97,9 @@ struct ChatView: View {
                     Button("Jobs", systemImage: "terminal") { chatSheet = .jobs }
                     Divider()
                     // Continue this chat on a Mac, or back in the cloud (environments' move).
-                    Button("Move to a Mac or the Cloud…", systemImage: "arrow.left.arrow.right") { chatSheet = .move }
+                    if FeatureAvailability.shared.offers(.runners) {
+                        Button("Move to a Mac or the Cloud…", systemImage: "arrow.left.arrow.right") { chatSheet = .move }
+                    }
                     Button("Export…", systemImage: "square.and.arrow.up") { showExport = true }
                 } label: {
                     HStack(spacing: 5) {
@@ -146,7 +148,9 @@ struct ChatView: View {
                 .accessibilityHint("Model and permissions")
                 .contextMenu {
                     Button("Rename", systemImage: "pencil") { newTitle = controller.title; showRename = true }
-                    Button("Move to a Mac or the Cloud…", systemImage: "arrow.left.arrow.right") { chatSheet = .move }
+                    if FeatureAvailability.shared.offers(.runners) {
+                        Button("Move to a Mac or the Cloud…", systemImage: "arrow.left.arrow.right") { chatSheet = .move }
+                    }
                     SessionMenu(session: store.sessions[controller.sessionId]
                                 ?? SessionSummary(["sessionId": .string(controller.sessionId)])!,
                                 onArchive: newSession)
@@ -223,7 +227,7 @@ struct ChatView: View {
                 ReadOnlyNotice(title: link.readOnlyTitle, message: link.readOnlyBody).macColumn()
             } else {
                 // The first message waiting for its place (the Git clone, the setup script).
-                if !isChat {
+                if !isChat, FeatureAvailability.shared.offers(.runners) {
                     EnvironmentSetupCard(sessionId: controller.sessionId, running: controller.isRunning).macColumn()
                 }
                 if let note = draftSync?.note {
@@ -345,6 +349,10 @@ struct ChatView: View {
         }
         .environment(\.openFile, OpenFileAction { chatSheet = .file($0) })
         .environment(\.openJob, OpenJobAction { chatSheet = .job($0) })
+        // Runners & environments removed since: Move session closes.
+        .onChange(of: FeatureAvailability.shared.offers(.runners)) { _, on in
+            if !on, case .move? = chatSheet { chatSheet = nil }
+        }
         .sheet(item: $chatSheet) { s in
             Group {
             switch s {
