@@ -621,9 +621,11 @@ fi
 # stores one). GIT_APP_* never reaches a person's dsh, so no shared app token.
 # Set before install-roadmap.mjs below: dsh reads a private git plugin index,
 # and installs a plugin from it, with this helper.
+# The helper is told the dsh home: dsh runs git for plugin installs and
+# indexes without its DSH_* variables, DSH_HOME included.
 if [ -f /opt/harness/git-workspace/git-credential.mjs ]; then
   git config --global "credential.https://github.com.helper" \
-    '!/opt/harness/git-workspace/git-credential.mjs'
+    "!/opt/harness/git-workspace/git-credential.mjs --dsh-home '$DSH_HOME'"
 fi
 
 # The project-work bundles listed in roadmap-bundles.json (missions, project

@@ -7,6 +7,10 @@
  * deployment's GitHub App credentials (GIT_APP_ID + GIT_APP_SECRET, a private
  * key), or, when those are absent, with the token the dialog's sign-in stored.
  * With neither, it prints nothing and git falls back to its other helpers.
+ *
+ * `--dsh-home <dir>` before the operation names the dsh home that holds the
+ * stored token. dsh runs git for plugin installs and plugin indexes without
+ * its DSH_* variables, so the helper cannot rely on DSH_HOME there.
  */
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -29,8 +33,8 @@ async function readRequest() {
 /**
  * @returns the stored sign-in token, or an empty string.
  */
-async function storedToken() {
-	const home = resolve(process.env.DSH_HOME ?? join(homedir(), '.dsh'));
+async function storedToken(dshHome) {
+	const home = resolve(dshHome || process.env.DSH_HOME || join(homedir(), '.dsh'));
 	try {
 		const record = JSON.parse(await readFile(join(home, 'git-workspace', 'github.json'), 'utf8'));
 		return typeof record?.token === 'string' ? record.token : '';
@@ -39,7 +43,10 @@ async function storedToken() {
 	}
 }
 
-const operation = process.argv[2] ?? 'get';
+const args = process.argv.slice(2);
+const at = args.indexOf('--dsh-home');
+const dshHome = at >= 0 ? args[at + 1] : undefined;
+const operation = args.at(-1) ?? 'get';
 // store/erase are no-ops: the token is cached by git-app-auth.mjs.
 if (operation !== 'get') process.exit(0);
 
@@ -56,7 +63,7 @@ if (creds !== null) {
 		token = '';
 	}
 }
-if (token === '') token = await storedToken();
+if (token === '') token = await storedToken(dshHome);
 if (token !== '') {
 	// GitHub accepts any username when the password is a valid token.
 	process.stdout.write(`username=x-access-token\npassword=${token}\n\n`);
