@@ -23,6 +23,14 @@ const LOGO = fs.readFileSync(new URL('logo.svg', BRAND), 'utf8').trim().replace(
 /** The favicons the gate serves at /__harness/<name> (its pages load before dsh's). */
 export const FAVICONS = Object.fromEntries(['favicon.svg', 'favicon-dark.svg'].map((n) => [n, fs.readFileSync(new URL(n, BRAND))]))
 
+// The brand an admin set (gate/brand.mjs), once gate.mjs hands it over; Vertex's own until then.
+let brand = null
+/** Use the server's brand (name, sign-in logo, background) in these pages. */
+export function useBrand(value) { brand = value }
+/** The product name in page titles: the admin's, or Vertex. */
+export const productName = () => brand?.name() ?? 'Vertex'
+const brandUrl = (slot) => `/__harness/brand/${slot}?v=${brand.picture(slot)?.hash ?? ''}`
+
 export const GITHUB_MARK = '<svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>'
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
@@ -49,14 +57,26 @@ a{color:inherit}
 
 /** One page in the look of the gate: other modules that draw their own page use it too. */
 export const page = (title, body, extra = '') =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="icon" type="image/svg+xml" href="/__harness/favicon.svg" media="(prefers-color-scheme: light)"><link rel="icon" type="image/svg+xml" href="/__harness/favicon-dark.svg" media="(prefers-color-scheme: dark)"><meta name="robots" content="noindex"><style>${CSS}${extra}</style></head><body>${body}</body></html>`
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(String(title).replace(/ · Vertex$/, ` · ${productName()}`))}</title><link rel="icon" type="image/svg+xml" href="/__harness/favicon.svg" media="(prefers-color-scheme: light)"><link rel="icon" type="image/svg+xml" href="/__harness/favicon-dark.svg" media="(prefers-color-scheme: dark)"><meta name="robots" content="noindex"><style>${CSS}${backdrop()}${extra}</style></head><body>${body}</body></html>`
 
 // The pages of a signed-in person also show the announcements (gate/announce.mjs),
 // and report their own errors to the error log (gate/client-errors.mjs). The
 // reporter comes first, so it also hears an error of the page's own script.
 export const signedPage = (title, body, extra) => page(title, `<script data-harness-errors>${REPORTER_JS}</script>${body}<script>${BANNER_JS}</script>`, extra)
 
-export const wordmark = (size = 26) => `<div class="word" style="height:${Math.round(size * 1.3)}px">${LOGO}</div>`
+export const wordmark = (size = 26) => `<div class="word" style="height:${Math.round(size * 1.3)}px">${customLogo() ?? LOGO}</div>`
+
+/** The admin's sign-in logo, light and dark, or null for Vertex's own (drawn inline, in the text colour). */
+function customLogo() {
+  if (!brand || !(brand.custom('logo') || brand.custom('logo-dark'))) return null
+  return `<picture><source srcset="${esc(brandUrl('logo-dark'))}" media="(prefers-color-scheme: dark)"><img src="${esc(brandUrl('logo'))}" alt="${esc(productName())}" style="height:100%;width:auto;display:block"></picture>`
+}
+
+/** The admin's sign-in background behind the centred pages (sign-in, not allowed, setup), with the card on a plain panel. */
+function backdrop() {
+  if (!brand?.custom('background')) return ''
+  return `.center{background:url("${brandUrl('background')}") center/cover no-repeat fixed}.center .card{background:var(--bg);padding:36px 32px;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.18)}`
+}
 
 /** Sign-in (design A). `next` is where to go afterwards. */
 export function loginPage({ next = '/', error = '', ready = true } = {}) {

@@ -20,6 +20,7 @@ For one person on their own machine you do not need it: see [Plugins without the
 | [Models](models.md) | Connecting an OpenAI-compatible endpoint: OpenAI, OpenRouter, Ollama, vLLM, LiteLLM. |
 | [Model providers](model-providers.md) | The one provider the server seeds, and how people add their own in Settings -> Models. |
 | [Plugins](plugins.md) | The plugin indexes everyone installs plugins from, and what each plugin needs. |
+| [Brand](brand.md) | Your own product name and pictures (logo, sign-in page, favicon, app icon), from Settings > Brand or a folder. |
 | [Apps](apps.md) | Pointing the iPhone, iPad and Mac apps at your server. |
 | [Upgrading](upgrading.md) | Image tags, DeepSeek base bumps, backups, restore and rollback. |
 | [Troubleshooting](troubleshooting.md) | Symptoms, their causes and fixes. |

@@ -1,0 +1,48 @@
+# Brand
+
+An admin can give the server its own name and pictures: the logo in the sidebar, the sign-in page, the browser tab icon and the icon of the installed web app. Nothing is rebuilt and nobody restarts: each person sees the change on their next page load.
+
+## In Settings
+
+Settings > **Brand** is in the Settings menu of every admin. It has:
+
+- **Product name**: shown in window titles, as the name of the installed web app, and in the agent's identity line ("You are an AI agent powered by ..."). Empty means Vertex. 40 characters at most.
+- One row per picture, with a preview, **Upload** (or **Replace**) and **Use Vertex's**. A slot you leave empty shows Vertex's own picture.
+
+| Slot | Where it shows | Takes |
+| --- | --- | --- |
+| `mark` | Top of the sidebar (also on the collapsed rail) and above "New session" | SVG, PNG or WebP, 1 MB |
+| `mark-dark` | The same, in dark mode (empty: `mark`) | SVG, PNG or WebP, 1 MB |
+| `wordmark` | The name next to the mark in the sidebar, about 5 times as wide as high | SVG, PNG or WebP, 1 MB |
+| `wordmark-dark` | The same, in dark mode (empty: `wordmark`) | SVG, PNG or WebP, 1 MB |
+| `logo` | Above "Sign in" on the sign-in page, and on the server's other pages (not allowed, setup, Status...) | SVG, PNG or WebP, 1 MB |
+| `logo-dark` | The same, in dark mode (empty: `logo`) | SVG, PNG or WebP, 1 MB |
+| `background` | Behind the card of the sign-in page (none by default) | JPEG, PNG or WebP, 5 MB |
+| `favicon` | The browser tab icon | SVG, PNG or ICO, 512 KB |
+| `favicon-dark` | The browser tab icon in dark mode (empty: `favicon`) | SVG, PNG or ICO, 512 KB |
+| `icon` | Home screen icon and installed web app icon | square PNG, 512 x 512 or larger, 2 MB |
+
+The server checks what a file really is from its content, not its name. An SVG with a script, event handlers, embedded HTML or a link to another site is refused, and every picture is served sandboxed. Each change is written to the audit trail.
+
+Vertex's own mark and name follow the light and dark theme by themselves (they are drawn in the text colour). An uploaded picture keeps its own colours, so upload a dark-mode version when the light one does not read on a dark background.
+
+## As files
+
+The brand lives in one folder, `VERTEX_BRAND_DIR` (default `/data/brand`, inside the data volume, so it is kept by backups and across updates). Uploads write there; you can also put files there yourself, for example from a provisioning script:
+
+```
+/data/brand/
+  brand.json        {"name": "Acme Code"}
+  mark.svg
+  wordmark-dark.png
+  icon.png
+```
+
+A file is named after its slot, with the extension of its type: `svg`, `png`, `jpg`, `webp` or `ico`. The server reads the folder again when it changes; a file it refuses (wrong type for its slot, unsafe SVG) is left out and named in the log. Keep the folder readable by everyone (0755, files 0644): each person's agent reads the name from `brand.json`.
+
+## What it does not change
+
+- The iPhone, iPad and Mac apps keep their own icon and the screens before they connect to a server: those are built into the apps.
+- The GitHub App's name and picture, set on GitHub ([GitHub sign-in](github-sign-in.md)).
+- `VERTEX_NAME`, the name the apps show for this server before sign-in ([Configuration](configuration.md#server-and-sign-in)).
+- On a plain `dsh web` without the server, the `vertex-brand` plugin shows Vertex's own pictures.

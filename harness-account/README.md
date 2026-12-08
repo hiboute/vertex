@@ -56,3 +56,14 @@ change is written to the audit trail.
 The gate's old People page address, `/__harness/admin`, now sends an admin to
 `/?settings=harness-users`: this bundle reads `settings=<section id>` from the
 address once, takes it out of the address, and opens Settings at that section.
+
+## Brand (admins only)
+
+Registered, like User access, only when `/__harness/api/me` says the person
+is an admin. It reads `GET /__harness/api/brand` and shows the product name
+(`POST /__harness/api/brand` with `{name}`) and one row per picture slot with
+its preview, Upload or Replace (`PUT /__harness/api/brand/<slot>`, the file as
+the body) and Use Vertex's (`DELETE`). After each change it sends the
+`vertex-brand:changed` event with the new brand, so this page's sidebar
+follows at once. The slots and their rules: `gate/brand.mjs` and
+[docs/server/brand.md](../docs/server/brand.md).
