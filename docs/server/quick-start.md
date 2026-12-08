@@ -56,13 +56,9 @@ The first start pulls the image (a few minutes on a slow link) and prepares the 
 
 ## 5. First sign-in: create the GitHub App
 
-No GitHub App exists yet, so nobody can sign in. The gate prints a one-time setup link in its log:
+No GitHub App exists yet, so nobody can sign in. Make sure you are signed in to github.com as one of the logins in `HARNESS_ADMINS`, then open `https://<PUBLIC_HOST>`: the sign-in page shows **Set up GitHub sign-in**. Press it, press **Create the GitHub App**, confirm on GitHub, and you come back signed in.
 
-```sh
-docker compose logs harness | grep -o '/__harness/setup?key=[A-Za-z0-9_-]*' | tail -n1
-```
-
-Open `https://<PUBLIC_HOST>/__harness/setup?key=<key>` in your browser, press **Create the GitHub App**, confirm on GitHub, and you come back signed in. GitHub hands the app's keys straight to the server (they stay in the data volume, readable by root only); nothing to copy. Details and the manual alternative: [GitHub sign-in](github-sign-in.md).
+The server keeps the app only when its owner (the GitHub account that created it) is in `HARNESS_ADMINS`, so a stranger who finds your new server first cannot claim it. GitHub hands the app's keys straight to the server (they stay in the data volume, readable by root only); nothing to copy. Details and the manual alternative: [GitHub sign-in](github-sign-in.md).
 
 After the first sign-in GitHub asks you to **install** the app on your account (choose the repositories the agent may work on, or all). Each person does this once.
 

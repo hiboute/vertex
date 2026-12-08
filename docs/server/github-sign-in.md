@@ -9,20 +9,22 @@ One app serves the whole server. Its keys live in the data volume, in `/data/aut
 
 ## The one-click way (recommended)
 
-1. Start the server ([Quick start](quick-start.md)). While no app exists, the gate logs a one-time setup link at every start:
-
-   ```sh
-   docker compose logs harness | grep -o '/__harness/setup?key=[A-Za-z0-9_-]*' | tail -n1
-   ```
-
-   The key changes at each start until the app exists; use the newest one.
-2. Open `https://<PUBLIC_HOST>/__harness/setup?key=<key>` and press **Create the GitHub App**. The page sends GitHub an [app manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest) with every setting below filled in.
+1. Start the server ([Quick start](quick-start.md)) and sign in to github.com as one of the logins in `HARNESS_ADMINS`.
+2. Open `https://<PUBLIC_HOST>`. While no app exists, the sign-in page shows **Set up GitHub sign-in**, which opens `/__harness/setup`. Press **Create the GitHub App**. The page sends GitHub an [app manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest) with every setting below filled in.
 3. On GitHub, keep or change the name and press **Create GitHub App**. GitHub sends you back to `/__harness/setup/done`, which hands the app's id, client id, client secret and private key straight to the gate.
 4. You are taken to sign in, then to GitHub's **Install** page for the app: install it on your account, on all repositories or the ones the agents may work on. Everyone who signs in later is sent there after their first sign-in.
 
 The setup page creates the app on **your personal account**. For an app owned by an organization, use the manual way below.
 
-Who may open the setup page: whoever has the logged key while no app exists, or a signed-in admin. Once the app exists the page only says which app is in use.
+Who may set it up: while no app exists, anyone can open the setup page, but the server keeps the app GitHub creates only when its owner is one of `HARNESS_ADMINS` (compared without regard to case). An app created on any other account is not kept: the page says so, and asks to delete that app on GitHub. So a stranger who reaches a new server first cannot claim it. Once the app exists the page only says which app is in use.
+
+To create the app on an account that is not in `HARNESS_ADMINS` (a bot account, say), use the one-time link the gate logs at each start while no app exists; whoever holds its key is trusted, whatever account the app lands on:
+
+```sh
+docker compose logs harness | grep -o '/__harness/setup?key=[A-Za-z0-9_-]*' | tail -n1
+```
+
+The key changes at each start until the app exists; use the newest one. With Cloudflare Access on, an email in `ACCESS_EMAILS` is trusted the same way.
 
 ## The settings the app has
 
@@ -95,7 +97,7 @@ Set `GITHUB_URL` (for example `https://github.example.com`) and `GITHUB_API_URL`
 ## Changing or replacing the app
 
 - **Rename the address** (`PUBLIC_HOST`): update the Callback URL, Homepage URL and Setup URL in the app's settings on GitHub, then `docker compose up -d`.
-- **Start over**: delete the app on GitHub, then remove `/data/auth/github-app.json` (`docker compose exec harness rm /data/auth/github-app.json`) and restart; a new setup link is logged. People keep their chats and files; they sign in again and install the new app.
+- **Start over**: delete the app on GitHub, then remove `/data/auth/github-app.json` (`docker compose exec harness rm /data/auth/github-app.json`) and restart; the sign-in page offers **Set up GitHub sign-in** again. People keep their chats and files; they sign in again and install the new app.
 - **Leaked client secret or key**: generate a new one on the app's page, put it in `github-app.json` as above, restart, then revoke the old one.
 
 ## Optional: Cloudflare Access in front

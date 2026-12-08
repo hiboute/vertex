@@ -64,7 +64,8 @@ setup_link() {
   host="$(envget PUBLIC_HOST)"
   line="$(compose logs harness 2>/dev/null | grep -o '/__harness/setup?key=[A-Za-z0-9_-]*' | tail -n1 || true)"
   if [ -n "$line" ]; then
-    say "Create the GitHub sign-in app (one click, once): https://$host$line"
+    say "Create the GitHub sign-in app (one click, once): open https://$host signed in to GitHub as an admin, and press Set up GitHub sign-in."
+    say "(Or, to create it on an account that is not in HARNESS_ADMINS: https://$host$line)"
   else
     say "Sign-in is set up. Open https://$host"
   fi

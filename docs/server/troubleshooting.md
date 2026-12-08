@@ -39,7 +39,7 @@ Signed in as an admin, the **Status page** (`/__harness/status`) shows the model
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| "Admins only" on the setup page | The `key` is missing, wrong, or from an earlier start. | Use the newest link from `docker compose logs harness \| grep setup?key`. The key changes at each start until the app exists. |
+| "Not an admin of this server" after creating the GitHub App | You were signed in to github.com as an account that is not in `HARNESS_ADMINS`, so the server did not keep the app. | Delete that app on GitHub (the page links to it), sign in to github.com as an admin, and press **Set up again**. Or add that login to `HARNESS_ADMINS` and `docker compose up -d` first ([GitHub sign-in](github-sign-in.md#the-one-click-way-recommended)). |
 | GitHub says "The redirect_uri is not associated with this application" | The app's callback URL does not match `PUBLIC_HOST`. | In the app's settings on GitHub set `https://<PUBLIC_HOST>/__harness/auth/callback` ([GitHub sign-in](github-sign-in.md)). |
 | "Sign-in failed" after GitHub | The server could not reach GitHub, or the client secret changed. | Check outbound HTTPS from the machine; regenerate the secret if needed ([GitHub sign-in](github-sign-in.md#changing-or-replacing-the-app)). |
 | A person signs in but cannot get in | Nobody let them in yet. | An admin opens People (`/__harness/admin`) and lets them in. |

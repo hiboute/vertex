@@ -66,8 +66,10 @@ export function loginPage({ next = '/', error = '', ready = true } = {}) {
 <h1>Sign in</h1>
 <p class="mut" style="margin:0 0 28px">Your sessions, workspaces and repositories, under your GitHub account.</p>
 ${error ? `<div class="err">${esc(error)}</div>` : ''}
-${ready ? `<a class="btn" href="${esc(href)}">${GITHUB_MARK}Continue with GitHub</a>` : `<p class="err">GitHub sign-in is not set up yet. An admin opens the setup link printed in the harness log, once.</p>`}
-<p class="mut small" style="margin-top:22px;line-height:1.5">Only accounts an admin has allowed can sign in.<br>You stay signed in on this device until you sign out.</p>
+${ready ? `<a class="btn" href="${esc(href)}">${GITHUB_MARK}Continue with GitHub</a>
+<p class="mut small" style="margin-top:22px;line-height:1.5">Only accounts an admin has allowed can sign in.<br>You stay signed in on this device until you sign out.</p>` : `<p class="err">GitHub sign-in is not set up yet on this server.</p>
+<a class="btn" href="/__harness/setup">${GITHUB_MARK}Set up GitHub sign-in</a>
+<p class="mut small" style="margin-top:22px;line-height:1.5">For the server's admin, once. Sign in to GitHub as one of the admins named in its settings (HARNESS_ADMINS) first: the sign-in app is kept only when an admin creates it.</p>`}
 </div></main>`)
 }
 
@@ -140,7 +142,7 @@ export function shareGonePage() {
 }
 
 /** First-time setup: post the app manifest to GitHub. */
-export function setupPage({ manifest, state, githubUrl }) {
+export function setupPage({ manifest, state, githubUrl, vouched = false }) {
   return page('Set up sign-in · Vertex Harness', `<main class="center"><div class="card" style="width:440px">
 <div style="display:flex;justify-content:center;margin-bottom:36px">${wordmark()}</div>
 <h1>Set up GitHub sign-in</h1>
@@ -149,6 +151,18 @@ export function setupPage({ manifest, state, githubUrl }) {
 <input type="hidden" name="manifest" value="${esc(JSON.stringify(manifest))}">
 <button class="btn" style="width:100%" type="submit">${GITHUB_MARK}Create the GitHub App</button></form>
 <p class="mut small" style="margin-top:22px;line-height:1.5">App name: ${esc(manifest.name)}. It asks for repository contents, pull requests, issues and workflows, used with each person's own sign-in only.</p>
+${vouched ? '' : `<p class="mut small" style="margin-top:12px;line-height:1.5">The app is created on the GitHub account you are signed in to on github.com, and the server keeps it only if that account is one of its admins (HARNESS_ADMINS). Wrong account? Switch on github.com first.</p>`}
+</div></main>`)
+}
+
+/** The app GitHub created belongs to an account that is not an admin: the server did not keep it. */
+export function setupRefusedPage({ owner, slug, githubUrl }) {
+  return page('Not an admin · Vertex Harness', `<main class="center"><div class="card" style="width:440px">
+<div style="display:flex;justify-content:center;margin-bottom:36px">${wordmark()}</div>
+<h1>Not an admin of this server</h1>
+<p class="mut" style="margin:0 0 20px">GitHub created the app on <b>@${esc(owner || 'unknown')}</b>, which is not one of this server's admins (HARNESS_ADMINS), so the server did not keep it. Nothing changed here.</p>
+<p class="mut" style="margin:0 0 28px">Delete that app on GitHub${slug ? ` (<a href="${esc(githubUrl)}/settings/apps/${esc(slug)}/advanced">its settings, Advanced, Delete</a>)` : ''}, sign in to GitHub as an admin, then set up again.</p>
+<a class="btn" href="/__harness/setup">Set up again</a>
 </div></main>`)
 }
 

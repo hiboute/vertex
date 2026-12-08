@@ -78,7 +78,7 @@ struct MacWelcomeView: View {
             }
             if let e = connect.error { errorText(e) }
             if let info = connect.notReady {
-                Text("\(info.host) is a Vertex server, but its GitHub sign-in isn't set up yet. An admin opens the setup link the install printed.")
+                Text("\(info.host) is a Vertex server, but its GitHub sign-in isn't set up yet. An admin opens https://\(info.host) in a browser and presses Set up GitHub sign-in.")
                     .font(.system(size: 12)).foregroundStyle(Theme.warnText).fixedSize(horizontal: false, vertical: true)
                 Button("Use it anyway") { connect.useAnyway() }.buttonStyle(.borderless).font(.system(size: 12))
             }

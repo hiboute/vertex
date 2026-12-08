@@ -893,35 +893,46 @@ async function authCallback(req, res, url) {
 }
 
 async function setupRoute(req, res, access, url, me) {
-  // Who may open the setup page: an admin already signed in, or, before any
-  // app exists (nobody can sign in yet), whoever has the one-time key the gate
-  // logs at start (or, with Access on, an email from ACCESS_EMAILS). The
-  // done step needs the signed state cookie that page set, nothing else.
+  // While no sign-in app exists, anyone who reaches the server may open the
+  // setup page (the sign-in page links to it): nobody can sign in yet, so
+  // there is no one else to ask. What keeps a stranger from claiming a fresh
+  // server is the done step: the new app is kept only when its owner, the
+  // GitHub account that pressed Create on github.com, is one of HARNESS_ADMINS.
+  // The one-time key the gate logs at start, or an email from ACCESS_EMAILS,
+  // still vouches for whoever holds it: their app is kept whatever its owner.
+  // Once the app exists the page only says so.
   if (url.pathname === '/__harness/setup') {
+    if (access.service) return html(res, 403, pages.messagePage('Admins only', 'Setting up the GitHub sign-in is for admins.', '/__harness/login'))
+    if (app) return html(res, 200, pages.messagePage('Already set up', `People sign in with the GitHub App "${app.name}" (github.com/apps/${app.slug}).`, '/__harness/login'))
     const key = url.searchParams.get('key') || ''
     const keyOk = Boolean(SETUP_KEY) && key.length === SETUP_KEY.length && crypto.timingSafeEqual(Buffer.from(key), Buffer.from(SETUP_KEY))
-    const trusted = (me && me.role === 'admin') || keyOk || (!access.service && (INSECURE || (ACCESS_ON && EMAILS.length > 0 && EMAILS.includes(access.email))))
-    if (!trusted) return html(res, 403, pages.messagePage('Admins only', 'Setting up the GitHub sign-in is for admins.', '/__harness/login'))
-    if (app) return html(res, 200, pages.messagePage('Already set up', `People sign in with the GitHub App "${app.name}" (github.com/apps/${app.slug}).`, '/__harness/login'))
+    const vouched = keyOk || (ACCESS_ON && EMAILS.length > 0 && EMAILS.includes(access.email))
     const state = crypto.randomBytes(18).toString('base64url')
-    return html(res, 200, pages.setupPage({ manifest: gh.appManifest(PUBLIC_HOST, APP_NAME), state, githubUrl: gh.GITHUB_URL }), {
-      'set-cookie': cookie(SETUP_COOKIE, store.sign(state, 60 * 60_000), 3600),
+    return html(res, 200, pages.setupPage({ manifest: gh.appManifest(PUBLIC_HOST, APP_NAME), state, githubUrl: gh.GITHUB_URL, vouched }), {
+      'set-cookie': cookie(SETUP_COOKIE, store.sign({ state, vouched }, 60 * 60_000), 3600),
     })
   }
   // /__harness/setup/done?code=&state=: GitHub created the app.
   const want = store.unsign(cookies(req)[SETUP_COOKIE])
   const code = url.searchParams.get('code')
   if (app) return redirect(res, '/__harness/login')
-  if (!code || !want || want !== url.searchParams.get('state')) return redirect(res, '/__harness/setup')
+  if (!code || !want?.state || want.state !== url.searchParams.get('state')) return redirect(res, '/__harness/setup')
+  let created
   try {
-    const created = await gh.convertManifest(code)
-    store.writeJson('github-app.json', created)
-    app = created
-    log(`created the sign-in GitHub App ${created.slug} (id ${created.id}, owner ${created.owner})`)
+    created = await gh.convertManifest(code)
   } catch (e) {
     log(`app creation failed: ${e.message}`)
     return html(res, 502, pages.messagePage('Setup failed', 'GitHub did not hand over the new app. Open the setup page again.', '/__harness/setup'))
   }
+  const owner = String(created.owner || '').toLowerCase()
+  if (!want.vouched && !users.ADMINS.includes(owner)) {
+    log(`refused the sign-in GitHub App ${created.slug}: its owner @${created.owner || '?'} is not in HARNESS_ADMINS`)
+    return html(res, 403, pages.setupRefusedPage({ owner: created.owner, slug: created.slug, githubUrl: gh.GITHUB_URL }), { 'set-cookie': cookie(SETUP_COOKIE, '', 0) })
+  }
+  if (app) return redirect(res, '/__harness/login')
+  store.writeJson('github-app.json', created)
+  app = created
+  log(`created the sign-in GitHub App ${created.slug} (id ${created.id}, owner ${created.owner})`)
   // Straight on to signing in (and from there to installing the app).
   return redirect(res, '/__harness/auth/start?next=%2F', { 'set-cookie': cookie(SETUP_COOKIE, '', 0) })
 }
@@ -1682,7 +1693,7 @@ for (const sig of ['SIGTERM', 'SIGINT']) {
 
 server.listen(GATE_PORT, '0.0.0.0', () =>
   log(
-    `listening on :${GATE_PORT}; Cloudflare Access check: ${ACCESS_ON ? TEAM : 'off'}; sign-in app: ${app ? app.slug : `not set up yet (open /__harness/setup?key=${SETUP_KEY})`}; admins: ${users.ADMINS.join(', ')}`,
+    `listening on :${GATE_PORT}; Cloudflare Access check: ${ACCESS_ON ? TEAM : 'off'}; sign-in app: ${app ? app.slug : `not set up yet (an admin opens https://${PUBLIC_HOST}/ and presses Set up GitHub sign-in; or /__harness/setup?key=${SETUP_KEY} to create it on any account)`}; admins: ${users.ADMINS.join(', ')}`,
   ),
 )
 

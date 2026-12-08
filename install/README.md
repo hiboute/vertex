@@ -39,10 +39,11 @@ apply a change.
 
 ## 2. Sign-in
 
-Sign-in is GitHub only. When the install ends it prints a one-time link,
-`https://<your address>/__harness/setup?key=...`: open it and GitHub creates
-the sign-in app in one click (its keys stay on the server, in the data
-volume). Lost the link? `./vertex.sh setup-link`.
+Sign-in is GitHub only. Signed in to github.com as one of the admins you
+named (`HARNESS_ADMINS`), open `https://<your address>` and press **Set up
+GitHub sign-in**: GitHub creates the sign-in app in one click (its keys stay
+on the server, in the data volume). The server keeps the app only when an
+admin created it, so nobody else can claim a new server.
 
 Then sign in as one of the admins. Other people sign in too and wait on the
 People page (`/__harness/admin`) until an admin lets them in.
