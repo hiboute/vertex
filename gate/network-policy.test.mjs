@@ -46,7 +46,7 @@ test('applied once per change, the jump added once, admins followed', async () =
     return ''
   }
   let admins = []
-  const policy = await createNetworkPolicy({ env: { CODER_URL: 'http://coder:7080' }, adminEnv: ['CODER_URL'], adminUids: () => admins, exec, lookup, everyMs: 1e9 })
+  const policy = await createNetworkPolicy({ env: { CODER_URL: 'http://coder:7080' }, adminEnv: ['CODER_URL'], adminUids: () => admins, exec, lookup, everyMs: 1e9, inContainer: () => true })
   const v4 = calls.filter(([file]) => file === 'iptables-restore')
   assert.equal(v4.length, 1)
   assert.doesNotMatch(v4[0][2], /10\.0\.0\.60/)
@@ -66,7 +66,7 @@ test('applied once per change, the jump added once, admins followed', async () =
 
 test('without NET_ADMIN: said in the log and failed in the self-test, never thrown', async () => {
   const lines = []
-  const policy = await createNetworkPolicy({ env: {}, exec: async () => { throw new Error('Permission denied (you must be root)') }, lookup, log: (line) => lines.push(line), everyMs: 1e9 })
+  const policy = await createNetworkPolicy({ env: { VERTEX_NETWORK_POLICY: 'private' }, exec: async () => { throw new Error('Permission denied (you must be root)') }, lookup, log: (line) => lines.push(line), everyMs: 1e9, inContainer: () => false })
   assert.equal(policy.state().state, 'failed')
   assert.match(lines.join('\n'), /reach the whole internal network.*NET_ADMIN/)
   const result = await policy.checks()[0].run()
@@ -78,4 +78,12 @@ test('without NET_ADMIN: said in the log and failed in the self-test, never thro
 test('off: no rule written, and the self-test warns', async () => {
   const policy = await createNetworkPolicy({ env: { VERTEX_NETWORK_POLICY: 'off' }, exec: async () => assert.fail('nothing is written'), lookup })
   assert.equal((await policy.checks()[0].run()).state, 'warn')
+})
+
+test('unset: rules only as root in a container; a bad value fails at start', async () => {
+  const never = async () => assert.fail('nothing is written outside a container')
+  const outside = await createNetworkPolicy({ env: {}, exec: never, lookup, inContainer: () => false })
+  assert.equal(outside.state().state, 'off')
+  assert.equal((await outside.checks()[0].run()).state, 'off')
+  await assert.rejects(createNetworkPolicy({ env: { VERTEX_NETWORK_POLICY: 'closed' }, exec: never, lookup }), /"private" or "off"/)
 })

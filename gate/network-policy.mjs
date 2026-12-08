@@ -21,13 +21,17 @@
 // filtered. Host names are looked up again every minute (a container that restarts gets a new
 // address) and the chain is rewritten when an address or an admin changes.
 //
-//   VERTEX_NETWORK_POLICY   "private" (default) as above; "off" writes no rule.
+//   VERTEX_NETWORK_POLICY   "private" as above; "off" writes no rule; unset: "private" when the gate
+//                           runs as root in a container (/.dockerenv or /run/.containerenv), else off,
+//                           so a gate started on a machine of its own (a test, a developer's) never
+//                           writes rules into that machine's network.
 //
 // Writing the chain needs iptables in the image and the NET_ADMIN capability (compose `cap_add`).
 // Without them, people's agents reach the whole internal network: the gate says so in its log and
 // in the self-test, and goes on.
 
 import { execFile } from 'node:child_process'
+import fs from 'node:fs'
 import dns from 'node:dns/promises'
 import net from 'node:net'
 
@@ -37,6 +41,7 @@ export const BLOCKED_V6 = ['fc00::/7', 'fe80::/10']
 /** The uids of people's processes: the first admin's old layout, and everyone placed by gate/users.mjs. */
 export const PEOPLE_UIDS = ['1000', '200001-4294967294']
 
+const defaultInContainer = () => process.getuid?.() === 0 && (fs.existsSync('/.dockerenv') || fs.existsSync('/run/.containerenv'))
 const list = (value) => String(value ?? '').split(',').map((s) => s.trim()).filter(Boolean)
 const hostOf = (value) => { try { return new URL(value).hostname.replace(/^\[|\]$/g, '') } catch { return null } }
 
@@ -105,9 +110,12 @@ const run = (file, args, input) => new Promise((resolve, reject) => {
  * @param options.adminUids - `() => [uid]`: the uids of the admins now.
  * @param options.exec - `(file, args, input) => Promise` (tests); `options.lookup` the same for DNS.
  */
-export async function createNetworkPolicy({ env = process.env, adminEnv = [], modelRoute = true, adminUids = () => [], log = () => {}, exec = run, lookup, everyMs = 60_000 } = {}) {
-  const off = String(env.VERTEX_NETWORK_POLICY ?? '').trim() === 'off'
-  let state = off ? { state: 'off' } : { state: 'pending' }
+export async function createNetworkPolicy({ env = process.env, adminEnv = [], modelRoute = true, adminUids = () => [], log = () => {}, exec = run, lookup, everyMs = 60_000, inContainer = defaultInContainer } = {}) {
+  const setting = String(env.VERTEX_NETWORK_POLICY ?? '').trim()
+  if (setting !== '' && setting !== 'private' && setting !== 'off') throw new Error(`VERTEX_NETWORK_POLICY is "private" or "off", not "${setting}"`)
+  const outside = setting === '' && !inContainer()
+  const off = setting === 'off' || outside
+  let state = outside ? { state: 'off', outside: true } : off ? { state: 'off' } : { state: 'pending' }
   let applied = { 4: null, 6: null }
   let timer = null
 
@@ -148,13 +156,14 @@ export async function createNetworkPolicy({ env = process.env, adminEnv = [], mo
     await apply()
     timer = setInterval(() => { apply().catch((e) => log(`network: ${e.message}`)) }, everyMs)
     timer.unref?.()
-  } else log('network: VERTEX_NETWORK_POLICY=off, people\'s agents reach the whole internal network')
+  } else log(outside ? 'network: not root in a container, so no rule is written (VERTEX_NETWORK_POLICY=private to write them anyway)' : 'network: VERTEX_NETWORK_POLICY=off, people\'s agents reach the whole internal network')
 
   function checks() {
     return [{
       id: 'network', name: 'Network of people\'s agents',
       run: async () => {
         const now = off ? state : await apply()
+        if (now.outside) return { state: 'off', says: 'The harness does not run as root in a container, so it writes no network rule.' }
         if (now.state === 'off') return { state: 'warn', says: 'VERTEX_NETWORK_POLICY is off: every person\'s agent can reach every service on the server\'s internal network.', todo: 'Remove VERTEX_NETWORK_POLICY=off unless the server has one person only.' }
         if (now.state === 'failed') return { state: 'fail', says: 'People\'s agents can reach every service on the server\'s internal network: the network rules could not be written.', todo: 'Add `cap_add: [NET_ADMIN]` to the harness service in compose.yaml and restart it.' }
         return { state: now.missing?.length ? 'warn' : 'ok', says: `People's agents reach the internet and loopback only, plus what the settings open.${now.missing?.length ? ` Not found now: ${now.missing.join(', ')}.` : ''}`, ...(now.missing?.length ? { todo: 'Check that those services run, or remove them from the settings.' } : {}) }

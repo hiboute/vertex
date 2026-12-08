@@ -325,7 +325,9 @@ test('the self-test asks every dependency and never shows a key', async (t) => {
     const out = await gate.ask(ADMIN, 'POST', '/__harness/api/selftest', {})
     assert.equal(out.status, 200)
     const by = Object.fromEntries(out.json.checks.map((c) => [c.id, c]))
-    assert.deepEqual(Object.keys(by), ['model', 'second-model', 'agent', 'volume', 'push', 'push-signing', 'voice', 'backup', 'release-notes', 'notice-files'])
+    assert.deepEqual(Object.keys(by), ['model', 'second-model', 'agent', 'volume', 'push', 'push-signing', 'voice', 'backup', 'release-notes', 'notice-files', 'network'])
+    // No network rule from a gate under test: off (not in a container) or said to be off.
+    assert.ok(['off', 'warn'].includes(by.network.state), by.network.says)
     // What the running gate keeps per person for notifications, read from its own data volume.
     assert.equal(by['notice-files'].state, 'ok', by['notice-files'].says)
     assert.match(by['notice-files'].says, /files kept for notifications \(later\.json, reminders-ahead\.json, badge\.json, inbox\.json\)/)

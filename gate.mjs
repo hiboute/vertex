@@ -76,6 +76,7 @@ import { HEADER as GATE_AUTH_HEADER, isGateAuthPath, signForward } from './gate/
 import { createComputeBroker } from './gate/compute.mjs'
 import { createModelProxy } from './gate/model-proxy.mjs'
 import { createNetworkPolicy } from './gate/network-policy.mjs'
+import { createDiskGuard, volumeOf } from './gate/disk-guard.mjs'
 import { createRoomsGate } from './gate/rooms.mjs'
 import { createSharesGate, PAGE_PREFIX as SHARE_PREFIX } from './gate/shares.mjs'
 import { createMcpGate, MCP_PATH, redactPath as redactMcp } from './gate/mcp.mjs'
@@ -1313,7 +1314,15 @@ const personLimits = createLimits({
   tokensToday: (login) => usage.tokensToday(login),
   defaults: { capacity: COMPUTE_CAPACITY, concurrent: Math.min(COMPUTE_MAX_PER_USER, COMPUTE_CAPACITY), dailyTokens: /^\d{1,15}$/.test(process.env.PERSON_DAILY_TOKENS ?? '') ? Number(process.env.PERSON_DAILY_TOKENS) : 0 },
 })
-const computeBroker = await createComputeBroker({servingSource:()=>sparkConsole.serving(),limits:personLimits,second:SECOND_MODEL,testset,storagePath:path.join(store.AUTH_DIR,'compute.json'),onFinish:(login,request)=>usage.record(login,request),capacity:COMPUTE_CAPACITY,maxPerUser:Math.min(COMPUTE_MAX_PER_USER,COMPUTE_CAPACITY),onAdmin:(user,detail)=>audit.record({who:user?.login,kind:'admin',detail})})
+// Disk space per person (gate/disk-guard.mjs): over their share, or with the volume almost full, a member's next
+// model request is refused with a sentence that says why.
+const diskGuard = createDiskGuard({
+  log,
+  people: () => users.listUsers().map((person) => ({ login: person.login, role: person.role, dirs: users.dataDirs(person) })),
+  volume: () => volumeOf(path.dirname(store.AUTH_DIR)),
+})
+const requestLimits = { ...personLimits, check: (login) => { const disk = diskGuard.check(login); return disk.allowed ? personLimits.check(login) : disk } }
+const computeBroker = await createComputeBroker({servingSource:()=>sparkConsole.serving(),limits:requestLimits,second:SECOND_MODEL,testset,storagePath:path.join(store.AUTH_DIR,'compute.json'),onFinish:(login,request)=>usage.record(login,request),capacity:COMPUTE_CAPACITY,maxPerUser:Math.min(COMPUTE_MAX_PER_USER,COMPUTE_CAPACITY),onAdmin:(user,detail)=>audit.record({who:user?.login,kind:'admin',detail})})
 // Plugins (gate/plugins.mjs): what this deployment adds to Vertex, each from its folder under
 // VERTEX_PLUGINS_DIR. One that cannot load is left out: the log and the Status page say why.
 const pluginCtx = {
@@ -1732,6 +1741,7 @@ async function shutdown(reason) {
   Promise.resolve(computeBroker.close()).catch((e)=>log(`compute shutdown: ${e.message}`))
   Promise.resolve(modelProxy?.close()).catch((e) => log(`model route shutdown: ${e.message}`))
   networkPolicy.stop()
+  diskGuard.stop()
   usage.close()
   if (testset.isRunning()) try { testset.cancel() } catch { /* already over */ }
   roomsGate.dispose?.()
