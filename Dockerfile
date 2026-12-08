@@ -41,9 +41,11 @@ FROM node:24-bookworm-slim
 # packages build from source), jq, zip and xz. Docker is not here on purpose:
 # it lives on a dev box reached as an SSH environment (the runners plugin of
 # hiboute/vertex-plugins).
+# iptables: the gate closes the server's internal network to people's agents
+# (gate/network-policy.mjs; needs the NET_ADMIN capability).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      build-essential ca-certificates curl git jq less openssh-client pkg-config poppler-utils procps \
+      build-essential ca-certificates curl git iptables jq less openssh-client pkg-config poppler-utils procps \
       python3 python3-dev python3-venv ripgrep tini unzip xz-utils zip \
  && rm -rf /var/lib/apt/lists/*
 

@@ -17,6 +17,7 @@ For one person on their own machine you do not need it: see [Plugins without the
 | [Quick start](quick-start.md) | Vertex Server in about 10 minutes: download two files, fill five settings, start, sign in, add the first admin. |
 | [GitHub sign-in](github-sign-in.md) | The GitHub App the gate needs: the one-click setup, the exact settings and callback URLs, and how to create it by hand. |
 | [Configuration](configuration.md) | Every environment variable the server reads, grouped by feature, with defaults. |
+| [Isolation between people](isolation.md) | What keeps one person's agent away from another's files, the deployment's keys and the internal network, and what it does not cover. |
 | [Models](models.md) | Connecting an OpenAI-compatible endpoint: OpenAI, OpenRouter, Ollama, vLLM, LiteLLM. |
 | [Model providers](model-providers.md) | The one provider the server seeds, and how people add their own in Settings -> Models. |
 | [Plugins](plugins.md) | The plugin indexes everyone installs plugins from, and what each plugin needs. |

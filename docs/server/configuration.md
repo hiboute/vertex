@@ -14,6 +14,7 @@ Never put secret values in a file you commit. Variables marked **secret** hold k
 - [Cloudflare Access (optional)](#cloudflare-access-optional)
 - [Models](#models)
 - [Compute, limits and shutdown](#compute-limits-and-shutdown)
+- [Isolation between people](#isolation-between-people)
 - [Voice](#voice)
 - [Agent features (core bundles)](#agent-features-core-bundles)
 - [Plugins](#plugins)
@@ -96,7 +97,7 @@ See [Models](models.md) for endpoint examples.
 | `SECOND_MODEL_NAME` | no | `SECOND_MODEL` | Its display name. |
 | `SECOND_MODEL_API_KEY` | no | unset | **Secret.** A key limited to that model. |
 | `SECOND_MODEL_DAILY_TOKENS` | no | `1000000` | Tokens per person and day on the second model (in and out). `0` is no limit. |
-| `SUBAGENT_API_KEY` | no | unset | **Secret.** Legacy: the key of `cloud` provider rows older images wrote into profiles. New installs leave it unset. |
+| `SUBAGENT_API_KEY` | no | unset | **Secret.** Legacy: the key of `cloud` provider rows older images wrote into profiles. Handed to admins' agents only. New installs leave it unset. |
 
 ## Compute, limits and shutdown
 
@@ -112,6 +113,19 @@ See [Models](models.md) for endpoint examples.
 | `SESSION_GUARD_SECONDS` | no | `5` | How often the gate checks those limits. |
 | `DRAIN_MAX_MS` | no | `600000` | On stop or update, how long the gate waits for answers in progress before stopping every agent. `0` stops at once. Keep the compose `stop_grace_period` (11 minutes) above it. |
 | `DRAIN_QUIET_MS` | no | `20000` | How long nothing must be in progress before the gate stops early. |
+| `PERSON_DISK_GB` | no | `20` | Space each member's files may take (their agent's home and workspaces). Over it, and for every member while the data volume has under 5% and under 2 GB free, their next model request is refused with a sentence that says why. Admins are not held by it. `0` for no limit. |
+
+## Isolation between people
+
+Each person's agent runs as their own Linux user, with private folders and their own dsh. These settings decide what those agents can reach beyond that. More: [Isolation between people](isolation.md).
+
+| Variable | Required | Default | What |
+| --- | --- | --- | --- |
+| `VERTEX_MODEL_PROXY_PORT` | no | `3090` | Loopback port of the gate's model route. People's agents get this route and a key of their own instead of `LITELLM_API_KEY` and `SECOND_MODEL_API_KEY` (and `VOICE_API_KEY` without `VOICE_BASE_URL`, and admins' `SUBAGENT_API_KEY`), so the deployment's keys never reach them. `off` hands every agent the real keys, as before. |
+| `VERTEX_MODEL_ROUTE_KEYS` | no | set by the gate | Not set by hand: the gate tells each person's context-sync which keys are route keys, so model rows using them move to the route. |
+| `VERTEX_NETWORK_POLICY` | no | `private` | `private`: people's agents reach the internet and loopback, not the private network the container is on (10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, fc00::/7, fe80::/10). Needs `cap_add: [NET_ADMIN]` (in [`install/compose.yaml`](../../install/compose.yaml)); without it the self-test fails the Network check. `off`: no rule. |
+| `VERTEX_NETWORK_ALLOW` | no | none | Host names, IPs or CIDRs on the private network that every person's agent may still reach, comma-separated (a git server of your own, say). |
+| `VERTEX_NETWORK_ALLOW_ADMINS` | no | none | The same, for admins' agents only. The hosts of the admin-only service URLs (`CODER_URL`, `STEEL_API_URL`...) are open to admins without it. |
 
 ## Voice
 

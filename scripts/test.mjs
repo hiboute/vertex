@@ -25,7 +25,9 @@ const found = (await files('')).sort();
 const runtime = found.filter((p) => p.startsWith('tests/') || /^plugins\/[^/]+\/tests\//.test(p));
 const browser = found.filter((p) => !runtime.includes(p) && /(?:browser|client)\.test\.mjs$/.test(p));
 const unit = found.filter((p) => !runtime.includes(p) && !browser.includes(p) && !p.endsWith('/live.test.mjs'));
-const env = { ...process.env, DSH_NODE_MODULES: modules, VERTEX_TEST_MODULES: modules, VERTEX_TEST_NODE_MODULES: modules, VERTEX_TEST_NODE_PATH: modules, DSH_NODE_PATH: modules, DSH_TEST_MODULES: modules, VERTEX_BROWSER_DEPS: modules, STEEL_TEST_NODE_PATH: modules, NODE_PATHS: modules };
+// A gate a test starts never writes network rules into the machine that runs the tests (gate/network-policy.mjs), and
+// takes any free port for its model route (gate/model-proxy.mjs), as two gates may run at once.
+const env = { VERTEX_NETWORK_POLICY: 'off', VERTEX_MODEL_PROXY_PORT: '0', ...process.env, DSH_NODE_MODULES: modules, VERTEX_TEST_MODULES: modules, VERTEX_TEST_NODE_MODULES: modules, VERTEX_TEST_NODE_PATH: modules, DSH_NODE_PATH: modules, DSH_TEST_MODULES: modules, VERTEX_BROWSER_DEPS: modules, STEEL_TEST_NODE_PATH: modules, NODE_PATHS: modules };
 // Another folder than the repository's own: every process of the suites (and
 // each dsh they start, which passes NODE_OPTIONS on) resolves the bare imports
 // of this repository's files from that folder (scripts/test-modules-hook.mjs).

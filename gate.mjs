@@ -74,6 +74,9 @@ import * as store from './gate/store.mjs'
 import * as users from './gate/users.mjs'
 import { HEADER as GATE_AUTH_HEADER, isGateAuthPath, signForward } from './gate/gate-auth.mjs'
 import { createComputeBroker } from './gate/compute.mjs'
+import { createModelProxy } from './gate/model-proxy.mjs'
+import { createNetworkPolicy } from './gate/network-policy.mjs'
+import { createDiskGuard, volumeOf } from './gate/disk-guard.mjs'
 import { createRoomsGate } from './gate/rooms.mjs'
 import { createSharesGate, PAGE_PREFIX as SHARE_PREFIX } from './gate/shares.mjs'
 import { createMcpGate, MCP_PATH, redactPath as redactMcp } from './gate/mcp.mjs'
@@ -1099,6 +1102,7 @@ async function usersApi(req, res, url, me) {
         return json(res, 400, { error: e.message })
       }
       const added = users.addUser(profile, body.role, me.login)
+      networkChanged()
       log(`@${me.login} allowed @${added.login}`)
       audit.record({ who: me.login, kind: 'admin', detail: `Allowed @${added.login} as ${added.role}` })
       return json(res, 201, added)
@@ -1107,6 +1111,7 @@ async function usersApi(req, res, url, me) {
       const body = await readBody(req)
       if (rest[0] === me.login) return json(res, 409, { error: 'You cannot change your own role.' })
       const out = users.setRole(rest[0], body.role)
+      networkChanged()
       log(`@${me.login} made @${out.login} ${out.role}`)
       audit.record({ who: me.login, kind: 'admin', detail: `Made @${out.login} ${out.role}` })
       return json(res, 200, out)
@@ -1115,6 +1120,7 @@ async function usersApi(req, res, url, me) {
       if (rest[0] === me.login) return json(res, 409, { error: 'You cannot remove yourself.' })
       const deleteData = url.searchParams.get('deleteData') === '1'
       const gone = await users.removeUser(rest[0], { deleteData })
+      networkChanged()
       store.deleteUserSessions(gone.login)
       // The reminders the gate kept to tell them while their dsh is away go with them (gate/reminders-kept.mjs).
       try { pushGate.left(gone.login) } catch (e) { log(`reminders kept for @${gone.login} were not removed: ${e.message}`) }
@@ -1366,7 +1372,15 @@ const personLimits = createLimits({
   tokensToday: (login) => usage.tokensToday(login),
   defaults: { capacity: COMPUTE_CAPACITY, concurrent: Math.min(COMPUTE_MAX_PER_USER, COMPUTE_CAPACITY), dailyTokens: /^\d{1,15}$/.test(process.env.PERSON_DAILY_TOKENS ?? '') ? Number(process.env.PERSON_DAILY_TOKENS) : 0 },
 })
-const computeBroker = await createComputeBroker({servingSource:()=>sparkConsole.serving(),limits:personLimits,second:SECOND_MODEL,testset,storagePath:path.join(store.AUTH_DIR,'compute.json'),onFinish:(login,request)=>usage.record(login,request),capacity:COMPUTE_CAPACITY,maxPerUser:Math.min(COMPUTE_MAX_PER_USER,COMPUTE_CAPACITY),onAdmin:(user,detail)=>audit.record({who:user?.login,kind:'admin',detail})})
+// Disk space per person (gate/disk-guard.mjs): over their share, or with the volume almost full, a member's next
+// model request is refused with a sentence that says why.
+const diskGuard = createDiskGuard({
+  log,
+  people: () => users.listUsers().map((person) => ({ login: person.login, role: person.role, dirs: users.dataDirs(person) })),
+  volume: () => volumeOf(path.dirname(store.AUTH_DIR)),
+})
+const requestLimits = { ...personLimits, check: (login) => { const disk = diskGuard.check(login); return disk.allowed ? personLimits.check(login) : disk } }
+const computeBroker = await createComputeBroker({servingSource:()=>sparkConsole.serving(),limits:requestLimits,second:SECOND_MODEL,testset,storagePath:path.join(store.AUTH_DIR,'compute.json'),onFinish:(login,request)=>usage.record(login,request),capacity:COMPUTE_CAPACITY,maxPerUser:Math.min(COMPUTE_MAX_PER_USER,COMPUTE_CAPACITY),onAdmin:(user,detail)=>audit.record({who:user?.login,kind:'admin',detail})})
 // Plugins (gate/plugins.mjs): what this deployment adds to Vertex, each from its folder under
 // VERTEX_PLUGINS_DIR. One that cannot load is left out: the log and the Status page say why.
 const pluginCtx = {
@@ -1399,11 +1413,18 @@ for (const name of plugins.cookies()) OWN_COOKIES.add(name)
 for (const prefix of plugins.stripHeaders()) STRIPPED_HEADERS.push(prefix)
 if (plugins.ids().length) log(`plugins: ${plugins.ids().join(', ')}`)
 
+// The model route that keeps the LiteLLM keys in the gate (gate/model-proxy.mjs); null when it is off.
+const modelProxy = await createModelProxy({ log })
+// What people's agents may reach on the network (gate/network-policy.mjs): the internet, not the server's internal one.
+const adminUids = () => users.listUsers().filter((person) => person.role === 'admin').flatMap((person) => users.getUser(person.login)?.uid ?? [])
+const networkPolicy = await createNetworkPolicy({ log, adminEnv: users.ADMIN_ENV, modelRoute: Boolean(modelProxy), adminUids })
+const networkChanged = () => { networkPolicy.apply().catch((e) => log(`network: ${e.message}`)) }
 users.configureRuntimeEnvironment(
   // A person's dsh gets the compute broker's variables, then the image plugins' (their deployment env, and what each
-  // adds). What the plugins installed from an index read is gate/users.mjs ADMIN_ENV.
-  (user) => ({ ...computeBroker.environmentFor(user), ...plugins.env(user) }),
-  (user) => { plugins.revoke(user); return computeBroker.revoke(user) },
+  // adds), then the model route's, which no plugin overrides. What the plugins installed from an index read is
+  // gate/users.mjs ADMIN_ENV.
+  (user) => ({ ...computeBroker.environmentFor(user), ...plugins.env(user), ...(modelProxy?.environmentFor(user) ?? {}) }),
+  (user) => { plugins.revoke(user); modelProxy?.revoke(user); return computeBroker.revoke(user) },
 )
 const roomsGate = createRoomsGate({storagePath:path.join(store.AUTH_DIR,'rooms.json'),users:()=>users.listUsers()})
 // The harness as an MCP server: each call goes to the key owner's own dsh.
@@ -1571,7 +1592,7 @@ const selfTest = createSelfTest({
   // The Spark Console's check (the harness's own, while SPARK_CONSOLE_URL is set), then the plugins'
   // checks, and their secrets, never shown in a sentence. A plugin's check with the id of the harness's
   // own is left out: a Sparks plugin of an earlier release still brings one.
-  extraChecks: () => [...sparkConsole.checks(), ...plugins.checks().filter((c) => c?.id !== CORE_CHECK_ID)],
+  extraChecks: () => [...networkPolicy.checks(), ...sparkConsole.checks(), ...plugins.checks().filter((c) => c?.id !== CORE_CHECK_ID)],
   secretNames: () => [...sparkConsole.secrets, ...plugins.secrets()],
 })
 selfTest.start()
@@ -1782,6 +1803,9 @@ async function shutdown(reason) {
   Promise.resolve(pluginDoors.close()).catch((e) => log(`doors shutdown: ${e.message}`))
   users.stopAll('SIGTERM')
   Promise.resolve(computeBroker.close()).catch((e)=>log(`compute shutdown: ${e.message}`))
+  Promise.resolve(modelProxy?.close()).catch((e) => log(`model route shutdown: ${e.message}`))
+  networkPolicy.stop()
+  diskGuard.stop()
   usage.close()
   if (testset.isRunning()) try { testset.cancel() } catch { /* already over */ }
   roomsGate.dispose?.()
