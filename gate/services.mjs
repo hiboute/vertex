@@ -234,7 +234,8 @@ export function createServices({
       if (s.data) prepareData({ base: dataDir, id: s.id, adopt: s.data.adopt, owner: isRoot ? s.account : null, log: (line) => log(`service ${s.id}: ${line}`) })
       if (s.gate) openGate(s)
       s.key = crypto.randomBytes(32).toString('base64url')
-      child = spawn(node, [`--max-old-space-size=${s.memory}`, path.join(s.cwd, s.entry)], {
+      // --disable-sigusr1: no debugger a person's agent could attach to (entrypoint.sh).
+      child = spawn(node, ['--disable-sigusr1', `--max-old-space-size=${s.memory}`, path.join(s.cwd, s.entry)], {
         cwd: s.cwd, env: childEnv(s), stdio: ['ignore', 'pipe', 'pipe'], ...(isRoot ? { uid: s.account.uid, gid: s.account.gid } : {}),
       })
     } catch (e) {
