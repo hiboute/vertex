@@ -12,8 +12,9 @@
 //                             hands every dsh the real keys, as before)
 //
 // The route keeps LiteLLM's path (/v1, say), so a profile row only changes its origin. Rows written
-// with the old address are moved by context-sync.mjs, which is told LiteLLM's own addresses are
-// old ones (LITELLM_PUBLIC_BASE_URL).
+// with the old address are moved by context-sync.mjs (VERTEX_MODEL_ROUTE_KEYS names the keys
+// replaced by tokens, LITELLM_PUBLIC_BASE_URL LiteLLM's own addresses), also when
+// CONTEXT_SYNC_SECONDS=0.
 
 import crypto from 'node:crypto'
 import http from 'node:http'
@@ -22,11 +23,17 @@ import https from 'node:https'
 // Headers never passed to LiteLLM: the person's token, and what only this hop means.
 const DROP = new Set(['host', 'authorization', 'x-api-key', 'api-key', 'connection', 'keep-alive', 'proxy-authorization', 'proxy-connection', 'te', 'upgrade', 'transfer-encoding'])
 
-/** The keys that go to the LiteLLM at LITELLM_BASE_URL, by variable name, that are set. */
-export function proxiedKeys(env) {
+/**
+ * The keys that go to the LiteLLM at LITELLM_BASE_URL, by variable name, that are set.
+ * @param env - the gate's environment.
+ * @param options - `admin`: also SUBAGENT_API_KEY, the legacy key only admins' agents get (gate/users.mjs ADMIN_ENV).
+ * @returns the variable names.
+ */
+export function proxiedKeys(env, { admin = false } = {}) {
   const names = ['LITELLM_API_KEY', 'SECOND_MODEL_API_KEY']
   // Voice has a route of its own when VOICE_BASE_URL is set; its key then belongs there.
   if (!env.VOICE_BASE_URL) names.push('VOICE_API_KEY')
+  if (admin) names.push('SUBAGENT_API_KEY')
   return names.filter((name) => typeof env[name] === 'string' && env[name] !== '')
 }
 
@@ -45,7 +52,7 @@ export async function createModelProxy({ env = process.env, log = () => {}, port
   if (!Number.isInteger(listenPort) || listenPort < 0 || listenPort > 65535) throw new Error(`VERTEX_MODEL_PROXY_PORT is not a port: ${setting}`)
   const target = new URL(env.LITELLM_BASE_URL)
   if (target.protocol !== 'http:' && target.protocol !== 'https:') throw new Error(`LITELLM_BASE_URL is not an http(s) address: ${env.LITELLM_BASE_URL}`)
-  const keys = proxiedKeys(env)
+  const keys = proxiedKeys(env, { admin: true })
   const tokens = new Map() // token -> {login, key}
   const byLogin = new Map() // login -> {key name -> token}
 
@@ -99,14 +106,17 @@ export async function createModelProxy({ env = process.env, log = () => {}, port
     const mine = byLogin.get(user.login) ?? {}
     byLogin.set(user.login, mine)
     const out = { LITELLM_BASE_URL: url }
-    for (const key of keys) {
+    const mineKeys = proxiedKeys(env, { admin: user.role === 'admin' })
+    for (const key of mineKeys) {
       if (!mine[key]) {
         mine[key] = crypto.randomBytes(32).toString('hex')
         tokens.set(mine[key], { login: user.login, key })
       }
       out[key] = mine[key]
     }
-    // context-sync.mjs moves provider rows still on these addresses to the route.
+    // context-sync.mjs moves every provider row that names one of these keys (apiKeyEnv) and is still on
+    // one of LiteLLM's own addresses to the route: with a token in place of the key it works nowhere else.
+    out.VERTEX_MODEL_ROUTE_KEYS = mineKeys.join(',')
     out.LITELLM_PUBLIC_BASE_URL = [...new Set([...(env.LITELLM_PUBLIC_BASE_URL ?? '').split(','), env.LITELLM_BASE_URL].map((s) => s.trim()).filter(Boolean))].join(',')
     return out
   }

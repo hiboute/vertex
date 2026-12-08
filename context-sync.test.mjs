@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import YAML from 'yaml';
-import { STANDARD_PROVIDER, applyServing, applySizes, readSizes, servedName } from './context-sync.mjs';
+import { STANDARD_PROVIDER, applyRoute, applyServing, applySizes, readSizes, servedName } from './context-sync.mjs';
 
 const BASE = 'http://litellm:4000/v1';
 const patch = () => YAML.parseDocument(`# the profile
@@ -169,4 +169,39 @@ test("a recipe's adapter is added beside its route while the recipe is served, t
   // A key that may not call it, or a recipe not serving yet: not offered.
   assert.deepEqual(applyServing(patch(), BASE, [qwen], { sizes }).added, []);
   assert.deepEqual(applyServing(patch(), BASE, [{ ...qwen, model: null, routes: [] }], { sizes: listed }).added, []);
+});
+
+test('rows whose key became a route token move to the route, whatever their name; others stay', () => {
+  const doc = YAML.parseDocument(`- id: llm-pi-ai
+  config:
+    providers:
+      litellm:
+        apiKeyEnv: LITELLM_API_KEY
+        baseURL: http://litellm:4000/v1
+      second:
+        apiKeyEnv: SECOND_MODEL_API_KEY
+        baseURL: https://llm.example/v1/
+      cloud:
+        apiKeyEnv: SUBAGENT_API_KEY
+        baseURL: http://litellm:4000/v1
+      mine:
+        apiKeyEnv: OPENAI_API_KEY
+        baseURL: http://litellm:4000/v1
+      elsewhere:
+        apiKeyEnv: LITELLM_API_KEY
+        baseURL: https://api.other.example/v1
+`);
+  const route = 'http://127.0.0.1:3090/v1';
+  const changes = applyRoute(doc, route, {
+    legacyBaseURLs: ['https://llm.example/v1', 'http://litellm:4000/v1'],
+    routedKeys: ['LITELLM_API_KEY', 'SECOND_MODEL_API_KEY'],
+  });
+  const base = (name) => doc.getIn([0, 'config', 'providers', name, 'baseURL']);
+  assert.equal(base('litellm'), route);
+  assert.equal(base('second'), route);
+  assert.equal(base('cloud'), 'http://litellm:4000/v1', 'its key was not replaced for this person');
+  assert.equal(base('mine'), 'http://litellm:4000/v1', 'a key of their own');
+  assert.equal(base('elsewhere'), 'https://api.other.example/v1', 'not a LiteLLM address');
+  assert.equal(changes.length, 2);
+  assert.deepEqual(applyRoute(doc, route, { legacyBaseURLs: ['http://litellm:4000/v1'], routedKeys: [] }), []);
 });

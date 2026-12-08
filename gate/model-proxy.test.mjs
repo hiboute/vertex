@@ -34,6 +34,7 @@ test('which keys stay in the gate', () => {
   // Voice with a route of its own keeps its key for that route.
   assert.deepEqual(proxiedKeys({ LITELLM_API_KEY: 'a', VOICE_API_KEY: 'c', VOICE_BASE_URL: 'http://voice' }), ['LITELLM_API_KEY'])
   assert.deepEqual(proxiedKeys({ LITELLM_API_KEY: 'a', SECOND_MODEL_API_KEY: '' }), ['LITELLM_API_KEY'])
+  assert.deepEqual(proxiedKeys({ LITELLM_API_KEY: 'a', SUBAGENT_API_KEY: 'd' }, { admin: true }), ['LITELLM_API_KEY', 'SUBAGENT_API_KEY'])
 })
 
 test('off without a model route, or when turned off', async () => {
@@ -96,4 +97,15 @@ test('LiteLLM down: a 502 the provider can report', async (t) => {
   const mine = proxy.environmentFor({ login: 'carol' })
   const res = await call(`${mine.LITELLM_BASE_URL}/chat/completions`, { token: mine.LITELLM_API_KEY })
   assert.equal(res.status, 502)
+})
+
+test('an admin also gets a token for the legacy key, and every dsh is told which keys are tokens', async (t) => {
+  const proxy = await createModelProxy({ env: { LITELLM_BASE_URL: 'http://127.0.0.1:1/v1', LITELLM_API_KEY: 'k', SUBAGENT_API_KEY: 's' }, port: 0 })
+  t.after(() => proxy.close())
+  const admin = proxy.environmentFor({ login: 'ada', role: 'admin' })
+  const member = proxy.environmentFor({ login: 'max', role: 'member' })
+  assert.equal(admin.VERTEX_MODEL_ROUTE_KEYS, 'LITELLM_API_KEY,SUBAGENT_API_KEY')
+  assert.match(admin.SUBAGENT_API_KEY, /^[0-9a-f]{64}$/)
+  assert.equal(member.VERTEX_MODEL_ROUTE_KEYS, 'LITELLM_API_KEY')
+  assert.equal(member.SUBAGENT_API_KEY, undefined)
 })

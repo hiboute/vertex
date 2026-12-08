@@ -53,7 +53,12 @@
 // - Only the standard provider `litellm` (the DGX Spark, seeded by
 //   profile-setup.sh) is kept. Providers a person adds in Settings -> Models
 //   are theirs: never resized, renamed or removed, even on the same gateway.
-// - CONTEXT_SYNC_SECONDS=0 turns it off.
+// - The model route (gate/model-proxy.mjs): every provider row, the person's own included, whose
+//   apiKeyEnv is a key the gate replaced by a route token (VERTEX_MODEL_ROUTE_KEYS) and whose
+//   baseURL is one of LiteLLM's own addresses (LITELLM_PUBLIC_BASE_URL) moves to the route
+//   (LITELLM_BASE_URL): with the token that row works nowhere else. This runs also when
+//   CONTEXT_SYNC_SECONDS=0, and also while LiteLLM cannot be read.
+// - CONTEXT_SYNC_SECONDS=0 turns the rest off.
 //
 // gate.mjs runs this file once per person, as that person, so it writes their
 // own profile ($DSH_HOME of that process). Uses the `yaml` package that dsh itself ships, so the
@@ -239,6 +244,33 @@ export function applyServing(doc, baseURL, serving, { sizes = new Map(), added =
  */
 export const STANDARD_PROVIDER = 'litellm'
 
+/**
+ * Move the provider rows whose key the gate replaced by a route token to the route.
+ * @param doc - yaml Document of cordis.patch.yml.
+ * @param routeURL - the route (LITELLM_BASE_URL of this process).
+ * @param options - `legacyBaseURLs`: LiteLLM's own addresses; `routedKeys`: apiKeyEnv names now holding route tokens.
+ * @returns a list of "provider baseURL old -> new" changes (empty if none).
+ */
+export function applyRoute(doc, routeURL, { legacyBaseURLs = [], routedKeys = [] } = {}) {
+  const changes = []
+  const legacy = new Set(legacyBaseURLs.filter(Boolean).map(trimSlash))
+  legacy.delete(trimSlash(routeURL))
+  const keys = new Set(routedKeys.filter(Boolean))
+  if (!routeURL || legacy.size === 0 || keys.size === 0) return changes
+  for (const item of doc.contents?.items ?? []) {
+    if (item.get?.('id') !== 'llm-pi-ai') continue
+    for (const pair of item.getIn?.(['config', 'providers'])?.items ?? []) {
+      const provider = pair.value
+      if (!keys.has(String(provider?.get?.('apiKeyEnv') ?? ''))) continue
+      const current = trimSlash(provider.get('baseURL'))
+      if (!legacy.has(current)) continue
+      provider.set('baseURL', routeURL)
+      changes.push(`${String(pair.key?.value ?? pair.key)} baseURL ${current} -> ${routeURL}`)
+    }
+  }
+  return changes
+}
+
 /** The gate's view of what each Spark serves; null when it cannot be asked. */
 export async function readServing(url, token) {
   if (!url || !token) return null
@@ -265,6 +297,24 @@ export function readSizes(body) {
     if (m?.id && contextWindow) sizes.set(m.id, { contextWindow, maxOutput: positive(m?.max_output_tokens) })
   }
   return sizes
+}
+
+async function routeOnce(YAML, file, routeURL, options) {
+  let text
+  try {
+    text = await readFile(file, 'utf8')
+  } catch {
+    return // no profile yet
+  }
+  const doc = YAML.parseDocument(text)
+  if (doc.errors.length > 0) return // half-written by the Settings page; next round
+  const changes = applyRoute(doc, routeURL, options)
+  if (changes.length === 0) return
+  const tmp = `${file}.context-sync.tmp`
+  const mode = (await stat(file)).mode & 0o777
+  await writeFile(tmp, doc.toString(), { mode })
+  await rename(tmp, file)
+  log(changes.join('; '))
 }
 
 async function syncOnce(YAML, file, baseURL, key, options) {
@@ -311,7 +361,10 @@ async function syncOnce(YAML, file, baseURL, key, options) {
 export function startContextSync() {
   const seconds = Number(env.CONTEXT_SYNC_SECONDS ?? 30)
   const baseURL = env.LITELLM_BASE_URL
-  if (!(seconds > 0) || !baseURL) return
+  const routedKeys = (env.VERTEX_MODEL_ROUTE_KEYS ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+  const syncing = seconds > 0 && Boolean(baseURL)
+  const routing = routedKeys.length > 0 && Boolean(baseURL)
+  if (!syncing && !routing) return
   const file = path.join(env.DSH_HOME || '/data/dsh', 'profiles/web/cordis.patch.yml')
   let YAML
   try {
@@ -324,11 +377,13 @@ export function startContextSync() {
     cap: Number(env.CONTEXT_WINDOW_CAP ?? 262144) || 0,
     legacyBaseURLs: (env.LITELLM_PUBLIC_BASE_URL ?? '').split(',').filter(Boolean),
     streamIdleTimeoutMs: Number(env.STREAM_IDLE_TIMEOUT_MS ?? 1_800_000) || 0,
+    routedKeys,
   }
   let lastError = ''
   const tick = async () => {
     try {
-      await syncOnce(YAML, file, baseURL, env.LITELLM_API_KEY, options)
+      if (routing) await routeOnce(YAML, file, baseURL, options)
+      if (syncing) await syncOnce(YAML, file, baseURL, env.LITELLM_API_KEY, options)
       lastError = ''
     } catch (error) {
       if (error.message !== lastError) log('skipped:', error.message)
@@ -336,8 +391,9 @@ export function startContextSync() {
     }
   }
   setTimeout(tick, 5_000).unref()
-  setInterval(tick, seconds * 1000).unref()
-  log(`following ${baseURL}/models every ${seconds} s into ${file}` + (options.cap > 0 ? `, context capped at ${options.cap}` : ''))
+  setInterval(tick, (syncing ? seconds : 30) * 1000).unref()
+  if (syncing) log(`following ${baseURL}/models every ${seconds} s into ${file}` + (options.cap > 0 ? `, context capped at ${options.cap}` : ''))
+  else log(`keeping rows of ${routedKeys.join(', ')} on the model route in ${file}`)
 }
 
 // Run directly (gate.mjs starts one per person's dsh): follow this process's

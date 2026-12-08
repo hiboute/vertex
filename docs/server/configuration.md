@@ -121,7 +121,8 @@ Each person's agent runs as their own Linux user, with private folders and their
 
 | Variable | Required | Default | What |
 | --- | --- | --- | --- |
-| `VERTEX_MODEL_PROXY_PORT` | no | `3090` | Loopback port of the gate's model route. People's agents get this route and a key of their own instead of `LITELLM_API_KEY` and `SECOND_MODEL_API_KEY` (and `VOICE_API_KEY` without `VOICE_BASE_URL`), so the deployment's keys never reach them. `off` hands every agent the real keys, as before. |
+| `VERTEX_MODEL_PROXY_PORT` | no | `3090` | Loopback port of the gate's model route. People's agents get this route and a key of their own instead of `LITELLM_API_KEY` and `SECOND_MODEL_API_KEY` (and `VOICE_API_KEY` without `VOICE_BASE_URL`, and admins' `SUBAGENT_API_KEY`), so the deployment's keys never reach them. `off` hands every agent the real keys, as before. |
+| `VERTEX_MODEL_ROUTE_KEYS` | no | set by the gate | Not set by hand: the gate tells each person's context-sync which keys are route keys, so model rows using them move to the route. |
 | `VERTEX_NETWORK_POLICY` | no | `private` | `private`: people's agents reach the internet and loopback, not the private network the container is on (10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, fc00::/7, fe80::/10). Needs `cap_add: [NET_ADMIN]` (in [`install/compose.yaml`](../../install/compose.yaml)); without it the self-test fails the Network check. `off`: no rule. |
 | `VERTEX_NETWORK_ALLOW` | no | none | Host names, IPs or CIDRs on the private network that every person's agent may still reach, comma-separated (a git server of your own, say). |
 | `VERTEX_NETWORK_ALLOW_ADMINS` | no | none | The same, for admins' agents only. The hosts of the admin-only service URLs (`CODER_URL`, `STEEL_API_URL`...) are open to admins without it. |
