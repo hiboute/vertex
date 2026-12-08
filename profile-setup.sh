@@ -13,7 +13,7 @@
 # re-seed, delete $DSH_HOME/profiles/web/cordis.patch.yml and restart.
 #
 # It links the harness bundles shipped under /opt/harness (vertex-brand,
-# vertex-defaults, gate-auth, git-workspace, mcp-connectors, harness-account,
+# vertex-defaults, gate-auth, git-workspace, harness-account,
 # environments) and points git at the harness credential helper,
 # which answers with the person's own GitHub token (gate.mjs keeps it fresh in
 # $DSH_HOME/git-workspace/github.json). HARNESS_GIT_NAME / HARNESS_GIT_EMAIL
@@ -158,39 +158,6 @@ if [ -d /opt/harness/git-workspace ] && [ -f "$GW_PROFILE/package.json" ]; then
       console.log("entrypoint: enabled bundle @local/git-workspace");
     }
   ' "$GW_PROFILE/package.json"
-fi
-
-# The mcp-connectors bundle, shipped at /opt/harness/mcp-connectors: link it
-# into the web profile and list it as a bundle, which is what adds Settings ->
-# MCP connectors for registering MCP servers. Idempotent; connector definitions
-# live in $DSH_HOME/mcp-connectors/connectors.json and are owned by the UI once
-# the container has started.
-MC_PROFILE="$DSH_HOME/profiles/web"
-if [ -d /opt/harness/mcp-connectors ] && [ -f "$MC_PROFILE/package.json" ]; then
-  mkdir -p "$MC_PROFILE/node_modules/@local"
-  ln -sfn /opt/harness/mcp-connectors "$MC_PROFILE/node_modules/@local/mcp-connectors"
-  node -e '
-    const fs = require("fs");
-    const file = process.argv[1];
-    const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-    pkg.dependencies = pkg.dependencies ?? {};
-    pkg.dsh = pkg.dsh ?? {};
-    pkg.dsh.profile = pkg.dsh.profile ?? {};
-    pkg.dsh.profile.bundles = pkg.dsh.profile.bundles ?? [];
-    let changed = false;
-    if (pkg.dependencies["@local/mcp-connectors"] !== "link:/opt/harness/mcp-connectors") {
-      pkg.dependencies["@local/mcp-connectors"] = "link:/opt/harness/mcp-connectors";
-      changed = true;
-    }
-    if (!pkg.dsh.profile.bundles.includes("@local/mcp-connectors")) {
-      pkg.dsh.profile.bundles.push("@local/mcp-connectors");
-      changed = true;
-    }
-    if (changed) {
-      fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
-      console.log("entrypoint: enabled bundle @local/mcp-connectors");
-    }
-  ' "$MC_PROFILE/package.json"
 fi
 
 # The harness-account bundle, shipped at /opt/harness/harness-account: link it

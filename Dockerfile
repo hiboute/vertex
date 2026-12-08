@@ -108,14 +108,9 @@ RUN chmod -R a+rX /opt/harness/vertex-brand
 # links this copy into the web profile; see git-workspace/README.md.
 COPY git-workspace /opt/harness/git-workspace
 
-# The mcp-connectors bundle: the Settings -> MCP connectors section that
-# registers MCP servers and runs them through the shipped mcp-client bridge.
-# entrypoint.sh links this copy into the web profile; see
-# mcp-connectors/README.md.
-COPY mcp-connectors /opt/harness/mcp-connectors
-
 # The official GitHub MCP server (github/github-mcp-server, a static Go binary).
-# mcp-connectors adds it once as the built-in `github` connector, signed in with
+# The optional MCP connectors plugin (hiboute/vertex-plugins) adds it once as the
+# built-in `github` connector, signed in with
 # each person's own GitHub sign-in (the token Add workspace clones with), so
 # agents, chats and artifact pages read GitHub as in the Claude app. Pinned:
 # bump on purpose.
@@ -191,7 +186,6 @@ RUN mkdir -p /opt/harness/node_modules/@local && ln -sfn /opt/harness /opt/harne
 RUN chmod 0755 /opt/harness/entrypoint.sh /opt/harness/profile-setup.sh \
  && chmod -R a+rX /opt/harness/gate /opt/harness/harness-account \
  && chmod -R a+rX /opt/harness/git-workspace \
- && chmod -R a+rX /opt/harness/mcp-connectors \
  && chmod -R a+rX /opt/harness/vertex-defaults \
  && chmod -R a+rX /opt/harness/gate-auth \
  && chmod -R a+rX /opt/harness/environments \
