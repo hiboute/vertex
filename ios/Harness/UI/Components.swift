@@ -263,7 +263,7 @@ struct SectionHeader: View {
     }
 }
 
-/// The Vertex Harness wordmark (mark, "vertex", the HARNESS pill): black on
+/// The Vertex wordmark (mark and "vertex"): black on
 /// light, its inverted version on dark. `size` is the cap height it lines up with.
 struct HarnessWordmark: View {
     var size: CGFloat = 22
@@ -271,12 +271,12 @@ struct HarnessWordmark: View {
     /// thin) instead of pushing the row past its edge.
     var shrinks = false
     var body: some View {
-        // 1704x248 artwork: its width follows from the height.
-        let w = size * 1.3 * 1704 / 248, h = size * 1.3
-        Image("VertexWordmark").resizable().interpolation(.high).antialiased(true).aspectRatio(1704.0 / 248.0, contentMode: .fit)
+        // 1028x248 artwork: its width follows from the height.
+        let w = size * 1.3 * 1028 / 248, h = size * 1.3
+        Image("VertexWordmark").resizable().interpolation(.high).antialiased(true).aspectRatio(1028.0 / 248.0, contentMode: .fit)
             .frame(minWidth: shrinks ? 0 : w, maxWidth: w, minHeight: shrinks ? 0 : h, maxHeight: h, alignment: .leading)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Vertex Harness")
+            .accessibilityLabel("Vertex")
     }
 }
 
