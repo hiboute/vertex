@@ -87,6 +87,12 @@ test('a file copied into the folder by hand counts, a wrong one is left out', ()
   const later = new Date(Date.now() + 5000); fs.utimesSync(dir, later, later)
   assert.equal(brand.custom('logo'), true)
   assert.equal(brand.custom('wordmark'), false)
+  // A file overwritten in place (the folder's time stays): its new bytes are served.
+  const before = brand.picture('logo').hash
+  const at = fs.statSync(dir).mtime
+  fs.writeFileSync(path.join(dir, 'logo.svg'), svg('<circle r="1"/>'))
+  fs.utimesSync(dir, at, at)
+  assert.notEqual(brand.picture('logo').hash, before)
 })
 
 test('the name', () => {

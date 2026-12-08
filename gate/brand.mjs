@@ -169,16 +169,15 @@ export function createBrand({ dir = process.env.VERTEX_BRAND_DIR || '/data/brand
 
   /** Read the folder again when it changed (an upload, or a file copied in by hand). */
   function load() {
-    let mtime
-    try { mtime = fs.statSync(dir).mtimeMs } catch { mtime = 0 }
-    let nameTime
-    try { nameTime = fs.statSync(path.join(dir, 'brand.json')).mtimeMs } catch { nameTime = 0 }
-    const key = `${mtime}:${nameTime}`
+    let names = []
+    try { names = fs.readdirSync(dir).sort() } catch { /* no folder yet: everything is Vertex's own */ }
+    // Each file's size and time count, so a file overwritten in place is read again too.
+    const key = names.map((file) => {
+      try { const st = fs.statSync(path.join(dir, file)); return `${file}:${st.mtimeMs}:${st.size}` } catch { return file }
+    }).join('|')
     if (key === seen) return state
     seen = key
     const files = new Map()
-    let names = []
-    try { names = fs.readdirSync(dir) } catch { /* no folder yet: everything is Vertex's own */ }
     for (const file of names) {
       const m = /^([a-z-]+)\.([a-z0-9]+)$/.exec(file)
       if (!m || !Object.hasOwn(SLOTS, m[1]) || !TYPE_OF_EXT[m[2]]) continue
