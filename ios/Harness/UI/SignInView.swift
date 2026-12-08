@@ -68,7 +68,7 @@ struct SignInView: View {
                     Spacer()
                     if isLocal && !usesSystemSheet {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Local harness link").font(Typo.footnoteStrong).foregroundStyle(Theme.secondary)
+                            Text("Local server link").font(Typo.footnoteStrong).foregroundStyle(Theme.secondary)
                             TextField("http://127.0.0.1:3080/?token=…", text: $link)
                                 .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                                 .font(.scaled(size: 14, design: .monospaced))
@@ -96,7 +96,7 @@ struct SignInView: View {
                             .font(Typo.footnote).foregroundStyle(Theme.secondary)
                             .accessibilityIdentifier("signin.webview")
                     }
-                    Text(isLocal && !usesSystemSheet ? "Signs in to the harness on this network."
+                    Text(isLocal && !usesSystemSheet ? "Signs in to the server on this network."
                                                      : "Signs in with GitHub, in a secure system sheet.")
                         .font(Typo.footnote).foregroundStyle(Theme.tertiary)
                     Button("Change server") { cloud.error = nil; Config.setServer(nil) }

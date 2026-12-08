@@ -609,7 +609,7 @@ struct DesignSystemsListView: View {
             systems = try await DesignSystems.list(store.rpc)
             error = nil
         } catch HarnessError.remote(let code, _) where code == "http-404" {
-            error = "Update the harness to get design systems."
+            error = "Update the server to get design systems."
         } catch {
             self.error = error.localizedDescription
         }

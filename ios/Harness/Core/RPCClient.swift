@@ -16,12 +16,12 @@ enum HarnessError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .accessExpired: "Your sign-in expired."
-        case .unauthorized: "The harness asked to sign in again."
-        case .harnessSignedOut: "You were signed out of the harness."
-        case .harnessSignInRequired: "The harness now has its own GitHub sign-in."
+        case .unauthorized: "The server asked to sign in again."
+        case .harnessSignedOut: "You were signed out of Vertex."
+        case .harnessSignInRequired: "Vertex now has its own GitHub sign-in."
         case .remote(_, let m): m
-        case .badResponse(let s): "Unexpected answer from the harness: \(s)"
-        case .offline: "The harness is unreachable."
+        case .badResponse(let s): "Unexpected answer from the server: \(s)"
+        case .offline: "The server is unreachable."
         }
     }
 
@@ -105,7 +105,7 @@ final class RPCClient {
         let type = http.value(forHTTPHeaderField: "Content-Type") ?? ""
         if type.contains("text/html") { auth.markExpired(.accessExpired); throw HarnessError.accessExpired }
         if Self.isMethodMissing(status: http.statusCode, contentType: type) {
-            throw HarnessError.remote(code: Self.methodNotFoundCode, message: "This harness does not have \(method).")
+            throw HarnessError.remote(code: Self.methodNotFoundCode, message: "This server does not have \(method).")
         }
         if type.contains("multipart/") {
             return try Multipart.split(data: data, contentType: type)
@@ -137,7 +137,7 @@ final class RPCClient {
     func callFirst(_ variants: [RemoteCompat.Variant]) async throws -> JSONValue {
         var tries = variants.filter { !missingMethods.contains($0.method) }
         if tries.isEmpty { tries = variants }
-        var last: Error = HarnessError.remote(code: Self.methodNotFoundCode, message: "This harness does not have that feature.")
+        var last: Error = HarnessError.remote(code: Self.methodNotFoundCode, message: "This server does not have that feature.")
         for v in tries {
             do {
                 let value = try await call(v.method, v.args)
@@ -284,7 +284,7 @@ final class RPCClient {
         case 200..<300: return json ?? .null
         case 401: auth.markExpired(.unauthorized); throw HarnessError.unauthorized
         case 403, 301, 302, 303, 307, 308: auth.markExpired(.accessExpired); throw HarnessError.accessExpired
-        case 404: throw HarnessError.remote(code: "http-404", message: "This harness does not have that feature.")
+        case 404: throw HarnessError.remote(code: "http-404", message: "This server does not have that feature.")
         default:
             throw HarnessError.remote(code: "http-\(http.statusCode)", message: Self.httpFailure(status: http.statusCode, contentType: type, body: data))
         }
@@ -319,7 +319,7 @@ final class RPCClient {
         case 200..<300: return json ?? .null
         case 401: auth.markExpired(.unauthorized); throw HarnessError.unauthorized
         case 403, 301, 302, 303, 307, 308: auth.markExpired(.accessExpired); throw HarnessError.accessExpired
-        default: throw HarnessError.remote(code: "http-\(http.statusCode)", message: "The harness answered HTTP \(http.statusCode)")
+        default: throw HarnessError.remote(code: "http-\(http.statusCode)", message: "The server answered HTTP \(http.statusCode)")
         }
     }
 
@@ -340,7 +340,7 @@ final class RPCClient {
 
     /// The message of a runner request's 404 without the harness's JSON (code
     /// `http-404`): a route not registered, as while the harness restarts.
-    nonisolated static let missingRoute = "This harness does not have that feature."
+    nonisolated static let missingRoute = "This server does not have that feature."
 
     /// Why the gate's Access check refuses a request (gate.mjs `verifyAccess`),
     /// sent as a plain-text 403 "Forbidden: <why>".
@@ -402,11 +402,11 @@ final class RPCClient {
             let json = try? JSONValue.parse(body)
             let title = json?["title"]?.string.map { $0.replacingOccurrences(of: #"^Error \d+:\s*"#, with: "", options: .regularExpression) }
             let what = title.map { "\($0), HTTP \(status)" } ?? "HTTP \(status)"
-            return "The harness did not answer through Cloudflare (\(what)). It may be restarting or busy: try again in a minute."
+            return "The server did not answer through Cloudflare (\(what)). It may be restarting or busy: try again in a minute."
         }
-        if contentType.contains("html") || text.isEmpty { return "The harness answered HTTP \(status)." }
+        if contentType.contains("html") || text.isEmpty { return "The server answered HTTP \(status)." }
         let line = text.count > 160 ? String(text.prefix(160)) + "…" : text
-        return "The harness answered HTTP \(status): \(line)"
+        return "The server answered HTTP \(status): \(line)"
     }
 
     /// What a non-harness error page said, for the runner's status.

@@ -178,7 +178,7 @@ final class ScreenshotTour: XCTestCase {
         drawer("Settings")
         waitFor(app.navigationBars["Settings"], 10)
         shot("settings")
-        tap(app.buttons["Harness settings"])
+        tap(app.buttons["All server settings"])
         waitFor(text("Agent Default Model"), 20)
         shot("harness-settings")
         tap(text("Agent Default Model"))

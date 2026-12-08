@@ -218,7 +218,7 @@ struct VertexCommands: Commands {
             }
             .disabled(current == nil)
         }
-        SwiftUI.CommandMenu("Harness") {
+        SwiftUI.CommandMenu("Server") {
             Button("Workspaces…") { show(.workspaces) }
             Button("Jobs…") { show(.jobs) }
             Button("Plugins…") { show(.plugins) }
@@ -228,7 +228,7 @@ struct VertexCommands: Commands {
             Divider()
             // The iPhone's pull to refresh: sessions, workspaces and the sidebar read again.
             Button("Refresh") { Task { await connection.store.refresh() } }.keyboardShortcut("r")
-            Button("Harness Settings…") { show(.settings) }
+            Button("Server Settings…") { show(.settings) }
         }
     }
 

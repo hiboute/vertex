@@ -316,7 +316,7 @@ struct TrainView: View {
             .disabled(!draft.canStart || sending || plan?.refused == true || !s.controls)
             .accessibilityIdentifier("train.start")
         } header: { Text("Run preview") } footer: {
-            if !s.controls { Text("This harness has no Spark Console token: it can watch runs, not start them.") }
+            if !s.controls { Text("This server has no Spark Console token: it can watch runs, not start them.") }
         }
     }
 

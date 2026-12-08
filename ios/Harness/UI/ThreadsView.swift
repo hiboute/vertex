@@ -32,7 +32,7 @@ final class ProjectThreadsModel {
             ProjectIndex.shared.noteWaiting(projectId, p.counts.blocked)
             unavailable = nil
         } catch HarnessError.remote(let code, _) where code == "http-404" {
-            unavailable = "Update the harness to get project chats and threads."
+            unavailable = "Update the server to get project chats and threads."
         } catch {
             // A failed poll keeps the list it had.
         }
@@ -47,7 +47,7 @@ final class ProjectThreadsModel {
             chatError = nil
             if chat == nil { chat = SessionController(sessionId: sid, store: store) }
         } catch HarnessError.remote(let code, _) where code == "http-404" {
-            unavailable = "Update the harness to get project chats and threads."
+            unavailable = "Update the server to get project chats and threads."
         } catch {
             chatError = error.localizedDescription
         }

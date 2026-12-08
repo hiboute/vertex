@@ -78,7 +78,7 @@ struct VoiceView: View {
                     if let error { Text(error).foregroundStyle(Theme.danger).accessibilityIdentifier("voice.error") }
                     if let notice { Label(notice, systemImage: "checkmark.circle").foregroundStyle(Theme.success) }
                     if let f = flags, !f.on {
-                        Text("The Voice page is for admins of this harness.").foregroundStyle(Theme.secondary)
+                        Text("The Voice page is for admins of this server.").foregroundStyle(Theme.secondary)
                     }
                     if off { powerCard.macCard() }
                     if !off, let s = state, let v = voice {

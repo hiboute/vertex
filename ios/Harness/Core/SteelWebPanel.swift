@@ -150,7 +150,7 @@ enum SteelWebPanel {
         case 401, 403: return .signedOut
         // 503 is the gate's cold start: its page comes back by itself.
         case 503: return nil
-        case 500...599: return .failed("The harness answered HTTP \(status).")
+        case 500...599: return .failed("The server answered HTTP \(status).")
         default: return nil
         }
     }
@@ -167,15 +167,15 @@ enum SteelWebPanel {
             switch self {
             case .notAdmin: "No Steel browser for this account"
             case .notSetUp: "Steel is not set up"
-            case .notInstalled: "No Steel browser on this harness"
+            case .notInstalled: "No Steel browser on this server"
             }
         }
 
         var detail: String {
             switch self {
-            case .notAdmin(let m): return m ?? "The Steel browser is for the harness's admins."
-            case .notSetUp(let m): return m ?? "The harness has no Steel browser configured."
-            case .notInstalled: return "This harness does not have the Steel browser plugin."
+            case .notAdmin(let m): return m ?? "The Steel browser is for the server's admins."
+            case .notSetUp(let m): return m ?? "The server has no Steel browser configured."
+            case .notInstalled: return "This server does not have the Steel browser plugin."
             }
         }
     }

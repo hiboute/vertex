@@ -89,7 +89,7 @@ struct MacWelcomeView: View {
 
     private var chooser: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            Text("Sign in to your harness").font(.system(size: 17, weight: .semibold))
+            Text("Sign in to Vertex").font(.system(size: 17, weight: .semibold))
             if let r = reason?.errorDescription {
                 Text("\(r) Sign in to continue.").font(.system(size: 12)).foregroundStyle(Theme.secondary)
             }

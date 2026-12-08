@@ -72,7 +72,7 @@ struct SteelPanel: View {
                 .buttonStyle(.borderless).help("Reload").disabled(Demo.isOn)
                 .accessibilityIdentifier("mac.browser.reload")
             Menu {
-                Button("Open the Harness in Your Browser") { NSWorkspace.shared.open(Config.baseURL) }
+                Button("Open Vertex in Your Browser") { NSWorkspace.shared.open(Config.baseURL) }
                 if let viewer = connection.steelURL {
                     Button("Open Steel Viewer") { NSWorkspace.shared.open(viewer) }
                 }
@@ -119,15 +119,15 @@ struct SteelPanel: View {
             case .ready: EmptyView()
             case .missing:
                 notice(icon: "globe", title: "No Steel panel for this chat",
-                       message: "The harness did not offer its Steel panel. It is for admins, and needs the Steel browser set up on the harness.")
+                       message: "The server did not offer its Steel panel. It is for admins, and needs the Steel browser set up on the server.")
             case .timedOut:
                 notice(icon: "clock", title: "The Steel panel did not open",
-                       message: "The harness took too long to show it. It may still be starting.")
+                       message: "The server took too long to show it. It may still be starting.")
             case .signedOut:
-                notice(icon: "person.crop.circle.badge.exclamationmark", title: "Your harness sign-in expired",
+                notice(icon: "person.crop.circle.badge.exclamationmark", title: "Your Vertex sign-in expired",
                        message: "Sign in again to see the browser.", signIn: true)
             case .failed(let message):
-                notice(icon: "exclamationmark.triangle", title: "Could not load the harness", message: message)
+                notice(icon: "exclamationmark.triangle", title: "Could not load Vertex", message: message)
             }
         }
     }

@@ -55,7 +55,7 @@ final class Dictation {
             #if os(macOS)
             state = .denied("Allow Microphone and Speech Recognition for Vertex in System Settings > Privacy & Security to talk.")
             #else
-            state = .denied("Allow Microphone and Speech Recognition for Harness in Settings to talk.")
+            state = .denied("Allow Microphone and Speech Recognition for Vertex in Settings to talk.")
             #endif
             return
         }
