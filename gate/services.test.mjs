@@ -90,7 +90,7 @@ test('a service is run as node on its entry, with a capped heap and an env of ex
   const bare = fakeSpawn()
   createServices({ spawn: bare.spawn, env: {}, dir, isRoot: false }).start('bare', { entry: 'a/b.mjs', cwd: '/p' })
   assert.deepEqual(Object.keys(bare.calls[0].opts.env).sort(), ['VERTEX_ATTEST_KEY', 'VERTEX_SERVICE_ID', 'VERTEX_SERVICE_SOCKET'])
-  assert.equal(bare.calls[0].args[1], '/p/a/b.mjs')
+  assert.equal(bare.calls[0].args.at(-1), '/p/a/b.mjs')
   assert.equal(DEFAULT_DIR, '/run/vertex/services')
   assert.deepEqual(services.status('nobody'), { id: 'nobody', state: 'stopped', pid: null, since: null, restarts: 0, lastExit: null, nextAt: null, socket: path.join(dir, 'nobody', 'http.sock'), uid: null })
   assert.equal(services.endpoint('nobody'), null)
