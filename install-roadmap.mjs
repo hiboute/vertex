@@ -1,7 +1,8 @@
 import { readFileSync, writeFileSync, mkdirSync, symlinkSync, lstatSync, readlinkSync, unlinkSync, renameSync, realpathSync, existsSync, rmSync } from 'node:fs';
 import { join, resolve, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { findPluginsIn, nativePluginIds, pluginDirs } from './gate/plugins.mjs';
 import { registryPort, registryUrl, writeMarketIndex, writeRegistryNpmrc } from './gate/plugin-registry.mjs';
 
