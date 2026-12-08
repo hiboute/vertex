@@ -329,7 +329,7 @@ struct VoiceView: View {
         } header: {
             Text("Speak as \(v.name)")
         } footer: {
-            Text("Voicebox · Spark: gpu-2's GPU. The first use of an engine loads its model.")
+            Text("Voicebox · runs on a Spark's GPU. The first use of an engine loads its model.")
         }
     }
 
@@ -504,7 +504,7 @@ struct VoiceView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(starting ? "Starting the voice service" : "The voice service is off").font(.headline)
             if flags?.power != true {
-                Text("Voicebox on gpu-2 is not running, so voices cannot be listed or spoken. Start the Voice recipe on the Spark Console (Recipes), then come back: this screen opens by itself.")
+                Text("Voicebox is not running on its Spark, so voices cannot be listed or spoken. Start the Voice recipe on the Spark Console (Recipes), then come back: this screen opens by itself.")
                     .foregroundStyle(Theme.secondary)
             } else if starting {
                 let job = power?.job?.isRunning == true ? power?.job : nil
@@ -513,12 +513,12 @@ struct VoiceView: View {
                 Text(power?.voicebox == "ready" ? "Voicebox answers: opening the screen." : "This screen opens by itself when Voicebox answers, usually within a few minutes.")
                     .font(.footnote).foregroundStyle(Theme.secondary)
             } else {
-                Text("Voicebox on gpu-2 is not running (a model switch on the Sparks stops it), so voices cannot be listed or spoken. Start does this:")
+                Text("Voicebox is not running on its Spark (a model switch on the Sparks stops it), so voices cannot be listed or spoken. Start does this:")
                     .foregroundStyle(Theme.secondary)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("1. Starts Voicebox on gpu-2 and Parakeet (speech to text) on gpu-1, unless they already run.")
-                    Text(power?.llmLabel.map { "2. Stops \($0) on gpu-2 (and on gpu-1 if it spans both)." } ?? "2. Stops the model that serves on gpu-2, if any (and on gpu-1 if it spans both).")
-                    Text("3. Loads \(power?.modelName ?? "a text model") on gpu-2 as route spark, for Translate and Write it for me. gpu-1 stays free.")
+                    Text("1. Starts Voicebox and Parakeet (speech to text) on the Sparks, unless they already run.")
+                    Text(power?.llmLabel.map { "2. Stops \($0) on Voicebox's Spark (and on the other one if it spans both)." } ?? "2. Stops the model that serves on Voicebox's Spark, if any (and on the other one if it spans both).")
+                    Text("3. Loads \(power?.modelName ?? "a text model") on Voicebox's Spark as route spark, for Translate and Write it for me. The other Spark stays free.")
                 }
                 .font(.subheadline).foregroundStyle(Theme.secondary)
                 if let j = power?.job, j.state == "failed", let f = j.finished, Date.now.timeIntervalSince1970 - f < 15 * 60 {
