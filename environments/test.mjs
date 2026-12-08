@@ -271,4 +271,87 @@ test('sidebarName: a control folder is named like Claude\'s sidebar, never by it
 	test('the Coder dev box: a workspace per session, made at the first message, waited for', () => {});
 }
 
+{
+	// A sandboxed session archived (its workspace deleted), then unarchived: a new workspace is made
+	// at once, a command sent meanwhile waits for it, and the next step tells the agent. A session
+	// unarchived before this existed gets one at its next command.
+	process.env.DSH_HOME = mkdtempSync(join(tmpdir(), 'env-restore-'));
+	const provided = {}, routes = {}, hooks = {};
+	const archived = new Set();
+	const registry = { get archivedSessionIds() { return [...archived]; }, list: () => [] };
+	const ops = [];
+	apply({
+		get: (name) => { if (name === 'vertexRuntime') return {}; if (name === 'workspaceRegistry') return registry; throw new Error(`no ${name}`); },
+		inject: () => {},
+		provide: (name, value) => { provided[name] = value; },
+		on: (event, fn) => { (hooks[event] ??= []).push(fn); },
+		connection: { fetch: { register: (r) => { routes[r.path] = r; } } },
+	}, { operation: (runner, request) => {
+		ops.push({ runner, request });
+		return { done: Promise.resolve(request.action === 'preflight' ? { ready: true, checks: [] } : { status: 'done', exitCode: 0 }) };
+	} });
+	const coder = provided.vertexEnvironments.manage('coder', { label: 'Coder' });
+	const ssh = { host: 'coder-devbox', user: 'coder', port: 2222, root: '/home/coder/workspace' };
+	const devbox = await coder.upsert({ key: 'devbox', name: 'Coder dev box', ssh });
+	const made = [], removed = [];
+	let gate = Promise.resolve();
+	coder.sandbox({
+		create: async ({ key }) => { made.push(key); await gate; return { ssh: { ...ssh, host: `coder-${key}` } }; },
+		remove: async ({ key }) => { removed.push(key); },
+	});
+	const call = async (path, body) => (await routes[path].fetch(new Request('http://x' + path, { method: 'POST', body: JSON.stringify(body) }))).json();
+	await call('/api/environments/bind', { sessionId: 'a1', id: devbox.id });
+	await call('/api/environments/bind', { sessionId: 'a2', id: devbox.id });
+	const header = (id) => ({ id, cwd: '/x' });
+	const firstStep = hooks['agent/pre-step'].at(-1);
+	const step = (hook, id, turn = 1) => hook({ agent: { session: { header: header(id) } }, turn, step: 1 }, async () => ({ kind: 'continue', messages: [] }));
+	await step(firstStep, 'a1');
+	await step(firstStep, 'a2');
+	assert.equal(made.length, 2);
+	const env = provided.vertexEnvironments;
+	assert.equal((await env.readyForSession('a1', header('a1'))).runner.ssh.host, `coder-${made[0]}`);
+
+	// Archived: deleted, and its commands say so.
+	const settle = () => new Promise((r) => setTimeout(r, 30));
+	archived.add('a1');
+	hooks['workspace/session-archived'][0]({ sessionId: 'a1' });
+	await settle();
+	assert.deepEqual(removed, [made[0]]);
+	assert.match((await env.runtimeForSession('a1', header('a1'))).runner.replaced, /deleted when the session was archived/);
+	assert.match((await env.readyForSession('a1', header('a1'))).runner.replaced, /Unarchive the session/, 'still archived: not made again');
+
+	// Unarchived: made again right away, without holding the unarchive.
+	let open;
+	gate = new Promise((r) => { open = r; });
+	await hooks['workspace/session-unarchiving'][0]({ sessionId: 'a1' });
+	archived.delete('a1');
+	await settle();
+	assert.equal(made.length, 3, 'a new workspace is being made');
+	let ready = null;
+	const waiting = env.readyForSession('a1', header('a1')).then((r) => { ready = r; });
+	await settle();
+	assert.equal(ready, null, 'a command waits for the new workspace');
+	open();
+	await waiting;
+	assert.equal(ready.runner.replaced, undefined);
+	assert.equal(ready.runner.ssh.host, `coder-${made[2]}`, 'the new workspace, not the deleted one');
+	await settle();
+	const noteHook = hooks['agent/pre-step'][0];
+	const next = await step(noteHook, 'a1', 3);
+	assert.match(next.messages.at(-1)?.content[0].text ?? '', /archived, which deleted its Coder workspace, then unarchived/);
+	assert.equal((await step(noteHook, 'a1', 4)).messages.length, 0, 'told once');
+
+	// a2: archived and unarchived before this existed (no unarchive event): its next command makes it.
+	archived.add('a2');
+	hooks['workspace/session-archived'][0]({ sessionId: 'a2' });
+	await settle();
+	archived.delete('a2');
+	assert.equal(removed.length, 2);
+	const lazy = await env.readyForSession('a2', header('a2'));
+	assert.equal(made.length, 4);
+	assert.equal(lazy.runner.ssh.host, `coder-${made[3]}`);
+	assert.equal(lazy.runner.replaced, undefined);
+	test('a sandboxed session unarchived: its workspace made again, at once or at its next command', () => {});
+}
+
 console.log(`${n} tests passed`);

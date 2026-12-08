@@ -169,8 +169,18 @@ How it runs:
 3. The session is bound to it like any environment; a sandbox belongs to one
    session (a second bind is refused), and its child sessions inherit it.
 4. Archiving the session (dsh's `workspace/session-archived`) deletes the
-   container or workspace. Its folder on a Mac stays. A later command in that
-   session fails with "This session's sandbox was deleted…".
+   container or workspace. Its folder on a Mac stays.
+5. Unarchiving it (`workspace/session-unarchiving`) makes it again at once, in
+   the background, under a new key and in the same environment record: a new
+   Coder workspace with the repositories cloned again (the session's branch is
+   checked out from GitHub when it was pushed, made again from its base branch
+   when not; unpushed work is lost), or a new container on the Mac over the
+   folder that was kept, so its files are as they were. The setup script runs
+   again, and the model's next step gets a note on what came back. A command
+   sent meanwhile waits for it; a session unarchived without the event (before
+   this existed) gets it at its next command. A failed try (the
+   `CODER_MAX_SANDBOXES` limit, say) is told to the session and tried again
+   after 5 minutes.
 
 A sweep every 10 minutes (and 30 s after a start) deletes sandboxes no
 session was bound to within an hour, ones whose making failed or was cut by a

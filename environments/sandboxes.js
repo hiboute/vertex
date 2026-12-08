@@ -22,6 +22,11 @@
  *
  * Its container is deleted when its session is archived, when it was never bound to a session
  * within an hour, or when it failed. A delete that cannot reach its Mac or Coder is retried.
+ *
+ * Unarchiving the session makes it again (`restore`), under a new key, in the same environment
+ * record the session is bound to: a new Coder workspace with the repositories cloned again and the
+ * session's branch checked out from GitHub when it was pushed (made again from its base branch
+ * when not), or a new container on the Mac over the session's folder, which was kept.
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -99,17 +104,19 @@ export function sessionDir(root, slug, id) {
  * - `clone`: a clone of its own at `into` (a container sees only that folder, so a worktree, whose
  *   git data stays in the shared clone, would not work there), origin pointing at GitHub;
  * - `here`: `dir` itself is checked out (a workspace made for one session, the Coder sandbox).
+ * With `keep` (a sandbox made again after its session was unarchived), a new branch `work` already
+ * on origin is checked out from there instead of being made under another name (`VERTEX_RESUMED`).
  * Prints `VERTEX_GIT <branch> <checked out branch> <folder>`, or `VERTEX_ERR <sentence>` and exits 3.
  * The GitHub token comes in VERTEX_GIT_TOKEN and goes to git as a header in its environment,
  * never in argv or .git/config.
  */
-export function gitPlaceScript({ dir, repo, branch = null, work = null, mode = 'check', into = '', drop = '' }) {
+export function gitPlaceScript({ dir, repo, branch = null, work = null, mode = 'check', into = '', drop = '', keep = false }) {
 	if (!['check', 'worktree', 'clone', 'here'].includes(mode)) throw new Error(`Unknown mode ${mode}.`);
 	const q = (v) => `'${String(v).replace(/'/g, `'\\''`)}'`;
 	return [
 		'set -eu',
 		'export GIT_TERMINAL_PROMPT=0',
-		`dir=${q(dir)}; repo=${q(repo)}; branch=${q(branch ?? '')}; work=${q(work ?? '')}; mode=${mode}; into=${q(into)}; drop=${q(drop)}`,
+		`dir=${q(dir)}; repo=${q(repo)}; branch=${q(branch ?? '')}; work=${q(work ?? '')}; mode=${mode}; into=${q(into)}; drop=${q(drop)}; keep=${keep ? 1 : 0}`,
 		'fail() { echo "VERTEX_ERR $*"; exit 3; }',
 		'has() { git rev-parse --verify --quiet "$1" >/dev/null 2>&1; }',
 		'if [ -n "${VERTEX_GIT_TOKEN:-}" ]; then',
@@ -172,7 +179,9 @@ export function gitPlaceScript({ dir, repo, branch = null, work = null, mode = '
 		'    fi ;;',
 		'  here)',
 		'    [ -z "$(git status --porcelain --untracked-files=no)" ] || fail "$dir has uncommitted changes: commit or stash them there first."',
-		'    if [ -n "$work" ]; then free; git checkout --quiet --no-track -b "$name" "$start" || fail "Could not make the branch $name from $branch."',
+		'    if [ -n "$work" ] && [ "$keep" = 1 ] && has "refs/remotes/origin/$work"; then',
+		'      name=$work; git checkout --quiet --track -b "$name" "origin/$work" || fail "Could not check out $work."; echo VERTEX_RESUMED',
+		'    elif [ -n "$work" ]; then free; git checkout --quiet --no-track -b "$name" "$start" || fail "Could not make the branch $name from $branch."',
 		'    elif has "refs/heads/$branch"; then',
 		'      git checkout --quiet "$branch" || fail "Could not check out $branch."',
 		'      [ "$start" = "$branch" ] || git merge --quiet --ff-only "$start" >/dev/null 2>&1 || true',
@@ -183,12 +192,13 @@ export function gitPlaceScript({ dir, repo, branch = null, work = null, mode = '
 	].join('\n');
 }
 
-/** What gitPlaceScript printed: `{ branch, work, path }`, `{ error }` (a sentence for the person) or `{}`. */
+/** What gitPlaceScript printed: `{ branch, work, path, resumed? }`, `{ error }` (a sentence for the person) or `{}`. */
 export function gitOutcome(output) {
 	const error = /^VERTEX_ERR (.+)$/m.exec(String(output ?? ''));
 	if (error) return { error: error[1].trim() };
 	const done = /^VERTEX_GIT (\S+) (\S+)(?: (.+))?$/m.exec(String(output ?? ''));
-	return done ? { branch: done[1], work: done[2], ...(done[3] ? { path: done[3].trim() } : {}) } : {};
+	const resumed = /^VERTEX_RESUMED$/m.test(String(output ?? ''));
+	return done ? { branch: done[1], work: done[2], ...(done[3] ? { path: done[3].trim() } : {}), ...(resumed ? { resumed } : {}) } : {};
 }
 
 /**
@@ -200,8 +210,9 @@ export function gitOutcome(output) {
  * @param {Function} deps.githubToken    the GitHub token of the harness, or ''
  * @param {Function} deps.ready          (env) -> the start answer of a ready sandbox (control folder, workspace)
  * @param {Function} deps.scripts        () -> the Mac sandbox scripts of runtime-tools: { containerName, createScript, removeScript, image }
+ * @param {Function} [deps.isArchived]   (sessionId) -> whether the session is archived now (an archive undone before its delete keeps the sandbox)
  */
-export function createSandboxes({ store, operation, runnerOf, providers, githubToken, ready, scripts, image = () => scripts().image(), log = (line) => console.error(`[environments] ${line}`), now = () => Date.now() }) {
+export function createSandboxes({ store, operation, runnerOf, providers, githubToken, ready, scripts, image = () => scripts().image(), isArchived = async () => true, log = (line) => console.error(`[environments] ${line}`), now = () => Date.now() }) {
 	const jobs = new Map(); // key -> promise of the making
 	const removing = new Map(); // key -> promise of the delete
 
@@ -256,9 +267,10 @@ export function createSandboxes({ store, operation, runnerOf, providers, githubT
 	const placeGit = async (env, runner, dir, { mode = 'here', into = '' } = {}) => {
 		const g = env.sandbox.git;
 		const token = await githubToken();
-		const out = await run(`git clone of ${g.repo}`, runner, gitPlaceScript({ dir, repo: g.repo, branch: g.branch, work: g.work, mode, into }), { env: token ? { VERTEX_GIT_TOKEN: token } : {}, timeoutMs: CLONE_LIMIT_MS });
+		const keep = Boolean(env.sandbox.restoredFrom);
+		const out = await run(`git clone of ${g.repo}`, runner, gitPlaceScript({ dir, repo: g.repo, branch: g.branch, work: g.work, mode, into, keep }), { env: token ? { VERTEX_GIT_TOKEN: token } : {}, timeoutMs: CLONE_LIMIT_MS });
 		const placed = gitOutcome(out);
-		env.sandbox.git = { ...g, branch: placed.branch ?? g.branch, workBranch: placed.work ?? null, path: placed.path ?? (mode === 'here' ? dir : into) };
+		env.sandbox.git = { ...g, branch: placed.branch ?? g.branch, workBranch: placed.work ?? null, path: placed.path ?? (mode === 'here' ? dir : into), ...(keep ? { resumed: Boolean(placed.resumed) } : {}) };
 		await store.save();
 		return env.sandbox.git.path;
 	};
@@ -294,7 +306,11 @@ export function createSandboxes({ store, operation, runnerOf, providers, githubT
 		await step(env, `Starting a container on ${env.device.name} (Docker is started there if it is not running; the first time, Docker downloads ${env.sandbox.image} before the container appears: a few minutes)`);
 		const runner = { ...runnerOf(env) };
 		delete runner.sandbox; // the container is made from the Mac itself
-		if (env.sandbox.git) {
+		if (env.sandbox.git && env.sandbox.restoredFrom && env.sandbox.git.path) {
+			// Made again after an unarchive: the session's own clone on the Mac was kept (only the
+			// container went), with its changes; the new container mounts it as it was.
+			await step(env, `Using the session's folder ${env.device.root} on ${env.device.name}`);
+		} else if (env.sandbox.git) {
 			// The shared clone on the Mac (<folder>/vertex-repos/...) is copied into a clone of this
 			// sandbox's own: the container sees only that copy, and no other session checks out there.
 			await step(env, `Cloning ${env.sandbox.git.repo} on ${env.device.name}`);
@@ -425,7 +441,51 @@ export function createSandboxes({ store, operation, runnerOf, providers, githubT
 		if (!env || !LIVE.has(env.sandbox.state)) return;
 		const others = Object.entries(data.sessions).filter(([sid, r]) => sid !== sessionId && !r.inherited && r.envId === env.id);
 		if (others.length) return;
+		// Unarchived again before the delete began: the sandbox stays.
+		if (!(await isArchived(sessionId))) return;
 		await remove(env.sandbox.key, 'session archived');
+	};
+
+	/**
+	 * A session whose sandbox was deleted (archived, then unarchived): its sandbox is made again
+	 * under a new key, in the environment record the session is bound to, from what was kept of the
+	 * first one (the provider, the repositories, the Git source and its new branch, the Mac folder).
+	 * Answers `{key, restored}` (restored false: its sandbox is there or under way), or null when the session
+	 * has no sandbox to make again. A delete still running is waited for first.
+	 */
+	const restore = async (sessionId) => {
+		const data = await store.load();
+		const record = data.sessions[sessionId];
+		if (!record || record.inherited) return null;
+		const env = data.environments.find((e) => e.id === record.envId && e.sandbox);
+		if (!env) return null;
+		await removing.get(env.sandbox.key)?.catch(() => {});
+		const old = env.sandbox;
+		if (LIVE.has(old.state)) return { key: old.key, restored: false };
+		if (old.state === 'deleting' || old.state === 'failed') {
+			// A delete left to retry (its Mac or Coder did not answer): it must be done before a new one, or the old would be forgotten.
+			await remove(old.key, old.why ?? 'retry');
+			if (env.sandbox.state !== 'deleted') throw new Error(`The previous sandbox of this session could not be deleted yet (${env.sandbox.removeError ?? 'unknown error'}), so no new one was made: try again in a few minutes.`);
+		}
+		if (live(data).length >= MAX_LIVE) throw Object.assign(new Error(`There are already ${MAX_LIVE} sandboxes: archive sessions you are done with first.`), { status: 409 });
+		const key = randomBytes(6).toString('hex');
+		const at = new Date(now()).toISOString();
+		const git = old.git ? { repo: old.git.repo, branch: old.git.branch ?? null, newBranch: old.git.newBranch, work: old.git.workBranch ?? old.git.work ?? null, ...(old.via === 'docker' && old.git.path ? { path: old.git.path, workBranch: old.git.workBranch ?? null } : {}) } : null;
+		env.sandbox = {
+			key, via: old.via, state: 'creating', from: old.from ?? null, createdAt: at,
+			restoredFrom: old.key, restores: (old.restores ?? 0) + 1,
+			...(old.provider ? { provider: old.provider } : {}),
+			...(old.repos ? { repos: [...old.repos] } : {}),
+			...(old.via === 'docker' ? { container: scripts().containerName(key), image: old.image ?? image() } : {}),
+			...(git ? { git } : {}),
+		};
+		if (old.via !== 'docker') env.ssh = null;
+		env.updatedAt = at;
+		await store.writeEnv(env);
+		await store.save();
+		log(`sandbox ${old.key} of ${sessionId} made again as ${key}`);
+		make(env);
+		return { key, restored: true };
 	};
 
 	/** Unbound sandboxes past an hour, failed ones and deletes left to retry. Also after a restart: makings cut by it. */
@@ -456,10 +516,11 @@ export function createSandboxes({ store, operation, runnerOf, providers, githubT
 		const s = env?.sandbox;
 		if (!s || LIVE.has(s.state)) return undefined;
 		// A failed one is being deleted (or is) at once: still say why it is not there.
+		if (s.restoredFrom && (s.state === 'failed' || s.error)) return `This session's sandbox could not be made again after it was unarchived (${s.error ?? 'unknown error'}). It is tried again in a few minutes; or start a new sandboxed session.`;
 		return s.state === 'failed' || s.error
 			? `This session's sandbox could not be made (${s.error ?? 'unknown error'}). Start a new sandboxed session.`
-			: 'This session\'s sandbox was deleted when the session was archived. Its container is gone: start a new sandboxed session.';
+			: 'This session\'s sandbox was deleted when the session was archived. Unarchive the session to make it again.';
 	};
 
-	return { available, begin, status, remove, archived, sweep, gone, jobs };
+	return { available, begin, status, remove, archived, restore, sweep, gone, jobs };
 }
