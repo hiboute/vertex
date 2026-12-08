@@ -82,6 +82,8 @@ const PASS_ENV = [
   // Where the image's own plugins are (gate/plugins.mjs), so profile-setup.sh links the bundles of the same ones
   // the gate loads.
   'VERTEX_PLUGINS_DIR',
+  // The plugin indexes profile-setup.sh lists once in each person's Discover (install-roadmap.mjs).
+  'VERTEX_PLUGIN_INDEXES',
 ]
 
 // What the plugins people install from an index read, handed to admins only: the addresses and

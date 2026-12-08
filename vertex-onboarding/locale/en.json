@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Choose your plugins",
+    "description": "The window that lists the plugins of the default plugin index the first time a person opens Vertex, installs the ones they tick, and asks for the Coder settings when they pick the Coder dev box."
+  }
+}

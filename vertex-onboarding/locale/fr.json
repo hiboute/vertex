@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Choisir vos plugins",
+    "description": "La fenêtre qui liste les plugins de l'index par défaut à la première ouverture de Vertex, installe ceux que la personne coche, et demande les réglages Coder quand elle choisit la dev box Coder."
+  }
+}

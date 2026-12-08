@@ -269,10 +269,13 @@ fi
 # the Lean mode and the catalog's community plugins of earlier images) is
 # taken out of the profile
 # there, so dsh does not look for it. Every other plugin is a native dsh plugin
-# that the person installs, or not, from an index they add to Discover
-# themselves; install-roadmap.mjs only takes the old gate registry's index out
-# of Discover's list. A failure here leaves those panels out; it does not keep
-# the person's dsh from starting.
+# that the person installs, or not, from an index in Discover: install-roadmap.mjs
+# takes the old gate registry's index out of Discover's list, and lists the
+# deployment's indexes (VERTEX_PLUGIN_INDEXES, by default the public Vertex
+# plugins) there and turns Discover on, each only once per profile
+# ($DSH_HOME/profiles/web/.vertex-seeded.json), so what the person removes stays
+# removed. It installs nothing. A failure here leaves those panels out; it does
+# not keep the person's dsh from starting.
 if [ -f /opt/harness/install-roadmap.mjs ]; then
   node /opt/harness/install-roadmap.mjs "$DSH_HOME/profiles/web" \
     || echo "entrypoint: install-roadmap failed, continuing without the project-work bundles"
