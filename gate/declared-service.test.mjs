@@ -64,9 +64,9 @@ test('a program may ask for a folder of its own, to take over the one its plugin
     ...[false, null, 'auth:steel', 1, [], ['auth:steel'], {}].map((data) => [(b) => { b.service.data = data }, /^"service"\.data must be true, or \{ "adopt": "auth:<the plugin's id>" \}$/]),
     [(b) => { b.service.data = { adopt: 'auth:steel', dir: '/data/auth' } }, /^"service"\.data has a key this harness does not know: "dir"$/],
     [(b) => { b.service.data = { path: '/data/auth' } }, /^"service"\.data has a key this harness does not know: "path"$/],
-    ...['steel', 'auth:', 'auth:Steel', 'auth:steel/app.json', 'auth:../steel', 'auth:steel/..', 'auth:.', 'auth:..', 'data:steel', 'home:steel', '/data/auth/steel', 'auth:steel ', ' auth:steel', 'auth:tokens/x', 'AUTH:steel', `auth:${'a'.repeat(41)}`, 7, true, null, ['auth:steel']].map((adopt) => [(b) => { b.service.data = { adopt } }, /^"service"\.data\.adopt must be "auth:" and the plugin's own id, like auth:foundry$/]),
+    ...['steel', 'auth:', 'auth:Steel', 'auth:steel/app.json', 'auth:../steel', 'auth:steel/..', 'auth:.', 'auth:..', 'data:steel', 'home:steel', '/data/auth/steel', 'auth:steel ', ' auth:steel', 'auth:tokens/x', 'AUTH:steel', `auth:${'a'.repeat(41)}`, 7, true, null, ['auth:steel']].map((adopt) => [(b) => { b.service.data = { adopt } }, /^"service"\.data\.adopt must be "auth:" and the plugin's own id, like auth:tracker$/]),
     // Another plugin's folder, and the harness's own state, are never a plugin's to take.
-    ...['foundry', 'voicebox', 'superagent'].map((name) => [(b) => { b.service.data = { adopt: `auth:${name}` } }, new RegExp(`^"service"\\.data\\.adopt names the folder ${name}, which is not this plugin's: it may only take over its own, auth:steel$`)]),
+    ...['tracker', 'voicebox', 'other'].map((name) => [(b) => { b.service.data = { adopt: `auth:${name}` } }, new RegExp(`^"service"\\.data\\.adopt names the folder ${name}, which is not this plugin's: it may only take over its own, auth:steel$`)]),
     ...['tokens', 'secret'].map((name) => [(b) => { b.service.data = { adopt: `auth:${name}` } }, new RegExp(`^"service"\\.data\\.adopt names the folder ${name}, which is the harness's own: no plugin takes it over$`)]),
   ]
   for (const [edit, why] of refused) assert.throws(() => validateBlock(change(edit), OWN), (e) => why.test(e.message), `${edit}\n${why}`)

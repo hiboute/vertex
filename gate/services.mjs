@@ -38,9 +38,9 @@
 // first admin's under 1000 (`node`): a service must be none of them, and not another service
 // either, since a process can read the env of any process of its own uid. So each service has its
 // own number, derived from the plugin's id and always the same: 190000 to 199999 (serviceUid),
-// below every person's and above every account of the image. One number of that range is another
-// account's and never a service's (RESERVED_UIDS): an id that falls on it is given the next number
-// its id gives, always the same too. No account is made for it (no name, no home, no shell): the
+// below every person's and above every account of the image. One number of that range is never a
+// service's (RESERVED_UIDS): an id that falls on it is given the next number its id gives, always
+// the same too. No account is made for it (no name, no home, no shell): the
 // kernel needs none, and the program is given no HOME. Two ids that fall on one number (one chance
 // in ten thousand) are not run side by side: the second is refused, and the log says why. When the gate is not root (tests, a laptop) the program runs as the gate's own
 // user, as a person's dsh does there.
@@ -76,8 +76,8 @@ const MAX_SOCKET_PATH = 100
 const UID_BASE = 190_000
 const UID_SPAN = 10_000
 /**
- * The numbers of the range that are another account's, never a service's: 199000 is the Superagent
- * plugin's own user (h199000), whose dsh, files and model key a service of that uid could read.
+ * The numbers of the range that are never a service's: 199000 was the user of a plugin's own dsh
+ * (h199000), whose files may still be on the data volume, where a service of that uid could read them.
  */
 export const RESERVED_UIDS = new Set([199_000])
 

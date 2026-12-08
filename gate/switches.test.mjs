@@ -31,7 +31,7 @@ test('every module says what its switch does and does not do, and names real rou
     assert.ok(!ids.has(m.id)); ids.add(m.id)
     assert.ok(m.name && m.does.length > 20 && m.doesNot.length > 20, m.id)
     assert.ok(m.routes.length > 0, m.id)
-    for (const route of m.routes) assert.match(route, /^\/(api|__harness\/api|__voicebox|__hooks|__foundry)(\/[a-z-]+)*$/, route)
+    for (const route of m.routes) assert.match(route, /^\/(api|__harness\/api|__voicebox|__hooks)(\/[a-z-]+)*$/, route)
     for (const text of [m.name, m.does, m.doesNot]) assert.ok(!text.includes(String.fromCharCode(0x2014)))
   }
   // The modules the owner named are all there.

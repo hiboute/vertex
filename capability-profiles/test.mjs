@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { apply, createStore, validateProfile, effectiveBinding, denialFor, HANDIN_TOOLS, SANDBOX_TOOLS, SAFE_TOOLS } from './index.js';
+import { apply, createStore, validateProfile, effectiveBinding, denialFor, RETIRED_TOOLS, SAFE_TOOLS } from './index.js';
 import { withSessionQuery } from '../tests/fake-session-query.mjs';
 
 function fixture(t) {
@@ -215,33 +215,36 @@ test('every committed Lean preset names its dsh release and leaves out the six r
   }
 });
 
-test('a limited profile may list the hand-in tool, which stays visible and callable; other plain tools are still refused', async (t) => {
-  assert.deepEqual(HANDIN_TOOLS, ['foundry_submit']); assert.ok(Object.isFrozen(HANDIN_TOOLS));
-  const profile = validateProfile({ name: 'hand-in', tools: ['foundry_submit'] });
-  assert.ok(profile.tools.includes('foundry_submit'));
-  assert.equal(denialFor({ policy: profile }, 'foundry_submit'), undefined);
+test('a limited profile lists MCP tools and safe conversation tools; other plain tools are refused', () => {
+  const profile = validateProfile({ name: 'connector', tools: ['mcp__tracker__submit'] });
+  assert.ok(profile.tools.includes('mcp__tracker__submit'));
+  assert.equal(denialFor({ policy: profile }, 'mcp__tracker__submit'), undefined);
   assert.match(denialFor({ policy: profile }, 'bash'), /does not permit/);
-  assert.throws(() => validateProfile({ name: 'bad', tools: ['some_plain_tool'] }), /exact MCP tool names, hand-in tools \(foundry_submit\)/);
-  // Bound to a session: not masked, not left for discovery, and allowed when called.
-  const f = fixture(t), a = await f.agent('a');
-  f.registry.set('foundry_submit', { name: 'foundry_submit', description: 'hand in', parameters: { type: 'object' }, execute: async () => 'submitted' });
-  const p = await f.create({ tools: ['foundry_submit'], lazyTools: true });
-  await f.ctx.vertexCapabilities.bindSession('a', p.id);
-  assert.ok(f.ctx.tools.getAll(a).some((s) => s.name === 'foundry_submit'));
-  assert.equal((await f.dispatch(a, 'foundry_submit')).value, 'submitted');
-  assert.match((await f.dispatch(a, 'bash')).denied, /does not permit/);
+  assert.throws(() => validateProfile({ name: 'bad', tools: ['some_plain_tool'] }), /exact MCP tool names and safe conversation tools only/);
+});
+
+test('a profile stored while a removed plugin was there may still list its tools: the store loads, no new profile lists them', (t) => {
+  assert.ok(Object.isFrozen(RETIRED_TOOLS));
+  for (const name of RETIRED_TOOLS) assert.throws(() => validateProfile({ name: 'new', tools: [name] }), /exact MCP tool names and safe conversation tools only/);
+  const dir = mkdtempSync(join(tmpdir(), 'vertex-retired-tools-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const old = { id: 'p1', revision: 2, name: 'old run', mode: 'limited', tools: [...RETIRED_TOOLS], lazyTools: true, conversationTools: false, updatedAt: '2026-11-01T00:00:00.000Z' };
+  writeFileSync(join(dir, 'state.json'), JSON.stringify({ version: 1, profiles: [old], sessions: { s: { profileId: 'p1', policy: old, discovered: [], locked: true } }, lineage: {} }));
+  const store = createStore(join(dir, 'state.json'));
+  assert.deepEqual(store.get().profiles[0], old);
+  assert.match(denialFor(effectiveBinding(store.get(), 's'), 'bash'), /does not permit/);
 });
 
 test('a limited profile without conversation tools allows only what it lists; one saved before the field reads as before', () => {
-  const quiet = validateProfile({ name: 'Foundry reader', tools: ['foundry_submit'], conversationTools: false });
-  assert.deepEqual(quiet.tools, ['foundry_submit']);
+  const quiet = validateProfile({ name: 'Reader', tools: ['mcp__tracker__submit'], conversationTools: false });
+  assert.deepEqual(quiet.tools, ['mcp__tracker__submit']);
   assert.equal(quiet.conversationTools, false);
   for (const name of SAFE_TOOLS) assert.match(denialFor({ policy: quiet }, name), /does not permit/);
-  assert.equal(denialFor({ policy: quiet }, 'foundry_submit'), undefined);
+  assert.equal(denialFor({ policy: quiet }, 'mcp__tracker__submit'), undefined);
   // The default keeps the conversation tools, and the stored shape does not change.
-  const before = validateProfile({ name: 'old', tools: ['foundry_submit'] });
-  assert.deepEqual(before, { name: 'old', mode: 'limited', tools: [...SAFE_TOOLS, 'foundry_submit'].sort(), lazyTools: true });
-  assert.deepEqual(validateProfile({ name: 'old', tools: ['foundry_submit'], conversationTools: true }), before);
+  const before = validateProfile({ name: 'old', tools: ['mcp__tracker__submit'] });
+  assert.deepEqual(before, { name: 'old', mode: 'limited', tools: [...SAFE_TOOLS, 'mcp__tracker__submit'].sort(), lazyTools: true });
+  assert.deepEqual(validateProfile({ name: 'old', tools: ['mcp__tracker__submit'], conversationTools: true }), before);
   assert.throws(() => validateProfile({ name: 'bad', tools: ['create_goal'], conversationTools: false }), /cannot list one/);
   assert.throws(() => validateProfile({ name: 'bad', mode: 'unrestricted', conversationTools: false }), /Only a limited profile/);
   assert.throws(() => validateProfile({ name: 'bad', conversationTools: 'no' }), /boolean/);
@@ -249,14 +252,14 @@ test('a limited profile without conversation tools allows only what it lists; on
 
 test('a session under a profile without conversation tools cannot set a goal, ask a question or be asked to approve a call', async (t) => {
   const f = fixture(t), a = await f.agent('a');
-  for (const name of ['create_goal', 'foundry_submit', 'capabilities_discover']) f.registry.set(name, { name, description: name, parameters: { type: 'object' }, execute: async () => name });
-  const saved = await f.call({ action: 'profile.save', profile: { name: 'Foundry reader', mode: 'limited', tools: ['foundry_submit'], lazyTools: true, conversationTools: false } });
+  for (const name of ['create_goal', 'mcp__tracker__submit', 'capabilities_discover']) f.registry.set(name, { name, description: name, parameters: { type: 'object' }, execute: async () => name });
+  const saved = await f.call({ action: 'profile.save', profile: { name: 'Reader', mode: 'limited', tools: ['mcp__tracker__submit'], lazyTools: false, conversationTools: false } });
   assert.equal(saved.status, 200);
-  assert.deepEqual(saved.profile.tools, ['foundry_submit']);
+  assert.deepEqual(saved.profile.tools, ['mcp__tracker__submit']);
   assert.equal((await f.call({ action: 'session.bind', sessionId: 'a', profileId: saved.profile.id })).status, 200);
   // Refused when called, whatever runs before the guard.
   for (const name of ['create_goal', 'ask_user_question', 'capabilities_discover', 'bash']) assert.match((await f.dispatch(a, name)).denied, /does not permit/);
-  assert.equal((await f.dispatch(a, 'foundry_submit')).value, 'foundry_submit');
+  assert.equal((await f.dispatch(a, 'mcp__tracker__submit')).value, 'mcp__tracker__submit');
   // Refused before any listener of dsh can turn the call into an approval asked of a person.
   const pre = f.events.get('tools/pre-execute');
   let asked = 0;
@@ -267,13 +270,13 @@ test('a session under a profile without conversation tools cannot set a goal, as
     assert.match(decision.reason, /does not permit/);
   }
   assert.equal(asked, 0);
-  assert.deepEqual(await pre({ agent: a, name: 'foundry_submit' }, ask), { kind: 'ask' }, 'an allowed call goes on as before');
+  assert.deepEqual(await pre({ agent: a, name: 'mcp__tracker__submit' }, ask), { kind: 'ask' }, 'an allowed call goes on as before');
   // Out of the list the model reads too.
   const seen = f.ctx.tools.getAll(a).map((s) => s.name);
   for (const name of ['ask_user_question', 'create_goal', 'capabilities_discover']) assert.ok(!seen.includes(name), name);
-  assert.ok(seen.includes('foundry_submit'));
-  // Discovery adds nothing, and the note of the first step does not offer it.
-  assert.equal(f.ctx.vertexCapabilities.discover(a, { query: '' }).tools.length, 0);
+  assert.ok(seen.includes('mcp__tracker__submit'));
+  // Discovery finds nothing beyond the list, and the note of the first step does not offer it.
+  assert.deepEqual(f.ctx.vertexCapabilities.discover(a, { query: '' }).tools.map((tool) => tool.name), ['mcp__tracker__submit']);
   const note = (await f.events.get('agent/pre-step')({ agent: a }, async () => ({ messages: [] }))).messages[0].content[0].text;
   assert.match(note, /no conversation tool, no goal, no question to a person/);
   assert.doesNotMatch(note, /capabilities_discover|safe conversation tools/);
@@ -285,28 +288,9 @@ test('a session under a profile without conversation tools cannot set a goal, as
 test('a profile stored before conversationTools existed still allows the conversation tools after a restart', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'vertex-old-policy-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const old = { id: 'p1', revision: 3, name: 'Foundry reader', mode: 'limited', tools: [...SAFE_TOOLS, 'foundry_submit'].sort(), lazyTools: true, updatedAt: '2026-11-01T00:00:00.000Z' };
+  const old = { id: 'p1', revision: 3, name: 'Reader', mode: 'limited', tools: [...SAFE_TOOLS, 'mcp__tracker__submit'].sort(), lazyTools: true, updatedAt: '2026-11-01T00:00:00.000Z' };
   writeFileSync(join(dir, 'state.json'), JSON.stringify({ version: 1, profiles: [old], sessions: { s: { profileId: 'p1', policy: old, discovered: [], locked: true } }, lineage: {} }));
   const store = createStore(join(dir, 'state.json'));
   assert.deepEqual(store.get().profiles[0], old);
   assert.equal(denialFor(effectiveBinding(store.get(), 's'), 'ask_user_question'), undefined);
-});
-
-test('the profile of a Foundry Build may list the three sandbox tools beside the hand-in; the profile of a reader does not get them', async (t) => {
-  assert.deepEqual(SANDBOX_TOOLS, ['foundry_sandbox_exec', 'foundry_sandbox_read', 'foundry_sandbox_write']); assert.ok(Object.isFrozen(SANDBOX_TOOLS));
-  const builder = validateProfile({ name: 'Foundry builder', tools: ['foundry_submit', ...SANDBOX_TOOLS], conversationTools: false });
-  assert.deepEqual(builder.tools, ['foundry_sandbox_exec', 'foundry_sandbox_read', 'foundry_sandbox_write', 'foundry_submit']);
-  for (const name of SANDBOX_TOOLS) assert.equal(denialFor({ policy: builder }, name), undefined);
-  // Still no shell, no file and no network of this machine.
-  for (const name of ['bash', 'read', 'write', 'web_fetch']) assert.match(denialFor({ policy: builder }, name), /does not permit/);
-  const reader = validateProfile({ name: 'Foundry reader', tools: ['foundry_submit'], conversationTools: false });
-  for (const name of SANDBOX_TOOLS) assert.match(denialFor({ policy: reader }, name), /does not permit/);
-  assert.throws(() => validateProfile({ name: 'bad', tools: ['foundry_exec'] }), /the sandbox tools of a Foundry Build \(foundry_sandbox_exec, foundry_sandbox_read, foundry_sandbox_write\)/);
-  // Bound to a session: the note says where those tools act.
-  const f = fixture(t), a = await f.agent('a');
-  f.registry.set('foundry_sandbox_exec', { name: 'foundry_sandbox_exec', description: 'run', parameters: { type: 'object' }, execute: async () => 'ran' });
-  const p = await f.create({ tools: ['foundry_submit', 'foundry_sandbox_exec'], lazyTools: true, conversationTools: false });
-  await f.ctx.vertexCapabilities.bindSession('a', p.id);
-  assert.equal((await f.dispatch(a, 'foundry_sandbox_exec')).value, 'ran');
-  assert.match((await f.dispatch(a, 'bash')).denied, /does not permit/);
 });

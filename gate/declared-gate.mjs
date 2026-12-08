@@ -40,10 +40,10 @@
 //                                             the gate may start a dsh that is not running
 //       "inbox": { "path": "/inbox" },        optional: the gate asks the program what waits on each
 //                                             admin, for their Inbox and notifications
-//       "check": { "path": "/check", "name": "Foundry" },   optional: one line of the self-test,
+//       "check": { "path": "/check", "name": "Tracker" },   optional: one line of the self-test,
 //                                             in the program's own words
 //       "door": {                             optional: a way from the dsh of each admin to the program
-//         "env": "FOUNDRY_BROKER",            (gate/service-doors.mjs): that dsh, and nobody else's, is
+//         "env": "TRACKER_BROKER",            (gate/service-doors.mjs): that dsh, and nobody else's, is
 //         "audience": "admins",               given <env>_URL and <env>_TOKEN, an address on this
 //         "paths": ["/submit", "/sandbox"],   machine and a key of its own; only these paths and what
 //         "maxBody": 98304                    is below them, GET and POST, at most this many bytes
@@ -62,7 +62,7 @@
 //       "idleTimeout": 0
 //     }],
 //     "proxy": [{                             an address of the harness's own that the program answers:
-//       "at": "/__harness/setup/foundry",     /__harness/api/<the plugin's id> or
+//       "at": "/__harness/setup/tracker",     /__harness/api/<the plugin's id> or
 //                                             /__harness/setup/<the plugin's id>, nothing else there.
 //                                             For admins, with the signed word, and before anyone's
 //                                             dsh is asked or started
@@ -95,37 +95,6 @@
 //       "target": { "env": "SPARK_CONSOLE_URL" }  or { "url": "https://..." }: nothing else; with
 //     }],                                     "optional": true the variable need not be in "requires"
 //                                             (declared by plugin.json all the same): unset, no address
-//     "agent": {                              a dsh of the plugin's own, run by the gate as it runs a
-//       "name": "Superagent",                 person's (gate/agent.mjs): under the user h199000, never
-//       "port": 3090,                         root and nobody's else, on this loopback port (3081 to 3100)
-//       "on": { "env": "SUPERAGENT" },        optional: it runs only while that variable says on
-//       "folders": [{ "name": "state", "env": "SUPERAGENT_STATE_DIR" }],
-//                                             optional: folders of its own beside its home and its dsh
-//                                             folder, and the variable that tells it where each is
-//       "bundles": [                          what its profile loads: folders of the plugin ("dir"), each
-//         { "dir": "superagent/bundle", "config": { "stateDir": { "folder": "state" } } },
-//         { "core": "llm-stream-retry" }      with the settings its row is first written with, and
-//       ],                                    bundles of the harness ("core": llm-stream-retry, compute-queue)
-//       "env": ["SUPERAGENT_REPOSITORY"],     the deployment variables it is given, declared by plugin.json
-//       "key": {                              optional: a key the gate makes at each start, given to that
-//         "env": "SUPERAGENT_API_KEY",        dsh under this name and added as this header to the requests
-//         "header": "x-superagent-key",       of an admin who looks at it, under these paths (sent there
-//         "paths": ["/orchestrator/api"]      with a loopback Host, as a bundle's own API expects)
-//       },
-//       "admins": true,                       optional: it is told the logins of the admins (VERTEX_ADMINS)
-//       "boot": "gh/hosts.yml",               optional: it starts with the gate once this file of its
-//                                             folders exists (true: always); without it, when opened
-//       "copies": { "max": 8, "noun": "repository" }
-//     },                                      optional, with a "view": an admin may add up to that many
-//                                             copies of that dsh on its page, each under a name they
-//                                             choose, with its own folder (<id>/<name>), port (from
-//                                             "port" up) and Linux user (h189001 to h189031); none runs
-//                                             until one is added. "noun": what the page calls a copy
-//     "view": {                               an admin may switch this browser to that dsh: the gate's own
-//       "hours": 2,                           page /__harness/<id>, its /open and /leave, and the cookie
-//       "link": "superagent",                 harness_view, for this long; "link": the key the apps read
-//       "says": "..."                         that page's address under; "says": what the page says of it
-//     },                                      (with "copies": /__harness/<id>/<name>/open and /leave)
 //     "console": {                            the model servers' console, read by the harness's own
 //       "kind": "spark-console",              client (gate/spark-console.mjs; the only kind): what
 //       "url": { "env": "SPARK_CONSOLE_URL" },  each server serves, for the scheduler, the model
@@ -153,7 +122,6 @@ import https from 'node:https'
 import net from 'node:net'
 import path from 'node:path'
 import { ATTEST_HEADER, CLAIMS, ISSUER, bodyHash, newJti, signAttest } from '../kit/attest.js'
-import { AGENT_COPIES_MAX, AGENT_COPY_UIDS, AGENT_CORE_BUNDLES, AGENT_PORTS, AGENT_UID, COPY_KEY, DATA_NAMES } from './agent.mjs'
 import { createConsoleSource } from './spark-console.mjs'
 import { ASKS, createAsks, plainPath, underAny } from './service-asks.mjs'
 import { CORE_NAMES } from './service-data.mjs'
@@ -223,23 +191,6 @@ export const CORE_API = new Set([
   'subagent-models', 'today', 'vertex-brand', 'vertex-defaults', 'vertex-kit', 'voice', 'workbench',
   'rooms', 'shares', 'compute', 'compute-admin', 'compute-lab', 'harness',
 ])
-/** The cookie that keeps a browser on a plugin's own dsh ("view"): its value is the plugin's id, or <id>:<the copy's name>. Never passed to a dsh. */
-export const VIEW_COOKIE = 'harness_view'
-/** For how long a browser may stay on a plugin's own dsh, in hours. */
-export const VIEW_HOURS = { min: 1, max: 24 }
-/**
- * The names right under /__harness/ that are the gate's own pages (gate.mjs harnessRoute): a plugin
- * whose id is one of them has no page there for its "view".
- */
-export const CORE_PAGES = new Set([
-  'account', 'admin', 'api', 'app', 'audit', 'auth', 'browsers', 'connect', 'go', 'inbox', 'login', 'logout', 'me', 'offline', 'plugins',
-  's', 'selftest', 'setup', 'share', 'status', 'switches', 'testset', 'usage',
-])
-// A folder of an agent beside its home and its dsh folder, and a key of a bundle's first settings.
-const FOLDER = /^[a-z][a-z0-9-]{0,39}$/
-const CONFIG_KEY = /^[A-Za-z][A-Za-z0-9_]{0,39}$/
-// What every dsh is given by the gate itself (gate/users.mjs PASS_ENV, gate/agent.mjs): never a name the gate makes for a block.
-const DSH_ENV = /^(?:LANG|LC_ALL|TZ|LOGNAME|BASH_ENV|CONTEXT_|FETCH_TIMEOUT_MS$|STREAM_IDLE_TIMEOUT_MS$|SUBAGENT_API_KEY$|DSH_NODE_MODULES$|VOICE_|COMPUTE_)/
 /** The most a write to a plugin's program may carry, in bytes. */
 export const MAX_BODY = 1_048_576
 const MAX_IDLE = 86_400
@@ -309,7 +260,7 @@ export function validateBlock(raw, { declaredEnv = null, bundles = null, id = nu
     if (known && !known.has(name)) throw new Error(`${what} names ${name}, which the plugin's plugin.json does not declare (env or secrets)`)
     return name
   }
-  only(raw, 'The vertex block', ['schema', 'mount', 'audience', 'requires', 'proxy', 'static', 'switches', 'links', 'console', 'service', 'public', 'agent', 'view'])
+  only(raw, 'The vertex block', ['schema', 'mount', 'audience', 'requires', 'proxy', 'static', 'switches', 'links', 'console', 'service', 'public'])
   if (raw.schema !== SCHEMA) throw new Error(`The vertex block must say "schema": ${SCHEMA}`)
   // Without a mount the block answers no address: it has no proxy and no files, only what it says besides.
   if (raw.mount !== undefined && (typeof raw.mount !== 'string' || !MOUNT.test(raw.mount))) throw new Error('"mount" must be an address like /__name (lowercase letters, digits and dashes)')
@@ -345,7 +296,7 @@ export function validateBlock(raw, { declaredEnv = null, bundles = null, id = nu
         if (!d || d.adopt === undefined) throw new Error('"service".data must be true, or { "adopt": "auth:<the plugin\'s id>" }')
         // The one folder a plugin may take over is its own: the one named after it in the harness's own data.
         const named = typeof d.adopt === 'string' ? /^auth:([a-z0-9][a-z0-9-]{0,39})$/.exec(d.adopt)?.[1] : null
-        if (!named) throw new Error('"service".data.adopt must be "auth:" and the plugin\'s own id, like auth:foundry')
+        if (!named) throw new Error('"service".data.adopt must be "auth:" and the plugin\'s own id, like auth:tracker')
         if (CORE_NAMES.includes(named)) throw new Error(`"service".data.adopt names the folder ${named}, which is the harness's own: no plugin takes it over`)
         if (id !== null && named !== id) throw new Error(`"service".data.adopt names the folder ${named}, which is not this plugin's: it may only take over its own, auth:${id}`)
         service.data = { adopt: named }
@@ -400,102 +351,6 @@ export function validateBlock(raw, { declaredEnv = null, bundles = null, id = nu
       if (new Set(d.paths).size !== d.paths.length) throw new Error('"service".door.paths names a path twice')
       if (!Number.isInteger(d.maxBody) || d.maxBody < 1 || d.maxBody > MAX_BODY) throw new Error(`"service".door.maxBody must be a whole number of bytes from 1 to ${MAX_BODY}`)
       service.door = { env: stem, audience: 'admins', paths: [...d.paths], maxBody: d.maxBody }
-    }
-  }
-  // The plugin's own dsh, if it declares one: run by the gate as a person's is (gate/agent.mjs).
-  let agent = null
-  if (raw.agent !== undefined) {
-    const a = only(raw.agent, '"agent"', ['name', 'port', 'on', 'folders', 'bundles', 'env', 'key', 'admins', 'boot', 'copies'])
-    // Its folder on the data volume is named after the plugin: never one of the harness's own.
-    if (id !== null && DATA_NAMES.includes(id)) throw new Error(`"agent" would keep its files in the folder ${id} of the data volume, which is the harness's own: a plugin of that id has no agent`)
-    const name = text(a.name, '"agent".name', 60)
-    if (!Number.isInteger(a.port) || a.port < AGENT_PORTS.min || a.port > AGENT_PORTS.max) throw new Error(`"agent".port must be a whole number from ${AGENT_PORTS.min} to ${AGENT_PORTS.max}: a port of this machine that is nobody's dsh's`)
-    agent = { name, port: a.port, folders: [], bundles: [], env: [] }
-    if (a.on !== undefined) agent.on = { env: envName(only(a.on, '"agent".on', ['env']).env, '"agent".on.env') }
-    agent.env = items(a.env, '"agent".env', 16).map((n) => envName(n, 'a name in "agent".env'))
-    if (new Set(agent.env).size !== agent.env.length) throw new Error('"agent".env names a variable twice')
-    // A variable the gate makes for that dsh: never one of the harness's, of the deployment's, or one every dsh has.
-    const made = new Set()
-    const makes = (value, what) => {
-      const given = harnessFree(value, what)
-      if (DSH_ENV.test(given) || given.startsWith('VERTEX_')) throw new Error(`${what} names ${given}, a variable the harness gives every dsh itself`)
-      if (known?.has(given)) throw new Error(`${what} names ${given}, which the plugin's plugin.json declares as a variable of the deployment: the harness makes this one itself`)
-      if (made.has(given)) throw new Error(`${what} names ${given}, which the block already has the harness make`)
-      made.add(given)
-      return given
-    }
-    const folders = new Set()
-    agent.folders = items(a.folders, '"agent".folders', 8).map((f, i) => {
-      const what = `folder ${i + 1} of "agent"`
-      only(f, what, ['name', 'env'])
-      if (typeof f.name !== 'string' || !FOLDER.test(f.name)) throw new Error(`${what}.name must be lowercase letters, digits and dashes, like state`)
-      if (f.name === 'home' || f.name === 'dsh') throw new Error(`${what}.name is ${f.name}, which every agent has: its home and its dsh folder need no line`)
-      if (folders.has(f.name)) throw new Error(`"agent".folders names ${f.name} twice`)
-      folders.add(f.name)
-      return { name: f.name, ...(f.env === undefined ? {} : { env: makes(f.env, `${what}.env`) }) }
-    })
-    if (!Array.isArray(a.bundles) || !a.bundles.length || a.bundles.length > 8) throw new Error('"agent".bundles must be a list of 1 to 8 bundles: what its profile loads')
-    const loaded = new Set()
-    agent.bundles = a.bundles.map((b, i) => {
-      const what = `bundle ${i + 1} of "agent"`
-      only(b, what, ['dir', 'core', 'row', 'config'])
-      if ((b.dir === undefined) === (b.core === undefined)) throw new Error(`${what} must be { "dir": a folder inside the plugin } or { "core": a bundle of the harness }, one of the two`)
-      if (b.dir !== undefined && (typeof b.dir !== 'string' || b.dir.length > 200 || !REL.test(b.dir) || b.dir.split('/').includes('..'))) throw new Error(`${what}.dir must be a folder inside the plugin, like agent`)
-      if (b.core !== undefined && !AGENT_CORE_BUNDLES.includes(b.core)) throw new Error(`${what}.core must be one of ${AGENT_CORE_BUNDLES.join(', ')}: the bundles of the harness an agent may load`)
-      const key = b.dir !== undefined ? `dir:${b.dir}` : `core:${b.core}`
-      if (loaded.has(key)) throw new Error(`"agent".bundles names ${b.dir ?? b.core} twice`)
-      loaded.add(key)
-      const entry = b.dir !== undefined ? { dir: b.dir } : { core: b.core }
-      // The row of the profile its settings go to, when that is not named after the bundle's package.
-      if (b.row !== undefined) {
-        if (typeof b.row !== 'string' || !/^[a-z0-9][a-z0-9@/._-]{0,79}$/i.test(b.row)) throw new Error(`${what}.row must be the id of its row in the profile, like llm-stream-retry`)
-        if (b.config === undefined) throw new Error(`${what}.row names a row and no "config" to write there`)
-        entry.row = b.row
-      }
-      if (b.config !== undefined) {
-        if (!isObject(b.config) || !Object.keys(b.config).length || Object.keys(b.config).length > 16) throw new Error(`${what}.config must be an object of 1 to 16 settings`)
-        entry.config = {}
-        for (const [k, v] of Object.entries(b.config)) {
-          if (!CONFIG_KEY.test(k)) throw new Error(`${what}.config has a setting whose name is not plain letters and digits: "${k}"`)
-          if (isObject(v)) {
-            only(v, `${what}.config.${k}`, ['folder'])
-            if (!folders.has(v.folder)) throw new Error(`${what}.config.${k} names a folder "agent".folders does not list`)
-            entry.config[k] = { folder: v.folder }
-          } else if (typeof v === 'string') entry.config[k] = text(v, `${what}.config.${k}`, 200)
-          else if (typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) entry.config[k] = v
-          else throw new Error(`${what}.config.${k} must be a sentence, a number, true, false, or { "folder": one of "agent".folders }`)
-        }
-      }
-      return entry
-    })
-    if (a.key !== undefined) {
-      const k = only(a.key, '"agent".key', ['env', 'header', 'paths'])
-      const given = makes(k.env, '"agent".key.env')
-      if (typeof k.header !== 'string' || !HEADER_NAME.test(k.header) || !k.header.startsWith('x-') || neverPassed(k.header)) throw new Error('"agent".key.header must be a plain lowercase header name of the plugin\'s own that starts with x-, like x-superagent-key')
-      if (!Array.isArray(k.paths) || !k.paths.length || k.paths.length > 8) throw new Error('"agent".key.paths must be a list of 1 to 8 paths')
-      for (const prefix of k.paths) if (typeof prefix !== 'string' || prefix.length > 200 || prefix === '/' || !SUBPATH.test(prefix) || prefix.startsWith('/__')) throw new Error('"agent".key.paths must list plain paths of that dsh, like /orchestrator/api: no "..", no query, no "/" at the end, and none of the harness\'s own')
-      if (new Set(k.paths).size !== k.paths.length) throw new Error('"agent".key.paths names a path twice')
-      agent.key = { env: given, header: k.header, paths: [...k.paths] }
-    }
-    if (a.admins !== undefined) {
-      if (a.admins !== true) throw new Error('"agent".admins can only be true')
-      agent.admins = true
-    }
-    if (a.boot !== undefined) {
-      const first = typeof a.boot === 'string' && a.boot.length <= 200 && REL.test(a.boot) && !a.boot.split('/').includes('..') ? a.boot.split('/')[0] : null
-      if (a.boot !== true && !(first && a.boot.includes('/') && folders.has(first))) throw new Error('"agent".boot must be true (it starts with the harness), or a file of one of "agent".folders, like gh/hosts.yml (it starts with the harness once that file exists)')
-      agent.boot = a.boot
-    }
-    // Several copies of that dsh, each added by an admin: how many at most, and what the page calls one.
-    if (a.copies !== undefined) {
-      const c = only(a.copies, '"agent".copies', ['max', 'noun'])
-      const most = Math.min(AGENT_COPIES_MAX, AGENT_PORTS.max - a.port + 1)
-      if (!Number.isInteger(c.max) || c.max < 1 || c.max > most) throw new Error(`"agent".copies.max must be a whole number from 1 to ${most}: each copy listens on a port of its own, from "port" (${a.port}) up to ${AGENT_PORTS.max}`)
-      agent.copies = { max: c.max }
-      if (c.noun !== undefined) {
-        if (typeof c.noun !== 'string' || !/^[a-z][a-z -]{0,29}$/.test(c.noun) || /[ -]$/.test(c.noun)) throw new Error('"agent".copies.noun must be a word or two in lowercase letters, like repository: what the page calls a copy')
-        agent.copies.noun = c.noun
-      }
     }
   }
   // Where a request or a link goes: a variable of "requires", or an address written in the block.
@@ -665,24 +520,6 @@ export function validateBlock(raw, { declaredEnv = null, bundles = null, id = nu
     return { key: l.key, target: targetOf(l.target, `${what}.target`, { optional: true }) }
   })
 
-  // The switch of an admin's browser to the plugin's own dsh: the gate's own page, cookie and bar.
-  let view = null
-  if (raw.view !== undefined) {
-    const v = only(raw.view, '"view"', ['hours', 'link', 'says'])
-    if (!agent) throw new Error('"view" shows the plugin\'s own dsh, which the block does not declare ("agent")')
-    if (!Number.isInteger(v.hours) || v.hours < VIEW_HOURS.min || v.hours > VIEW_HOURS.max) throw new Error(`"view".hours must be a whole number of hours from ${VIEW_HOURS.min} to ${VIEW_HOURS.max}: for how long a browser stays on that dsh`)
-    if (id !== null && (CORE_PAGES.has(id) || CORE_HARNESS.api.has(id))) throw new Error(`"view" would answer /__harness/${id} and /__harness/api/${id}, addresses of the harness itself: a plugin of that id has no view`)
-    if (proxy.some((p) => typeof p.at === 'string' && p.at.startsWith('/__harness/api/'))) throw new Error('"view" answers /__harness/api/<the plugin\'s id> itself, with whether that dsh runs: no proxy may be "at" that address')
-    view = { hours: v.hours, page: id === null ? null : `/__harness/${id}` }
-    if (v.link !== undefined) {
-      if (typeof v.link !== 'string' || !LINK_KEY.test(v.link)) throw new Error('"view".link must be a name like superagent (letters and digits, a lowercase letter first)')
-      if (keys.has(v.link)) throw new Error(`"view".link is ${v.link}, which "links" already has`)
-      view.link = v.link
-    }
-    if (v.says !== undefined) view.says = text(v.says, '"view".says', 400)
-  }
-  // Copies are added on the page of the "view", by an admin: without it there would never be one.
-  if (agent?.copies && !view) throw new Error('"agent".copies needs a "view": an admin adds each copy on its page')
   let console_ = null
   if (raw.console !== undefined) {
     const c = only(raw.console, '"console"', ['kind', 'url', 'token', 'access'])
@@ -698,10 +535,10 @@ export function validateBlock(raw, { declaredEnv = null, bundles = null, id = nu
     if (new Set(named).size !== named.length) throw new Error('"console" names a variable twice')
     console_ = { kind: c.kind, url, token, access }
   }
-  if (mount === null && !links.length && !console_ && !ats.size && !agent) throw new Error('The vertex block asks for nothing: it needs a "mount", "links" or a "console"')
+  if (mount === null && !links.length && !console_ && !ats.size) throw new Error('The vertex block asks for nothing: it needs a "mount", "links" or a "console"')
 
-  // A block without a program reads as it always did: `service` is there only when declared, and so are `agent` and `view`.
-  return { schema: SCHEMA, mount, audience: 'admins', requires, proxy, static: files, switches, links, console: console_, ...(service ? { service } : {}), ...(open.length ? { public: open } : {}), ...(agent ? { agent } : {}), ...(view ? { view } : {}) }
+  // A block without a program reads as it always did: `service` is there only when declared.
+  return { schema: SCHEMA, mount, audience: 'admins', requires, proxy, static: files, switches, links, console: console_, ...(service ? { service } : {}), ...(open.length ? { public: open } : {}) }
 }
 
 /** A service address a block or a variable may give: http or https, a host, nothing hidden in it. */
@@ -748,7 +585,7 @@ export function describeBlock(spec) {
   const out = []
   // A mount that only holds public addresses is said by them alone, below.
   if (spec.mount !== null && (!spec.public?.length || spec.static.length || spec.proxy.some((p) => p.path !== undefined))) out.push(`Answers ${spec.mount} and what is below it, for admins only: everyone else gets "not found".`)
-  else if (!spec.proxy.length && !spec.view) out.push('Answers no address of its own.')
+  else if (!spec.proxy.length) out.push('Answers no address of its own.')
   if (spec.requires.length) out.push(`Needs ${spec.requires.join(', ')} to be set.`)
   if (spec.service) {
     out.push(`Starts the plugin's own program ${spec.service.entry} as a process of its own, beside the harness and not inside it, as an unprivileged user. It is given ${spec.service.env.length ? spec.service.env.join(', ') : 'no variable'} and nothing else of the deployment. If it stops, the harness starts it again.`)
@@ -768,45 +605,6 @@ export function describeBlock(spec) {
     if (spec.service.check) out.push('Adds one line of its own to the self-test.')
     const door = spec.service.door
     if (door) out.push(`Gives the dsh of each ${ONE[door.audience]}, and nobody else's, an address and a key (${door.env}_URL, ${door.env}_TOKEN) to reach the program: only ${listed(door.paths)}${door.paths.length > 1 ? ', and what is below them' : ' and what is below it'}, at most ${size(door.maxBody)}.`)
-  }
-  if (spec.agent?.copies) {
-    // Several copies: said as what each copy is, so that nothing reads as one program where there may be many.
-    const a = spec.agent, c = a.copies, one = c.noun ?? 'copy', last = a.port + c.max - 1
-    out.push(`Has the harness run a dsh of the plugin's own, "${a.name}", as it runs a person's, in up to ${c.max} cop${c.max === 1 ? 'y' : 'ies'}: an admin adds each one under a name they choose (one per ${one}), and none runs until one is added. Each copy is a separate program, under a Linux user of its own (uid ${AGENT_COPY_UIDS.min} to ${AGENT_COPY_UIDS.max}), never root, nobody else's and no other copy's, on a port of its own of this machine only (${a.port}${last > a.port ? ` to ${last}` : ''}). The harness makes those accounts, starts those programs and stops them: no code of the plugin runs in the harness for them.`)
-    out.push(`Each copy keeps its home and its sessions${a.folders.length ? `, and its own folder${a.folders.length > 1 ? 's' : ''} ${listed(a.folders.map((f) => f.name))},` : ''} in a folder of its own, named after it, inside the folder of the data volume named after the plugin: only that copy and the harness can open it, no other copy. Removing a copy stops it and keeps its folder.`)
-    const own = a.bundles.filter((b) => b.dir).map((b) => b.dir), core = a.bundles.filter((b) => b.core).map((b) => b.core)
-    out.push(`Loads in each of those dsh, and in nobody else's, ${[own.length ? `the plugin's own ${listed(own)}` : '', core.length ? `the harness's ${listed(core)}` : ''].filter(Boolean).join(', and ')}: code that runs there as that copy's user, with what that copy is given.`)
-    out.push(`Each copy is given the model route as every dsh is, with requests that wait their turn with everyone's and are counted apart from any person's and from the other copies', its own name (VERTEX_AGENT_COPY), and ${a.env.length ? a.env.join(', ') : 'no variable'} of the deployment besides.`)
-    out.push('Each can reach the network like the harness itself, and its agent runs commands as that copy\'s user.')
-    if (a.on) out.push(`They run only while ${a.on.env} says on.`)
-    if (a.admins) out.push('Each is told the logins of the admins, as they are when it starts.')
-    if (a.key) out.push(`The harness makes a key per copy at each start, gives it to that copy as ${a.key.env}, and adds it as the header ${a.key.header} to the requests of an admin who looks at that copy, under ${listed(a.key.paths)}: nothing else on this machine is given it, no other copy either.`)
-    out.push(`${a.boot === true ? 'Each copy starts with the harness.' : a.boot ? `A copy starts with the harness once ${a.boot} exists in its own folders, and when an admin opens it.` : 'A copy starts when an admin opens it.'} If one stops by itself, the harness starts it again.`)
-  } else if (spec.agent) {
-    const a = spec.agent
-    out.push(`Has the harness run a dsh of the plugin's own, "${a.name}", as it runs a person's: under a Linux user of its own (uid ${AGENT_UID}), never root and nobody else's, on port ${a.port} of this machine only. The harness makes that account, starts that dsh and stops it: no code of the plugin runs in the harness for it.`)
-    out.push(`Keeps its home and its sessions${a.folders.length ? `, and its own folder${a.folders.length > 1 ? 's' : ''} ${listed(a.folders.map((f) => f.name))},` : ''} in a folder of the data volume named after the plugin, which only it and the harness can open.`)
-    const own = a.bundles.filter((b) => b.dir).map((b) => b.dir), core = a.bundles.filter((b) => b.core).map((b) => b.core)
-    out.push(`Loads in that dsh, and in nobody else's, ${[own.length ? `the plugin's own ${listed(own)}` : '', core.length ? `the harness's ${listed(core)}` : ''].filter(Boolean).join(', and ')}: code that runs there as that user, with what that dsh is given.`)
-    out.push(`That dsh is given the model route as every dsh is, with requests that wait their turn with everyone's and are counted apart from any person's, and ${a.env.length ? a.env.join(', ') : 'no variable'} of the deployment besides.`)
-    out.push('It can reach the network like the harness itself, and its agent runs commands as that user.')
-    if (a.on) out.push(`It runs only while ${a.on.env} says on.`)
-    if (a.admins) out.push('It is told the logins of the admins, as they are when it starts.')
-    if (a.key) out.push(`The harness makes a key at each start, gives it to that dsh as ${a.key.env}, and adds it as the header ${a.key.header} to the requests of an admin who looks at that dsh, under ${listed(a.key.paths)}: nothing else on this machine is given it.`)
-    out.push(`${a.boot === true ? 'It starts with the harness.' : a.boot ? `It starts with the harness once ${a.boot} exists in its folders, and when an admin opens it.` : 'It starts when an admin opens it.'} If it stops by itself, the harness starts it again.`)
-  }
-  if (spec.view && spec.agent?.copies) {
-    const v = spec.view, at = v.page ?? '/__harness/<the plugin\'s id>', api = at.replace('/__harness/', '/__harness/api/')
-    out.push(`Lets an admin, and nobody else, add and remove copies and switch a browser to one of them, from a page of the harness's own at ${at} (with ${at}/<a copy's name>/open and /leave): for ${v.hours} hour${v.hours === 1 ? '' : 's'}, or until they go back, what that browser opens here is that copy's dsh and not their own, live connections included, with a bar that names the copy and leads back.`)
-    out.push(`The cookie ${VIEW_COOKIE} keeps that choice, and never reaches a dsh. Each opening, each copy added and each copy removed is written in the audit trail.`)
-    out.push(`Answers ${api} itself, for admins only, with the copies and whether each runs, and takes there the adding and the removing of a copy.`)
-    if (v.link) out.push(`Gives the apps of admins, and nobody else's, the address of that page, as "${v.link}".`)
-  } else if (spec.view) {
-    const v = spec.view, at = v.page ?? '/__harness/<the plugin\'s id>'
-    out.push(`Lets an admin, and nobody else, switch a browser to that dsh, from a page of the harness's own at ${at} (with ${at}/open and ${at}/leave): for ${v.hours} hour${v.hours === 1 ? '' : 's'}, or until they go back, what that browser opens here is that dsh and not their own, live connections included, with a bar to go back.`)
-    out.push(`The cookie ${VIEW_COOKIE} keeps that choice, and never reaches a dsh. Each opening is written in the audit trail.`)
-    out.push(`Answers ${at.replace('/__harness/', '/__harness/api/')} itself, for admins only, with whether that dsh runs.`)
-    if (v.link) out.push(`Gives the apps of admins, and nobody else's, the address of that page, as "${v.link}".`)
   }
   for (const p of spec.proxy) {
     if (p.target.service) {
@@ -895,12 +693,8 @@ const under = (root, file) => file === root || file.startsWith(root + path.sep)
  * given only for what the block's "asks" lists. `doors`: the one loopback listener of the plugins' doors
  * (gate/service-doors.mjs), for a block that declares a "door". `attention(login)`, `doorEnv(user)` and
  * `doorRevoke(user)` are what "inbox" and "door" give, and the block's own check is among `checks`.
- *
- * `agents`: the supervisor of the plugins' own dsh (gate/agent.mjs), for a block that declares an
- * "agent". `copies`: where the copies an admin added are kept, for an "agent" with "copies"
- * (gate/plugin-store.mjs: `list(id)`, `add(id, key, by, {max, port, taken})`, `remove(id, key, by)`).
  */
-export function createDeclaredGate({ manifest, spec, hash, env = process.env, approved = () => null, stripped = () => false, log = () => {}, now = Date.now, fetchImpl = undefined, services = null, boot = '', core = null, doors = null, asked: limits = ASKED, agents = null, copies = null, pages = null, secure = true, origin: ownOrigin = null }) {
+export function createDeclaredGate({ manifest, spec, hash, env = process.env, approved = () => null, stripped = () => false, log = () => {}, now = Date.now, fetchImpl = undefined, services = null, boot = '', core = null, doors = null, asked: limits = ASKED }) {
   const mount = spec.mount
   const pluginDir = path.resolve(manifest.dir)
   // The addresses answered in place of each person's dsh, each with what it leaves to it.
@@ -1370,9 +1164,8 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
   }) : null
   // Said once per reason, not at each request.
   let complained = null
-  /** The program and the agent follow the block: there while the block runs, stopped when it does not. */
+  /** The program follows the block: there while the block runs, stopped when it does not. */
   function sync() {
-    followAgent()
     if (!spec.service || !services) return
     // Off: the program is stopped, and a folder it took over goes back to the harness, so that the
     // plugin's module, which runs again from the next start, may write there (gate/service-data.mjs).
@@ -1388,227 +1181,6 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
     } catch (e) {
       if (complained !== e.message) log(`declared gate ${manifest.id}: its program is not started: ${e.message}`)
       complained = e.message
-    }
-  }
-
-  // The plugin's own dsh ("agent") and the switch of an admin's browser to it ("view"): the account, the
-  // process, the key, the cookie and the page are the gate's (gate/agent.mjs); the block only names them.
-  const agent = spec.agent ?? null
-  const viewAt = spec.view ? `/__harness/${manifest.id}` : null
-  const statusAt = spec.view ? `/__harness/api/${manifest.id}` : null
-  let agentFault = null
-  // With "copies": what the page calls one, and the copies an admin added, as the gate keeps them.
-  const many = agent?.copies ?? null
-  const noun = many?.noun ?? 'copy'
-  const added = () => (many ? (copies?.list(manifest.id) ?? []).slice(0, many.max) : [])
-  let copyFault = null
-  /** The agent is known to the gate while the block runs, and stopped when it does not. */
-  function followAgent() {
-    if (!agent || !agents) return
-    if (!state().active) return void agents.remove(manifest.id)
-    if (!agents.known(manifest.id)) {
-      try {
-        agents.set(manifest.id, { ...agent, pluginDir })
-        agentFault = null
-      } catch (e) {
-        if (agentFault !== e.message) log(`declared gate ${manifest.id}: its agent is not run: ${e.message}`)
-        agentFault = e.message
-        return
-      }
-    }
-    if (!many) return
-    // The copies follow what an admin added and removed: one that is gone is stopped, a new one is known.
-    const wanted = added()
-    for (const key of agents.copies(manifest.id)) if (!wanted.some((c) => c.key === key)) agents.drop(manifest.id, key)
-    let fault = null
-    for (const c of wanted) {
-      try { agents.copy(manifest.id, { key: c.key, port: c.port, uid: c.uid }) } catch (e) { fault = e.message }
-    }
-    if (fault && copyFault !== fault) log(`declared gate ${manifest.id}: a copy of its agent is not run: ${fault}`)
-    copyFault = fault
-  }
-  const viewCookie = (on, key = null) => `${VIEW_COOKIE}=${on ? `${manifest.id}${key ? `:${key}` : ''}` : ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${on ? spec.view.hours * 3600 : 0}${secure ? '; Secure' : ''}`
-  const cookieOf = (req) => {
-    for (const part of String(req.headers.cookie || '').split(';')) {
-      const [k, ...v] = part.trim().split('=')
-      if (k === VIEW_COOKIE) return v.join('=')
-    }
-    return null
-  }
-  // A write from the harness's own pages: another site's page names another origin, or is said to be another site's by the browser.
-  const fromOurPages = (req) => {
-    const from = req.headers.origin
-    if (ownOrigin && from && from !== ownOrigin) return false
-    if (ownOrigin && !from && req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') return false
-    return true
-  }
-  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
-  const sendPage = (res, status, body) => send(res, status, body, 'text/html; charset=utf-8', { 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin' })
-  const messagePage = (title, words, link) => pages?.message?.(title, words, link) ?? `<!doctype html><meta charset="utf-8"><title>${esc(title)}</title><h1>${esc(title)}</h1><p>${esc(words)}</p><p><a href="${esc(link)}">Continue</a></p>`
-  const agentStatus = () => ({ name: agent.name, ...(agents?.known(manifest.id) ? agents.status(manifest.id) : { enabled: false, running: false, starting: false, startedAt: null, restartsAt: null }) })
-  /** With "copies": each copy an admin added, with where it listens, who it runs as and whether it runs. */
-  const copyRows = () => added().map((c) => {
-    const is = agents?.known(manifest.id) ? agents.status(manifest.id, c.key) : { running: false, starting: false, startedAt: null, restartsAt: null }
-    return { key: c.key, port: c.port, uid: c.uid, addedAt: c.at, addedBy: c.by, running: is.running, starting: is.starting, startedAt: is.startedAt, restartsAt: is.restartsAt }
-  })
-  const copiesStatus = () => ({ name: agent.name, enabled: Boolean(agents?.enabled(manifest.id)), max: many.max, noun, copies: copyRows() })
-  /** The few bytes an admin's page sends to add or remove a copy, as JSON; null when it is not that. */
-  async function smallBody(req) {
-    const chunks = []
-    let size = 0
-    for await (const c of req) {
-      size += c.length
-      if (size > 4096) return null
-      chunks.push(c)
-    }
-    try { const body = JSON.parse(Buffer.concat(chunks).toString('utf8')); return isObject(body) ? body : null } catch { return null }
-  }
-
-  /** With "copies": an admin's page adds a copy or removes one. One audit line each. */
-  async function changeCopies(req, res, me) {
-    // As every write of an admin's page to the harness: from its own pages, with its own header.
-    if (!fromOurPages(req) || req.headers['x-harness'] !== '1') return send(res, 403, { error: 'Cross-site request refused.' })
-    const body = await smallBody(req)
-    if (!body || (body.action !== 'add' && body.action !== 'remove')) return send(res, 400, { error: 'Say what to do: { "action": "add" or "remove", "key": the name }.' })
-    if (!copies) return send(res, 409, { error: 'This harness keeps no copies.' })
-    try {
-      if (body.action === 'add') {
-        // Never the name of a folder the one dsh of an earlier declaration may have left in the plugin's folder.
-        const one = copies.add(manifest.id, body.key, me.login, { max: many.max, port: agent.port, taken: ['home', 'dsh', ...agent.folders.map((f) => f.name)] })
-        core?.audit?.record({ who: me.login, kind: 'admin', detail: `Added the ${noun} ${one.key} to the ${agent.name}` })
-      } else {
-        const one = copies.remove(manifest.id, body.key, me.login)
-        // Stopped now, not at the next request.
-        agents?.drop(manifest.id, one.key)
-        core?.audit?.record({ who: me.login, kind: 'admin', detail: `Removed the ${noun} ${one.key} from the ${agent.name}: its folder is kept` })
-      }
-    } catch (e) {
-      if (!Number.isInteger(e.status)) throw e
-      return send(res, e.status, { error: e.message })
-    }
-    sync()
-    return send(res, 200, copiesStatus())
-  }
-
-  /**
-   * The page of the plugin's own dsh, its status, and the switch in and out, at the harness's own
-   * addresses. Anyone signed in may leave; the rest is the admins'. Returns false while the block is off.
-   */
-  async function viewRoute(req, res, { access, url, me }) {
-    const p = url.pathname
-    if (!state().active) { sync(); return false }
-    const asPage = req.method === 'GET' && /text\/html/.test(String(req.headers.accept ?? ''))
-    if (!me || access?.service) {
-      if (!asPage) return send(res, 401, { error: 'signed out' })
-      res.writeHead(302, { location: `/__harness/login?next=${encodeURIComponent(p)}`, 'cache-control': 'no-store' })
-      res.end()
-      return true
-    }
-    const to = (location, cookie) => { res.writeHead(302, { location, 'cache-control': 'no-store', 'set-cookie': cookie }); res.end(); return true }
-    // With "copies", the address names the copy: /__harness/<id>/<name>/open and /leave.
-    const sub = p.startsWith(`${viewAt}/`) ? p.slice(viewAt.length + 1).split('/') : []
-    const named = many && sub.length === 2 && COPY_KEY.test(sub[0]) ? { key: sub[0], does: sub[1] } : null
-    if (p === `${viewAt}/leave` || named?.does === 'leave') return to('/', viewCookie(false))
-    if (me.role !== 'admin') return send(res, 404, { error: 'not found' })
-    const off = switchedOff(p)
-    if (off) return send(res, 403, { error: refusal(off), switchedOff: off.id })
-    sync()
-    if (p === statusAt) {
-      if (req.method === 'GET') return send(res, 200, many ? copiesStatus() : agentStatus())
-      return many && req.method === 'POST' ? changeCopies(req, res, me) : send(res, 405, { error: 'Method not allowed' })
-    }
-    if (p === viewAt && (req.method === 'GET' || req.method === 'HEAD')) {
-      const body = many
-        ? pages?.agentCopies?.({ name: agent.name, says: spec.view.says ?? '', page: viewAt, api: statusAt, hours: spec.view.hours, plugin: manifest.name ?? manifest.id, id: manifest.id, max: many.max, noun })
-          ?? `<!doctype html><meta charset="utf-8"><title>${esc(agent.name)}</title><h1>${esc(agent.name)}</h1><p>${esc(spec.view.says ?? '')}</p><ul>${added().map((c) => `<li>${esc(c.key)} <form method="post" action="${viewAt}/${esc(c.key)}/open"><button type="submit">Open</button></form></li>`).join('')}</ul>`
-        : pages?.agent?.({ name: agent.name, says: spec.view.says ?? '', page: viewAt, api: statusAt, hours: spec.view.hours, plugin: manifest.name ?? manifest.id })
-          ?? `<!doctype html><meta charset="utf-8"><title>${esc(agent.name)}</title><h1>${esc(agent.name)}</h1><p>${esc(spec.view.says ?? '')}</p><form method="post" action="${viewAt}/open"><button type="submit">Open the ${esc(agent.name)}</button></form>`
-      return sendPage(res, 200, body)
-    }
-    if (many ? named?.does === 'open' : p === `${viewAt}/open`) {
-      if (req.method !== 'POST' || !fromOurPages(req)) return send(res, 405, 'Use the Open button.\n', 'text/plain')
-      if (!agents?.enabled(manifest.id)) return sendPage(res, 409, messagePage(`${agent.name} off`, agent.on ? `${agent.on.env} is not on for this deployment.` : `${agent.name} is not run by this harness.`, viewAt))
-      if (!many) {
-        agents.ensure(manifest.id, { force: true }).catch((e) => log(`declared gate ${manifest.id}: its agent: ${e.message}`))
-        core?.audit?.record({ who: me.login, kind: 'admin', detail: `Opened the ${agent.name}` })
-        return to('/', viewCookie(true))
-      }
-      // Only a copy an admin added, and that the gate could make known.
-      if (!agents.copies(manifest.id).includes(named.key)) return send(res, 404, { error: 'not found' })
-      agents.ensure(manifest.id, { force: true }, named.key).catch((e) => log(`declared gate ${manifest.id}: its agent ${named.key}: ${e.message}`))
-      core?.audit?.record({ who: me.login, kind: 'admin', detail: `Opened the ${agent.name} of the ${noun} ${named.key}` })
-      return to('/', viewCookie(true, named.key))
-    }
-    return send(res, 404, { error: 'not found' })
-  }
-
-  /**
-   * What `view` gives the gate for a request of an admin who looks at the plugin's own dsh, or null.
-   * With "copies" the cookie names the copy; one that names a copy that is not there (removed since, or
-   * never added) gives `{stale}`: the cookie that ends it, for the gate to send, and the person's own dsh.
-   */
-  function viewOf(req, user, access) {
-    const value = cookieOf(req)
-    const mine = many ? value === manifest.id || Boolean(value?.startsWith(`${manifest.id}:`)) : value === manifest.id
-    if (!spec.view || !agents || access?.service || user?.role !== 'admin' || !mine) return null
-    if (!state().active || switchedOff()) return null
-    sync()
-    if (!agents.enabled(manifest.id)) return null
-    const copy = many ? added().find((c) => `${manifest.id}:${c.key}` === value && agents.copies(manifest.id).includes(c.key)) : null
-    if (many && !copy) return { stale: viewCookie(false) }
-    const port = copy ? copy.port : agent.port
-    const key = copy?.key
-    const leave = copy ? `${viewAt}/${copy.key}/leave` : `${viewAt}/leave`
-    return {
-      ensure: () => agents.ensure(manifest.id, undefined, key),
-      starting: `The ${agent.name} is starting, retry in a few seconds (or go back: ${leave})\n`,
-      // Its pages carry the bar back to the admin's own harness. With "copies" it names the copy.
-      banner: () => `<div id="harness-view-bar" style="position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:2147483646;display:flex;gap:12px;align-items:center;padding:8px 14px;border-radius:999px;background:#4d6bfe;color:#fff;font:500 13px/1.3 system-ui,-apple-system,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.18)"><span>You are in the ${esc(agent.name)}'s harness${copy ? ` for <b>${esc(copy.key)}</b>` : ''}</span><a href="${leave}" style="color:#fff;font-weight:600;text-decoration:underline">Back to mine</a></div>`,
-      /** Before the request goes to that dsh: a sentence when it is refused, or null. */
-      prepare(r, url) {
-        // That dsh acts as nobody's person: what changes it comes from the harness's own pages.
-        if (r.method !== 'GET' && r.method !== 'HEAD' && !fromOurPages(r)) return 'cross-site request'
-        const k = agent.key
-        if (!k) return null
-        // The key is the gate's to add, and only where the block says.
-        delete r.headers[k.header]
-        if (!k.paths.some((prefix) => url.pathname === prefix || url.pathname.startsWith(`${prefix}/`))) return null
-        // As a bundle's own API expects its callers on this machine: a loopback Host, and the key.
-        r.headers.host = `127.0.0.1:${port}`
-        // Only the harness's own pages: any other Origin is left for that dsh to refuse.
-        if (r.headers.origin && (!ownOrigin || r.headers.origin === ownOrigin)) r.headers.origin = `http://127.0.0.1:${port}`
-        r.headers[k.header] = agents.key(manifest.id, key)
-        return null
-      },
-    }
-  }
-
-  /** The self-test line of the plugin's own dsh: whether it is on, and runs. */
-  function agentCheck() {
-    return {
-      id: `${manifest.id}-agent`, name: `${agent.name} (the plugin's own dsh)`,
-      run: async () => {
-        const st = state()
-        if (!st.active) return { state: 'off', says: st.why }
-        if (!agents) return { state: 'warn', says: `${agent.name} is not run: this harness runs no dsh of a plugin's own.` }
-        sync()
-        if (agentFault) return { state: 'warn', says: `${agent.name} is not run: ${agentFault}.` }
-        const is = agents.status(manifest.id)
-        if (!is.enabled) return { state: 'off', says: agent.on ? `${agent.name} is off on this deployment (${agent.on.env}).` : `${agent.name} is off.` }
-        if (many) {
-          // One line for every copy: the ones that stopped by themselves are what needs a look.
-          if (copyFault) return { state: 'warn', says: `A copy of ${agent.name} is not run: ${copyFault}.` }
-          const rows = copyRows()
-          if (!rows.length) return { state: 'ok', says: `${agent.name} has no copy yet (one per ${noun}): an admin adds one at ${viewAt}.` }
-          const waits = rows.filter((r) => r.restartsAt)
-          if (waits.length) return { state: 'warn', says: `${agent.name}: ${listed(waits.map((r) => r.key))} stopped by ${waits.length > 1 ? 'themselves' : 'itself'}; the harness starts ${waits.length > 1 ? 'them' : 'it'} again.`, todo: `Read the harness's log, the lines that start with "[${manifest.id}:${waits[0].key}]" and "agent ${manifest.id}:${waits[0].key}:".` }
-          const up = rows.filter((r) => r.running)
-          return { state: 'ok', says: `${agent.name} has ${rows.length} cop${rows.length === 1 ? 'y' : 'ies'} (one per ${noun}), each a dsh of its own: ${up.length ? `${listed(up.map((r) => `${r.key} (uid ${r.uid}, port ${r.port})`))} ${up.length === 1 ? 'runs' : 'run'}` : 'none runs now'}. One that is not running starts when an admin opens it.` }
-        }
-        if (is.running) return { state: 'ok', says: `${agent.name} runs as a dsh of its own (uid ${AGENT_UID}, port ${agent.port}).` }
-        if (is.restartsAt) return { state: 'warn', says: `${agent.name} stopped by itself; the harness starts it again at ${is.restartsAt}.`, todo: `Read the harness's log, the lines that start with "[${manifest.id}]" and "agent ${manifest.id}:".` }
-        return { state: 'ok', says: is.starting ? `${agent.name} is starting.` : `${agent.name} is not running: it starts when an admin opens it.` }
-      },
     }
   }
 
@@ -1698,23 +1270,15 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
     id: manifest.id, mount, hash, spec, state,
     /** The addresses the block gives an app of `me`, by key: null for whoever is not of its audience; nothing while it is off. */
     links(me) {
-      if ((!spec.links.length && !spec.view?.link) || !state().active) return {}
-      return {
-        ...Object.fromEntries(spec.links.map((l) => [l.key, me?.role === 'admin' ? clean(l.target.env ? env[l.target.env] : l.target.url) : null])),
-        // The page of the plugin's own dsh, an address of this harness.
-        ...(spec.view?.link ? { [spec.view.link]: me?.role === 'admin' ? viewAt : null } : {}),
-      }
+      if (!spec.links.length || !state().active) return {}
+      return Object.fromEntries(spec.links.map((l) => [l.key, me?.role === 'admin' ? clean(l.target.env ? env[l.target.env] : l.target.url) : null]))
     },
-    /** The cookies that are the block's and never a dsh's: the one of its "view". */
-    cookies: spec.view ? [VIEW_COOKIE] : [],
-    /** The dsh of the plugin's own that this browser shows in place of the person's (gate/plugins.mjs `view`), or null. */
-    view: (req, user, access) => viewOf(req, user, access),
     /** The console client, or null: no console declared, or the block is off. */
     console: () => source?.console() ?? null,
     /** What each model server serves (`{read()}`), or null: as `console`. */
     get serving() { return source && state().active ? source.serving : null },
     /** The self-test checks the block brings: the console's and the program's, each of which also says why it is off. */
-    checks: [...(source ? source.checks : []), ...(spec.service ? [serviceCheck()] : []), ...(spec.service?.check ? [ownCheck()] : []), ...(agent ? [agentCheck()] : [])],
+    checks: [...(source ? source.checks : []), ...(spec.service ? [serviceCheck()] : []), ...(spec.service?.check ? [ownCheck()] : [])],
     sync,
     /** Before the first request: the door of a block that runs is open, so the first dsh started is given it. */
     ready: () => (state().active ? openDoor() : Promise.resolve()),
@@ -1763,14 +1327,6 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
      * block is off. `me`: who is signed in, or null. Nobody's dsh is asked for, or started.
      */
     async harness(req, res, { access, url, me, origin } = {}) {
-      // The page of the plugin's own dsh, its status, and the switch in and out.
-      if (viewAt && url && (url.pathname === viewAt || url.pathname.startsWith(`${viewAt}/`) || url.pathname === statusAt)) {
-        try { return await viewRoute(req, res, { access, url, me }) } catch (e) {
-          log(`declared gate ${manifest.id}: ${e.stack || e.message}`)
-          if (!res.headersSent) send(res, 500, { error: 'The harness could not answer.' }); else res.destroy()
-          return true
-        }
-      }
       const mine = url ? ours.find((e) => url.pathname === e.at || url.pathname.startsWith(`${e.at}/`)) : null
       if (!mine) return false
       // Off (not approved, or a variable is missing), the block answers nothing: the address is the harness's, as without it.
@@ -1797,7 +1353,7 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
       }
     },
     /** Ends the plugin's program and its own dsh, if it has them: a promise, kept once the program is gone. */
-    stop: () => { if (agent && agents) agents.remove(manifest.id); return spec.service && services ? services.stop(manifest.id) : Promise.resolve() },
+    stop: () => (spec.service && services ? services.stop(manifest.id) : Promise.resolve()),
     async handle(req, res, { user, access, origin } = {}) {
       if (mount === null && !own.length) return false
       let url

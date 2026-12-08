@@ -11,7 +11,7 @@ struct RootView: View {
     @State private var webPanel: WebPanelLabel?
     struct WebPanelLabel: Identifiable { var label: String; var id: String { label } }
 
-    enum Sheet: String, Identifiable { case settings, workspaces, jobs, plugins, archived, connectors, automation, sparks, studio, voice, train, projects, artifacts, knowledge, runners, capabilities, nod, investigations, today, compute, redteam, foundry; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case settings, workspaces, jobs, plugins, archived, connectors, automation, sparks, studio, voice, train, projects, artifacts, knowledge, runners, capabilities, nod, investigations, today, compute, redteam; var id: String { rawValue } }
 
     @State private var screenWidth: CGFloat = 440
     private var width: CGFloat { min(Size.drawerMaxWidth, screenWidth * Size.drawerWidthRatio) }
@@ -90,7 +90,6 @@ struct RootView: View {
             case .voice: VoiceView()
             case .train: TrainView()
             case .knowledge: KnowledgeView()
-            case .foundry: FoundryView()
             case .redteam: RedTeamView()
             case .compute: ComputeView()
             case .today: TodayView()

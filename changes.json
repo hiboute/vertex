@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-08-no-superagent-foundry",
+    "date": "2026-12-08",
+    "title": "Superagent and Foundry are gone",
+    "items": [
+      "The Superagent and Foundry are no longer part of Vertex: their pages, menu entries and native screens on iPhone, iPad and Mac are gone, and the harness no longer runs a dsh of a plugin's own.",
+      "What they kept on the data volume is left in place: nothing is deleted."
+    ]
+  },
+  {
     "id": "2026-12-07-no-repo-auto-link",
     "date": "2026-12-07",
     "title": "A code session joins a project only when the project starts it",

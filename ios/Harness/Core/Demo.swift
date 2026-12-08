@@ -814,19 +814,6 @@ extension Demo {
             "findings": [],
         ])
     }
-
-    /// The Foundry screen: one item at the Spec gate, one project.
-    static var foundry: JSONValue {
-        .object([
-            "app": ["installUrl": "https://github.com/apps/foundry"],
-            "repositories": [["repo": "acme/vertex-harness", "adopted": true]],
-            "projects": [["repo": "acme/vertex-harness", "writes": "live", "take": "labelled"]],
-            "items": [["id": "i1", "repo": "acme/vertex-harness", "number": 268, "title": "Add a dark Studio theme", "state": "open", "stage": "spec",
-                       "waiting": ["kind": "gate", "name": "spec", "do": "/approve"], "gate": ["name": "spec", "version": 1, "key": "k", "sha256": "s"],
-                       "spec": ["version": 1, "markdown": "## Goal\nA dark theme for Studio."]]],
-            "health": ["problems": []],
-        ])
-    }
 }
 #endif
 

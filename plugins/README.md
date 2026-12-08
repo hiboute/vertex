@@ -8,8 +8,8 @@ every person's web profile at each start. A plugin that is taken out of the
 image is taken out of the profiles too.
 
 The image ships only the core's own plugin here, `chat` (chat mode). The
-optional features (Foundry, Red team, Reverse engineer, Sparks, Steel, Studio,
-Superagent, Voicebox) live in `hiboute/vertex-plugins` and are activated per
+optional features (Red team, Reverse engineer, Sparks, Steel, Studio,
+Voicebox) live in `hiboute/vertex-plugins` and are activated per
 deployment from its catalog, below.
 
 ## Activating plugins
@@ -201,11 +201,9 @@ the harness (`gate/declared-gate.mjs`).
 | `console` | the model servers' console, read by the harness's own client (`gate/spark-console.mjs`): `kind` is `"spark-console"` (the only one), `url` is `{ "env": NAME }` (a variable of `requires`), `token` and `access` (`{ "id": { "env": NAME }, "secret": { "env": NAME } }`, a Cloudflare Access service token) are optional and name variables the part works without. It gives what each model server serves (the scheduler, the model picker, the test set), the client the test set rolls a model update back with (only with `token`), and a self-test check |
 
 | `service` | the plugin's own program, run beside the harness (below): `name`, `entry` (a `.mjs` file inside the plugin, no `..`), `env` (the deployment variables it is given, by name, each declared in `plugin.json` and never one of the harness's own), and optionally `memory`, `data` and `asks` (below) |
-| `agent` | a dsh of the plugin's own, run by the harness as it runs a person's (below): `name`, `port`, `bundles`, and optionally `on`, `folders`, `env`, `key`, `admins`, `boot` and `copies` |
-| `view` | the switch of an admin's browser to that dsh (below): `hours`, and optionally `link` and `says` |
 
-A block needs at least a `mount`, `links`, a `console`, a proxy `at` an
-address of its own or an `agent` (below). The Sparks plugin's
+A block needs at least a `mount`, `links`, a `console` or a proxy `at` an
+address of its own. The Sparks plugin's
 block has no mount: its page is its bundle's, in each admin's dsh.
 
 ```json
@@ -328,8 +326,9 @@ minute). It is not the harness and does not get its means:
   run from 200001 up and the first admin's as 1000, so no agent can read its
   env or its socket, and it can read no agent's files. Two plugins whose ids
   fall on the same number are not run side by side: the second is refused and
-  the log says so. 199000 is the Superagent plugin's own account and never a
-  program's: an id that falls on it gets the next number its id gives. A gate
+  the log says so. 199000 is never a program's (a former account whose files
+  may still be on the data volume): an id that falls on it gets the next
+  number its id gives. A gate
   that is not root (tests, a laptop) runs it as itself.
 - It is reached over one unix socket, `/run/vertex/services/<id>/http.sock`,
   in a folder that is its user's alone (0700): no port, so nothing else in the
@@ -423,10 +422,10 @@ const people = gate.peopleSnapshot({ everyMs: 30_000 })   // the same list, kept
 await people.ready                              // the first reading (true when it was read)
 people.get('ada')?.role === 'admin'             // from the last list read, at once
 await people.refresh()                          // read now, before a decision that must not act on an old list
-await gate.audit({ who: 'ada', detail: 'Design gate of acme/app#3 approved' })
+await gate.audit({ who: 'ada', detail: 'Design of acme/app#3 approved' })
 await gate.report('GitHub does not answer', { detail: 'HTTP 503' })
 await gate.clearReports('GitHub does not answer')
-if (await gate.switchOff('foundry')) return
+if (await gate.switchOff('example')) return
 const { status, body } = await gate.dsh('ada', { method: 'POST', path: '/api/missions/act', body: { action: 'mission.create' } })
 // a refusal is a GateError: e.status (0 when the gate was not reached), e.message
 ```
@@ -508,14 +507,14 @@ the plugin's own id and nothing else under `/__harness`, never a name the gate
 answers itself. These go to the program for admins, with the signed word, the
 write rules and the `maxBody` of any other entry, before anyone's dsh is asked
 for: they start no dsh. The program receives the path with its kind kept, so
-the two cannot be mistaken: `/__harness/api/foundry/state?x=1` arrives as
-`/api/state?x=1`, `/__harness/setup/foundry/done` as `/setup/done`.
+the two cannot be mistaken: `/__harness/api/example/state?x=1` arrives as
+`/api/state?x=1`, `/__harness/setup/example/done` as `/setup/done`.
 
 ```json
 "proxy": [
-  { "at": "/__harness/api/foundry", "name": "Foundry", "target": { "service": true },
+  { "at": "/__harness/api/example", "name": "Example", "target": { "service": true },
     "attest": { "claims": ["login", "role"] }, "maxBody": 16384 },
-  { "at": "/__harness/setup/foundry", "html": true, "forms": ["https://github.com"], "name": "Foundry setup",
+  { "at": "/__harness/setup/example", "html": true, "forms": ["https://github.com"], "name": "Example setup",
     "target": { "service": true }, "attest": { "claims": ["login", "role"] }, "maxBody": 16384 }
 ]
 ```
@@ -544,7 +543,7 @@ switch of the block may list these addresses in its `routes`.
 entry is one path under the `mount`, sent to the program:
 
 ```json
-"mount": "/__foundry",
+"mount": "/__example",
 "public": [{ "path": "/hook", "methods": ["POST"],
   "headers": ["x-hub-signature-256", "x-github-event", "x-github-delivery"],
   "maxBody": 1048576, "concurrent": 8, "bodyTimeout": 10 }]
@@ -582,9 +581,9 @@ waits 3 seconds for the whole answer, reads at most 256 KB, and a program
 that fails, is slow or is not running never breaks what asked.
 
 ```json
-"service": { "name": "Foundry", "entry": "service.mjs", "env": [],
+"service": { "name": "Example", "entry": "service.mjs", "env": [],
   "inbox": { "path": "/inbox" },
-  "check": { "path": "/check", "name": "Foundry (GitHub issues as work items)" } }
+  "check": { "path": "/check", "name": "Example (GitHub issues as work items)" } }
 ```
 
 | Key | Asked | The program answers |
@@ -604,7 +603,7 @@ with a door runs):
 
 ```json
 "service": { ...,
-  "door": { "env": "FOUNDRY_BROKER", "audience": "admins", "paths": ["/submit", "/ping", "/sandbox"], "maxBody": 98304 } }
+  "door": { "env": "EXAMPLE_BROKER", "audience": "admins", "paths": ["/submit", "/ping", "/sandbox"], "maxBody": 98304 } }
 ```
 
 | Key | What |
@@ -634,170 +633,6 @@ self-test has a check per program (`<id>-service`): whether it runs and
 listens, and how often it was started again. A program that declares a
 `check` adds its own line (`<id>-check`). What the program prints is in the
 gate's log, each line after `service <id>:`.
-
-### The plugin's own dsh: `agent` and `view`
-
-A plugin whose bundle must have a dsh process to itself (one that changes the
-`PATH` or git's configuration of its whole process, as DeepSeek's
-dsh-superagent does) declares an `agent`: one more dsh, not a person's, that
-the harness runs the way it runs each person's (`gate/agent.mjs`). With a
-`view`, an admin can switch a browser to it and back. The plugin ships no code
-that runs in the gate for either: the Linux account, the folders, the profile,
-the process, the key, the page, the cookie and the bar are the harness's own.
-
-```json
-"vertex": {
-  "schema": 1,
-  "audience": "admins",
-  "agent": {
-    "name": "Superagent",
-    "port": 3090,
-    "on": { "env": "SUPERAGENT" },
-    "folders": [{ "name": "state", "env": "SUPERAGENT_STATE_DIR" }, { "name": "gh", "env": "SUPERAGENT_GH_CONFIG_DIR" }],
-    "bundles": [
-      { "dir": "superagent/bundle", "config": { "stateDir": { "folder": "state" } } },
-      { "dir": "agent" },
-      { "core": "llm-stream-retry" }
-    ],
-    "env": ["SUPERAGENT_REPOSITORY"],
-    "key": { "env": "SUPERAGENT_API_KEY", "header": "x-superagent-key", "paths": ["/orchestrator/api"] },
-    "admins": true,
-    "boot": "gh/hosts.yml"
-  },
-  "view": { "hours": 2, "link": "superagent", "says": "It answers @mentions in one GitHub repository, as an account of its own." }
-}
-```
-
-| Key of `agent` | What |
-| --- | --- |
-| `name` | how it is called: on its page, in the bar ("You are in the Superagent's harness"), in the audit trail and in errors |
-| `port` | its loopback port, `3081` to `3100`: above the first admin's dsh, below every other person's |
-| `on` | optional, `{ "env": NAME }`: it runs only while that variable (declared in `plugin.json`) says `1`, `on`, `true` or `yes`. Its page says when it is off |
-| `folders` | optional: folders of its own beside its home and its dsh folder, each `{ "name", "env"? }`. `env` is the variable that tells that dsh where the folder is; the harness makes it, so it is neither one of the deployment's nor one of the harness's |
-| `bundles` | what its profile loads, 1 to 8: `{ "dir": "<a folder inside the plugin>" }` or `{ "core": "llm-stream-retry" \| "compute-queue" }`, each optionally with `config`, the settings its row of the profile is first written with, and `row`, the id of that row when it is not the bundle's package name (the core's `llm-stream-retry` bundle is the package `@local/llm-stream-retry` and its row is `llm-stream-retry`) (sentences, numbers, `true`, `false`, or `{ "folder": "<one of folders>" }` for where that folder is). A row that exists is never replaced. A folder that is not a bundle in this image is left out. These need not be among `plugin.json`'s `bundles`, which are every person's |
-| `env` | the deployment variables it is given, by name, each declared in `plugin.json` (`env.program` hands it to no person's dsh) |
-| `key` | optional: a key the harness makes at each start, gives that dsh as `env`, and adds as `header` to the requests of an admin who looks at it, under `paths`. Those requests are sent with a loopback `Host` (and the harness's own `Origin` as that dsh's), as a bundle's API for callers on this machine expects. A bundle that checks the key tells the admin's panel from a person's agent calling it on `127.0.0.1` |
-| `admins` | optional, `true`: it is told the logins of the admins (`VERTEX_ADMINS`, comma separated), as they are when it starts |
-| `boot` | optional: `true`, it starts with the harness; a file of one of its `folders` (`gh/hosts.yml`), it starts with the harness once that file exists. Without it, and in any case, it starts when an admin opens it |
-| `copies` | optional, `{ "max": 1 to 16, "noun"?: "repository" }`, with a `view`: that dsh runs in several copies, one per name an admin adds on its page (see "Several copies" below). `max` is how many at most, and no more than there are ports from `port` up to `3100`; `noun` is what the page calls what a copy stands for (lowercase letters, a word or two). Without it there is one dsh, as described here |
-
-What that dsh is and gets:
-
-- **Who.** The Linux user `h199000` (uid and gid 199000), never root and
-  nobody else's: below every person's, and kept out of the range of the
-  plugins' own programs. There is one such user, so a harness runs one agent:
-  a second plugin's `agent` is off, and the Status page says whose the first is.
-- **Where.** `/data/<the plugin's id>` (`VERTEX_AGENTS_DIR` names another base):
-  `home` and `dsh`, its `HOME` and `DSH_HOME`, and the `folders` of the block,
-  each `0700` and its user's. A plugin whose id is a folder of the harness's own
-  (`auth`, `users`, `home`, `dsh`, `plugins`) has no agent. Files that are
-  already there keep their owner: the Superagent's stay where they were.
-- **Profile.** `web` in its own `DSH_HOME`, prepared before each start by the
-  harness's own `gate/agent-setup.mjs`, run as that user: on a fresh profile
-  the model as for a person (`profile.patch.yml`), then the `bundles`, linked.
-  None of the harness's bundles, and none of `plugin.json`'s, is linked by
-  itself.
-- **Environment.** What every dsh gets of the deployment (the model route), the
-  compute broker's variables for `<id>[bot]` (no GitHub login has brackets, so
-  its usage and limits are no person's), `HARNESS_USER` and `VERTEX_AGENT_ID`
-  (the plugin's id), `VERTEX_PUBLIC_ORIGIN`, `VERTEX_GITHUB_URL` and
-  `VERTEX_GITHUB_API_URL` as a plugin's own program is told them, and what the
-  block names: `env`, the `folders`' variables, the `key`, `VERTEX_ADMINS`.
-  Nothing else of the gate's env.
-- **Life.** Started when an admin opens it and as `boot` says; after it stopped
-  by itself, after 10 s, doubling up to 5 min (an admin's Open starts it now);
-  stopped when the block goes off or the harness stops. The self-test has a
-  line for it (`<id>-agent`), and what it prints is in the gate's log, each
-  line after `[<id>]`.
-
-`view` needs an `agent`. Its addresses are the harness's own, named after the
-plugin's id, so the block writes none:
-
-| Address | What |
-| --- | --- |
-| `GET /__harness/<id>` | the page, for admins: `name`, `says`, whether it runs, and the Open button. The harness's own page; the plugin gives the two sentences and no markup |
-| `POST /__harness/<id>/open` | from that page only: starts the dsh now, writes "Opened the `<name>`" in the audit trail, and sets the cookie `harness_view=<id>` for `hours` (1 to 24) |
-| `GET /__harness/<id>/leave` | ends the cookie, for anyone signed in |
-| `GET /__harness/api/<id>` | for admins: `{ name, enabled, running, starting, startedAt, restartsAt }` |
-
-While an admin's browser carries the cookie, what it opens at the harness is
-that dsh and not their own, WebSockets included, with a bar at the bottom to go
-back. Only an admin, only while the block runs and the agent is on; anyone else
-with the cookie stays in their own dsh. The cookie never reaches a dsh. In
-that view a write must come from the harness's own pages. `link` is the key
-the apps read the page's address under (`GET /__harness/api/me`, `links`), for
-admins. A plugin whose id is a page of the harness (`login`, `status`,
-`plugins`, ...) has no view.
-
-#### Several copies: `copies`
-
-A bundle that watches one thing per dsh (the Superagent: one GitHub repository)
-is run several times over with `"copies": { "max": 8, "noun": "repository" }`
-in its `agent`. The block is another block, so it has another hash and waits
-for a new approval, and what the admin reads then says that up to `max` copies
-may be added, each a separate program with its own folder, port and user.
-
-No copy exists until an admin adds one, on the page `/__harness/<id>`, under a
-name they choose: 1 to 31 lowercase letters, digits and dashes, a letter or a
-digit first, and none of `home`, `dsh` and the block's `folders` (what the one
-dsh of a block without `copies` kept right in the plugin's folder). The name is
-the copy's folder and a part of its address, and is not changed afterwards.
-What a copy is, is kept with the approvals, in `plugins.json`
-(`copies.<id>.list`: `key`, `port`, `uid`, `at`, `by`), so it is the same at
-every start.
-
-Each copy is the dsh described above, with these differences:
-
-- **Who.** A Linux user of its own, `h189001` to `h189031`, given when the copy
-  is added: never 199000, never another copy's, and below the whole range of
-  the plugins' own programs (190000 up), so no program ever had, or will
-  have, one of these numbers. A process can read the files and
-  the environment of any process of its own user, so this is what keeps one
-  copy's token from another. A name keeps its user after it is removed
-  (`copies.<id>.uids`), so the folder it left is still its own when the same
-  name is added again, and no other name is ever given that user. There are 31
-  such users: after 31 different names, removed ones counted, a new name is
-  refused and the page says so.
-- **Where.** `/data/<id>/<name>`: its `home`, its `dsh` and the block's
-  `folders`, each `0700` and that copy's. `/data/<id>` itself is then the
-  harness's (root, `0711`): a copy goes through it to its own folder, cannot
-  list it, and cannot put anything in the place of another copy's folder. The
-  harness, as root, gives each copy's folder to that copy and touches nothing
-  inside it, as for the one dsh.
-- **Port.** Its own, the lowest free one from the block's `port` up, given when
-  it is added.
-- **Environment.** `VERTEX_AGENT_ID` is still the plugin's id,
-  `VERTEX_AGENT_COPY` is the copy's name, `HARNESS_USER` is `<id>:<name>`, and
-  its model requests are counted as `<id>:<name>[bot]`, apart from the other
-  copies'. `HOME`, `DSH_HOME` and the `folders`' variables name that copy's
-  folders. The deployment variables of `env` are the same for every copy: what
-  differs per copy (which repository, which token) is that copy's own settings,
-  kept in its folders.
-- **Key.** With `key`, one per copy, made at each start of the harness.
-- **Life.** `boot` is asked of each copy, with a file of that copy's folders.
-  Removing a copy stops it and forgets it; its folder is not deleted, and the
-  page says so. A block that goes off (an approval withdrawn, the plugin
-  deactivated) stops every copy and keeps the list. The gate's log has a copy's
-  lines after `[<id>:<name>]`.
-
-The addresses, in place of the ones above:
-
-| Address | What |
-| --- | --- |
-| `GET /__harness/<id>` | the page, for admins: the copies, whether each runs, an Open and a Remove for each, and the form that adds one |
-| `GET /__harness/api/<id>` | for admins: `{ name, enabled, max, noun, copies: [{ key, port, uid, addedAt, addedBy, running, starting, startedAt, restartsAt }] }` |
-| `POST /__harness/api/<id>` | for admins, from the harness's own pages (its origin, and the header `x-harness: 1`): `{ "action": "add" \| "remove", "key": "<name>" }`. Answers the list as the `GET` does, or `{ error }` with 400, 403, 404 or 409. One line in the audit trail each |
-| `POST /__harness/<id>/<name>/open` | from that page only: starts that copy now, writes "Opened the `<name of the agent>` of the `<noun>` `<name>`" in the audit trail, and sets the cookie `harness_view=<id>:<name>` for `hours` |
-| `GET /__harness/<id>/<name>/leave`, `GET /__harness/<id>/leave` | ends the cookie, for anyone signed in |
-
-The cookie names the copy, and the bar at the bottom of its pages does too. A
-cookie that names a copy that is not there (removed since, or never added) is
-ended by the next request, which the admin's own dsh answers. Members get "not
-found" at every one of these addresses, as without `copies`.
-
-What such a plugin needs beyond this (signing an account in, filling its
-bundle's settings) is code of a bundle the agent loads: it runs in that dsh, as
-that user, with what the block gave it, and never in the gate.
 
 ## Importing the core
 

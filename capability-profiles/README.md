@@ -16,9 +16,8 @@ Descendants inherit the parent's snapshot, including after a restart.
 
 A limited profile saved with `conversationTools: false` allows only the tools
 it lists: no question to a person, no goal, no todo list, no discovery. It is
-for a session nobody sits in front of (a Foundry run has one tool, its
-hand-in). The host still lists to the model the conversation tools a preset
-brings, and every call to one is refused. A refused call is refused before any
+for a session nobody sits in front of. The host still lists to the model the
+conversation tools a preset brings, and every call to one is refused. A refused call is refused before any
 other listener of `tools/pre-execute` runs, so it never becomes a question to
 a person. No form offers this field; a profile saved without it reads as
 before.

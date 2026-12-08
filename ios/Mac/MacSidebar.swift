@@ -421,7 +421,6 @@ struct MacSidebar: View {
         case .train: .train
         case .projects: .projects
         case .knowledge: .knowledge
-        case .foundry: .foundry
         case .redteam: .redteam
         case .compute: .compute
         case .today: .today
@@ -445,7 +444,6 @@ struct MacSidebar: View {
         case .train: show(.train)
         case .projects: show(.projects)
         case .knowledge: show(.knowledge)
-        case .foundry: show(.foundry)
         case .redteam: show(.redteam)
         case .compute: show(.compute)
         case .today: show(.today)

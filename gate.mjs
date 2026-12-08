@@ -108,7 +108,6 @@ import { declaredGateIds, declaredSwitches, findPlugins, findPluginsIn, loadPlug
 import { createPluginStore, PluginError } from './gate/plugin-store.mjs'
 import { createPluginRegistry } from './gate/plugin-registry.mjs'
 import { createServices } from './gate/services.mjs'
-import { createAgents } from './gate/agent.mjs'
 import { createDoors } from './gate/service-doors.mjs'
 import { dataBase } from './gate/service-data.mjs'
 
@@ -1176,7 +1175,7 @@ function injectAccount(htmlText) {
   return i >= 0 ? htmlText.slice(0, i) + added + htmlText.slice(i) : htmlText + added
 }
 
-async function proxy(req, res, url, dsh, bar = '') {
+async function proxy(req, res, url, dsh) {
   // The gate-auth bundle's own routes answer the gate only (gate/gate-auth.mjs).
   if (isGateAuthPath(url.pathname)) return send(res, 404, 'not found\n', { 'content-type': 'text/plain' })
   const headers = { ...req.headers }
@@ -1210,10 +1209,7 @@ async function proxy(req, res, url, dsh, bar = '') {
       const chunks = []
       ur.on('data', (c) => chunks.push(c))
       ur.on('end', () => {
-        let text = injectAccount(Buffer.concat(chunks).toString('utf8'))
-        // The superagent's pages carry the bar back to the admin's own harness.
-        if (bar) { const at = text.lastIndexOf('</body>'); text = at >= 0 ? text.slice(0, at) + bar + text.slice(at) : text + bar }
-        const body = Buffer.from(text)
+        const body = Buffer.from(injectAccount(Buffer.concat(chunks).toString('utf8')))
         delete out['transfer-encoding']
         out['content-length'] = String(body.length)
         res.writeHead(ur.statusCode, ur.statusMessage, out)
@@ -1329,19 +1325,6 @@ DECLARED_GATES.core = {
   switches: { isOff: (id) => switches.isOff(id), blocked: (pathname) => switches.blocked(pathname) },
   dsh: { running: (user) => users.runningDsh(user), ensure: (user) => users.ensureDsh(user, PUBLIC_HOST), request: (dsh, request) => hooks.dshRequest(dsh, PUBLIC_HOST, request) },
 }
-// A dsh of a plugin's own, for a block that declares an "agent" (gate/agent.mjs): run as a person's is, with
-// the model route every dsh gets and model requests of its own in the compute broker. The page that
-// switches an admin's browser to it is the gate's (gate/pages.mjs agentPage), and so is its cookie.
-const pluginAgents = createAgents({
-  env, log: (...a) => log(...a), publicHost: PUBLIC_HOST,
-  passEnv: () => users.passEnv(),
-  runtimeEnv: (who) => computeBroker.environmentFor(who),
-  revoke: (who) => computeBroker.revoke(who),
-  admins: () => users.listUsers().filter((person) => person.role === 'admin').map((person) => person.login),
-  facts: { publicOrigin: ORIGIN || `http://${PUBLIC_HOST}`, githubUrl: gh.GITHUB_URL, githubApiUrl: gh.GITHUB_API },
-})
-// The copies of such a dsh an admin added are kept with the approvals (gate/plugin-store.mjs).
-Object.assign(DECLARED_GATES, { agents: pluginAgents, copies: { list: (id) => pluginStore.copiesOf(id), add: (...a) => pluginStore.addCopy(...a), remove: (...a) => pluginStore.removeCopy(...a) }, pages: { agent: pages.agentPage, agentCopies: pages.agentCopiesPage, message: pages.messagePage }, secure: !INSECURE, origin: ORIGIN })
 plugins = await loadPlugins({ manifests: PLUGINS_FOUND.found, ctx: pluginCtx, onError: pluginReport, declared: DECLARED_GATES })
 pluginStore.markGates(plugins.gates())
 for (const name of plugins.cookies()) OWN_COOKIES.add(name)
@@ -1598,27 +1581,6 @@ const server = http.createServer(async (req, res) => {
     // A module an admin switched off (gate/switches.mjs): its routes are refused here, for everyone.
     const off = switches.blocked(url.pathname)
     if (off) return json(res, 403, { error: refusal(off), switchedOff: off.id })
-    // A plugin that shows this browser another dsh than the person's (gate/plugins.mjs `view`), such as the Superagent's.
-    let view = plugins.view(req, u, access)
-    // The cookie names a copy of that dsh that is not there any more: it is ended, and the person's own dsh answers.
-    if (view?.stale) {
-      const again = `${url.pathname}${url.search}`
-      if (wantsHtml(req)) return send(res, 302, '', { location: again.startsWith('//') ? '/' : again, 'cache-control': 'no-store', 'set-cookie': view.stale })
-      res.setHeader('set-cookie', view.stale)
-      view = null
-    }
-    if (view) {
-      let other
-      try {
-        other = await view.ensure()
-      } catch (e) {
-        log(`view: ${e.message}`)
-        return send(res, 503, view.starting || 'Starting, retry in a few seconds\n', { 'content-type': 'text/plain', 'retry-after': '5' })
-      }
-      const refused = view.prepare?.(req, url)
-      if (refused) return deny(res, refused)
-      return await proxy(req, res, url, other, view.banner?.() ?? '')
-    }
     let dsh
     try {
       dsh = await users.ensureDsh(u, PUBLIC_HOST)
@@ -1669,8 +1631,7 @@ server.on('upgrade', async (req, socket, head) => {
   browsers.hold(store.sessionKey(cookies(req)[SESSION_COOKIE]), socket)
   let dsh
   try {
-    const view = plugins.view(req, u, access)
-    dsh = view && !view.stale ? await view.ensure() : await users.ensureDsh(u, PUBLIC_HOST)
+    dsh = await users.ensureDsh(u, PUBLIC_HOST)
   } catch (e) {
     return fail('503 Service Unavailable', e.message)
   }
@@ -1740,8 +1701,6 @@ async function shutdown(reason) {
   log(`${reason}: stopping every dsh`)
   // The plugins first: what they keep is written, and they stop asking the agents they are about to lose.
   // Their own programs end with them (gate/services.mjs), whichever part started them.
-  // No dsh of a plugin's own is started from now on, and the one that runs ends.
-  pluginAgents.stopAll('SIGTERM')
   const programsGone = Promise.resolve().then(() => plugins.stop()).catch((e) => log(`plugins shutdown: ${e.message}`)).then(() => pluginServices.stopAll()).catch((e) => log(`services shutdown: ${e.message}`))
   pluginRegistry.stop()
   Promise.resolve(pluginDoors.close()).catch((e) => log(`doors shutdown: ${e.message}`))

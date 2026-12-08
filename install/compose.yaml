@@ -37,8 +37,6 @@ services:
       PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST in .env}
       HARNESS_ADMINS: ${HARNESS_ADMINS:?set HARNESS_ADMINS (GitHub logins) in .env}
       CONTEXT_WINDOW_CAP: ${CONTEXT_WINDOW_CAP:-0}
-      # Off on a new server; .env can turn it on (needs the Superagent plugin).
-      SUPERAGENT: ${SUPERAGENT:-off}
     # Lets LLM_BASE_URL reach a model server on this machine (Ollama, vLLM).
     extra_hosts:
       - "host.docker.internal:host-gateway"

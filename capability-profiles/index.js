@@ -8,13 +8,9 @@ import { toolSchemas } from '@local/vertex-kit/tools';
 
 export const inject = ['connection', 'tools', 'sessionController'];
 export const SAFE_TOOLS = Object.freeze(['capabilities_discover', 'ask_user_question', 'get_goal', 'update_goal', 'create_goal', 'todo_write']);
-// Tools a session uses to hand its result back; a limited profile may list them, unlike other plain tools.
-export const HANDIN_TOOLS = Object.freeze(['foundry_submit']);
-// The tools of a Foundry Build run that reach its sandbox, an E2B microVM of the gate: never this machine. A
-// limited profile may list them too. Foundry gives them only to the profile of its Build runs, and the gate
-// answers them only for a session whose run has a sandbox (gate/foundry/tools.mjs).
-export const SANDBOX_TOOLS = Object.freeze(['foundry_sandbox_exec', 'foundry_sandbox_read', 'foundry_sandbox_write']);
-const FOUNDRY_TOOLS = Object.freeze([...HANDIN_TOOLS, ...SANDBOX_TOOLS]);
+// Plain tools of a plugin that was removed, which a profile saved before may still list. Such a profile still
+// loads, so the store stays readable; no new profile may list them, and no session has a tool of that name.
+export const RETIRED_TOOLS = Object.freeze(['foundry_submit', 'foundry_sandbox_exec', 'foundry_sandbox_read', 'foundry_sandbox_write']);
 const SOURCE = 'vertex-capability-profiles';
 const MAX_BODY = 128 * 1024;
 const error = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -26,14 +22,15 @@ const audit = (detail, sessionId) => { try { console.log(`[audit] ${JSON.stringi
 const now = () => new Date().toISOString();
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
-export function validateProfile(input) {
+/** `stored`: a profile read back from the store, which may still list RETIRED_TOOLS. */
+export function validateProfile(input, { stored = false } = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw error('A profile is required.');
   const name = typeof input.name === 'string' ? input.name.trim() : '';
   if (!name || name.length > 120) throw error('Name must contain 1–120 characters.');
   const mode = input.mode ?? 'limited';
   if (!['limited', 'unrestricted'].includes(mode)) throw error('Choose limited or unrestricted.');
   const tools = input.tools ?? [];
-  if (!Array.isArray(tools) || tools.length > 2000 || tools.some((t) => typeof t !== 'string' || t.length > 240 || (!t.startsWith('mcp__') && !SAFE_TOOLS.includes(t) && !FOUNDRY_TOOLS.includes(t)))) throw error(`Limited profiles accept exact MCP tool names, hand-in tools (${HANDIN_TOOLS.join(', ')}), the sandbox tools of a Foundry Build (${SANDBOX_TOOLS.join(', ')}) and safe conversation tools only.`);
+  if (!Array.isArray(tools) || tools.length > 2000 || tools.some((t) => typeof t !== 'string' || t.length > 240 || (!t.startsWith('mcp__') && !SAFE_TOOLS.includes(t) && !(stored && RETIRED_TOOLS.includes(t))))) throw error('Limited profiles accept exact MCP tool names and safe conversation tools only.');
   if (input.lazyTools !== undefined && typeof input.lazyTools !== 'boolean') throw error('lazyTools must be a boolean.');
   if (input.conversationTools !== undefined && typeof input.conversationTools !== 'boolean') throw error('conversationTools must be a boolean.');
   // Without conversation tools a session may call only the tools its profile lists: it cannot ask a person
@@ -53,10 +50,10 @@ export function createStore(file) {
   try {
     data = JSON.parse(readFileSync(file, 'utf8'));
     if (data.version !== 1 || !Array.isArray(data.profiles) || !data.sessions || !data.lineage) throw error('Invalid capability store. Restore it before starting agents.', 503);
-    for (const p of data.profiles) validateProfile(p);
+    for (const p of data.profiles) validateProfile(p, { stored: true });
     for (const [id, binding] of Object.entries(data.sessions)) {
       if (!validId(id) || !binding.policy || !Array.isArray(binding.discovered)) throw error('Invalid capability binding.', 503);
-      validateProfile(binding.policy);
+      validateProfile(binding.policy, { stored: true });
     }
   } catch (e) { if (e.code !== 'ENOENT') throw e; }
   return {
@@ -207,7 +204,7 @@ export function apply(ctx, config = {}) {
     refreshMask(agent);
     const decision = await next();
     if (!binding || decision?.kind === 'reject') return decision;
-    const note = `Session capability profile: ${binding.policy.name} (revision ${binding.policy.revision}). ${binding.policy.mode === 'limited' ? `${withoutConversation(binding.policy) ? 'Only the tools this profile lists can run: no conversation tool, no goal, no question to a person.' : 'Only explicitly allowed connector tools and safe conversation tools can run.'}${binding.policy.tools.some((t) => HANDIN_TOOLS.includes(t)) ? ` The hand-in tool ${binding.policy.tools.filter((t) => HANDIN_TOOLS.includes(t)).join(', ')} is allowed too.` : ''}${binding.policy.tools.some((t) => SANDBOX_TOOLS.includes(t)) ? ` So are ${binding.policy.tools.filter((t) => SANDBOX_TOOLS.includes(t)).join(', ')}, which act in the sandbox of the run, not on this machine.` : ''} ${binding.policy.tools.some((t) => SANDBOX_TOOLS.includes(t)) ? 'On this machine, shell' : 'Shell'}, filesystem, code execution and delegation are unavailable. Do not attempt an alternate route around a denied capability.` : 'Tools retain their normal permissions.'} ${binding.policy.lazyTools && !withoutConversation(binding.policy) ? 'Use capabilities_discover to find relevant MCP tools; discovered tools retain their usual names.' : ''}`;
+    const note = `Session capability profile: ${binding.policy.name} (revision ${binding.policy.revision}). ${binding.policy.mode === 'limited' ? `${withoutConversation(binding.policy) ? 'Only the tools this profile lists can run: no conversation tool, no goal, no question to a person.' : 'Only explicitly allowed connector tools and safe conversation tools can run.'} Shell, filesystem, code execution and delegation are unavailable. Do not attempt an alternate route around a denied capability.` : 'Tools retain their normal permissions.'} ${binding.policy.lazyTools && !withoutConversation(binding.policy) ? 'Use capabilities_discover to find relevant MCP tools; discovered tools retain their usual names.' : ''}`;
     return { ...decision, messages: [...(decision.messages ?? []), { id: randomUUID(), role: 'user', content: [{ type: 'text', text: note }], source: { kind: SOURCE, form: 'snapshot', sections: [{ name: SOURCE, text: note }] } }] };
   }, { prepend: true });
   ctx.effect(() => () => { for (const id of [...masks.keys()]) removeMask(id); agents.clear(); });
