@@ -77,7 +77,7 @@ MOCK_PID=$!
 docker rm -f "$NAME" >/dev/null 2>&1 || true
 docker volume rm -f "$NAME-data" "$NAME-repo" >/dev/null 2>&1 || true
 docker run -d --name "$NAME" $PLACE -v "$NAME-data:/data" \
-  -e HARNESS_ADMINS=acme -e HARNESS_LEGACY_USER=acme \
+  -e VERTEX_ADMINS=acme -e VERTEX_LEGACY_USER=acme \
   -e GATE_INSECURE_NO_ACCESS=1 -e PUBLIC_HOST=127.0.0.1 \
   -e LITELLM_BASE_URL=http://127.0.0.1:4099/v1 -e LITELLM_API_KEY=smoke \
   "$IMAGE" >/dev/null

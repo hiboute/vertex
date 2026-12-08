@@ -4,13 +4,13 @@
 // lowercase GitHub login, with their GitHub id once they first sign in (a
 // renamed or recreated account with the same login does not inherit access).
 // Admins (role `admin`) manage the list from /__harness/admin; the logins in
-// HARNESS_ADMINS are admins that the page cannot remove or demote.
+// VERTEX_ADMINS are admins that the page cannot remove or demote.
 //
 // Each person gets their own dsh on their own loopback port, running as their
 // own Linux user, with their own DSH_HOME (sessions, settings, plugins) and
 // HOME (git config, repositories, workspace). Folders are 0700, so one
 // person's agent cannot read another's files or token. The first admin, named
-// by HARNESS_LEGACY_USER, keeps the layout the harness had before sign-in
+// by VERTEX_LEGACY_USER, keeps the layout the harness had before sign-in
 // existed (uid 1000, /data/dsh, /data/home, port 3080), so their sessions and
 // worktrees, which store absolute paths, stay where they are.
 //
@@ -28,12 +28,13 @@ import { createDshAuth, untilSignIn } from './gate-auth.mjs'
 const env = process.env
 const log = (...a) => console.log(new Date().toISOString(), 'gate:', ...a)
 
-export const ADMINS = (env.HARNESS_ADMINS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
-const LEGACY = (env.HARNESS_LEGACY_USER || '').trim().toLowerCase()
+// The settings were HARNESS_*; those names are still read when the VERTEX_* one is unset.
+export const ADMINS = (env.VERTEX_ADMINS || env.HARNESS_ADMINS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
+const LEGACY = (env.VERTEX_LEGACY_USER || env.HARNESS_LEGACY_USER || '').trim().toLowerCase()
 const USERS_ROOT = env.HARNESS_USERS_DIR || '/data/users'
-const LEGACY_HOME = env.HARNESS_LEGACY_HOME || '/data/home'
-const LEGACY_DSH = env.HARNESS_LEGACY_DSH_HOME || '/data/dsh'
-const LEGACY_UID = Number(env.HARNESS_LEGACY_UID || 1000)
+const LEGACY_HOME = env.VERTEX_LEGACY_HOME || env.HARNESS_LEGACY_HOME || '/data/home'
+const LEGACY_DSH = env.VERTEX_LEGACY_DSH_HOME || env.HARNESS_LEGACY_DSH_HOME || '/data/dsh'
+const LEGACY_UID = Number(env.VERTEX_LEGACY_UID || env.HARNESS_LEGACY_UID || 1000)
 const FIRST_UID = 200001
 const FIRST_PORT = 3101
 const LEGACY_PORT = Number(env.DSH_PORT || 3080)
@@ -106,7 +107,7 @@ function load() {
     if (login === '__proto__') continue
     const u = Object.hasOwn(db.users, login) ? db.users[login] : null
     if (!u) {
-      db.users[login] = blank(login, 'admin', 'HARNESS_ADMINS')
+      db.users[login] = blank(login, 'admin', 'VERTEX_ADMINS')
       changed = true
     } else if (u.role !== 'admin') {
       u.role = 'admin'

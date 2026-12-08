@@ -4,6 +4,8 @@ Every environment variable Vertex Server reads, grouped by feature. With [`insta
 
 Columns: **Required** (the server refuses to start without it), **Default** (what applies when the variable is unset or empty), and what it does. "In code" defaults are the gate's or the bundle's own; where `install/compose.yaml` or `.env.example` sets another value, both are given.
 
+The settings were named `HARNESS_*` before; a server still reads the old name when the `VERTEX_*` one is unset, so an existing `.env` keeps working: `HARNESS_ADMINS`, `HARNESS_MEMORY`, `HARNESS_NAME`, `HARNESS_GITHUB_APP_NAME`, `HARNESS_REFRESH_SECONDS`, `HARNESS_LEGACY_USER`, `HARNESS_LEGACY_HOME`, `HARNESS_LEGACY_DSH_HOME`, `HARNESS_LEGACY_UID`, `HARNESS_BACKUP_ACCESS_KEY_ID`, `HARNESS_BACKUP_SECRET_ACCESS_KEY`, `HARNESS_BACKUP_REPOSITORY`, `HARNESS_BACKUP_PASSWORD`.
+
 Never put secret values in a file you commit. Variables marked **secret** hold keys or tokens.
 
 - [Required](#required)
@@ -25,7 +27,7 @@ Never put secret values in a file you commit. Variables marked **secret** hold k
 | Variable | Required | Default | What |
 | --- | --- | --- | --- |
 | `PUBLIC_HOST` | yes | none (the gate falls back to `localhost` and logs a warning) | The address people and the apps open, `host` or `host:port`, without `https://`. The GitHub callback URL, the cookie origin, the setup page and Caddy's certificate are built from it. |
-| `HARNESS_ADMINS` | yes | none (the gate exits) | GitHub logins of the admins, comma-separated, case-insensitive. They are admins from the first start and cannot be removed or demoted on the People page. |
+| `VERTEX_ADMINS` | yes | none (the gate exits) | GitHub logins of the admins, comma-separated, case-insensitive. They are admins from the first start and cannot be removed or demoted on the People page. |
 | `LLM_BASE_URL` | yes (install compose) | none | The model endpoint, OpenAI-compatible, ending in `/v1`. `install/compose.yaml` passes it to the harness as `LITELLM_BASE_URL`. |
 | `LLM_API_KEY` | no | `none` | **Secret.** The endpoint's key, passed as `LITELLM_API_KEY`. |
 | `LLM_MODEL` | yes (install compose) | none | The model id everyone gets by default, passed as `LITELLM_MODEL`. |
@@ -38,25 +40,25 @@ Read by `install/compose.yaml`, not by the harness.
 | --- | --- | --- | --- |
 | `VERTEX_IMAGE` | no | `ghcr.io/hiboute/vertex:latest` | The image to run. Tags: `:X.Y.Z` (one release, recommended), `:latest` (newest release), `:main` (every merged change), `:sha-<7>` (one commit). With `install/vertex.sh` from a checkout, empty builds the image from source. |
 | `VERTEX_CHANNEL` | no | `main` | `install/vertex.sh` only, with `VERTEX_IMAGE` empty: the branch an update fetches and builds. |
-| `HARNESS_MEMORY` | no | `4g` | Memory limit of the harness container: the gate, every person's agent and the commands they run. |
+| `VERTEX_MEMORY` | no | `4g` | Memory limit of the harness container: the gate, every person's agent and the commands they run. |
 | `COMPOSE_PROFILES` | no | none | Docker Compose's own variable. `backup` adds the nightly backup service. |
 
 ## Server and sign-in
 
 | Variable | Required | Default | What |
 | --- | --- | --- | --- |
-| `HARNESS_NAME` | no | `Vertex` | How the apps and pages name this server (shown before sign-in). |
-| `HARNESS_GITHUB_APP_NAME` | no | `Vertex Harness (<PUBLIC_HOST>)` | Name proposed for the GitHub App the setup page creates. See [GitHub sign-in](github-sign-in.md). |
+| `VERTEX_NAME` | no | `Vertex` | How the apps and pages name this server (shown before sign-in). |
+| `VERTEX_GITHUB_APP_NAME` | no | `Vertex Harness (<PUBLIC_HOST>)` | Name proposed for the GitHub App the setup page creates. See [GitHub sign-in](github-sign-in.md). |
 | `SESSION_DAYS` | no | `365` | Days a browser or app sign-in lasts after its last use. |
-| `HARNESS_REFRESH_SECONDS` | no | `300` | How often the gate refreshes people's GitHub user tokens ahead of their expiry. |
+| `VERTEX_REFRESH_SECONDS` | no | `300` | How often the gate refreshes people's GitHub user tokens ahead of their expiry. |
 | `GITHUB_URL` | no | `https://github.com` | GitHub's web address, for GitHub Enterprise Server. |
 | `GITHUB_API_URL` | no | `https://api.github.com` | GitHub's API address, for GitHub Enterprise Server (`https://<host>/api/v3`). |
 | `GATE_PORT` | no | `8080` | Port the gate listens on inside the container. Caddy and the healthcheck expect 8080. |
 | `GATE_INSECURE_NO_ACCESS` | no | unset | `1` turns off the Secure cookie flag, the same-origin checks and the Access check, for a local plain-HTTP test only. Never on a server people use. |
-| `HARNESS_LEGACY_USER` | no | unset | A GitHub login whose agent keeps the single-user layout of older installs (`/data/dsh`, `/data/home`, uid 1000) instead of `/data/users/<login>/`. Only for servers that existed before the multi-person sign-in. |
-| `HARNESS_LEGACY_HOME` | no | `/data/home` | That person's HOME. |
-| `HARNESS_LEGACY_DSH_HOME` | no | `/data/dsh` | That person's dsh state folder. |
-| `HARNESS_LEGACY_UID` | no | `1000` | That person's Linux uid. |
+| `VERTEX_LEGACY_USER` | no | unset | A GitHub login whose agent keeps the single-user layout of older installs (`/data/dsh`, `/data/home`, uid 1000) instead of `/data/users/<login>/`. Only for servers that existed before the multi-person sign-in. |
+| `VERTEX_LEGACY_HOME` | no | `/data/home` | That person's HOME. |
+| `VERTEX_LEGACY_DSH_HOME` | no | `/data/dsh` | That person's dsh state folder. |
+| `VERTEX_LEGACY_UID` | no | `1000` | That person's Linux uid. |
 | `DSH_PORT` | no | `3080` | Loopback port of that person's dsh. |
 
 ## Cloudflare Access (optional)
@@ -183,16 +185,16 @@ Only needed for the plugins people install. They go in `.env` like the rest; the
 
 ## Backups
 
-The `backup` service ([Upgrading](upgrading.md#backups)). Set all four `HARNESS_BACKUP_*` values, or none.
+The `backup` service ([Upgrading](upgrading.md#backups)). Set all four `VERTEX_BACKUP_*` values, or none.
 
 | Variable | Required | Default | What |
 | --- | --- | --- | --- |
-| `HARNESS_BACKUP_ACCESS_KEY_ID` | for backups | unset | S3 access key id of the bucket. Passed to restic as `AWS_ACCESS_KEY_ID`. |
-| `HARNESS_BACKUP_SECRET_ACCESS_KEY` | for backups | unset | **Secret.** S3 secret key, passed as `AWS_SECRET_ACCESS_KEY`. |
-| `HARNESS_BACKUP_REPOSITORY` | for backups | unset | restic repository, e.g. `s3:https://<account>.r2.cloudflarestorage.com/<bucket>`. Passed as `RESTIC_REPOSITORY`. |
-| `HARNESS_BACKUP_PASSWORD` | for backups | unset | **Secret.** The password restic encrypts with, passed as `RESTIC_PASSWORD`. Without it, the backup cannot be read: keep a copy elsewhere. |
+| `VERTEX_BACKUP_ACCESS_KEY_ID` | for backups | unset | S3 access key id of the bucket. Passed to restic as `AWS_ACCESS_KEY_ID`. |
+| `VERTEX_BACKUP_SECRET_ACCESS_KEY` | for backups | unset | **Secret.** S3 secret key, passed as `AWS_SECRET_ACCESS_KEY`. |
+| `VERTEX_BACKUP_REPOSITORY` | for backups | unset | restic repository, e.g. `s3:https://<account>.r2.cloudflarestorage.com/<bucket>`. Passed as `RESTIC_REPOSITORY`. |
+| `VERTEX_BACKUP_PASSWORD` | for backups | unset | **Secret.** The password restic encrypts with, passed as `RESTIC_PASSWORD`. Without it, the backup cannot be read: keep a copy elsewhere. |
 | `BACKUP_HOUR_UTC` | no | `22` | Hour of the nightly run, UTC. |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `RESTIC_REPOSITORY`, `RESTIC_PASSWORD`, `RESTIC_CACHE_DIR` | no | from the four above; cache `/cache` | The names inside the backup container. Set the `HARNESS_BACKUP_*` ones instead. |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `RESTIC_REPOSITORY`, `RESTIC_PASSWORD`, `RESTIC_CACHE_DIR` | no | from the four above; cache `/cache` | The names inside the backup container. Set the `VERTEX_BACKUP_*` ones instead. |
 
 ## Set by Vertex itself
 

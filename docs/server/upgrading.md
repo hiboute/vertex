@@ -87,10 +87,10 @@ The `backup` service copies the volume every night with [restic](https://restic.
 
    ```sh
    COMPOSE_PROFILES=backup
-   HARNESS_BACKUP_ACCESS_KEY_ID=<access key id>
-   HARNESS_BACKUP_SECRET_ACCESS_KEY=<secret key>
-   HARNESS_BACKUP_REPOSITORY=s3:https://<endpoint>/<bucket>
-   HARNESS_BACKUP_PASSWORD=<a long random password: store it elsewhere too>
+   VERTEX_BACKUP_ACCESS_KEY_ID=<access key id>
+   VERTEX_BACKUP_SECRET_ACCESS_KEY=<secret key>
+   VERTEX_BACKUP_REPOSITORY=s3:https://<endpoint>/<bucket>
+   VERTEX_BACKUP_PASSWORD=<a long random password: store it elsewhere too>
    #BACKUP_HOUR_UTC=22
    ```
 

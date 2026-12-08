@@ -32,7 +32,7 @@ mkdir vertex && cd vertex
 curl -fsSLo compose.yaml https://raw.githubusercontent.com/hiboute/vertex/main/install/compose.yaml
 curl -fsSLo .env https://raw.githubusercontent.com/hiboute/vertex/main/install/.env.example
 chmod 600 .env
-# fill PUBLIC_HOST, HARNESS_ADMINS, LLM_BASE_URL, LLM_API_KEY, LLM_MODEL in .env
+# fill PUBLIC_HOST, VERTEX_ADMINS, LLM_BASE_URL, LLM_API_KEY, LLM_MODEL in .env
 docker compose up -d
 ```
 

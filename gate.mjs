@@ -126,21 +126,21 @@ const GATE_PORT = Number(env.GATE_PORT || 8080)
 // callback URL, the cookie origin and the setup page are built from it.
 const PUBLIC_HOST = (env.PUBLIC_HOST || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '') || 'localhost'
 if (!env.PUBLIC_HOST) console.error('gate: PUBLIC_HOST is not set; using localhost (set it to the address people open, e.g. vertex.example.com)')
-// What the server-info route tells an app before anyone signs in (HARNESS_NAME: how the apps name it).
-const SERVER_NAME = (env.HARNESS_NAME || '').trim() || 'Vertex'
+// What the server-info route tells an app before anyone signs in (VERTEX_NAME: how the apps name it).
+const SERVER_NAME = (env.VERTEX_NAME || env.HARNESS_NAME || '').trim() || 'Vertex'
 const TEAM = (env.ACCESS_TEAM_DOMAIN || '').replace(/^https?:\/\//, '').replace(/\/$/, '')
 const EMAILS = (env.ACCESS_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
 const SERVICE_TOKENS = (env.ACCESS_SERVICE_TOKENS || '').split(',').map((s) => s.trim()).filter(Boolean)
 const SERVICE_TOKEN_USER = (env.ACCESS_SERVICE_TOKEN_USER || '').trim().toLowerCase()
 const AUD = (env.ACCESS_AUD || '').split(',').map((s) => s.trim()).filter(Boolean)
-const APP_NAME = env.HARNESS_GITHUB_APP_NAME || `Vertex Harness (${PUBLIC_HOST})`
+const APP_NAME = env.VERTEX_GITHUB_APP_NAME || env.HARNESS_GITHUB_APP_NAME || `Vertex Harness (${PUBLIC_HOST})`
 // Local testing only: GATE_INSECURE_NO_ACCESS=1 skips the Access check, the
 // Secure cookie flag and the same-origin checks, for a plain-HTTP test run.
 const INSECURE = env.GATE_INSECURE_NO_ACCESS === '1'
 const ACCESS_ON = Boolean(TEAM) && !INSECURE
 const ORIGIN = INSECURE ? null : `https://${PUBLIC_HOST}`
 if (users.ADMINS.length === 0) {
-  console.error('gate: HARNESS_ADMINS (GitHub logins of the admins) is required')
+  console.error('gate: VERTEX_ADMINS (GitHub logins of the admins) is required')
   process.exit(2)
 }
 
@@ -412,7 +412,7 @@ function saveToken(u, rec) {
 // Refresh every signed-in person's token a while before it expires (GitHub
 // App user tokens last 8 h; the refresh token lasts 6 months and is replaced
 // each time), and put it back in their profile if something removed it.
-const REFRESH_EVERY_MS = Number(env.HARNESS_REFRESH_SECONDS || 300) * 1000
+const REFRESH_EVERY_MS = Number(env.VERTEX_REFRESH_SECONDS || env.HARNESS_REFRESH_SECONDS || 300) * 1000
 const REFRESH_AHEAD_MS = 60 * 60_000
 const refreshing = new Map()
 async function refreshUser(u, force = false) {
@@ -897,7 +897,7 @@ async function setupRoute(req, res, access, url, me) {
   // setup page (the sign-in page links to it): nobody can sign in yet, so
   // there is no one else to ask. What keeps a stranger from claiming a fresh
   // server is the done step: the new app is kept only when its owner, the
-  // GitHub account that pressed Create on github.com, is one of HARNESS_ADMINS.
+  // GitHub account that pressed Create on github.com, is one of VERTEX_ADMINS.
   // The one-time key the gate logs at start, or an email from ACCESS_EMAILS,
   // still vouches for whoever holds it: their app is kept whatever its owner.
   // Once the app exists the page only says so.
@@ -926,7 +926,7 @@ async function setupRoute(req, res, access, url, me) {
   }
   const owner = String(created.owner || '').toLowerCase()
   if (!want.vouched && !users.ADMINS.includes(owner)) {
-    log(`refused the sign-in GitHub App ${created.slug}: its owner @${created.owner || '?'} is not in HARNESS_ADMINS`)
+    log(`refused the sign-in GitHub App ${created.slug}: its owner @${created.owner || '?'} is not in VERTEX_ADMINS`)
     return html(res, 403, pages.setupRefusedPage({ owner: created.owner, slug: created.slug, githubUrl: gh.GITHUB_URL }), { 'set-cookie': cookie(SETUP_COOKIE, '', 0) })
   }
   if (app) return redirect(res, '/__harness/login')

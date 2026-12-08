@@ -1,4 +1,4 @@
-// HARNESS_ADMINS and the access requests (gate/users.mjs) with names that every
+// VERTEX_ADMINS (here by its old name, HARNESS_ADMINS) and the access requests (gate/users.mjs) with names that every
 // object has: a GitHub account can be called `constructor`.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -16,9 +16,9 @@ ensureAuthDir()
 const users = await import('./users.mjs')
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }))
 
-test('an admin named in HARNESS_ADMINS is on the list, whatever the name', () => {
+test('an admin named in VERTEX_ADMINS, or by its old name HARNESS_ADMINS, is on the list, whatever the name', () => {
   assert.deepEqual(users.listUsers().map((u) => [u.login, u.role]).sort(), [['constructor', 'admin'], ['root', 'admin']])
-  assert.equal(users.getUser('constructor').addedBy, 'HARNESS_ADMINS')
+  assert.equal(users.getUser('constructor').addedBy, 'VERTEX_ADMINS')
   // Nothing was written onto what every object shares.
   assert.equal(Object.role, undefined)
   assert.equal(Object.keys(Object.prototype).length, 0)

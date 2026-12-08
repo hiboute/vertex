@@ -1,7 +1,7 @@
 // The first admin's setup of GitHub sign-in on a fresh server, on the real gate
 // (gate.mjs) in front of a fake GitHub API: the sign-in page links to the setup
 // page with no key, and the app GitHub creates is kept only when its owner is
-// one of HARNESS_ADMINS (or the one-time key from the log vouched for the page).
+// one of VERTEX_ADMINS (or the one-time key from the log vouched for the page).
 
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -46,8 +46,8 @@ async function startGate(t) {
   // No GATE_INSECURE_NO_ACCESS: the setup is checked as a real server runs it.
   const env = {
     PATH: `${bin}:${process.env.PATH}`, AUTH_DIR: auth, GATE_PORT: String(port), PUBLIC_HOST: '127.0.0.1',
-    HARNESS_ADMINS: 'Alice', HARNESS_LEGACY_USER: 'alice', HARNESS_LEGACY_UID: String(process.getuid()),
-    HARNESS_LEGACY_HOME: path.join(dir, 'home'), HARNESS_LEGACY_DSH_HOME: path.join(dir, 'dsh'), HARNESS_USERS_DIR: path.join(dir, 'users'),
+    VERTEX_ADMINS: 'Alice', VERTEX_LEGACY_USER: 'alice', VERTEX_LEGACY_UID: String(process.getuid()),
+    VERTEX_LEGACY_HOME: path.join(dir, 'home'), VERTEX_LEGACY_DSH_HOME: path.join(dir, 'dsh'), HARNESS_USERS_DIR: path.join(dir, 'users'),
     DSH_PORT: String(await freePort()), HARNESS_PROFILE_SETUP: path.join(dir, 'setup.sh'), HARNESS_CONTEXT_SYNC: path.join(dir, 'absent.mjs'),
     DRAIN_MAX_MS: '0', TESTSET_EVERY_MS: '0', GITHUB_API_URL: api, GITHUB_URL: 'https://github.example',
   }
@@ -97,7 +97,7 @@ test('a fresh server offers the setup on its sign-in page, and keeps the app an 
   // No key: the page opens for anyone, and says who must create the app.
   const { page, state, cookie } = await openSetup(gate)
   assert.match(page.text, /keeps it only if that account is one of its admins/)
-  // The owner's login is matched without regard to case (HARNESS_ADMINS is "Alice").
+  // The owner's login is matched without regard to case (VERTEX_ADMINS is "Alice").
   const done = await gate.get(`/__harness/setup/done?code=alice-1&state=${state}`, cookie)
   assert.equal(done.status, 302)
   assert.equal(done.headers.location, '/__harness/auth/start?next=%2F')

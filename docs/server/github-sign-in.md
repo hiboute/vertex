@@ -9,16 +9,16 @@ One app serves the whole server. Its keys live in the data volume, in `/data/aut
 
 ## The one-click way (recommended)
 
-1. Start the server ([Quick start](quick-start.md)) and sign in to github.com as one of the logins in `HARNESS_ADMINS`.
+1. Start the server ([Quick start](quick-start.md)) and sign in to github.com as one of the logins in `VERTEX_ADMINS`.
 2. Open `https://<PUBLIC_HOST>`. While no app exists, the sign-in page shows **Set up GitHub sign-in**, which opens `/__harness/setup`. Press **Create the GitHub App**. The page sends GitHub an [app manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest) with every setting below filled in.
 3. On GitHub, keep or change the name and press **Create GitHub App**. GitHub sends you back to `/__harness/setup/done`, which hands the app's id, client id, client secret and private key straight to the gate.
 4. You are taken to sign in, then to GitHub's **Install** page for the app: install it on your account, on all repositories or the ones the agents may work on. Everyone who signs in later is sent there after their first sign-in.
 
 The setup page creates the app on **your personal account**. For an app owned by an organization, use the manual way below.
 
-Who may set it up: while no app exists, anyone can open the setup page, but the server keeps the app GitHub creates only when its owner is one of `HARNESS_ADMINS` (compared without regard to case). An app created on any other account is not kept: the page says so, and asks to delete that app on GitHub. So a stranger who reaches a new server first cannot claim it. Once the app exists the page only says which app is in use.
+Who may set it up: while no app exists, anyone can open the setup page, but the server keeps the app GitHub creates only when its owner is one of `VERTEX_ADMINS` (compared without regard to case). An app created on any other account is not kept: the page says so, and asks to delete that app on GitHub. So a stranger who reaches a new server first cannot claim it. Once the app exists the page only says which app is in use.
 
-To create the app on an account that is not in `HARNESS_ADMINS` (a bot account, say), use the one-time link the gate logs at each start while no app exists; whoever holds its key is trusted, whatever account the app lands on:
+To create the app on an account that is not in `VERTEX_ADMINS` (a bot account, say), use the one-time link the gate logs at each start while no app exists; whoever holds its key is trusted, whatever account the app lands on:
 
 ```sh
 docker compose logs harness | grep -o '/__harness/setup?key=[A-Za-z0-9_-]*' | tail -n1
@@ -32,7 +32,7 @@ If you create the app yourself, or check one that exists, these are the settings
 
 | GitHub App setting | Value |
 | --- | --- |
-| GitHub App name | anything unique on GitHub, e.g. `Vertex (<host>)` (default from `HARNESS_GITHUB_APP_NAME`) |
+| GitHub App name | anything unique on GitHub, e.g. `Vertex (<host>)` (default from `VERTEX_GITHUB_APP_NAME`) |
 | Homepage URL | `https://<host>` |
 | Callback URL | `https://<host>/__harness/auth/callback` (exactly one) |
 | Expire user authorization tokens | on (the default) |

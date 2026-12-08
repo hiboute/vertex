@@ -14,14 +14,14 @@ Signed in as an admin, the **Status page** (`/__harness/status`) shows the model
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `required variable PUBLIC_HOST is missing a value: set PUBLIC_HOST in .env` (or `LLM_BASE_URL`, `LLM_MODEL`, `HARNESS_ADMINS`) | A required setting is empty. | Fill it in `.env` ([Quick start](quick-start.md#3-fill-the-five-required-settings)). |
+| `required variable PUBLIC_HOST is missing a value: set PUBLIC_HOST in .env` (or `LLM_BASE_URL`, `LLM_MODEL`, `VERTEX_ADMINS`) | A required setting is empty. | Fill it in `.env` ([Quick start](quick-start.md#3-fill-the-five-required-settings)). |
 | Every required variable is reported missing, or `env file .../.env not found` | `.env` is missing, or not beside `compose.yaml`. | Download `.env.example` as `.env` beside `compose.yaml` (the `curl` of the quick start). |
 | `configs.caddyfile Additional property content is not allowed` | Docker Compose older than 2.23. | Update Docker (`docker compose version`). |
 | `curl: (22) ... 404` when downloading the files | A typo in the address. | Copy the two `curl` lines from the [Quick start](quick-start.md#2-download-the-compose-file-and-the-settings-template). |
 | `pull access denied`, `denied` or `unauthorized` for the image | A typo in `VERTEX_IMAGE`, or an image of your own in a private registry this machine is not signed in to. | Check `VERTEX_IMAGE` ([Source and image](README.md#source-and-image)); `docker login` for a private registry. |
 | `manifest unknown` for the image | The tag does not exist. | Check the tag on the [package page](https://github.com/users/hiboute/packages/container/package/vertex); `:latest` exists only after a `vX.Y.Z` release. |
-| `gate: HARNESS_ADMINS (GitHub logins of the admins) is required`, container restarts | `HARNESS_ADMINS` reached the container empty. | Set it in `.env`, `docker compose up -d`. |
-| `harness` stays `starting` or turns `unhealthy` | The gate did not answer on 8080 within the start period; often out of memory. | `docker compose logs harness`; `docker stats`; raise `HARNESS_MEMORY` or the machine's memory. |
+| `gate: VERTEX_ADMINS (GitHub logins of the admins) is required`, container restarts | `VERTEX_ADMINS` reached the container empty. | Set it in `.env`, `docker compose up -d`. |
+| `harness` stays `starting` or turns `unhealthy` | The gate did not answer on 8080 within the start period; often out of memory. | `docker compose logs harness`; `docker stats`; raise `VERTEX_MEMORY` or the machine's memory. |
 | Port 80 or 443 already in use | Another web server runs on the machine. | Stop it, or drop Caddy and put your proxy in front ([Quick start](quick-start.md#already-running-a-reverse-proxy)). |
 
 ## HTTPS and the address
@@ -39,7 +39,7 @@ Signed in as an admin, the **Status page** (`/__harness/status`) shows the model
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| "Not an admin of this server" after creating the GitHub App | You were signed in to github.com as an account that is not in `HARNESS_ADMINS`, so the server did not keep the app. | Delete that app on GitHub (the page links to it), sign in to github.com as an admin, and press **Set up again**. Or add that login to `HARNESS_ADMINS` and `docker compose up -d` first ([GitHub sign-in](github-sign-in.md#the-one-click-way-recommended)). |
+| "Not an admin of this server" after creating the GitHub App | You were signed in to github.com as an account that is not in `VERTEX_ADMINS`, so the server did not keep the app. | Delete that app on GitHub (the page links to it), sign in to github.com as an admin, and press **Set up again**. Or add that login to `VERTEX_ADMINS` and `docker compose up -d` first ([GitHub sign-in](github-sign-in.md#the-one-click-way-recommended)). |
 | GitHub says "The redirect_uri is not associated with this application" | The app's callback URL does not match `PUBLIC_HOST`. | In the app's settings on GitHub set `https://<PUBLIC_HOST>/__harness/auth/callback` ([GitHub sign-in](github-sign-in.md)). |
 | "Sign-in failed" after GitHub | The server could not reach GitHub, or the client secret changed. | Check outbound HTTPS from the machine; regenerate the secret if needed ([GitHub sign-in](github-sign-in.md#changing-or-replacing-the-app)). |
 | A person signs in but cannot get in | Nobody let them in yet. | An admin opens People (`/__harness/admin`) and lets them in. |
