@@ -174,18 +174,29 @@ enum HarnessEnvironments {
     /// The Sandboxed switch of the environment picker, kept like the web keeps it.
     static let sandboxedKey = "environment.sandboxed"
 
-    static func list(_ rpc: RPCClient) async throws -> [HarnessEnvironment] {
+    /// `body` unless the Runners & environments plugin is known missing (FeatureAvailability):
+    /// then nothing is asked; a route found missing hides the plugin's entry points.
+    @discardableResult
+    @MainActor static func call<T>(_ body: () async throws -> T) async throws -> T {
+        try FeatureAvailability.shared.require(.runners)
+        do { return try await body() } catch {
+            FeatureAvailability.shared.note(error, for: .runners)
+            throw error
+        }
+    }
+
+    @MainActor static func list(_ rpc: RPCClient) async throws -> [HarnessEnvironment] {
         try await state(rpc).environments
     }
 
     /// The environments and the sandboxes: what the sidebar needs to say where each workspace runs.
-    static func places(_ rpc: RPCClient) async throws -> [HarnessEnvironment] {
-        let v = try await rpc.http("GET", "api/environments/state")
+    @MainActor static func places(_ rpc: RPCClient) async throws -> [HarnessEnvironment] {
+        let v = try await call { try await rpc.http("GET", "api/environments/state") }
         return ((v["environments"]?.array ?? []) + (v["sandboxes"]?.array ?? [])).compactMap(HarnessEnvironment.init)
     }
 
-    static func state(_ rpc: RPCClient) async throws -> (environments: [HarnessEnvironment], sandbox: SandboxOptions) {
-        let v = try await rpc.http("GET", "api/environments/state")
+    @MainActor static func state(_ rpc: RPCClient) async throws -> (environments: [HarnessEnvironment], sandbox: SandboxOptions) {
+        let v = try await call { try await rpc.http("GET", "api/environments/state") }
         return ((v["environments"]?.array ?? []).compactMap(HarnessEnvironment.init), SandboxOptions(v["options"]?["sandbox"]))
     }
 
@@ -218,8 +229,8 @@ enum HarnessEnvironments {
     }
 
     /// The Macs running Vertex that this harness knows (`runtime-tools/devices`).
-    static func devices(_ rpc: RPCClient) async throws -> [HarnessDevice] {
-        let v = try await rpc.http("GET", "api/runtime-tools/devices")
+    @MainActor static func devices(_ rpc: RPCClient) async throws -> [HarnessDevice] {
+        let v = try await call { try await rpc.http("GET", "api/runtime-tools/devices") }
         return (v["devices"]?.array ?? []).compactMap(HarnessDevice.init)
     }
 
@@ -232,6 +243,7 @@ enum HarnessEnvironments {
                                         sandboxed: Bool = false, git: GitSource? = nil,
                                         progress: (@MainActor (SandboxProgress?) -> Void)? = nil,
                                         note: @MainActor (String?) -> Void) async throws -> String {
+        try FeatureAvailability.shared.require(.runners)
         var env = environment
         if let e = env, e.isLocal {
             env = try await device(store.rpc, deviceId: e.deviceId ?? "", name: e.deviceName ?? HarnessEnvironment.hostName,
@@ -524,9 +536,13 @@ struct SessionMoveResult: Equatable {
 }
 
 enum SessionMove {
-    static func options(_ rpc: RPCClient, sessionId: String) async throws -> SessionMoveOptions {
+    @MainActor static func options(_ rpc: RPCClient, sessionId: String) async throws -> SessionMoveOptions {
         do {
-            return SessionMoveOptions(try await rpc.http("GET", "api/environments/move", query: ["sessionId": sessionId]))
+            return SessionMoveOptions(try await HarnessEnvironments.call {
+                try await rpc.http("GET", "api/environments/move", query: ["sessionId": sessionId])
+            })
+        } catch let e as HarnessError where FeatureAvailability.isRouteMissing(e) {
+            throw HarnessError.remote(code: "environment", message: "Install the Runners & environments plugin to move sessions.")
         } catch HarnessError.remote(code: "http-404", _) {
             throw HarnessError.remote(code: "environment", message: "This server can't move sessions yet.")
         }

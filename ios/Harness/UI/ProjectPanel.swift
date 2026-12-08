@@ -200,9 +200,11 @@ struct ProjectSidePanel<Context: View>: View {
                 Button(a.title, systemImage: "star") { open(.artifact(a.id)) }
                     .accessibilityIdentifier("panel.plus.artifact.\(a.id)")
             }
-            Divider()
-            Button("Pin an artifact\u{2026}", systemImage: "pin") { picking = true }
-                .accessibilityIdentifier("panel.plus.pin")
+            if FeatureAvailability.shared.offers(.artifacts) {
+                Divider()
+                Button("Pin an artifact\u{2026}", systemImage: "pin") { picking = true }
+                    .accessibilityIdentifier("panel.plus.pin")
+            }
         } label: {
             Image(systemName: "plus").font(.scaled(size: 14, weight: .medium)).frame(width: 28, height: 28)
         }

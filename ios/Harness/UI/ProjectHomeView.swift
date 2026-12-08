@@ -408,8 +408,10 @@ struct ProjectHomeView: View {
                         }
                         .accessibilityIdentifier("threads.pinned.\(a.id)")
                     }
-                    Button("Pin an artifact\u{2026}", systemImage: "pin") { pickingPin = true }
-                        .accessibilityIdentifier("threads.pinArtifact")
+                    if FeatureAvailability.shared.offers(.artifacts) {
+                        Button("Pin an artifact\u{2026}", systemImage: "pin") { pickingPin = true }
+                            .accessibilityIdentifier("threads.pinArtifact")
+                    }
                 }
             } label: {
                 HStack(spacing: 6) {

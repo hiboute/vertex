@@ -145,7 +145,7 @@ struct DrawerView: View {
             .refreshable { await store.refresh() }
             .task { store.loadWebSidebar() }
             // Pinned projects and which sessions are in a project; again when sessions come and go.
-            .task(id: store.sessions.count) { await index.load(store) }
+            .task(id: "\(store.sessions.count)|\(FeatureAvailability.shared.offers(.projects))") { await index.load(store) }
             .task {
                 // A thread can start waiting on the person at any time: the dot follows.
                 while !Task.isCancelled {
@@ -154,8 +154,8 @@ struct DrawerView: View {
                 }
             }
             // Which threads each project chat started; again as sessions start and stop.
-            .task(id: "\(store.sessions.count)-\(store.running.count)") { await tree.load(store) }
-            .task(id: store.workspaces.count) { await loadEnvironments() }
+            .task(id: "\(store.sessions.count)-\(store.running.count)|\(FeatureAvailability.shared.offers(.projects))") { await tree.load(store) }
+            .task(id: "\(store.workspaces.count)|\(FeatureAvailability.shared.offers(.runners))") { await loadEnvironments() }
             .overlay {
                 if query.isEmpty && store.sessions.values.allSatisfy(\.blank) && store.pending.isEmpty {
                     ContentUnavailableView("No sessions yet", systemImage: "bubble.left.and.text.bubble.right",
@@ -385,6 +385,8 @@ struct DrawerView: View {
         #if DEBUG
         if Demo.isOn { environments = Demo.environments; return }
         #endif
+        // Without Runners & environments every workspace is on the server: no place to label.
+        guard FeatureAvailability.shared.offers(.runners) else { environments = []; return }
         if let list = try? await HarnessEnvironments.places(store.rpc) { environments = list }
     }
 

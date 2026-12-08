@@ -47,9 +47,26 @@ struct MacSettingsView: View {
         }
         static let harness: [Pane] = [.account, .general, .models, .plugins, .connectors, .presets, .notify, .messageEdit, .advanced]
         static let vertex: [Pane] = [.interface, .runner, .updates]
+
+        /// The optional plugin behind a pane: MCP connectors, and Runner (this Mac serves Runners & environments).
+        var feature: ServerFeature? {
+            switch self {
+            case .connectors: .connectors
+            case .runner: .runners
+            default: nil
+            }
+        }
+
+        /// Whether the pane is listed: not when its plugin is known missing.
+        @MainActor func isOffered(_ availability: FeatureAvailability) -> Bool {
+            feature.map { availability.offers($0) } ?? true
+        }
     }
 
-    private var pane: Pane { Pane(rawValue: selected) ?? .account }
+    private var pane: Pane {
+        let p = Pane(rawValue: selected) ?? .account
+        return p.isOffered(FeatureAvailability.shared) ? p : .account
+    }
 
     /// About 980 x 900, smaller on a small screen.
     static var size: CGSize {
@@ -61,10 +78,10 @@ struct MacSettingsView: View {
         HStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 1) {
-                    ForEach(Pane.harness) { row($0) }
+                    ForEach(Pane.harness.filter { $0.isOffered(FeatureAvailability.shared) }) { row($0) }
                     Text("Vertex for Mac").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.tertiary)
                         .padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 4)
-                    ForEach(Pane.vertex) { row($0) }
+                    ForEach(Pane.vertex.filter { $0.isOffered(FeatureAvailability.shared) }) { row($0) }
                 }
                 .padding(10)
             }

@@ -38,11 +38,15 @@ final class HarnessStore {
     private(set) var webPanels: [WebPanel] = WebSidebar.cached() {
         didSet { WebSidebar.cache(webPanels) }
     }
-    var navEntries: [NavEntry] { webPanels.isEmpty ? inventoryEntries : WebSidebar.entries(webPanels) }
+    /// Without the entries of optional plugins this person does not have (FeatureAvailability):
+    /// the web's list read at the last launch may still name them.
+    var navEntries: [NavEntry] {
+        FeatureAvailability.shared.offered(webPanels.isEmpty ? inventoryEntries : WebSidebar.entries(webPanels))
+    }
     /// The web's More menu rows the app lists under its own More (Shortcut Extensions, ...).
     var moreEntries: [NavEntry] {
         let listed = Set(navEntries.map { $0.title.lowercased() })
-        return WebSidebar.moreEntries(webPanels).filter { !listed.contains($0.title.lowercased()) }
+        return FeatureAvailability.shared.offered(WebSidebar.moreEntries(webPanels)).filter { !listed.contains($0.title.lowercased()) }
     }
     /// The web Settings' server values (General, presets, providers); read at launch
     /// so the app applies the person's theme, font size, work details and Send mode.
@@ -193,6 +197,8 @@ final class HarnessStore {
             account = HarnessAccount(me)
             if let account { ServerLinks.save(account) }
         }
+        // Optional plugins (Projects, Artifacts, Today...): hide what this person has not installed.
+        Task { await FeatureAvailability.shared.check(self) }
         if let p = try? await rpc.call("permissionPresets/catalog") {
             presets = PermissionPreset.parse(p)
             defaultPreset = p["defaultPreset"]?.string ?? defaultPreset
@@ -418,7 +424,8 @@ final class HarnessStore {
         Task { await settingsModel.load() }
         var mods = Set<String>()
         if let inv = try? await rpc.call("pluginInventory/list") { mods = NavEntry.activeModules(inv) }
-        if !mods.contains(where: { $0.hasSuffix("/mcp-connectors") }),
+        // MCP connectors is a plugin too: nothing asked once FeatureAvailability knows it missing.
+        if !mods.contains(where: { $0.hasSuffix("/mcp-connectors") }), FeatureAvailability.shared.offers(.connectors),
            (try? await rpc.http("GET", "api/mcp-connectors/connectors"))?["connectors"] != nil {
             mods.insert("@local/mcp-connectors")
         }
@@ -432,6 +439,20 @@ final class HarnessStore {
     var defaultWorkspaceId: String? {
         current.flatMap { workspace(for: $0.sessionId)?.id } ?? selectedWorkspaceId
             ?? workspaces.max { ($0.updatedAt ?? .distantPast) < ($1.updatedAt ?? .distantPast) }?.id
+    }
+
+    /// The workspace a plain session starts in: `defaultWorkspaceId`, or, on a harness
+    /// with no workspace yet, one made in the server's home folder, as the web's first session.
+    func plainWorkspaceId() async throws -> String {
+        if let w = defaultWorkspaceId { return w }
+        var path = home
+        if path?.isEmpty ?? true { path = try await rpc.call("directoryPicker/list")["path"]?.string }
+        guard let path, !path.isEmpty, let id = try await createWorkspace(path: path) else {
+            throw HarnessError.remote(code: "workspace", message: "Add a workspace first.")
+        }
+        await refresh()
+        selectedWorkspaceId = id
+        return id
     }
 
     /// "Create your plugin": a session on the `cordis` preset with the web's prompt as an unsent draft.

@@ -388,16 +388,27 @@ final class ProjectIndex {
 
     /// Reads the list again; `force` skips the few seconds a fresh list is kept.
     func load(_ store: HarnessStore, force: Bool = false) async {
+        // No Projects plugin for this person: nothing pinned, nothing to ask.
+        guard FeatureAvailability.shared.offers(.projects) else {
+            if !projects.isEmpty { apply([]) }
+            if !waiting.isEmpty { waiting = [:] }
+            return
+        }
         if !force, let at = loadedAt, Date().timeIntervalSince(at) < 5 { return }
         loadedAt = Date()
-        guard let list = try? await Projects.list(store.rpc) else { return }
+        let list: [HarnessProject]
+        do { list = try await Projects.list(store.rpc) } catch {
+            if FeatureAvailability.shared.note(error, for: .projects) { apply([]) }
+            return
+        }
         apply(list)
         await loadWaiting(store)
     }
 
     /// Reads which projects have a thread waiting on the person (the menu polls it).
     func loadWaiting(_ store: HarnessStore) async {
-        guard let s = try? await ProjectThreads.summary(store.rpc) else { return }
+        guard FeatureAvailability.shared.offers(.projects),
+              let s = try? await ProjectThreads.summary(store.rpc) else { return }
         let next = s.projects.compactMapValues { $0.counts.blocked > 0 ? $0.counts.blocked : nil }
         if next != waiting { waiting = next }
     }

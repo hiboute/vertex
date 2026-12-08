@@ -829,7 +829,8 @@ enum ProjectThreads {
         #if DEBUG
         if Demo.isOn { return Demo.role(sessionId) }
         #endif
-        guard let v = try? await rpc.http("GET", "\(base)/of", query: ["sessionId": sessionId]) else { return nil }
+        guard await FeatureAvailability.shared.offers(.projects),
+              let v = try? await rpc.http("GET", "\(base)/of", query: ["sessionId": sessionId]) else { return nil }
         return SessionProjectRole(v)
     }
 
@@ -1100,6 +1101,11 @@ final class ProjectThreadTree {
         #if DEBUG
         if Demo.isOn { return }
         #endif
+        // No Projects plugin for this person: no tree (and none left from before).
+        guard FeatureAvailability.shared.offers(.projects) else {
+            if !projects.isEmpty { projects = [] }
+            return
+        }
         if !force, let at = loadedAt, Date().timeIntervalSince(at) < 5 { return }
         loadedAt = Date()
         guard let v = try? await store.rpc.http("GET", "api/project-threads/tree") else { return }
