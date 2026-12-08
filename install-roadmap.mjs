@@ -1,9 +1,10 @@
 import { readFileSync, writeFileSync, mkdirSync, symlinkSync, lstatSync, readlinkSync, unlinkSync, renameSync, realpathSync, existsSync, rmSync } from 'node:fs';
 import { join, resolve, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { findPluginsIn, nativePluginIds, pluginDirs } from './gate/plugins.mjs';
-import { registryPort, registryUrl, writeRegistryNpmrc } from './gate/plugin-registry.mjs';
+import { registryPort, registryUrl, writeMarketIndex, writeRegistryNpmrc } from './gate/plugin-registry.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -424,7 +425,19 @@ export async function setupProfile(profile, root = HERE, pluginsDir = pluginDirs
     writeFileSync(tmp, content, { mode: 0o600 });
     renameSync(tmp, recordFile);
   }
+  // Discover lists the registry's index while there is something native to install from it.
+  try {
+    const changed = writeMarketIndex(profile, port, wanted.length > 0, options.yaml ?? loadYaml());
+    if (changed) log(`Discover ${changed === 'added' ? 'lists' : 'no longer lists'} the plugin registry's index`);
+  } catch (e) { log(`Discover's list of plugin indexes was left as it is: ${e.message}`); }
   return { linked, native: { done, failed, kept: plan.kept } };
+}
+
+/** The yaml package dsh ships (the one context-sync.mjs uses), else this folder's. */
+function loadYaml() {
+  const roots = [process.env.DSH_NODE_MODULES, (() => { try { return execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim(); } catch { return null; } })()].filter(Boolean);
+  for (const root of roots) { try { return createRequire(join(root, '@deepseek-ai/dsh/package.json'))('yaml'); } catch { /* next */ } }
+  return createRequire(import.meta.url)('yaml');
 }
 
 // realpath: started through a symlinked folder, argv[1] and import.meta.url

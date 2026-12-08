@@ -34,7 +34,7 @@ Then `docker compose up -d`. Without `VERTEX_PLUGINS_REPO` the Plugins page list
 
 **Updates**: every 15 minutes (`VERTEX_PLUGINS_AUTO_UPDATE_MS`) active plugins are brought to the catalog's version; the gate restarts by itself at the first moment nothing runs (`VERTEX_PLUGINS_AUTO_RESTART=0` leaves that to an admin).
 
-**Native mode** (per plugin, on the page): instead of linking the plugin into every profile, each person's dsh installs it from a small registry the gate serves on `127.0.0.1:4873`, as upstream dsh installs any plugin. A person can then remove it from their own profile. Only for plugins without a coded gate part.
+**Native mode** (per plugin, on the page): instead of linking the plugin into every profile, each person's dsh installs it from a small registry the gate serves on `127.0.0.1:4873`, as upstream dsh installs any plugin. A person can then remove it from their own profile, and install it again from dsh's **Discover** tab: while one plugin or more is native, every profile whose Discover tab is switched on lists the registry's index (`http://127.0.0.1:4873/index.json`, "Vertex plugins", with each plugin's icon) beside the indexes the person added. Only for plugins without a coded gate part: a plugin whose declared block an admin approved has none, once the harness restarted.
 
 ## What a plugin needs
 
