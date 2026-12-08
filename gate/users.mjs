@@ -449,6 +449,9 @@ function childEnv(u) {
     USER: u.legacy ? 'node' : `h${u.uid}`,
     LOGNAME: u.legacy ? 'node' : `h${u.uid}`,
     SHELL: '/bin/bash',
+    // Every Node process of the person (their dsh, and what their agent runs) ignores SIGUSR1, which would open Node's
+    // debugger on loopback for anyone in the container to attach to (entrypoint.sh).
+    NODE_OPTIONS: [out.NODE_OPTIONS, '--disable-sigusr1'].filter(Boolean).join(' '),
     // VERTEX_USER, and HARNESS_USER (its old name) for plugins that still read that one.
     VERTEX_USER: u.login,
     HARNESS_USER: u.login,
