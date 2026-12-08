@@ -45,8 +45,9 @@ GitHub sign-in**: GitHub creates the sign-in app in one click (its keys stay
 on the server, in the data volume). The server keeps the app only when an
 admin created it, so nobody else can claim a new server.
 
-Then sign in as one of the admins. Other people sign in too and wait on the
-People page (`/__harness/admin`) until an admin lets them in.
+Then sign in as one of the admins. Other people sign in too and wait until an
+admin lets them in from Settings > User access (the old `/__harness/admin`
+address opens it).
 
 ## 3. Apps
 

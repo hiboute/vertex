@@ -5,7 +5,7 @@ How Vertex stays a thin layer on top of DeepSeek Harness (dsh), so that taking a
 ## The three layers
 
 1. **DeepSeek Harness, unmodified.** The `@deepseek-ai/*` packages, as upstream publishes them on npm, or built from upstream's source with upstream's own build and release scripts (the fork `hiboute/deepseek-harness`, byte-identical to `deepseek-ai/deepseek-harness`: no commit, no added file, not even a workflow). The build lives here, in [`.github/workflows/dsh-base.yml`](../.github/workflows/dsh-base.yml), and the commit it builds is pinned in [`dsh-base.json`](../dsh-base.json).
-2. **Vertex plugins.** Everything Vertex adds to dsh is a standard dsh plugin: a package with a `cordis.patch.yml` row (or a `cordis.yml` entry), loaded by dsh through its documented extension points. Vertex Server carries core bundles of its own in this repository (`automations/`, `environments/`, `project-threads/`, `voice/`...), and optional plugins come from a catalog; all are built the same way.
+2. **Vertex plugins.** Everything Vertex adds to dsh is a standard dsh plugin: a package with a `cordis.patch.yml` row (or a `cordis.yml` entry), loaded by dsh through its documented extension points. Vertex Server carries core bundles of its own in this repository (`compute-queue/`, `git-workspace/`, `harness-account/`...), and optional plugins come from a catalog; all are built the same way.
 3. **Vertex Server.** The Docker image built from this repository's [`Dockerfile`](../Dockerfile) and published as `ghcr.io/hiboute/vertex`: the unmodified dsh, the gate (`gate.mjs`, `gate/`: sign-in, one dsh per person, the Plugins page) and the plugins, wired together at start by `entrypoint.sh` and `profile-setup.sh`.
 
 ## The contract
@@ -68,6 +68,6 @@ Two build arguments at the top of the [`Dockerfile`](../Dockerfile):
 
 Only the chosen source is pulled; this needs BuildKit (Docker 23 and later build with it by default). To build from a dist image of your own, change the `FROM ghcr.io/hiboute/vertex-dsh` line.
 
-In both cases dsh's `node_modules` folder is `/opt/dsh/node_modules` (`ENV DSH_NODE_MODULES`; with `npm` it is a link to `npm root -g`). The untouched check, `context-sync.mjs` and `lean-preset/build.mjs` read it.
+In both cases dsh's `node_modules` folder is `/opt/dsh/node_modules` (`ENV DSH_NODE_MODULES`; with `npm` it is a link to `npm root -g`). The untouched check and `context-sync.mjs` read it.
 
 The tests install dsh from `package.json`, so with an off-tag pin they would not run the same code as the image; pin release tags (`dsh-v*`), whose npm version is the same build.

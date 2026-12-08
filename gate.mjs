@@ -1,5 +1,5 @@
 // Front for Vertex Harness (DeepSeek Harness `dsh web`, rebranded) on vertex.example.com: GitHub
-// sign-in, one dsh per person, and the People page.
+// sign-in, one dsh per person, and the API behind Settings, User access.
 //
 //   1. Optional Cloudflare Access check, only when ACCESS_TEAM_DOMAIN is set.
 //      Without it (the usual case: GitHub sign-in is the login), step 2 is
@@ -104,7 +104,7 @@ import { createVoiceGate, PATH as VOICE_PATH } from './gate/voice.mjs'
 import { createAppUpdates, PREFIX as APP_UPDATES_PATH } from './gate/app-updates.mjs'
 import { modelIdentity } from './compute-queue/identity.js'
 import { CORE_CHECK_ID, createCoreConsole } from './gate/spark-console.mjs'
-import { createRuntimeGate } from './runtime-tools/gate.mjs'
+import { createRuntimeGate } from './gate/preview.mjs'
 import { declaredGateIds, declaredSwitches, findPlugins, loadPlugins } from './gate/plugins.mjs'
 import { createServices } from './gate/services.mjs'
 import { readDeclared } from './gate/declared-gate.mjs'
@@ -139,6 +139,8 @@ const APP_NAME = env.VERTEX_GITHUB_APP_NAME || env.HARNESS_GITHUB_APP_NAME || `V
 const INSECURE = env.GATE_INSECURE_NO_ACCESS === '1'
 const ACCESS_ON = Boolean(TEAM) && !INSECURE
 const ORIGIN = INSECURE ? null : `https://${PUBLIC_HOST}`
+// Where admins manage people: dsh's Settings, opened at User access (harness-account/client.js reads `settings`).
+const USER_ACCESS = '/?settings=harness-users'
 // Without VERTEX_ADMINS (and no admin kept from before), the server is first come, first served:
 // whoever sets up GitHub sign-in becomes its admin (setupRoute).
 if (users.ADMINS.length === 0) console.error('gate: VERTEX_ADMINS is not set; until someone is admin, the first person to set up GitHub sign-in becomes the admin')
@@ -827,11 +829,16 @@ async function harnessRoute(req, res, access, url) {
     return json(res, 410, { error: 'Plugins are installed from dsh\'s own Plugins page (Discover).' })
   }
 
-  if (p === '/__harness/admin' || p.startsWith('/__harness/api/users')) {
-    if (!me) return wantsHtml(req) ? redirect(res, `/__harness/login?next=${encodeURIComponent('/')}`) : json(res, 401, { error: 'signed out' })
-    if (me.role !== 'admin') return wantsHtml(req) ? html(res, 403, pages.messagePage('Admins only', 'The People page is for admins.')) : json(res, 403, { error: 'admins only' })
-    if (p === '/__harness/admin') return html(res, 200, pages.adminPage(me))
-    return usersApi(req, res, url, me)
+  // People are managed in dsh's Settings, User access (the harness-account bundle): the old page's address opens it there.
+  if (p === '/__harness/admin') {
+    if (!me) return wantsHtml(req) ? redirect(res, `/__harness/login?next=${encodeURIComponent(USER_ACCESS)}`) : json(res, 401, { error: 'signed out' })
+    if (me.role !== 'admin') return wantsHtml(req) ? html(res, 403, pages.messagePage('Admins only', 'User access is for admins.')) : json(res, 403, { error: 'admins only' })
+    return redirect(res, USER_ACCESS)
+  }
+  if (p.startsWith('/__harness/api/users') || p === '/__harness/api/teams' || p.startsWith('/__harness/api/teams/')) {
+    if (!me) return json(res, 401, { error: 'signed out' })
+    if (me.role !== 'admin') return json(res, 403, { error: 'admins only' })
+    return p.startsWith('/__harness/api/teams') ? teamsApi(req, res, url, me) : usersApi(req, res, url, me)
   }
 
   return send(res, 404, 'not found\n', { 'content-type': 'text/plain' })
@@ -945,6 +952,50 @@ async function setupRoute(req, res, access, url, me) {
   return redirect(res, '/__harness/auth/start?next=%2F', { 'set-cookie': cookie(SETUP_COOKIE, '', 0) })
 }
 
+// Teams (gate/users.mjs): admins create, rename and delete them, and put people in and out.
+// GET lists them; each person in GET /__harness/api/users also carries the ids of their teams.
+async function teamsApi(req, res, url, me) {
+  if (req.method !== 'GET' && !sameOrigin(req, true)) return json(res, 403, { error: 'cross-site request refused' })
+  const rest = url.pathname.slice('/__harness/api/teams'.length).split('/').filter(Boolean).map(decodeURIComponent)
+  const said = (detail) => { log(`@${me.login}: ${detail}`); audit.record({ who: me.login, kind: 'admin', detail }) }
+  try {
+    if (rest.length === 0 && req.method === 'GET') return json(res, 200, { teams: users.listTeams() })
+    if (rest.length === 0 && req.method === 'POST') {
+      const made = users.createTeam((await readBody(req)).name, me.login)
+      said(`Created the team "${made.name}"`)
+      return json(res, 201, made)
+    }
+    if (rest.length === 1 && req.method === 'POST') {
+      const out = users.renameTeam(rest[0], (await readBody(req)).name)
+      if (out.before !== out.name) said(`Renamed the team "${out.before}" to "${out.name}"`)
+      const { before, ...team } = out
+      return json(res, 200, team)
+    }
+    if (rest.length === 1 && req.method === 'DELETE') {
+      const gone = users.deleteTeam(rest[0])
+      said(`Deleted the team "${gone.name}"`)
+      return json(res, 200, { deleted: gone.id })
+    }
+    if (rest.length === 2 && rest[1] === 'members' && req.method === 'POST') {
+      const login = String((await readBody(req)).login || '').trim().replace(/^@/, '').toLowerCase()
+      const before = users.listTeams().find((t) => t.id === rest[0])
+      const out = users.addToTeam(rest[0], login)
+      if (before && !before.members.includes(login)) said(`Added @${login} to the team "${out.name}"`)
+      return json(res, 200, out)
+    }
+    if (rest.length === 3 && rest[1] === 'members' && req.method === 'DELETE') {
+      const login = rest[2].toLowerCase()
+      const before = users.listTeams().find((t) => t.id === rest[0])
+      const out = users.removeFromTeam(rest[0], login)
+      if (before && before.members.includes(login)) said(`Took @${login} out of the team "${out.name}"`)
+      return json(res, 200, out)
+    }
+    return json(res, 404, { error: 'not found' })
+  } catch (e) {
+    return json(res, e.status || 500, { error: e.status ? e.message : 'The teams could not be changed.' })
+  }
+}
+
 async function usersApi(req, res, url, me) {
   if (req.method !== 'GET' && !sameOrigin(req, true)) return json(res, 403, { error: 'cross-site request refused' })
   const rest = url.pathname.slice('/__harness/api/users'.length).split('/').filter(Boolean).map(decodeURIComponent)
@@ -954,7 +1005,7 @@ async function usersApi(req, res, url, me) {
       const running = await computeBroker.holding().catch(() => ({}))
       // And what each person did in the last seven days: chats and tokens (gate/usage.mjs).
       const active = usage.activity({ days: 7 })
-      return json(res, 200, { users: users.listUsers().map((u) => ({ ...u, limits: personLimits.view(u.login, Object.hasOwn(running, u.login) ? running[u.login] : 0), activity: Object.hasOwn(active, u.login) ? active[u.login] : { chats: 0, tokens: 0, calls: 0 } })), requests: users.listRequests(), limitDefaults: personLimits.defaults })
+      return json(res, 200, { users: users.listUsers().map((u) => ({ ...u, limits: personLimits.view(u.login, Object.hasOwn(running, u.login) ? running[u.login] : 0), activity: Object.hasOwn(active, u.login) ? active[u.login] : { chats: 0, tokens: 0, calls: 0 } })), requests: users.listRequests(), teams: users.listTeams(), limitDefaults: personLimits.defaults })
     }
     // Limits of one person: answers at once and tokens per day; empty is the default.
     if (rest.length === 2 && rest[1] === 'limits' && req.method === 'POST') {
@@ -1250,7 +1301,7 @@ const SECOND_MODEL = process.env.SECOND_MODEL && process.env.SECOND_MODEL_API_KE
   dailyTokens: /^\d+$/.test(process.env.SECOND_MODEL_DAILY_TOKENS ?? '') ? Number(process.env.SECOND_MODEL_DAILY_TOKENS) : 1_000_000,
   used: (login) => usage.cloudToday(login),
 } : null
-// Limits per person, set on the People page (gate/limits.mjs). PERSON_DAILY_TOKENS
+// Limits per person, set in Settings, User access (gate/limits.mjs). PERSON_DAILY_TOKENS
 // is the default daily cap for members (0, the default: none).
 const personLimits = createLimits({
   getUser: (login) => users.getUser(login),
@@ -1448,7 +1499,8 @@ const selfTest = createSelfTest({
   // The nightly run: as the first admin, told to every admin when a check starts to fail.
   admins: () => users.listUsers().filter((person) => person.role === 'admin').flatMap((person) => users.getUser(person.login) ?? []),
   notify: (user, notice) => pushGate.notify(user, notice),
-  agent: async (user) => ({ status: (await hooks.dshRequest(await users.ensureDsh(user, PUBLIC_HOST), PUBLIC_HOST, { path: '/api/workbench/feed' })).status }),
+  // dsh's own page (its web app, served by dsh itself to the signed-in gate): every dsh answers it, whatever plugins it has.
+  agent: async (user) => ({ status: (await hooks.dshRequest(await users.ensureDsh(user, PUBLIC_HOST), PUBLIC_HOST, { path: '/' })).status }),
   push: (user) => pushGate.state(user),
   // What push.json keeps, once the keys exist: the self-test signs with them and counts the devices, and sends nothing.
   signing: async (user) => { await pushGate.state(user); return store.readJson('push.json', null) },
@@ -1631,7 +1683,8 @@ server.on('upgrade', async (req, socket, head) => {
 // A stop (a deploy replaces the container) waits for model requests in flight,
 // and for Mac and SSH work a turn waits on (each running dsh's
 // /api/runtime-tools/busy: routed commands and file operations, never
-// background jobs): the gate keeps serving until both have been 0 for
+// background jobs; a dsh without the runners plugin answers 404 there, which
+// counts as nothing busy): the gate keeps serving until both have been 0 for
 // DRAIN_QUIET_MS, or DRAIN_MAX_MS has passed, and only then stops every
 // dsh. install/compose.yaml's stop_grace_period must cover DRAIN_MAX_MS. A second
 // signal stops at once. DRAIN_MAX_MS=0 turns the wait off.
@@ -1642,7 +1695,7 @@ const msEnv = (name, fallback) => {
 const DRAIN_MAX_MS = msEnv('DRAIN_MAX_MS', 600_000)
 const DRAIN_QUIET_MS = msEnv('DRAIN_QUIET_MS', 20_000)
 let draining = null
-/** Mac and SSH operations in flight in every running dsh; one that does not answer in 3 s counts 0. */
+/** Mac and SSH operations in flight in every running dsh; one that does not answer 200 in 3 s (no runners plugin: 404) counts 0. */
 async function runtimeBusy() {
   const counts = await Promise.all(users.listUsers().map(async ({ login }) => {
     const user = users.getUser(login), dsh = user && users.runningDsh(user)

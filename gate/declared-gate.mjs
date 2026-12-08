@@ -133,7 +133,7 @@ const ENV_NAME = /^[A-Z][A-Z0-9_]{0,79}$/
 const MOUNT = /^\/__[a-z0-9][a-z0-9-]{0,39}$/
 // The addresses that are answered before a plugin's route is asked, or that a core page of the dsh
 // answers: never a plugin's. gate.mjs: /__harness, /__probe, /__mcp (gate/mcp.mjs), /__hooks, /__app;
-// runtime-tools/gate.mjs: /__preview; mcp-connectors/index.js (in each dsh): /__mcp-connectors.
+// gate/preview.mjs: /__preview; mcp-connectors/index.js (in each dsh): /__mcp-connectors.
 const RESERVED = new Set(['/__harness', '/__hooks', '/__app', '/__mcp', '/__probe', '/__preview', '/__mcp-connectors'])
 // A path below the mount, as written in a block: "/" or plain segments. No dot segment can be written.
 const SUBPATH = /^(?:\/|(?:\/[A-Za-z0-9][A-Za-z0-9._-]*)+)$/
@@ -159,7 +159,7 @@ const HARNESS_AT = /^\/__harness\/(api|setup)\/([a-z0-9][a-z0-9-]{0,39})$/
 export const CORE_HARNESS = {
   api: new Set([
     'announcements', 'apps', 'attention', 'audit', 'badge', 'browsers', 'client-error', 'inbox', 'mcp', 'me', 'missions', 'my-data',
-    'plugins', 'push', 'selftest', 'server', 'share', 'status', 'switches', 'testset', 'upkeep', 'usage', 'users', 'voice', 'week',
+    'plugins', 'push', 'selftest', 'server', 'share', 'status', 'switches', 'teams', 'testset', 'upkeep', 'usage', 'users', 'voice', 'week',
   ]),
   setup: new Set(['done']),
 }
@@ -180,10 +180,13 @@ export const PUBLIC = { concurrent: 32, bodyTimeout: 30 }
 // A prefix a program may call in the dsh of an admin: /api/ and plain segments.
 const DSH_PATH = /^\/api(?:\/[A-Za-z0-9][A-Za-z0-9._-]*)+$/
 // The names under /api/ that are never a plugin's to answer from the gate: the core's own bundles
-// (roadmap-bundles.json and every bundle folder of the core, whose pages and tools call
-// /api/<their name> in the person's dsh) and what the gate answers itself before a plugin is asked
-// (gate/rooms.mjs, gate/shares.mjs, gate/compute.mjs). A plugin bundle named like one of the core's
-// may take its place in a dsh (install-roadmap.mjs); it still cannot take its address here.
+// (roadmap-bundles.json and every bundle folder of the core) and the ones that left the image for
+// hiboute/vertex-plugins (projects, artifacts, automations, Today, the workbench, voice, the sidebar
+// and composer extras), whose pages and tools call /api/<their name> in the person's dsh, some of
+// them asked by the gate itself (gate/push.mjs reads /api/workbench), and what the gate answers
+// itself before a plugin is asked (gate/rooms.mjs, gate/shares.mjs, gate/compute.mjs). A plugin
+// bundle named like one of these may take its place in a dsh (install-roadmap.mjs); it still cannot
+// take its address here.
 export const CORE_API = new Set([
   'artifacts', 'automations', 'capability-profiles', 'compute-queue', 'environments', 'gate-auth', 'git-pr-status', 'git-workspace', 'harness-account',
   'lean-preset', 'llm-stream-retry', 'mcp-connectors', 'project-memory', 'project-settings', 'project-threads', 'runtime-tools', 'sidebar-more', 'sidebar-tools',

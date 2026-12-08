@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Sub-agent models",
-    "description": "A Custom subagents chip in the composer: per chat, off by default, lets the main agent hand self-contained tasks to sub-agents on another model that you pick."
-  }
-}

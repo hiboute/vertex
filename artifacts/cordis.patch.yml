@@ -1,4 +1,0 @@
-# artifacts: Claude-style artifacts (the `artifact` tool, the viewer routes). See README.md.
-- insert:
-    - id: artifacts
-      name: '@local/artifacts'

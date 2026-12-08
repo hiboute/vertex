@@ -27,7 +27,7 @@ Never put secret values in a file you commit. Variables marked **secret** hold k
 | Variable | Required | Default | What |
 | --- | --- | --- | --- |
 | `PUBLIC_HOST` | yes | none (the gate falls back to `localhost` and logs a warning) | The address people and the apps open, `host` or `host:port`, without `https://`. The GitHub callback URL, the cookie origin, the setup page and Caddy's certificate are built from it. |
-| `VERTEX_ADMINS` | no, but recommended | none: the first person to set up GitHub sign-in becomes the admin | GitHub logins of the admins, comma-separated, case-insensitive. They are admins from the first start and cannot be removed or demoted on the People page. |
+| `VERTEX_ADMINS` | no, but recommended | none: the first person to set up GitHub sign-in becomes the admin | GitHub logins of the admins, comma-separated, case-insensitive (`HARNESS_ADMINS` is still read). They are admins from the first start and cannot be removed or demoted in Settings > User access. |
 | `LLM_BASE_URL` | yes (install compose) | none | The model endpoint, OpenAI-compatible, ending in `/v1`. `install/compose.yaml` passes it to the harness as `LITELLM_BASE_URL`. |
 | `LLM_API_KEY` | no | `none` | **Secret.** The endpoint's key, passed as `LITELLM_API_KEY`. |
 | `LLM_MODEL` | yes (install compose) | none | The model id everyone gets by default, passed as `LITELLM_MODEL`. |
@@ -103,7 +103,7 @@ See [Models](models.md) for endpoint examples.
 | --- | --- | --- | --- |
 | `COMPUTE_CAPACITY` | no | `3` (1 to 64) | Model requests in flight at once, for the whole server. Others wait in a queue shown above the composer. |
 | `COMPUTE_MAX_PER_USER` | no | `2` in code; `3` in `.env.example` | Model requests in flight at once for one person (at most `COMPUTE_CAPACITY`). Below the capacity it keeps a slot free for others. |
-| `PERSON_DAILY_TOKENS` | no | `0` (none) | Default daily token cap for members. Admins set each person's own on the People page. |
+| `PERSON_DAILY_TOKENS` | no | `0` (none) | Default daily token cap for members. Admins set each person's own in Settings > User access. |
 | `SESSION_MEMORY_MB` | no | `2048` | Memory one chat's commands may use before they are stopped. |
 | `SESSION_MAX_PROCESSES` | no | `256` | Processes one chat's commands may run at once. |
 | `SESSION_CPU_MINUTES` | no | `10` | CPU minutes after which a chat's commands get a lower priority. |
@@ -139,9 +139,8 @@ Read inside each person's agent by the bundles Vertex ships.
 | `GIT_APP_SECRET` | no | unset | **Secret.** That app's private key (PEM, `\n` escapes allowed). |
 | `GITHUB_TOKEN` | no | unset | **Secret.** A fallback GitHub token for git and the GitHub tools when a person has none. Not passed to agents by the gate; only useful in a single-person dsh. |
 | `GH_TOKEN` | no | unset | **Secret.** Same as `GITHUB_TOKEN`, read second. |
-| `GIT_PR_STATUS_GITHUB_API` | no | `https://api.github.com` | API address the pull request status chips read. |
+| `GIT_PR_STATUS_GITHUB_API` | no | `https://api.github.com` | API address the pull request status chips of the git-pr-status plugin read. |
 | `CHAT_MODE_DIR` | no | `~/chats` | Folder of the Chat mode plugin's chats in each person's HOME. |
-| `LEAN_PRESET` | no | on | `0` leaves the Lean mode (the Standard preset without schedules, goals, workflows and forks) out of each person's web profile. |
 
 ## Plugins
 
@@ -214,7 +213,6 @@ The image, the gate or a bundle sets these for the processes it starts. Do not s
 | `VERTEX_COMPUTE_URL`, `VERTEX_COMPUTE_TOKEN` | gate | Each agent's address and token for the gate's model queue. |
 | `VERTEX_SBX_N` | runtime tools | Internal counter of a sandboxed session. |
 | `GIT_TERMINAL_PROMPT` | git workspace | Set to `0` so git never waits for a password. |
-| `DSH_NODE_MODULES` | image (`/opt/dsh/node_modules`) | The node_modules folder that holds dsh, from npm or from a build of upstream's source (`DSH_SOURCE`). Read by `context-sync.mjs`, the untouched check and `lean-preset/build.mjs`; passed to each agent. |
-| `PROJECT_MEMORY_VAULT` | `notes` | The Obsidian vault a project's knowledge is written to until a person picks another one (`project-memory/vault.js`). Passed to each agent. |
+| `DSH_NODE_MODULES` | image (`/opt/dsh/node_modules`) | The node_modules folder that holds dsh, from npm or from a build of upstream's source (`DSH_SOURCE`). Read by `context-sync.mjs` and the untouched check; passed to each agent. |
+| `PROJECT_MEMORY_VAULT` | `notes` | The Obsidian vault a project's knowledge is written to until a person picks another one (the projects plugin, `project-memory/vault.js`). Passed to each agent. |
 | `VERTEX_GATE_AUTH_SECRET`, `VERTEX_GATE_AUTH_LOGIN` | gate | The per-person key and login the gate-auth bundle checks the gate's signed requests with. The bundle removes them from its dsh's environment at load, so no command inherits them. |
-| `LEAN_DSH` | nobody (a by-hand override) | The `@deepseek-ai/dsh` package folder `lean-preset/build.mjs` reads the Standard preset from, in place of `DSH_NODE_MODULES` or the repository's `node_modules`. |

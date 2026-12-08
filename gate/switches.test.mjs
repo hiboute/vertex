@@ -44,18 +44,12 @@ test('every module says what its switch does and does not do, and names real rou
   }
 })
 
-// Missions and Compare are plugins now (acme/vertex-plugins): their routes are checked there.
-test('the routes named by the switches exist in the bundles they belong to', () => {
-  const root = new URL('../', import.meta.url)
-  const read = (name) => fs.readFileSync(new URL(name, root), 'utf8')
-  assert.ok(read('project-memory/index.js').includes('/api/project-memory'))
-  assert.ok(read('workbench/index.js').includes("'/api/workbench/journal'"))
-  assert.ok(read('voice/index.js').includes("'/api/voice/answer'"))
+// Missions and Compare are plugins now (acme/vertex-plugins): their routes are checked there. So are
+// the routes and rows of the projects, workbench, voice and automations plugins the switches below
+// name (hiboute/vertex-plugins): the gate's own voice door is the one checked here.
+test('the routes named by the switches exist in the gate parts they belong to', () => {
+  const read = (name) => fs.readFileSync(new URL(name, new URL('../', import.meta.url)), 'utf8')
   assert.ok(read('gate/voice.mjs').includes("PATH = '/__harness/api/voice'"))
-  for (const [dir, route] of [['automations', '/api/automations']]) assert.ok(read(`${dir}/index.js`).includes(route), route)
-  // And the sidebar rows carry the names the style hides.
-  assert.ok(read('project-memory/client.js').includes("label: () => 'Knowledge'"))
-  assert.ok(/'nav': 'Automations'/.test(read('automations/client.js')))
 })
 
 test('everything is on at first: nothing is refused and nothing is hidden', (t) => {

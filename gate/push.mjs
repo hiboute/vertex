@@ -16,7 +16,7 @@ import { createStore, InputError } from '../lib/store.js';
 import { createKept } from './kept.mjs';
 import { createInbox } from './inbox.mjs';
 import { createRemindersKept } from './reminders-kept.mjs';
-import { REMINDER_ACTIONS } from '../workbench/reminders.js';
+import { REMINDER_ACTIONS } from '../lib/reminders.js';
 import { createWebhooks } from './webhook.mjs';
 import { EVENTS, PAUSE_HOURS, allows, digest, eventsOf, hold, inQuiet, knownZone, pauseOf, personIn, personMade, quietAt, quietOf, setEvents, setPause, setQuiet } from './notify.mjs';
 import { SOON_TITLE, soonDue, soonNotice } from './wait-soon.mjs';
@@ -82,7 +82,7 @@ export function decrypt({ecdh, auth}, record) {
 }
 
 const ACTIVE = new Set(['queued', 'running']), QUIET = new Set(['cancelled', 'tonight']);
-// A reminder the person set on a chat (workbench/reminders.js) is what they asked to be told at that
+// A reminder the person set on a chat (kit/reminders.js) is what they asked to be told at that
 // time: a page in front does not swallow it.
 const ALWAYS = new Set(['reminder']);
 // One reading tells this many things at most. When other news comes with reminders, this many places are theirs.
@@ -891,7 +891,7 @@ export function createPushGate({storagePath, subject, origin = subject, webhook 
 export const ACT_MAX = 64 * 1024;
 /**
  * Whether a body sent to `POST /api/workbench/act` can change the reminders: its action is one of
- * `REMINDER_ACTIONS` (workbench/reminders.js), the only ones the workbench sends to `changeReminders`.
+ * `REMINDER_ACTIONS` (kit/reminders.js), the only ones the workbench sends to `changeReminders`.
  * `raw` is the body as it was sent (a Buffer or a text). A body that can not be read here says yes:
  * in doubt the reminders are read again, a reading too many costs nothing and one too few loses a reminder.
  */
@@ -919,7 +919,7 @@ self.addEventListener('push',(event)=>{
   const buttons=vxButtons(notice);
   event.waitUntil(self.registration.showNotification(String(notice.title||'Vertex Harness'),{body:String(notice.body||''),tag:String(notice.tag||'harness'),renotify:true,icon:'/__harness/icon.png',...(buttons.length?{actions:buttons}:{}),data:{sessionId:notice.sessionId||null,panel:notice.panel||null,kind:notice.kind||null,tag:notice.tag||null,of:notice.of||null,inbox:notice.inbox===true,waitId:notice.waitId||null}}));
 });
-// A reminder is named by its tag: "reminder:<id>:<the minute it was due>" (workbench/reminders.js dueNotices).
+// A reminder is named by its tag: "reminder:<id>:<the minute it was due>" (kit/reminders.js dueNotices).
 const vxReminder=(tag)=>/^reminder:([^:]{1,40}):([0-9a-z]{1,12})$/.exec(String(tag||''));
 function vxButtons(notice){
   let max=0;try{max=Number(self.Notification&&self.Notification.maxActions)||0;}catch{}

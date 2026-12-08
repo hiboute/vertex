@@ -31,7 +31,7 @@ test('the words say what is spent and what happens next', () => {
   const full = budgetNotice({...budget, name: '', spend: 50.5, resetAt: null}, 100, 'p');
   assert.equal(full.title, 'The second model: the budget is used up');
   assert.equal(full.body, '$50.50 of $50.00 spent. It will not answer until the budget starts again or is raised in LiteLLM.');
-  assert.deepEqual(dailyNotice(812_345.4, 1_000_000, 80, '2026-11-11'), {kind: 'budget', title: 'You used 80% of your tokens for today', body: '812,345 of 1,000,000 tokens. At the limit new requests are refused until midnight UTC. An admin can raise it on the People page.', tag: 'limit:80:2026-11-11'});
+  assert.deepEqual(dailyNotice(812_345.4, 1_000_000, 80, '2026-11-11'), {kind: 'budget', title: 'You used 80% of your tokens for today', body: '812,345 of 1,000,000 tokens. At the limit new requests are refused until midnight UTC. An admin can raise it in Settings, User access.', tag: 'limit:80:2026-11-11'});
   assert.doesNotMatch(JSON.stringify([budgetNotice(budget, 80, 'p'), full, dailyNotice(1, 2, 80, 'd')]), /\u2014/);
 });
 

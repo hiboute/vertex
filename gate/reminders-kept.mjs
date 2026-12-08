@@ -2,7 +2,7 @@
  * Reminders to come, kept by the gate so that one reaches the person when
  * their dsh is not running.
  *
- * A reminder lives in the person's workbench (workbench/reminders.js), and the
+ * A reminder lives in the person's workbench (kit/reminders.js), and the
  * gate hears of a due one by reading the feed of their dsh. A dsh that stopped
  * (nobody used it for a while, or the harness restarted) says nothing: the
  * reminder was told late, at the person's next visit. So each reading of a
@@ -25,7 +25,7 @@
  * A repeating reminder: its entry also holds how it repeats, its zone and its
  * anchor. Each time of the series is told under the id the feed would give
  * that same time (`reminder:<id>:<minutes in base 36>`, see `dueNotices` in
- * workbench/reminders.js), then the entry moves to the next time. After a
+ * kit/reminders.js), then the entry moves to the next time. After a
  * long silence only the last time is told, as the feed does. A time the person
  * moved the reminder away from (`skip`, "instead of this time") is not told. The file stays
  * small: one entry per reminder, and one remembered tag per reminder.
@@ -62,7 +62,7 @@
  */
 import { redact } from '../lib/store.js';
 // Pure functions of time (the module needs nothing of dsh): the same ones the feed names a time with.
-import { lastTime, nextTime, repeatOf, skipOf, zoneOf } from '../workbench/reminders.js';
+import { lastTime, nextTime, repeatOf, skipOf, zoneOf } from '../lib/reminders.js';
 import { createKept } from './kept.mjs';
 
 export const AHEAD_MAX = 50, TOLD_MAX = 100, TOLD_DAYS = 30;

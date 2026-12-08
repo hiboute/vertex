@@ -13,9 +13,8 @@
 # re-seed, delete $DSH_HOME/profiles/web/cordis.patch.yml and restart.
 #
 # It links the harness bundles shipped under /opt/harness (vertex-brand,
-# vertex-defaults, git-workspace, git-pr-status, mcp-connectors, the dsh
-# community catalog plugins) and points git at the harness credential helper,
-# which answers with the person's own GitHub token (gate.mjs keeps it fresh in
+# vertex-defaults, gate-auth, git-workspace, harness-account) and points git
+# at the harness credential helper, which answers with the person's own GitHub token (gate.mjs keeps it fresh in
 # $DSH_HOME/git-workspace/github.json). VERTEX_GIT_NAME / VERTEX_GIT_EMAIL
 # become the git identity when none is set yet.
 
@@ -160,72 +159,6 @@ if [ -d /opt/harness/git-workspace ] && [ -f "$GW_PROFILE/package.json" ]; then
   ' "$GW_PROFILE/package.json"
 fi
 
-# The git-pr-status bundle, shipped at /opt/harness/git-pr-status: link it into
-# the web profile and list it as a bundle, which is what shows the chip above
-# the composer with the pull request the session opened and its live state.
-# Idempotent, and only the bundles list changes; plugin_manager owns that list
-# once the container has started.
-PRS_PROFILE="$DSH_HOME/profiles/web"
-if [ -d /opt/harness/git-pr-status ] && [ -f "$PRS_PROFILE/package.json" ]; then
-  mkdir -p "$PRS_PROFILE/node_modules/@local"
-  ln -sfn /opt/harness/git-pr-status "$PRS_PROFILE/node_modules/@local/git-pr-status"
-  node -e '
-    const fs = require("fs");
-    const file = process.argv[1];
-    const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-    pkg.dependencies = pkg.dependencies ?? {};
-    pkg.dsh = pkg.dsh ?? {};
-    pkg.dsh.profile = pkg.dsh.profile ?? {};
-    pkg.dsh.profile.bundles = pkg.dsh.profile.bundles ?? [];
-    let changed = false;
-    if (pkg.dependencies["@local/git-pr-status"] !== "link:/opt/harness/git-pr-status") {
-      pkg.dependencies["@local/git-pr-status"] = "link:/opt/harness/git-pr-status";
-      changed = true;
-    }
-    if (!pkg.dsh.profile.bundles.includes("@local/git-pr-status")) {
-      pkg.dsh.profile.bundles.push("@local/git-pr-status");
-      changed = true;
-    }
-    if (changed) {
-      fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
-      console.log("entrypoint: enabled bundle @local/git-pr-status");
-    }
-  ' "$PRS_PROFILE/package.json"
-fi
-
-# The mcp-connectors bundle, shipped at /opt/harness/mcp-connectors: link it
-# into the web profile and list it as a bundle, which is what adds Settings ->
-# MCP connectors for registering MCP servers. Idempotent; connector definitions
-# live in $DSH_HOME/mcp-connectors/connectors.json and are owned by the UI once
-# the container has started.
-MC_PROFILE="$DSH_HOME/profiles/web"
-if [ -d /opt/harness/mcp-connectors ] && [ -f "$MC_PROFILE/package.json" ]; then
-  mkdir -p "$MC_PROFILE/node_modules/@local"
-  ln -sfn /opt/harness/mcp-connectors "$MC_PROFILE/node_modules/@local/mcp-connectors"
-  node -e '
-    const fs = require("fs");
-    const file = process.argv[1];
-    const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-    pkg.dependencies = pkg.dependencies ?? {};
-    pkg.dsh = pkg.dsh ?? {};
-    pkg.dsh.profile = pkg.dsh.profile ?? {};
-    pkg.dsh.profile.bundles = pkg.dsh.profile.bundles ?? [];
-    let changed = false;
-    if (pkg.dependencies["@local/mcp-connectors"] !== "link:/opt/harness/mcp-connectors") {
-      pkg.dependencies["@local/mcp-connectors"] = "link:/opt/harness/mcp-connectors";
-      changed = true;
-    }
-    if (!pkg.dsh.profile.bundles.includes("@local/mcp-connectors")) {
-      pkg.dsh.profile.bundles.push("@local/mcp-connectors");
-      changed = true;
-    }
-    if (changed) {
-      fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
-      console.log("entrypoint: enabled bundle @local/mcp-connectors");
-    }
-  ' "$MC_PROFILE/package.json"
-fi
-
 # The harness-account bundle, shipped at /opt/harness/harness-account: link it
 # into the web profile and list it as a bundle, which adds Settings -> Account
 # (who is signed in, People for admins, Sign out). Idempotent.
@@ -289,237 +222,6 @@ if [ -d /opt/harness/vertex-brand ] && [ -f "$VB_PROFILE/package.json" ]; then
   ' "$VB_PROFILE/package.json"
 fi
 
-# The sidebar-tools bundle, shipped at /opt/harness/sidebar-tools: link it into
-# the web profile and list it as a bundle. It puts one icon per right-sidebar
-# tool in the session header, like the Claude app. See sidebar-tools/README.md.
-ST_PROFILE="$DSH_HOME/profiles/web"
-if [ -d /opt/harness/sidebar-tools ] && [ -f "$ST_PROFILE/package.json" ]; then
-  mkdir -p "$ST_PROFILE/node_modules/@local"
-  ln -sfn /opt/harness/sidebar-tools "$ST_PROFILE/node_modules/@local/sidebar-tools"
-  node -e '
-    const fs = require("fs");
-    const file = process.argv[1];
-    const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-    pkg.dependencies = pkg.dependencies ?? {};
-    pkg.dsh = pkg.dsh ?? {};
-    pkg.dsh.profile = pkg.dsh.profile ?? {};
-    pkg.dsh.profile.bundles = pkg.dsh.profile.bundles ?? [];
-    let changed = false;
-    if (pkg.dependencies["@local/sidebar-tools"] !== "link:/opt/harness/sidebar-tools") {
-      pkg.dependencies["@local/sidebar-tools"] = "link:/opt/harness/sidebar-tools";
-      changed = true;
-    }
-    if (!pkg.dsh.profile.bundles.includes("@local/sidebar-tools")) {
-      pkg.dsh.profile.bundles.push("@local/sidebar-tools");
-      changed = true;
-    }
-    if (changed) {
-      fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
-      console.log("entrypoint: enabled bundle @local/sidebar-tools");
-    }
-  ' "$ST_PROFILE/package.json"
-fi
-
-# The sidebar-more bundle, shipped at /opt/harness/sidebar-more: link it into
-# the web profile and list it as a bundle. It keeps the left sidebar short:
-# the pages the person chose stay in the list, the others are under More; the
-# choice lives in $DSH_HOME/sidebar-more/state.json. See sidebar-more/README.md.
-SM_PROFILE="$DSH_HOME/profiles/web"
-if [ -d /opt/harness/sidebar-more ] && [ -f "$SM_PROFILE/package.json" ]; then
-  mkdir -p "$SM_PROFILE/node_modules/@local"
-  ln -sfn /opt/harness/sidebar-more "$SM_PROFILE/node_modules/@local/sidebar-more"
-  node -e '
-    const fs = require("fs");
-    const file = process.argv[1];
-    const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-    pkg.dependencies = pkg.dependencies ?? {};
-    pkg.dsh = pkg.dsh ?? {};
-    pkg.dsh.profile = pkg.dsh.profile ?? {};
-    pkg.dsh.profile.bundles = pkg.dsh.profile.bundles ?? [];
-    let changed = false;
-    if (pkg.dependencies["@local/sidebar-more"] !== "link:/opt/harness/sidebar-more") {
-      pkg.dependencies["@local/sidebar-more"] = "link:/opt/harness/sidebar-more";
-      changed = true;
-    }
-    if (!pkg.dsh.profile.bundles.includes("@local/sidebar-more")) {
-      pkg.dsh.profile.bundles.push("@local/sidebar-more");
-      changed = true;
-    }
-    if (changed) {
-      fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
-      console.log("entrypoint: enabled bundle @local/sidebar-more");
-    }
-  ' "$SM_PROFILE/package.json"
-fi
-
-# The automations bundle, shipped at /opt/harness/automations: link it into
-# the web profile and list it as a bundle. It replaces dsh's Automation tasks
-# row with the scheduled-tasks page (each run in a new session) and runs the
-# task timer; tasks live in $DSH_HOME/automations/tasks.json. Idempotent; see
-# automations/README.md.
-AT_PROFILE="$DSH_HOME/profiles/web"
-if [ -d /opt/harness/automations ] && [ -f "$AT_PROFILE/package.json" ]; then
-  mkdir -p "$AT_PROFILE/node_modules/@local"
-  ln -sfn /opt/harness/automations "$AT_PROFILE/node_modules/@local/automations"
-  node -e '
-    const fs = require("fs");
-    const file = process.argv[1];
-    const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-    pkg.dependencies = pkg.dependencies ?? {};
-    pkg.dsh = pkg.dsh ?? {};
-    pkg.dsh.profile = pkg.dsh.profile ?? {};
-    pkg.dsh.profile.bundles = pkg.dsh.profile.bundles ?? [];
-    let changed = false;
-    if (pkg.dependencies["@local/automations"] !== "link:/opt/harness/automations") {
-      pkg.dependencies["@local/automations"] = "link:/opt/harness/automations";
-      changed = true;
-    }
-    if (!pkg.dsh.profile.bundles.includes("@local/automations")) {
-      pkg.dsh.profile.bundles.push("@local/automations");
-      changed = true;
-    }
-    if (changed) {
-      fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
-      console.log("entrypoint: enabled bundle @local/automations");
-    }
-  ' "$AT_PROFILE/package.json"
-fi
-
-# The environments bundle, shipped at /opt/harness/environments: link it into
-# the web profile and list it as a bundle. It adds the environment picker to a
-# new session (server folders or GitHub repositories, with variables and a
-# setup script); environments live in $DSH_HOME/environments/. Idempotent; see
-# environments/README.md.
-EN_PROFILE="$DSH_HOME/profiles/web"
-if [ -d /opt/harness/environments ] && [ -f "$EN_PROFILE/package.json" ]; then
-  mkdir -p "$EN_PROFILE/node_modules/@local"
-  ln -sfn /opt/harness/environments "$EN_PROFILE/node_modules/@local/environments"
-  node -e '
-    const fs = require("fs");
-    const file = process.argv[1];
-    const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-    pkg.dependencies = pkg.dependencies ?? {};
-    pkg.dsh = pkg.dsh ?? {};
-    pkg.dsh.profile = pkg.dsh.profile ?? {};
-    pkg.dsh.profile.bundles = pkg.dsh.profile.bundles ?? [];
-    let changed = false;
-    if (pkg.dependencies["@local/environments"] !== "link:/opt/harness/environments") {
-      pkg.dependencies["@local/environments"] = "link:/opt/harness/environments";
-      changed = true;
-    }
-    if (!pkg.dsh.profile.bundles.includes("@local/environments")) {
-      pkg.dsh.profile.bundles.push("@local/environments");
-      changed = true;
-    }
-    if (changed) {
-      fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
-      console.log("entrypoint: enabled bundle @local/environments");
-    }
-  ' "$EN_PROFILE/package.json"
-fi
-
-# The subagent-models bundle, shipped at /opt/harness/subagent-models: link it
-# into the web profile and list it as a bundle. It adds the Sub-agents chip to
-# the composer (off by default per chat): the main agent may then hand
-# self-contained tasks to sub-agents on the model picked there. Choices live in
-# $DSH_HOME/subagent-models/. Idempotent; see subagent-models/README.md.
-SM_PROFILE="$DSH_HOME/profiles/web"
-if [ -d /opt/harness/subagent-models ] && [ -f "$SM_PROFILE/package.json" ]; then
-  mkdir -p "$SM_PROFILE/node_modules/@local"
-  ln -sfn /opt/harness/subagent-models "$SM_PROFILE/node_modules/@local/subagent-models"
-  node -e '
-    const fs = require("fs");
-    const file = process.argv[1];
-    const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-    pkg.dependencies = pkg.dependencies ?? {};
-    pkg.dsh = pkg.dsh ?? {};
-    pkg.dsh.profile = pkg.dsh.profile ?? {};
-    pkg.dsh.profile.bundles = pkg.dsh.profile.bundles ?? [];
-    let changed = false;
-    if (pkg.dependencies["@local/subagent-models"] !== "link:/opt/harness/subagent-models") {
-      pkg.dependencies["@local/subagent-models"] = "link:/opt/harness/subagent-models";
-      changed = true;
-    }
-    if (!pkg.dsh.profile.bundles.includes("@local/subagent-models")) {
-      pkg.dsh.profile.bundles.push("@local/subagent-models");
-      changed = true;
-    }
-    if (changed) {
-      fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
-      console.log("entrypoint: enabled bundle @local/subagent-models");
-    }
-  ' "$SM_PROFILE/package.json"
-fi
-
-# The Lean mode, shipped at /opt/harness/lean-preset: link it into the web
-# profile and select it, so the new-session picker offers Lean, the Standard
-# preset without schedules, goals, workflows and forks (shorter requests for the
-# Sparks). LEAN_PRESET=0 leaves it out. The image build writes cordis.patch.yml
-# for its own dsh (lean-preset/build.mjs --install). Idempotent; see
-# lean-preset/README.md.
-LEAN_PROFILE="$DSH_HOME/profiles/web"
-if [ "${LEAN_PRESET:-1}" != "0" ] && [ -f /opt/harness/lean-preset/cordis.patch.yml ] && [ -f "$LEAN_PROFILE/package.json" ]; then
-  mkdir -p "$LEAN_PROFILE/node_modules/@local"
-  ln -sfn /opt/harness/lean-preset "$LEAN_PROFILE/node_modules/@local/lean-preset"
-  node -e '
-    const fs = require("fs");
-    const file = process.argv[1];
-    const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-    pkg.dependencies = pkg.dependencies ?? {};
-    pkg.dsh = pkg.dsh ?? {};
-    pkg.dsh.profile = pkg.dsh.profile ?? {};
-    pkg.dsh.profile.bundles = pkg.dsh.profile.bundles ?? [];
-    let changed = false;
-    if (pkg.dependencies["@local/lean-preset"] !== "link:/opt/harness/lean-preset") {
-      pkg.dependencies["@local/lean-preset"] = "link:/opt/harness/lean-preset";
-      changed = true;
-    }
-    if (!pkg.dsh.profile.bundles.includes("@local/lean-preset")) {
-      pkg.dsh.profile.bundles.push("@local/lean-preset");
-      changed = true;
-    }
-    if (changed) {
-      fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
-      console.log("entrypoint: enabled bundle @local/lean-preset");
-    }
-  ' "$LEAN_PROFILE/package.json"
-fi
-
-# The llm-stream-retry bundle, shipped at /opt/harness/llm-stream-retry: link it
-# into the web profile and list it as a bundle. It retries a model step whose
-# response stream the gateway dropped mid-answer (LiteLLM's truncated-body
-# error, which dsh reports as INVALID_REQUEST) in the same open turn, so the
-# chat keeps going instead of stopping until someone types "continue"; its patch
-# also keeps one Spark to at most 3 children at once. Idempotent; see
-# llm-stream-retry/README.md.
-LSR_PROFILE="$DSH_HOME/profiles/web"
-if [ -d /opt/harness/llm-stream-retry ] && [ -f "$LSR_PROFILE/package.json" ]; then
-  mkdir -p "$LSR_PROFILE/node_modules/@local"
-  ln -sfn /opt/harness/llm-stream-retry "$LSR_PROFILE/node_modules/@local/llm-stream-retry"
-  node -e '
-    const fs = require("fs");
-    const file = process.argv[1];
-    const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-    pkg.dependencies = pkg.dependencies ?? {};
-    pkg.dsh = pkg.dsh ?? {};
-    pkg.dsh.profile = pkg.dsh.profile ?? {};
-    pkg.dsh.profile.bundles = pkg.dsh.profile.bundles ?? [];
-    let changed = false;
-    if (pkg.dependencies["@local/llm-stream-retry"] !== "link:/opt/harness/llm-stream-retry") {
-      pkg.dependencies["@local/llm-stream-retry"] = "link:/opt/harness/llm-stream-retry";
-      changed = true;
-    }
-    if (!pkg.dsh.profile.bundles.includes("@local/llm-stream-retry")) {
-      pkg.dsh.profile.bundles.push("@local/llm-stream-retry");
-      changed = true;
-    }
-    if (changed) {
-      fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
-      console.log("entrypoint: enabled bundle @local/llm-stream-retry");
-    }
-  ' "$LSR_PROFILE/package.json"
-fi
-
 # The warm-theme bundle (PR #559) was removed: the harness keeps dsh's own
 # DeepSeek look. Unlist it from a profile that still names it, so dsh does not
 # try to load a bundle the image no longer ships.
@@ -547,75 +249,6 @@ if [ -f "$WT_PROFILE/package.json" ]; then
   ' "$WT_PROFILE/package.json"
 fi
 
-# Community plugins shipped at /opt/harness/catalog/<package> (see
-# catalog-plugins.txt): link each into the web profile and list it as a bundle.
-# Idempotent; a plugin dropped from the list is unlisted again, so dsh never
-# looks for a bundle the image no longer ships.
-CAT_PROFILE="$DSH_HOME/profiles/web"
-if [ -d /opt/harness/catalog ] && [ -f "$CAT_PROFILE/package.json" ]; then
-  mkdir -p "$CAT_PROFILE/node_modules"
-  node -e '
-    const fs = require("fs");
-    const path = require("path");
-    const [file, root, modules] = process.argv.slice(1);
-    const shipped = [];
-    for (const entry of fs.readdirSync(root)) {
-      const dir = path.join(root, entry);
-      if (entry.startsWith("@")) {
-        for (const sub of fs.readdirSync(dir)) shipped.push(`${entry}/${sub}`);
-      } else shipped.push(entry);
-    }
-    const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-    pkg.dependencies = pkg.dependencies ?? {};
-    pkg.dsh = pkg.dsh ?? {};
-    pkg.dsh.profile = pkg.dsh.profile ?? {};
-    pkg.dsh.profile.bundles = pkg.dsh.profile.bundles ?? [];
-    const changes = [];
-    for (const name of shipped) {
-      const spec = `link:${path.join(root, name)}`;
-      const link = path.join(modules, name);
-      fs.mkdirSync(path.dirname(link), { recursive: true });
-      try { if (fs.readlinkSync(link) !== path.join(root, name)) fs.rmSync(link, { force: true }); } catch { fs.rmSync(link, { recursive: true, force: true }); }
-      if (!fs.existsSync(link)) fs.symlinkSync(path.join(root, name), link);
-      if (pkg.dependencies[name] !== spec) { pkg.dependencies[name] = spec; changes.push(`linked ${name}`); }
-      if (!pkg.dsh.profile.bundles.includes(name)) { pkg.dsh.profile.bundles.push(name); changes.push(`enabled ${name}`); }
-    }
-    for (const [name, spec] of Object.entries(pkg.dependencies)) {
-      if (!String(spec).startsWith(`link:${root}/`) || shipped.includes(name)) continue;
-      delete pkg.dependencies[name];
-      pkg.dsh.profile.bundles = pkg.dsh.profile.bundles.filter((b) => b !== name);
-      fs.rmSync(path.join(modules, name), { force: true });
-      changes.push(`removed ${name}`);
-    }
-    if (changes.length) {
-      fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
-      console.log(`entrypoint: catalog plugins: ${changes.join(", ")}`);
-    }
-  ' "$CAT_PROFILE/package.json" /opt/harness/catalog "$CAT_PROFILE/node_modules"
-fi
-
-# Exact-version exemptions for catalog plugins (catalog-exemptions.txt), granted
-# with dsh's own command when the running dsh matches the line and the profile
-# does not hold the grant yet.
-EX_FILE=/opt/harness/catalog-exemptions.txt
-if [ -f "$EX_FILE" ] && [ -f "$CAT_PROFILE/package.json" ] && command -v dsh >/dev/null 2>&1; then
-  DSH_RUNNING="$(node -p 'require(process.env.DSH_NODE_MODULES + "/@deepseek-ai/dsh/package.json").version' 2>/dev/null || true)"
-  grep -v '^\s*\(#\|$\)' "$EX_FILE" | while read -r spec version; do
-    [ "$version" = "$DSH_RUNNING" ] || continue
-    if node -e '
-      const [file, spec, version] = process.argv.slice(1);
-      let held = {};
-      try { held = JSON.parse(require("fs").readFileSync(file, "utf8")); } catch {}
-      process.exit((held[spec] ?? []).includes(version) ? 0 : 1);
-    ' "$CAT_PROFILE/compatibility.json" "$spec" "$version"; then continue; fi
-    if dsh plugin --profile web allow-version "$spec" --dsh-version "$version" --accept-risk >/dev/null 2>&1; then
-      echo "entrypoint: catalog plugins: allowed $spec on dsh $version"
-    else
-      echo "entrypoint: catalog plugins: could not allow $spec on dsh $version" >&2
-    fi
-  done
-fi
-
 # Git credentials for the agent's own shell: the helper answers for github.com
 # with the person's own token (gate.mjs writes it where the dialog's sign-in
 # stores one). GIT_APP_* never reaches a person's dsh, so no shared app token.
@@ -628,11 +261,14 @@ if [ -f /opt/harness/git-workspace/git-credential.mjs ]; then
     "!/opt/harness/git-workspace/git-credential.mjs --dsh-home '$DSH_HOME'"
 fi
 
-# The project-work bundles listed in roadmap-bundles.json (missions, project
-# knowledge, workbench, capability profiles, runners, compute lab, voice),
-# then the bundles of the plugins the image ships under /opt/harness/plugins
-# (gate/plugins.mjs) and the kit: link them into the web profile and list them
-# as bundles (install-roadmap.mjs). Every other plugin is a native dsh plugin
+# The bundles listed in roadmap-bundles.json (the model queue), then the
+# bundles of the plugins under /opt/harness/plugins (gate/plugins.mjs) and the
+# kit: link them into the web profile and list them as bundles
+# (install-roadmap.mjs). A link the image made to a folder it no longer ships
+# (the project, workbench, voice, sidebar, runners and environments... bundles,
+# the Lean mode and the catalog's community plugins of earlier images) is
+# taken out of the profile
+# there, so dsh does not look for it. Every other plugin is a native dsh plugin
 # that the person installs, or not, from an index they add to Discover
 # themselves; install-roadmap.mjs only takes the old gate registry's index out
 # of Discover's list. A failure here leaves those panels out; it does not keep

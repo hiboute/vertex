@@ -1,5 +1,25 @@
 [
   {
+    "id": "2026-12-08-user-access",
+    "date": "2026-12-08",
+    "title": "People are managed in Settings, User access, with teams",
+    "items": [
+      "Admins allow, promote, limit and remove people in a new User access section of Settings, next to Account, instead of a separate page. The Account section's User access button opens it, and the old People page address does too.",
+      "Teams: admins create, rename and delete teams and put people in them; a person can be in several. Each person shows their teams, and the list can show one team or the people in no team. Teams organize the list only: they give no rights and set no limits."
+    ]
+  },
+  {
+    "id": "2026-12-08-features-are-plugins",
+    "date": "2026-12-08",
+    "title": "Projects, Today, voice and the other extras are plugins you install",
+    "items": [
+      "Projects, artifacts, automations, Today and the workbench, voice, chat mode, the sidebar and composer extras, sub-agent models, MCP connectors and the Lean mode are no longer part of the server: each is a plugin of the harness's plugin index, which you install, or not, from the Discover tab of your own Plugins page.",
+      "Runners & previews (commands and files on your Macs and dev boxes, previews of the apps you build) and the environment picker of a new session are the Runners & environments plugin: install it to keep them. Without it, every session works on the server, and Vertex for Mac cannot run work for the harness.",
+      "Your data stays where it was: once you install a plugin again, its pages show what they showed before.",
+      "The community plugins the server used to add for everyone (file review, message edit, notify me, shortcut extensions) are in the Awesome DSH index: install the ones you want from Discover."
+    ]
+  },
+  {
     "id": "2026-12-08-native-plugins",
     "date": "2026-12-08",
     "title": "Plugins are installed from Discover, like any dsh plugin",

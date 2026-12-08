@@ -1,6 +1,6 @@
 // The gate's own pages, in dsh's look (white or near-black, black primary
 // button) with the Vertex Harness logo (vertex-brand/brand/logo.svg): sign-in, "not allowed", first-time setup
-// of the sign-in GitHub App, and the People page for admins. Plus account.js,
+// of the sign-in GitHub App, and the admin pages. Plus account.js,
 // the small account button the gate adds to dsh's page.
 //
 // Plain HTML, no external requests: everything is inline, so the pages work
@@ -77,7 +77,7 @@ export function deniedPage(login) {
   return page('Not allowed · Vertex Harness', `<main class="center"><div class="card">
 <div style="display:flex;justify-content:center;margin-bottom:36px">${wordmark()}</div>
 <h1>Not allowed yet</h1>
-<p class="mut" style="margin:0 0 28px">The GitHub account <b>@${esc(login)}</b> is not on this harness's list yet. Your request is waiting on the admins' People page; once they allow it, sign in again.</p>
+<p class="mut" style="margin:0 0 28px">The GitHub account <b>@${esc(login)}</b> is not on this harness's list yet. Your request is waiting for an admin in User access; once they allow it, sign in again.</p>
 <a class="btn" href="/__harness/login">Back to sign in</a>
 <p class="mut small" style="margin-top:22px;line-height:1.5">Wrong account? Sign out of GitHub at <a href="https://github.com/logout">github.com/logout</a> first.</p>
 </div></main>`)
@@ -166,7 +166,6 @@ export function setupRefusedPage({ owner, slug, githubUrl }) {
 </div></main>`)
 }
 
-/** People page for admins; the data comes from /__harness/api/users. */
 /** Status for admins: gate, model route, requests, disk, people, errors. */
 export function statusPage() {
   return signedPage('Status · Vertex Harness', STATUS_BODY.replace('<!--wordmark-->', wordmark(20)).replace('<!--announcements-->', () => ANNOUNCE_ADMIN))
@@ -244,77 +243,6 @@ export function switchesPage() {
 
 export function testsetPage() {
   return signedPage('Test set · Vertex Harness', TESTSET_BODY.replace('<!--wordmark-->', wordmark(20)))
-}
-
-export function adminPage(me) {
-  return signedPage('People · Vertex Harness', `<div style="max-width:880px;margin:0 auto;padding:40px 16px">
-<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:36px;gap:12px">${wordmark(20)}<a class="mut small" href="/" style="text-decoration:none">← Back to sessions</a></div>
-<h1 style="font-size:24px;font-weight:600;margin:0 0 6px">People</h1>
-<p class="mut" style="margin:0 0 24px;line-height:1.5">Who can sign in to the harness. Removing someone signs them out at once and stops their agent; their files are kept unless you also delete them. Under each person: when they were last seen, and the chats and tokens of their last seven days (days counted in UTC, as on the Usage page).</p>
-<form id="add" style="display:flex;gap:10px;margin-bottom:8px">
-<input id="login" name="login" placeholder="GitHub username" autocomplete="off" required style="flex:1;min-width:0;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--fg);padding:0 14px;font:inherit">
-<button class="btn" style="height:42px" type="submit">Allow</button></form>
-<div id="msg" class="small" style="min-height:22px;margin-bottom:12px"></div>
-<section id="reqs" hidden style="margin-bottom:28px"><h2 style="font-size:15px;font-weight:600;margin:0 0 4px">Waiting for access</h2>
-<p class="mut small" style="margin:0 0 8px">These GitHub accounts tried to sign in but are not on the list.</p>
-<table style="width:100%;border-collapse:collapse"><tbody id="reqrows"></tbody></table></section>
-<table style="width:100%;border-collapse:collapse"><tbody id="rows"><tr><td class="mut">Loading…</td></tr></tbody></table>
-<section style="margin-top:28px"><h2 style="font-size:15px;font-weight:600;margin:0 0 4px">Limits per person</h2>
-<p class="mut small" style="margin:0;line-height:1.6">Under each person: what they use now against their limits. <b>Answers at once</b> is how many model requests of that person run at the same time (a chat that is answering uses one, its sub-agents use more); over it, the next request waits its turn. <b>Tokens per day</b> counts the tokens read and written by their model requests since midnight UTC, as on the Usage page; at the limit a new request is refused with a message that says why. The harness counts tokens, not turns. Leave a field empty for the default (<span id="defaults"></span>). Admins are not held by the default daily limit, only by one set on their own row, and this page stays reachable to raise it.</p></section>
-</div>
-<script>
-const ME=${JSON.stringify(me.login)};
-const $=(s)=>document.querySelector(s);
-const esc=(s)=>String(s??'').replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const ago=(t)=>{if(!t)return'Never signed in';const m=Math.round((Date.now()-Date.parse(t))/60000);if(m<15)return'Active now';if(m<60)return m+' min ago';const h=Math.round(m/60);if(h<48)return h+' h ago';return Math.round(h/24)+' days ago'};
-const say=(t,bad)=>{const m=$('#msg');m.textContent=t;m.className='small'+(bad?' danger':' mut')};
-async function api(method,path,body){const r=await fetch('/__harness/api/users'+path,{method,headers:{'content-type':'application/json','x-harness':'1'},body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
-function avatar(u){return u.avatar?'<img src="'+esc(u.avatar+(u.avatar.includes('?')?'&':'?')+'s=64')+'" alt="" width="32" height="32" style="border-radius:50%;display:block" referrerpolicy="no-referrer">':'<div style="width:32px;height:32px;border-radius:50%;background:#4d6bfe;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px">'+esc(u.login[0].toUpperCase())+'</div>'}
-const num=(n)=>n>=1e9?(n/1e9).toFixed(1)+' B':n>=1e6?(n/1e6).toFixed(1)+' M':n>=1e3?(n/1e3).toFixed(n>=1e4?0:1)+' k':String(n);
-const field='width:120px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--fg);padding:0 10px;font:inherit';
-let editing='',CAP=64;
-function limitsRow(u){
-  const l=u.limits;if(!l)return'';
-  const c=l.concurrent,d=l.daily;
-  const daily=d.limit===null?num(d.used)+' tokens today, no daily limit'+(d.exempt?' (admins are not held by the default)':''):num(d.used)+' of '+num(d.limit)+' tokens today ('+(d.own?'own limit':'default')+')'+(d.used>=d.limit?' <span class="danger">· stopped until midnight UTC</span>':'');
-  const line='<span class="mut small">Answers at once: '+c.running+' running, limit '+c.limit+' ('+(c.own?'own limit':'default')+') · '+daily+'</span>';
-  if(editing!==u.login)return '<tr><td colspan="4" style="border-top:0;padding-top:0"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">'+line+'<button class="ghost" data-limits="'+esc(u.login)+'">Limits</button></div></td></tr>';
-  return '<tr><td colspan="4" style="border-top:0;padding-top:0"><form data-limits-form="'+esc(u.login)+'" style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap"><label class="small">Answers at once (1 to '+CAP+')<br><input name="concurrent" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="default" value="'+esc(l.own.concurrent??'')+'" style="'+field+'"></label><label class="small">Tokens per day<br><input name="dailyTokens" inputmode="numeric" pattern="[0-9]*" maxlength="12" placeholder="default" value="'+esc(l.own.dailyTokens??'')+'" style="'+field+'"></label><button class="btn" style="height:32px" type="submit">Save</button><button class="ghost" type="button" data-limits="">Cancel</button></form></td></tr>'}
-// Under each person: when they were last seen, and their last seven days.
-function activityRow(u){
-  const a=u.activity;if(!a)return'';
-  const seen=u.lastSeen?'Last seen '+new Date(u.lastSeen).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Never signed in';
-  const did=a.calls?a.chats+(a.chats===1?' chat':' chats')+' and '+num(a.tokens)+' tokens in the last seven days':'nothing asked of a model in the last seven days';
-  return '<tr><td colspan="4" style="border-top:0;padding-top:0;padding-bottom:6px"><span class="mut small">'+esc(seen)+' · '+esc(did)+'</span></td></tr>'}
-function row(u){
-  const role='<span style="font-size:12px;padding:3px 9px;border-radius:999px;'+(u.role==='admin'?'background:var(--chip);color:var(--blue)':'border:1px solid var(--line)')+'">'+(u.role==='admin'?'Admin':'Member')+'</span>';
-  let act='';
-  const out='<button class="ghost" data-signout="'+esc(u.login)+'">Sign out everywhere</button> ';
-  if(u.login===ME)act='<span class="mut small">You</span>';
-  else if(u.protected)act=out+'<span class="mut small">Set by the deployment</span>';
-  else act=out+'<button class="ghost" data-role="'+esc(u.login)+'" data-to="'+(u.role==='admin'?'member':'admin')+'">'+(u.role==='admin'?'Make member':'Make admin')+'</button> <button class="ghost danger" data-remove="'+esc(u.login)+'">Remove</button>';
-  return '<tr><td><div style="display:flex;align-items:center;gap:12px">'+avatar(u)+'<div style="min-width:0"><div style="font-weight:500;overflow:hidden;text-overflow:ellipsis">'+esc(u.name||u.login)+'</div><div class="mut small">@'+esc(u.login)+'</div></div></div></td><td>'+role+'</td><td class="mut small hide-phone">'+ago(u.lastSeen)+'</td><td class="acts">'+act+'</td></tr>'+activityRow(u)+limitsRow(u)}
-const tried=(r)=>{const t=ago(r.lastAt);return(t==='Active now'?'Just now':t)+(r.count>1?' · '+r.count+' tries':'')};
-function reqRow(r){return '<tr><td><div style="display:flex;align-items:center;gap:12px">'+avatar(r)+'<div style="min-width:0"><div style="font-weight:500;overflow:hidden;text-overflow:ellipsis">'+esc(r.name||r.login)+'</div><div class="mut small"><a href="https://github.com/'+esc(r.login)+'" target="_blank" rel="noopener noreferrer">@'+esc(r.login)+'</a></div></div></div></td><td class="mut small hide-phone">'+tried(r)+'</td><td class="acts"><button class="ghost" data-allow="'+esc(r.id)+'" data-login="'+esc(r.login)+'">Allow</button> <button class="ghost" data-dismiss="'+esc(r.id)+'" data-login="'+esc(r.login)+'">Dismiss</button></td></tr>'}
-async function refresh(){try{const j=await api('GET','');const df=j.limitDefaults;if(df){CAP=df.capacity;$('#defaults').textContent=df.concurrent+' answers at once, '+(df.dailyTokens?num(df.dailyTokens)+' tokens per day':'no daily limit')}$('#rows').innerHTML=j.users.map(row).join('');const rq=j.requests||[];$('#reqs').hidden=!rq.length;$('#reqrows').innerHTML=rq.map(reqRow).join('')}catch(e){say(e.message,true)}}
-$('#reqrows').addEventListener('click',async(e)=>{const b=e.target.closest('button');if(!b)return;b.disabled=true;
-  try{if(b.dataset.allow){const u=await api('POST','/requests/'+encodeURIComponent(b.dataset.allow));say('@'+u.login+' can now sign in.')}
-  else if(b.dataset.dismiss){await api('DELETE','/requests/'+encodeURIComponent(b.dataset.dismiss));say('Request from @'+b.dataset.login+' dismissed.')}}
-  catch(err){say(err.message,true)}refresh()});
-$('#add').addEventListener('submit',async(e)=>{e.preventDefault();const login=$('#login').value.trim().replace(/^@/,'');if(!login)return;say('Checking @'+login+' on GitHub…');try{const u=await api('POST','',{login});$('#login').value='';say('@'+u.login+' can now sign in.');refresh()}catch(err){say(err.message,true)}});
-$('#rows').addEventListener('submit',async(e)=>{const f=e.target.closest('form[data-limits-form]');if(!f)return;e.preventDefault();const login=f.dataset.limitsForm;
-  try{await api('POST','/'+encodeURIComponent(login)+'/limits',{concurrent:f.concurrent.value.trim(),dailyTokens:f.dailyTokens.value.trim()});editing='';say('Limits of @'+login+' saved.');refresh()}catch(err){say(err.message,true)}});
-$('#rows').addEventListener('click',async(e)=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.limits!==undefined){editing=b.dataset.limits;refresh();return}
-  if(b.dataset.signout){if(!confirm('Sign @'+b.dataset.signout+' out of every browser? They sign in with GitHub again. Their agent keeps running.'))return;
-    try{const o=await api('POST','/'+encodeURIComponent(b.dataset.signout)+'/signout');say('@'+o.login+' is signed out everywhere ('+o.count+(o.count===1?' browser).':' browsers).'))}catch(err){say(err.message,true)}return}
-  if(b.dataset.role){try{await api('POST','/'+encodeURIComponent(b.dataset.role)+'/role',{role:b.dataset.to});refresh()}catch(err){say(err.message,true)}return}
-  const login=b.dataset.remove;if(!login)return;
-  if(!confirm('Remove @'+login+'? They are signed out and their agent stops.'))return;
-  const wipe=confirm('Also delete @'+login+"'s files (sessions, repositories, workspace)? This cannot be undone. Cancel keeps them.");
-  try{await api('DELETE','/'+encodeURIComponent(login)+(wipe?'?deleteData=1':''));say('@'+login+' removed'+(wipe?' and their files deleted.':'; their files are kept.'));refresh()}catch(err){say(err.message,true)}});
-refresh();
-</script>`, 'td{padding:14px 8px;border-top:1px solid var(--line);vertical-align:middle}td.acts{text-align:right;white-space:nowrap}@media (max-width:560px){.hide-phone{display:none}td.acts{white-space:normal}td.acts button{margin:2px 0}}')
 }
 
 /**

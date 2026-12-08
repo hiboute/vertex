@@ -16,7 +16,7 @@
  *   setLane(sessionId, lane)     'interactive' or 'background' for a chat's model requests
  *   markBackground(request)      marks one model request as background work, and returns it
  *
- * `vertexRuntime`, from the core's runtime-tools bundle (beside its own members):
+ * `vertexRuntime`, from the runtime-tools bundle of the runners plugin (beside its own members):
  *   runners.start(runner, request, options)   runs one worker operation on a server, SSH or Mac runner
  *   runners.hub                               the hub of the Macs (Vertex for Mac) that poll this dsh
  *   runners.sandbox                           containerName, createScript, removeScript, image(): a Mac sandbox

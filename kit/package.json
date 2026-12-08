@@ -1,8 +1,8 @@
 {
   "name": "@local/vertex-kit",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
-  "description": "What a Vertex bundle or plugin shares with the core: redaction, a JSON file store and input checks, chat search, a chat as Markdown, outcome checks, schedules, the JSON store of a service, evaluations, the session read, runner checks, the lookup of the core's services, the gate's signed word for who asks and what a plugin's own program asks the gate, the tool list of a dsh tool registry and the model catalog of a dsh, on every dsh version. Plain ESM, no dependency.",
+  "description": "What a Vertex bundle or plugin shares with the core: redaction, a JSON file store and input checks, chat search, a chat as Markdown, outcome checks, schedules, the JSON store of a service, evaluations, the session read, runner checks, the lookup of the core's services, the gate's signed word for who asks and what a plugin's own program asks the gate, the tool list of a dsh tool registry, the model catalog of a dsh, reminders on chats and the speech models with the text a voice reads, on every dsh version. Plain ESM, no dependency.",
   "keywords": [
     "dsh",
     "deepseek-harness",
@@ -35,6 +35,9 @@
     "./gate": "./gate.js",
     "./tools": "./tools.js",
     "./models": "./models.js",
+    "./reminders": "./reminders.js",
+    "./speech": "./speech.js",
+    "./voice-text": "./voice-text.js",
     "./package.json": "./package.json"
   },
   "files": [
@@ -53,6 +56,9 @@
     "attest.js",
     "gate.js",
     "tools.js",
-    "models.js"
+    "models.js",
+    "reminders.js",
+    "speech.js",
+    "voice-text.js"
   ]
 }

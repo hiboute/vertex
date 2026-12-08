@@ -1,7 +1,0 @@
-# sidebar-tools: one icon per right-sidebar tool in the session header, like
-# the Claude app. Client only. See README.md.
-#
-# No config keys.
-- insert:
-    - id: sidebar-tools
-      name: '@local/sidebar-tools'

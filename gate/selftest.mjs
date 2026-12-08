@@ -26,7 +26,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { notesCheck, scrub } from './status.mjs'
 import { vapid } from './push.mjs'
-import { voiceConfig } from '../voice/lib/speech.js'
+import { voiceConfig } from '../lib/speech.js'
 
 /** ok: works. warn: works, look at it. fail: does not work. off: not set up, nothing is wrong. */
 export const STATES = ['ok', 'warn', 'fail', 'off']

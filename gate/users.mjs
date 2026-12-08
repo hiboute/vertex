@@ -3,8 +3,9 @@
 // Everyone who may sign in has a record in /data/auth/users.json, keyed by
 // lowercase GitHub login, with their GitHub id once they first sign in (a
 // renamed or recreated account with the same login does not inherit access).
-// Admins (role `admin`) manage the list from /__harness/admin; the logins in
-// VERTEX_ADMINS are admins that the page cannot remove or demote.
+// Admins (role `admin`) manage the list from Settings > User access (the
+// harness-account bundle); the logins in VERTEX_ADMINS are admins that
+// nobody can remove or demote. Teams (/data/auth/teams.json) group people.
 //
 // Each person gets their own dsh on their own loopback port, running as their
 // own Linux user, with their own DSH_HOME (sessions, settings, plugins) and
@@ -19,6 +20,7 @@
 // person stops it.
 
 import { spawn, spawnSync } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -58,7 +60,7 @@ const PASS_ENV = [
   'PATH', 'LANG', 'LC_ALL', 'TZ', 'NODE_ENV',
   'LITELLM_API_KEY', 'LITELLM_BASE_URL', 'LITELLM_PUBLIC_BASE_URL', 'LITELLM_MODEL',
   'CONTEXT_WINDOW_CAP', 'CONTEXT_SYNC_SECONDS',
-  // Dictation in the composer (voice/index.js): the speech model's name, and
+  // Dictation in the composer (the voice plugin's index.js): the speech model's name, and
   // its own route or key when the deployment sets them.
   'VOICE_STT_MODEL', 'VOICE_BASE_URL', 'VOICE_API_KEY',
   // The optional second model: its own LiteLLM key, limited to that model.
@@ -74,8 +76,8 @@ const PASS_ENV = [
   'DSH_NODE_MODULES',
   // project-memory/vault.js: the Obsidian vault a project's knowledge goes to by default.
   'PROJECT_MEMORY_VAULT',
-  // environments/bash-env.sh: exports the session environment's variables
-  // in every agent shell command.
+  // shell/bash-env.sh: per-person install paths, and the variables of the session's
+  // environment (the environments bundle of the runners plugin), in every agent shell command.
   'BASH_ENV',
   // Where the image's own plugins are (gate/plugins.mjs), so profile-setup.sh links the bundles of the same ones
   // the gate loads.
@@ -140,6 +142,7 @@ const publicView = (u) => ({
   login: u.login, id: u.id, name: u.name, avatar: u.avatar, role: u.role,
   addedBy: u.addedBy, addedAt: u.addedAt, lastSeen: u.lastSeen,
   protected: ADMINS.includes(u.login), running: Boolean(procs.get(u.login)?.up),
+  teams: teamsOf(u.login),
 })
 
 export function listUsers() {
@@ -206,7 +209,7 @@ function pruneRequests() {
   return changed
 }
 
-/** Remember a denied sign-in so admins can allow it from the People page. */
+/** Remember a denied sign-in so admins can allow it from User access. */
 export function recordRequest(gh) {
   loadRequests()
   const key = String(gh.id)
@@ -281,8 +284,130 @@ export async function removeUser(login, { deleteData = false } = {}) {
   await stopDsh(u)
   delete db.users[u.login]
   save()
+  leaveTeams(u.login)
   if (deleteData && !u.legacy) fs.rmSync(path.join(USERS_ROOT, u.login), { recursive: true, force: true })
   return u
+}
+
+// --------------------------------------------------------------------- teams
+// Admins group people in teams, kept in /data/auth/teams.json:
+//
+//   { "teams": { "<id>": { "id", "name", "members": ["<login>", ...], "createdBy", "createdAt" } } }
+//
+// The id (`t` and ten hex digits) never changes; the name can, and is unique
+// without regard to case. A person can be in several teams. Teams only
+// organize the list: they grant nothing and limit nothing. Taking someone off
+// the list takes them out of every team. Like users.json, the file is read
+// once and written whole after each change, from this one process.
+const MAX_TEAMS = 200
+const MAX_TEAM_NAME = 60
+const TEAM_ID = /^t[0-9a-f]{10}$/
+let tdb = null
+function loadTeams() {
+  if (tdb) return tdb
+  const read = readJson('teams.json', null)
+  tdb = { teams: {} }
+  // Only well-formed entries are kept: a hand-edited file cannot add a key that every object has.
+  const teams = read && typeof read.teams === 'object' && read.teams && !Array.isArray(read.teams) ? read.teams : {}
+  for (const [id, team] of Object.entries(teams)) {
+    if (!TEAM_ID.test(id) || !team || typeof team.name !== 'string') continue
+    tdb.teams[id] = { id, name: team.name, members: Array.isArray(team.members) ? [...new Set(team.members.filter((m) => typeof m === 'string').map((m) => m.toLowerCase()))] : [], createdBy: team.createdBy ?? null, createdAt: team.createdAt ?? null }
+  }
+  return tdb
+}
+const saveTeams = () => writeJson('teams.json', tdb)
+const teamFail = (status, message) => Object.assign(new Error(message), { status })
+
+function teamName(name, except) {
+  const clean = String(name ?? '').replace(/\s+/g, ' ').trim()
+  if (!clean) throw teamFail(400, 'Give the team a name.')
+  if (clean.length > MAX_TEAM_NAME) throw teamFail(400, `A team name has ${MAX_TEAM_NAME} characters at most.`)
+  if (/[\u0000-\u001f\u007f]/.test(clean)) throw teamFail(400, 'A team name cannot hold control characters.')
+  const lower = clean.toLowerCase()
+  const taken = Object.values(loadTeams().teams).find((t) => t.id !== except && t.name.toLowerCase() === lower)
+  if (taken) throw teamFail(409, `There is already a team called ${taken.name}.`)
+  return clean
+}
+
+function teamById(id) {
+  const all = loadTeams().teams, key = String(id ?? '')
+  const team = TEAM_ID.test(key) && Object.hasOwn(all, key) ? all[key] : null
+  if (!team) throw teamFail(404, 'That team is gone.')
+  return team
+}
+
+// The members still on the list, in order: a file edited by hand may name someone who left.
+const teamView = (team) => ({ id: team.id, name: team.name, members: team.members.filter((login) => getUser(login)).sort(), createdBy: team.createdBy, createdAt: team.createdAt })
+
+/** Every team, by name. */
+export function listTeams() {
+  return Object.values(loadTeams().teams).map(teamView).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) || a.id.localeCompare(b.id))
+}
+
+/** The ids of the teams one person is in. */
+export function teamsOf(login) {
+  const key = String(login || '').toLowerCase()
+  return Object.values(loadTeams().teams).filter((t) => t.members.includes(key)).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })).map((t) => t.id)
+}
+
+export function createTeam(name, createdBy) {
+  loadTeams()
+  if (Object.keys(tdb.teams).length >= MAX_TEAMS) throw teamFail(409, `The harness keeps ${MAX_TEAMS} teams at most.`)
+  const clean = teamName(name)
+  let id
+  do id = 't' + crypto.randomBytes(5).toString('hex'); while (Object.hasOwn(tdb.teams, id))
+  tdb.teams[id] = { id, name: clean, members: [], createdBy: createdBy ?? null, createdAt: new Date().toISOString() }
+  saveTeams()
+  return teamView(tdb.teams[id])
+}
+
+export function renameTeam(id, name) {
+  const team = teamById(id)
+  const clean = teamName(name, team.id)
+  const before = team.name
+  team.name = clean
+  saveTeams()
+  return { ...teamView(team), before }
+}
+
+export function deleteTeam(id) {
+  const team = teamById(id)
+  delete tdb.teams[team.id]
+  saveTeams()
+  return teamView(team)
+}
+
+/** Put a person in a team; nothing changes when they already are. */
+export function addToTeam(id, login) {
+  const team = teamById(id)
+  const u = getUser(login)
+  if (!u) throw teamFail(404, 'no such user')
+  if (!team.members.includes(u.login)) {
+    team.members.push(u.login)
+    saveTeams()
+  }
+  return teamView(team)
+}
+
+/** Take a person out of a team; nothing changes when they are not in it. */
+export function removeFromTeam(id, login) {
+  const team = teamById(id)
+  const key = String(login || '').toLowerCase()
+  const at = team.members.indexOf(key)
+  if (at >= 0) {
+    team.members.splice(at, 1)
+    saveTeams()
+  }
+  return teamView(team)
+}
+
+function leaveTeams(login) {
+  let changed = false
+  for (const team of Object.values(loadTeams().teams)) {
+    const at = team.members.indexOf(login)
+    if (at >= 0) (team.members.splice(at, 1), (changed = true))
+  }
+  if (changed) saveTeams()
 }
 
 // ------------------------------------------------------------- unix accounts

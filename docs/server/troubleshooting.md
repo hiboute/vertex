@@ -41,7 +41,7 @@ Signed in as an admin, the **Status page** (`/__harness/status`) shows the model
 | "Not an admin of this server" after creating the GitHub App | You were signed in to github.com as an account that is not in `VERTEX_ADMINS`, so the server did not keep the app. | Delete that app on GitHub (the page links to it), sign in to github.com as an admin, and press **Set up again**. Or add that login to `VERTEX_ADMINS` and `docker compose up -d` first ([GitHub sign-in](github-sign-in.md#the-one-click-way-recommended)). |
 | GitHub says "The redirect_uri is not associated with this application" | The app's callback URL does not match `PUBLIC_HOST`. | In the app's settings on GitHub set `https://<PUBLIC_HOST>/__harness/auth/callback` ([GitHub sign-in](github-sign-in.md)). |
 | "Sign-in failed" after GitHub | The server could not reach GitHub, or the client secret changed. | Check outbound HTTPS from the machine; regenerate the secret if needed ([GitHub sign-in](github-sign-in.md#changing-or-replacing-the-app)). |
-| A person signs in but cannot get in | Nobody let them in yet. | An admin opens People (`/__harness/admin`) and lets them in. |
+| A person signs in but cannot get in | Nobody let them in yet. | An admin opens Settings > User access and allows them under "Waiting for access". |
 | Git push fails with 403 in a chat | The person has not installed the GitHub App on that repository's account, or not on that repository. | They open `https://github.com/apps/<app slug>/installations/new` and add the repository. |
 | Everyone was signed out | `/data/auth` was lost (new volume) or `SESSION_DAYS` passed. | Check the volume name did not change (`docker volume ls`); restore from a backup if it did. |
 

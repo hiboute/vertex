@@ -7,10 +7,12 @@ folder each, with a `plugin.json`. The gate loads their server parts
 every person's web profile at each start. A plugin that is taken out of the
 image is taken out of the profiles too.
 
-The image ships only the core's own plugin here, `chat` (chat mode). The
-optional features (Red team, Reverse engineer, Sparks, Steel, Studio,
-Voicebox...) live in `hiboute/vertex-plugins` and are native dsh plugins,
-below.
+The image ships no plugin here. Every optional feature (projects,
+artifacts, automations, Today, the workbench, voice, chat mode, the sidebar
+and composer extras, Red team, Reverse engineer, Sparks, Steel, Studio,
+Voicebox...) lives in `hiboute/vertex-plugins` and is a native dsh plugin,
+below; the community plugins the image used to ship are in the Awesome DSH
+index.
 
 ## Native plugins: installed from a plugin index
 

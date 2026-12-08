@@ -4,7 +4,7 @@
  * The browser never talks to LiteLLM and never sees its key. It sends a
  * recording here and gets text back, or sends a piece of text and gets audio
  * back. Both are off, and their buttons hidden, until LiteLLM lists the two
- * speech models (voice/lib/speech.js reads the list every few minutes).
+ * speech models (kit/speech.js reads the list every few minutes).
  *
  *   GET  /__harness/api/voice             what is on, and the person's settings
  *   POST /__harness/api/voice             {action: 'set', autoRead, voice, speed}
@@ -12,8 +12,8 @@
  *   POST /__harness/api/voice/speak       {text}, answers audio
  */
 import { createStore, InputError } from '../lib/store.js';
-import { createSpeech, audioType, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, MAX_SPEAK_CHARS } from '../voice/lib/speech.js';
-import { voiceFor } from '../voice/lib/text.js';
+import { createSpeech, audioType, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, MAX_SPEAK_CHARS } from '../lib/speech.js';
+import { voiceFor } from '../lib/voice-text.js';
 
 export const PATH = '/__harness/api/voice';
 const DEFAULTS = { autoRead: false, voice: 'auto', speed: 1 };

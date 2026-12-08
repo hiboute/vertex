@@ -1,12 +1,3 @@
 [
-  { "name": "@local/capability-profiles", "directory": "capability-profiles" },
-  { "name": "@local/project-memory", "directory": "project-memory" },
-  { "name": "@local/project-threads", "directory": "project-threads" },
-  { "name": "@local/project-settings", "directory": "project-settings" },
-  { "name": "@local/artifacts", "directory": "artifacts" },
-  { "name": "@local/workbench", "directory": "workbench" },
-  { "name": "@local/today", "directory": "today" },
-  { "name": "@local/runtime-tools", "directory": "runtime-tools" },
-  { "name": "@local/compute-queue", "directory": "compute-queue" },
-  { "name": "@local/voice", "directory": "voice" }
+  { "name": "@local/compute-queue", "directory": "compute-queue" }
 ]

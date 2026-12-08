@@ -35,9 +35,10 @@ test('upgrade check: the pins are read, moved to the newest versions and reporte
 
 test('upgrade check: the pins of this repository are readable', () => {
   const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
-  const pins = readPins({ dockerfile: read('Dockerfile'), catalog: read('catalog-plugins.txt'), pkg: read('package.json') });
+  const pins = readPins({ dockerfile: read('Dockerfile'), pkg: read('package.json') });
   assert.equal(pins.declared, pins.runtime, 'package.json and the Dockerfile pin the same runtime');
-  assert.ok(pins.plugins.length >= 4);
+  // The image pins no community plugin: people install them from the Awesome DSH index.
+  assert.deepEqual(pins.plugins, []);
 });
 
 test('upgrade check: the newest upstream dsh-v tag is compared with dsh-base.json and the base moved to it', () => {

@@ -17,7 +17,7 @@ The source of the apps is in [`ios/`](../../ios/README.md). The bundle identifie
 2. Type the address, the same as `PUBLIC_HOST`: `vertex.example.com` (no scheme means `https://`; a port works too: `vertex.example.com:8443`).
 3. The app asks `https://<address>/__harness/api/server` whether it is a Vertex server and whether sign-in is set up. It shows the server's name (`VERTEX_NAME`).
 4. Press **Sign in with GitHub**. The app opens the server's sign-in in a secure browser sheet; after GitHub, the server hands the session back to the app, encrypted for that device only (`harness://auth`).
-5. If an admin has not let you in yet, the app says so; once they do on the People page, sign in again.
+5. If an admin has not let you in yet, the app says so; once they do in Settings > User access, sign in again.
 
 To move to another server: Settings, Server, **Change server**.
 

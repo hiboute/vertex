@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import vm from 'node:vm'
-import { adminPage, auditPage, browsersPage, connectPage, deniedPage, loginPage, messagePage, statusPage, usagePage } from './pages.mjs'
+import { auditPage, browsersPage, connectPage, deniedPage, loginPage, messagePage, statusPage, usagePage } from './pages.mjs'
 
 // The page's own script is the first one; the announcement banner's comes after it.
 const scriptOf = (page) => page.match(/<script>([\s\S]*?)<\/script>/)[1]
@@ -19,23 +19,6 @@ async function run(page, answer) {
   await new Promise((resolve) => setTimeout(resolve, 20))
   return node
 }
-
-test('People page: each person has last seen, the last seven days and a sign-out everywhere', async () => {
-  const person = (over) => ({ login: 'bob', name: 'Bob', avatar: null, role: 'member', lastSeen: '2026-11-10T09:30:00.000Z', protected: false, ...over })
-  const node = await run(adminPage({ login: 'root' }), { requests: [], users: [
-    person({ login: 'root', role: 'admin', activity: { chats: 1, tokens: 900, calls: 3 } }),
-    person({ activity: { chats: 12, tokens: 1_250_000, calls: 80 } }),
-    person({ login: 'eve<img>', lastSeen: null, activity: { chats: 0, tokens: 0, calls: 0 } }),
-  ] })
-  const rows = node('#rows').innerHTML
-  assert.match(rows, /Last seen [^<]*10[^<]* · 12 chats and 1\.3 M tokens in the last seven days/)
-  assert.match(rows, /1 chat and 900 tokens in the last seven days/)
-  assert.match(rows, /Never signed in · nothing asked of a model in the last seven days/)
-  assert.match(rows, /data-signout="bob">Sign out everywhere</)
-  // Nobody signs themselves out everywhere from this page, and a login is text.
-  assert.ok(!rows.includes('data-signout="root"'))
-  assert.ok(!rows.includes('<img>'))
-})
 
 test('Signed-in browsers page: rows carry a short id and mark this one', async () => {
   const node = await run(browsersPage(), { browsers: [
@@ -68,7 +51,7 @@ test('Usage page: charts for all models and each model, and the CSV link follows
 })
 
 test('no page of this batch has an em dash', () => {
-  for (const page of [adminPage({ login: 'root' }), browsersPage(), usagePage()]) assert.ok(!page.includes(String.fromCharCode(0x2014)))
+  for (const page of [browsersPage(), usagePage()]) assert.ok(!page.includes(String.fromCharCode(0x2014)))
 })
 
 // Text that a person, an agent or another service chose, as hostile as it gets.
@@ -94,15 +77,6 @@ function assertInert(nodes, where) {
   // Every attribute value that carries the text is still one value.
   for (const [, value] of html.matchAll(/="([^"]*)"/g)) assert.ok(!/[<>]/.test(value), `${where}: an attribute holds raw markup: ${value.slice(0, 60)}`)
 }
-
-test('People page: a name, a login or an avatar address from GitHub is never markup', async () => {
-  const person = { login: EVIL, name: EVIL, avatar: `https://x.example/a.png${EVIL}`, role: 'member', lastSeen: '2026-11-10T09:30:00.000Z', protected: false, activity: { chats: 2, tokens: 10, calls: 1 },
-    limits: { own: { concurrent: null, dailyTokens: null }, concurrent: { limit: 2, own: false, running: 0 }, daily: { limit: null, own: false, exempt: false, used: 5 } } }
-  const nodes = await draw(adminPage({ login: 'root' }), { users: [person, { ...person, avatar: null }], requests: [{ id: 7, login: EVIL, name: EVIL, avatar: null, lastAt: '2026-11-10T09:30:00.000Z', count: 3 }], limitDefaults: { capacity: 3, concurrent: 2, dailyTokens: 0 } }, { only: (s) => s.includes('/__harness/api/users') })
-  assertInert(nodes, 'People')
-  // The admin's own login sits in the page's script as data, where it cannot end the script.
-  assert.match(adminPage({ login: 'root' }), /const ME="root";/)
-})
 
 test('Signed-in browsers page: a browser or system name is never markup', async () => {
   const nodes = await draw(browsersPage(), { browsers: [{ id: EVIL, browser: EVIL, system: EVIL, firstSeen: '2026-11-01T08:00:00.000Z', lastSeen: '2026-11-01T08:00:00.000Z', current: false }] }, { only: (s) => s.includes('/__harness/api/browsers') })

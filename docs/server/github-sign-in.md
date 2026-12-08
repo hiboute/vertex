@@ -2,7 +2,7 @@
 
 Vertex Server signs people in with GitHub only. It uses a **GitHub App** (not an OAuth App) for two things:
 
-- **Sign-in**: who someone is (their GitHub login), checked against the People page.
+- **Sign-in**: who someone is (their GitHub login), checked against the list of people in Settings > User access.
 - **Git access**: each person's agent clones, pushes and opens pull requests with that person's own GitHub user token, which the gate refreshes before it expires (GitHub App user tokens last 8 hours). No shared token, and no GitHub secret in `.env`.
 
 One app serves the whole server. Its keys live in the data volume, in `/data/auth/github-app.json` (root only, mode 0600).
