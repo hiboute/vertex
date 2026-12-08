@@ -62,7 +62,7 @@ Signed in as an admin, the **Status page** (`/__harness/status`) shows the model
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Discover lists no Vertex plugin | `VERTEX_PLUGIN_INDEXES` is unset, or the person turned Discover off. | Set it ([Plugins](plugins.md#listing-your-plugin-indexes)) and restart their agent; Discover is turned on once only. |
+| Discover lists no plugin of yours | The person has not added your index, or Custom plugin indexes is off in their Plugins page. | Turn it on and add the index ([Plugins](plugins.md#adding-a-plugin-index)). |
 | Discover says the index cannot be read | The person's GitHub account cannot read the private index repository. | Give that account read access to the repository. |
 | An installed plugin shows nothing | Its variables are empty, or they reach admins only. | Set them in `.env` ([Plugin variables](configuration.md#plugin-variables)); Status names what is missing. |
 | A plugin fails to load after an update | It was not tested with this dsh version. | Remove or disable it in Plugins, or install the previous version from Discover. |

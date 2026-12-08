@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readlinkSync, rmSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
-import { installRoadmap, indexSources, indexTargets, installTarget, migrationPlan, readIndex, setupProfile, writeMarketIndexes, MARKET_BUNDLE, NATIVE_RECORD } from '../install-roadmap.mjs';
+import { installRoadmap, dropOldRegistryIndex, setupProfile } from '../install-roadmap.mjs';
 
 const YAML = createRequire(import.meta.url)('yaml');
 
@@ -144,38 +144,6 @@ test('a bundle the person installed as a package is left alone: not replaced, no
   assert.throws(() => installRoadmap(profile, source, plugins), /non-symlink/);
 });
 
-const COMMIT = 'a'.repeat(40);
-const INDEX = {
-  format: 1,
-  plugins: [
-    { name: '@local/steel-browser', versions: [{ version: '1.2.0', source: { type: 'git', url: 'https://github.com/o/plugins', commit: COMMIT, path: 'plugins/steel/steel-browser' } }] },
-    { name: '@local/studio', versions: [{ version: '2.0.0', source: { type: 'git', url: 'https://github.com/o/plugins.git', commit: COMMIT, path: 'plugins/studio/studio' } }] },
-    { name: '@local/broken', versions: [{ version: '1.0.0', source: { type: 'git', url: 'https://github.com/o/plugins', commit: 'main' } }] },
-  ],
-};
-const GIT_INDEX = 'git+https://github.com/o/plugins.git?path=index.json&ref=market';
-
-test('the deployment\'s plugin indexes and what dsh installs for each entry', () => {
-  assert.deepEqual(indexSources({ VERTEX_PLUGIN_INDEXES: ` ${GIT_INDEX}, https://x.test/index.json,,ftp://no, ${GIT_INDEX}` }), [GIT_INDEX, 'https://x.test/index.json']);
-  assert.deepEqual(indexSources({}), []);
-  assert.equal(installTarget('@local/a', { type: 'git', url: 'https://github.com/o/p', commit: COMMIT, path: 'plugins/a' }), `git+https://github.com/o/p.git#${COMMIT}&path:/plugins/a`);
-  // A branch is not a pin: dsh installs one exact commit.
-  assert.equal(installTarget('@local/a', { type: 'git', url: 'https://github.com/o/p', commit: 'main' }), null);
-  assert.deepEqual(Object.keys(indexTargets([INDEX, { plugins: [{ name: '@local/studio', versions: [{ version: '9.0.0', source: { type: 'git', url: 'https://other', commit: COMMIT } }] }] }])), ['@local/steel-browser', '@local/studio']);
-  assert.equal(indexTargets([INDEX])['@local/studio'].version, '2.0.0');
-});
-
-test('a git index is read with git, as the person, at its ref and path', async () => {
-  const calls = [];
-  const git = async (args) => { calls.push(args); return args.includes('show') ? JSON.stringify(INDEX) : ''; };
-  assert.deepEqual(await readIndex(GIT_INDEX, { git }), INDEX);
-  assert.deepEqual(calls[1].slice(2), ['fetch', '-q', '--depth', '1', '--no-tags', 'https://github.com/o/plugins.git', 'market']);
-  assert.deepEqual(calls[2].slice(2), ['show', 'FETCH_HEAD:index.json']);
-  const fetched = await readIndex('https://x.test/index.json', { fetchImpl: async () => ({ ok: true, json: async () => INDEX }) });
-  assert.deepEqual(fetched, INDEX);
-  await assert.rejects(readIndex('https://x.test/index.json', { fetchImpl: async () => ({ ok: false, status: 404 }) }), /answered 404/);
-});
-
 function profileWith(t, pkg, patch) {
   const root = mkdtempSync(join(tmpdir(), 'vertex-market-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -186,128 +154,35 @@ function profileWith(t, pkg, patch) {
   return { root, profile, pkg: () => JSON.parse(readFileSync(join(profile, 'package.json'), 'utf8')), patch: () => YAML.parse(readFileSync(join(profile, 'cordis.patch.yml'), 'utf8')) };
 }
 
-test('Discover is turned on once, with the deployment\'s indexes after the person\'s own, and the gate registry\'s index goes', (t) => {
-  const p = profileWith(t, { dsh: { profile: { bundles: ['@deepseek-ai/dsh-base'] } } }, '# mine\n- id: shell\n  config:\n    x: 1\n- id: plugin-market\n  config:\n    indexes:\n      - https://mine.test/index.json\n      - http://127.0.0.1:4873/index.json\n');
-  const record = {};
-  const out = writeMarketIndexes(p.profile, [GIT_INDEX], YAML, record);
-  assert.deepEqual(out, { enabled: true, added: [GIT_INDEX], removed: ['http://127.0.0.1:4873/index.json'] });
-  assert.deepEqual(p.pkg().dsh.profile.bundles, ['@deepseek-ai/dsh-base', MARKET_BUNDLE]);
-  assert.deepEqual(p.patch(), [{ id: 'shell', config: { x: 1 } }, { id: 'plugin-market', config: { indexes: ['https://mine.test/index.json', GIT_INDEX] } }]);
+const MINE = 'https://mine.test/index.json';
+const OLD = 'http://127.0.0.1:4873/index.json';
+
+test('the old gate registry\'s index leaves Discover\'s list; the person\'s own indexes and the rest of the file stay', (t) => {
+  const p = profileWith(t, { dsh: { profile: { bundles: ['@deepseek-ai/dsh-base'] } } }, `# mine\n- id: shell\n  config:\n    x: 1\n- id: plugin-market\n  config:\n    indexes:\n      - ${MINE}\n      - ${OLD}\n`);
+  assert.deepEqual(dropOldRegistryIndex(p.profile, YAML), [OLD]);
+  assert.deepEqual(p.patch(), [{ id: 'shell', config: { x: 1 } }, { id: 'plugin-market', config: { indexes: [MINE] } }]);
   assert.match(readFileSync(join(p.profile, 'cordis.patch.yml'), 'utf8'), /^# mine/);
-  assert.equal(record.market, true);
-  // Idempotent.
-  assert.deepEqual(writeMarketIndexes(p.profile, [GIT_INDEX], YAML, record), { enabled: false, added: [], removed: [] });
-  // The person turns Discover off: it stays off, and the row dsh would refuse loses the deployment's index.
-  const pkg = p.pkg(); pkg.dsh.profile.bundles = ['@deepseek-ai/dsh-base']; writeFileSync(join(p.profile, 'package.json'), JSON.stringify(pkg));
-  assert.deepEqual(writeMarketIndexes(p.profile, [GIT_INDEX], YAML, record), { enabled: false, added: [], removed: [GIT_INDEX] });
+  assert.deepEqual(dropOldRegistryIndex(p.profile, YAML), []);
+  // The bundles are not touched: Discover stays as the person left it.
   assert.deepEqual(p.pkg().dsh.profile.bundles, ['@deepseek-ai/dsh-base']);
-  assert.deepEqual(p.patch()[1], { id: 'plugin-market', config: { indexes: ['https://mine.test/index.json'] } });
 });
 
-test('a profile with only the gate registry\'s index and no deployment index loses that entry', (t) => {
-  const p = profileWith(t, { dsh: { profile: { bundles: [MARKET_BUNDLE] } } }, '- id: plugin-market\n  config:\n    indexes:\n      - http://127.0.0.1:4873/index.json\n');
-  assert.deepEqual(writeMarketIndexes(p.profile, [], YAML, {}), { enabled: false, added: [], removed: ['http://127.0.0.1:4873/index.json'] });
+test('an entry left with nothing goes, and a profile without a patch file gets none', (t) => {
+  const p = profileWith(t, {}, `- id: plugin-market\n  config:\n    indexes:\n      - ${OLD}\n`);
+  assert.deepEqual(dropOldRegistryIndex(p.profile, YAML), [OLD]);
   assert.deepEqual(p.patch(), []);
-  // A fresh profile without a patch file gets one.
   const q = profileWith(t, {});
-  writeMarketIndexes(q.profile, [GIT_INDEX], YAML, {});
-  assert.deepEqual(q.patch(), [{ id: 'plugin-market', config: { indexes: [GIT_INDEX] } }]);
+  assert.deepEqual(dropOldRegistryIndex(q.profile, YAML), []);
+  assert.equal(existsSync(join(q.profile, 'cordis.patch.yml')), false);
 });
 
-test('the migration replaces what came from the old catalog and nothing else', () => {
-  const targets = indexTargets([INDEX]);
-  const dependencies = {
-    '@local/steel-browser': 'link:/data/plugins/active/steel/steel-browser',
-    '@local/studio': '2.0.0',
-    '@local/today': 'link:/opt/harness/today',
-    '@local/mine': 'link:/data/plugins/active/mine/x',
-    '@example/other': '1.0.0',
-  };
-  assert.deepEqual(migrationPlan({ dependencies, bundles: ['@local/today', '@local/studio'], targets }), [
-    { name: '@local/steel-browser', target: targets['@local/steel-browser'].target, version: '1.2.0', at: -1 },
-    { name: '@local/studio', target: targets['@local/studio'].target, version: '2.0.0', at: 1 },
-  ]);
-  // Already installed from the index (as dsh wrote it, or as pnpm rewrites a GitHub source): nothing to do.
-  assert.deepEqual(migrationPlan({ dependencies: { '@local/studio': targets['@local/studio'].target, '@local/steel-browser': `github:o/plugins#${COMMIT}&path:/plugins/steel/steel-browser` }, targets }), []);
-});
-
-function fakeDsh(p, { fail = new Set() } = {}) {
-  const calls = [];
-  const run = async ({ args }) => {
-    calls.push(args);
-    const pkg = p.pkg();
-    if (args[0] === 'remove') {
-      delete pkg.dependencies[args[1]];
-      pkg.dsh.profile.bundles = pkg.dsh.profile.bundles.filter((b) => b !== args[1]);
-      writeFileSync(join(p.profile, 'package.json'), JSON.stringify(pkg));
-      return { ok: true, output: '' };
-    }
-    const name = Object.entries(indexTargets([INDEX])).find(([, v]) => v.target === args[1])?.[0];
-    if (fail.has(name)) return { ok: false, output: 'ERR_PNPM_FETCH_404 could not reach the repository' };
-    pkg.dependencies[name] = args[1].replace(/^git\+https:\/\/github\.com\/(.*)\.git#/, 'github:$1#');
-    pkg.dsh.profile.bundles.push(name);
-    writeFileSync(join(p.profile, 'package.json'), JSON.stringify(pkg));
-    mkdirSync(join(p.profile, 'node_modules', name), { recursive: true });
-    writeFileSync(join(p.profile, 'node_modules', name, 'package.json'), JSON.stringify({ name }));
-    return { ok: true, output: '' };
-  };
-  return { run, calls };
-}
-
-test('setupProfile turns Discover on and replaces the old catalog\'s bundles once, keeping their place and state', async (t) => {
-  const source = mkdtempSync(join(tmpdir(), 'vertex-source-'));
-  t.after(() => rmSync(source, { recursive: true, force: true }));
-  writeFileSync(join(source, 'roadmap-bundles.json'), '[]');
-  const catalog = join(source, 'catalog');
-  mkdirSync(join(catalog, 'active/steel/steel-browser'), { recursive: true });
-  writeFileSync(join(catalog, 'active/steel/steel-browser/package.json'), JSON.stringify({ name: '@local/steel-browser' }));
-  const p = profileWith(t, { dependencies: { '@local/steel-browser': `link:${catalog}/active/steel/steel-browser`, '@local/studio': '2.0.0' }, dsh: { profile: { bundles: ['@local/studio', '@local/other'] } } }, '');
-  mkdirSync(join(p.profile, 'node_modules/@local'), { recursive: true });
-  symlinkSync(join(catalog, 'active/steel/steel-browser'), join(p.profile, 'node_modules/@local/steel-browser'));
-  mkdirSync(join(p.profile, 'node_modules/@local/studio'));
-  writeFileSync(join(p.profile, 'node_modules/@local/studio/package.json'), JSON.stringify({ name: '@local/studio', version: '2.0.0' }));
-  const env = { VERTEX_PLUGIN_INDEXES: GIT_INDEX, VERTEX_PLUGINS_DATA_DIR: catalog };
-  const dsh = fakeDsh(p);
-  const out = await setupProfile(p.profile, source, join(source, 'none'), { env, run: dsh.run, read: async () => INDEX, yaml: YAML });
-  assert.deepEqual(out.migration.done.map((s) => s.name), ['@local/steel-browser', '@local/studio']);
-  const pkg = p.pkg();
-  assert.equal(pkg.dependencies['@local/steel-browser'], `github:o/plugins#${COMMIT}&path:/plugins/steel/steel-browser`);
-  // Studio was on and first; Steel was off and stays off. Discover is added after them.
-  assert.deepEqual(pkg.dsh.profile.bundles, ['@local/studio', '@local/other', MARKET_BUNDLE]);
-  assert.deepEqual(p.patch(), [{ id: 'plugin-market', config: { indexes: [GIT_INDEX] } }]);
-  const record = JSON.parse(readFileSync(join(p.profile, NATIVE_RECORD), 'utf8'));
-  assert.equal(record.version, 2); assert.equal(record.market, true); assert.match(record.migrated, /^\d{4}-/);
-  assert.ok(!existsSync(join(p.profile, '.vertex-migrating')));
-  // Once: the next start runs no dsh command.
-  dsh.calls.length = 0;
-  const again = await setupProfile(p.profile, source, join(source, 'none'), { env, run: dsh.run, read: async () => { throw new Error('not read'); }, yaml: YAML });
-  assert.equal(again.migration.skipped, 'done');
-  assert.deepEqual(dsh.calls, []);
-});
-
-test('a bundle that cannot be installed from its index keeps the old copy, and the next start tries again', async (t) => {
-  const source = mkdtempSync(join(tmpdir(), 'vertex-source-'));
-  t.after(() => rmSync(source, { recursive: true, force: true }));
-  writeFileSync(join(source, 'roadmap-bundles.json'), '[]');
-  const p = profileWith(t, { dependencies: { '@local/studio': '2.0.0' }, dsh: { profile: { bundles: ['@local/studio'] } } }, '');
-  mkdirSync(join(p.profile, 'node_modules/@local/studio'), { recursive: true });
-  writeFileSync(join(p.profile, 'node_modules/@local/studio/package.json'), JSON.stringify({ name: '@local/studio', version: '2.0.0' }));
-  const env = { VERTEX_PLUGIN_INDEXES: GIT_INDEX };
-  const lines = [];
-  const out = await setupProfile(p.profile, source, join(source, 'none'), { env, run: fakeDsh(p, { fail: new Set(['@local/studio']) }).run, read: async () => INDEX, yaml: YAML, log: (l) => lines.push(l) });
-  assert.equal(out.migration.failed[0].name, '@local/studio');
-  assert.match(lines.join('\n'), /keeps the old catalog's copy until the next start: ERR_PNPM_FETCH_404/);
-  // As it was: the dependency, its place, and its folder (Discover's bundle comes on top).
-  const pkg = p.pkg();
-  assert.equal(pkg.dependencies['@local/studio'], '2.0.0');
-  assert.deepEqual(pkg.dsh.profile.bundles, ['@local/studio', MARKET_BUNDLE]);
-  assert.ok(lstatSync(join(p.profile, 'node_modules/@local/studio')).isDirectory());
-  assert.equal(JSON.parse(readFileSync(join(p.profile, NATIVE_RECORD), 'utf8')).migrated, null);
-  // No index answers: nothing is touched, and it is not marked done either.
-  const down = await setupProfile(p.profile, source, join(source, 'none'), { env, run: async () => { throw new Error('no dsh'); }, read: async () => { throw new Error('offline'); }, yaml: YAML });
-  assert.equal(down.migration.skipped, 'no index answered');
-  assert.equal(JSON.parse(readFileSync(join(p.profile, NATIVE_RECORD), 'utf8')).migrated, null);
-  // The index answers again: it is replaced.
-  const ok = await setupProfile(p.profile, source, join(source, 'none'), { env, run: fakeDsh(p).run, read: async () => INDEX, yaml: YAML });
-  assert.deepEqual(ok.migration.done.map((s) => s.name), ['@local/studio']);
+test('setupProfile links the image\'s bundles and adds no index and no plugin', async (t) => {
+  const p = profileWith(t, { dsh: { profile: { bundles: [] } }, dependencies: { '@local/steel-browser': 'link:/data/plugins/active/steel/steel-browser' } }, `- id: plugin-market\n  config:\n    indexes:\n      - ${OLD}\n`);
+  const root = mkdtempSync(join(tmpdir(), 'vertex-root-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, 'roadmap-bundles.json'), '[]');
+  const out = await setupProfile(p.profile, root, join(root, 'plugins'), { yaml: YAML, env: {} });
+  assert.deepEqual(out.dropped, [OLD]);
+  assert.deepEqual(p.pkg().dsh.profile.bundles, []);
+  assert.deepEqual(p.patch(), []);
 });

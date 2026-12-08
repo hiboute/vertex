@@ -174,8 +174,8 @@ function steelViewerLink(me) {
 
 // The plugins the image itself ships (gate/plugins.mjs, VERTEX_PLUGINS_DIR): found now, their gate parts
 // loaded once the compute broker exists (below). `plugins` stays null until then. Every other plugin is
-// a native dsh plugin, installed by each person's own dsh from a plugin index (VERTEX_PLUGIN_INDEXES,
-// install-roadmap.mjs): it has no part in the gate.
+// a native dsh plugin that each person installs, or not, from a plugin index they add to dsh's
+// Discover tab themselves: it has no part in the gate.
 const PLUGINS_IMAGE_DIR = env.VERTEX_PLUGINS_DIR || fileURLToPath(new URL('./plugins', import.meta.url))
 const PLUGINS_FOUND = findPlugins(PLUGINS_IMAGE_DIR)
 let plugins = null

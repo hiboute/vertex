@@ -14,8 +14,7 @@
 #
 # It links the harness bundles shipped under /opt/harness (vertex-brand,
 # vertex-defaults, git-workspace, git-pr-status, mcp-connectors, the dsh
-# community catalog plugins), turns on Discover with the deployment's plugin
-# indexes (VERTEX_PLUGIN_INDEXES), and points git at the harness credential helper,
+# community catalog plugins) and points git at the harness credential helper,
 # which answers with the person's own GitHub token (gate.mjs keeps it fresh in
 # $DSH_HOME/git-workspace/github.json). HARNESS_GIT_NAME / HARNESS_GIT_EMAIL
 # become the git identity when none is set yet.
@@ -631,14 +630,11 @@ fi
 # knowledge, workbench, capability profiles, runners, compute lab, voice),
 # then the bundles of the plugins the image ships under /opt/harness/plugins
 # (gate/plugins.mjs) and the kit: link them into the web profile and list them
-# as bundles (install-roadmap.mjs). Every other plugin is a native dsh plugin:
-# install-roadmap.mjs turns on Discover (the plugin-market bundle) with the
-# indexes of VERTEX_PLUGIN_INDEXES, after the person's own, and once replaces
-# the plugins earlier releases gave from the gate (the plugin store's links and
-# the gate registry's installs) by their installs from those indexes, with
-# `dsh plugin`, while this person's dsh is stopped. A failure here leaves those
-# panels out, or the old copies in place; it does not keep the person's dsh
-# from starting.
+# as bundles (install-roadmap.mjs). Every other plugin is a native dsh plugin
+# that the person installs, or not, from an index they add to Discover
+# themselves; install-roadmap.mjs only takes the old gate registry's index out
+# of Discover's list. A failure here leaves those panels out; it does not keep
+# the person's dsh from starting.
 if [ -f /opt/harness/install-roadmap.mjs ]; then
   node /opt/harness/install-roadmap.mjs "$DSH_HOME/profiles/web" \
     || echo "entrypoint: install-roadmap failed, continuing without the project-work bundles"

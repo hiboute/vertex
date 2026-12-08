@@ -2,29 +2,21 @@
 
 A plugin adds something to Vertex without changing it: a page, a sidebar tab, agent tools. A blank Vertex Server has one plugin built in (Chat mode). Every other plugin is a native dsh plugin: each person's own dsh installs it from a **plugin index**, on dsh's own **Plugins** page, **Discover** tab, exactly as on a plain `dsh web` ([Plugins without the server](../plugins-only.md)).
 
-## Listing your plugin indexes
+## Adding a plugin index
 
-Set the indexes everyone's Discover tab lists in `.env`, comma separated:
+Nothing is set on the server. Each person who wants plugins turns on Discover and adds the indexes they choose:
 
-```sh
-VERTEX_PLUGIN_INDEXES=git+https://github.com/owner/plugins.git?path=index.json&ref=market
-```
+1. Open dsh's own **Plugins** page and turn on **Custom plugin indexes** (it adds the **Discover** tab).
+2. In **Discover**, add an index: an `https://…/index.json` address or a git address in dsh's own form, `git+https://<repository>.git?path=<file>&ref=<branch>`.
+3. **Install** the plugins you want. dsh clones each at the exact commit the index pins, checks that it fits this dsh version, and enables it. Updates show in Discover and in Installed.
 
-Then `docker compose up -d`. Before each person's dsh starts, the server turns Discover on in their profile once (a person who turns it off keeps it off) and adds these indexes after the ones the person added themselves, which are never removed. An index is either an `https://…/index.json` address or a git address in dsh's own form, `git+https://<repository>.git?path=<file>&ref=<branch>`.
+**A private repository.** Each person's dsh reads a git index, and clones the plugins it lists, with that person's own GitHub sign-in (the git credential helper the server configures in each profile). Someone whose GitHub account cannot read the repository sees Discover say so.
 
-**A private repository.** Nothing to set on the server: each person's dsh reads a git index, and clones the plugins it lists, with that person's own GitHub sign-in (the git credential helper the server configures in each profile). Someone whose GitHub account cannot read the repository sees Discover say so.
+Each person decides for their own dsh: the server adds no index, installs nothing for anyone, and needs no restart.
+
+**From earlier releases.** Plugins a profile got from the old plugin catalog (the gate's Plugins page and the Vertex tab, both gone) stay as they are; the person removes them, or replaces them with the copy from an index, on dsh's Plugins page. The index of the old gate registry is taken out of Discover's list.
 
 How an index is built: [`plugins/README.md`](../../plugins/README.md) and dsh's plugin index format (`@deepseek-ai/dsh-plugin-market-index`).
-
-## Installing a plugin
-
-1. Open dsh's own **Plugins** page, **Discover** tab, and pick the index.
-2. **Install** a plugin. dsh clones it at the exact commit the index pins, checks that it fits this dsh version, and enables it.
-3. Updates show in Discover and in Installed; a person removes or disables a plugin for themselves only.
-
-Each person decides for their own dsh: nothing is installed for everyone, and no restart of the server is needed.
-
-**From earlier releases.** A profile that had plugins from the old plugin catalog (the gate's Plugins page and the Vertex tab, both gone) gets each of them replaced, once, by its install from the indexes, kept where it was among the bundles and on or off as it was. A plugin that cannot be installed yet (the index does not answer, dsh refuses it) keeps its old copy, and the next start tries again.
 
 ## What a plugin needs
 

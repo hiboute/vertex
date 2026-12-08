@@ -147,7 +147,6 @@ See [Plugins](plugins.md).
 
 | Variable | Required | Default | What |
 | --- | --- | --- | --- |
-| `VERTEX_PLUGIN_INDEXES` | no | unset | Plugin indexes, comma separated, that every person's Discover tab lists after their own: `https://…/index.json` or `git+https://<repository>.git?path=<file>&ref=<branch>`. A private git index is read with each person's own GitHub sign-in. |
 | `VERTEX_DECLARED_GATE` | no | unset | Ids of plugins built into the image whose coded gate module never loads; their declared block runs instead. |
 | `VERTEX_PLUGINS_DIR` | no | `/opt/harness/plugins` | Folder of the plugins built into the image. |
 | `VERTEX_PLUGINS_DATA_DIR` | no | `/data/plugins` | Where the plugin programs keep their data, and where earlier releases kept the plugin catalog. |

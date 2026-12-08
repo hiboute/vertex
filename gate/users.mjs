@@ -77,14 +77,11 @@ const PASS_ENV = [
   // in every agent shell command.
   'BASH_ENV',
   // Where the image's own plugins are (gate/plugins.mjs), so profile-setup.sh links the bundles of the same ones
-  // the gate loads, and where earlier releases kept the plugin store, whose links install-roadmap.mjs replaces once.
-  'VERTEX_PLUGINS_DIR', 'VERTEX_PLUGINS_DATA_DIR',
-  // The plugin indexes Discover lists (install-roadmap.mjs): every plugin besides the image's is
-  // installed from one of them by the person's own dsh, as a native plugin.
-  'VERTEX_PLUGIN_INDEXES',
+  // the gate loads.
+  'VERTEX_PLUGINS_DIR',
 ]
 
-// What the plugins installed from those indexes read, handed to admins only: the addresses and
+// What the plugins people install from an index read, handed to admins only: the addresses and
 // keys of the deployment's own services (Nod, the Spark Console, Steel's admin viewer, the studio,
 // Voicebox). A member's dsh never gets one; each person adds their own key in the plugin's settings
 // where a plugin offers that (Steel). The list is fixed here, not read from the plugins, so a plugin

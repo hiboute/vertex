@@ -14,40 +14,24 @@ below.
 
 ## Native plugins: installed from a plugin index
 
-Every plugin outside the image is installed by each person's own dsh, from a
-plugin index listed on dsh's Plugins page, Discover tab, the way dsh installs
-any plugin. The harness has no plugin page or catalog of its own.
+Every plugin outside the image is installed by each person's own dsh, the way
+dsh installs any plugin: from a plugin index the person adds on dsh's Plugins
+page, Discover tab. The harness has no plugin page or catalog of its own, adds
+no index, and installs nothing: each person chooses which plugins to use.
 
 Before a person's dsh starts, `profile-setup.sh` runs `install-roadmap.mjs` as
-that person (`setupProfile`), with their dsh stopped. Besides the links above:
+that person (`setupProfile`), with their dsh stopped. Besides the links above,
+it only takes out the index of the gate registry of earlier releases
+(`http://127.0.0.1:<port>/index.json`) from the `plugin-market` entry of the
+profile's `cordis.patch.yml`, since that registry is gone. Plugins installed
+by earlier releases stay as they are; a person removes them on the Installed
+tab.
 
-- **Discover.** The first time, it enables the plugin-market bundle
-  (`@deepseek-ai/dsh-experimental-plugin-market-bundle`) in the profile; a
-  person who turns it off later keeps it off (`market` in the record below). It
-  adds the indexes of `VERTEX_PLUGIN_INDEXES` (comma separated) to the
-  `indexes` of the `plugin-market` entry of the profile's `cordis.patch.yml`,
-  after the person's own, which are never removed, and takes out the index of
-  the gate registry of earlier releases (`http://127.0.0.1:<port>/index.json`).
-  While Discover is off, the deployment's indexes are taken out of that entry,
-  since dsh refuses a patch row for a bundle the profile does not load.
 - **Private indexes.** A git index (`git+https://<repository>.git?path=<file>&ref=<branch>`)
   and the plugins it pins are read with the person's own GitHub token, through
-  the git credential helper `profile-setup.sh` sets before this step. No token
-  of the deployment is involved.
-- **The migration, once.** The plugins earlier releases gave from the gate (a
-  `link:` into the plugin store, `/data/plugins/...`, or a `@local` package
-  installed from the gate's registry) are replaced by their installs from the
-  indexes, at the commit each index pins: `dsh plugin --profile web remove
-  <name>`, then `dsh plugin --profile web add git+<repository>.git#<commit>&path:/<folder>`.
-  Each keeps its place among the profile's bundles, and stays off if it was off.
-  A step that fails (no index answers, dsh refuses the version, the clone fails)
-  puts back the profile's `package.json` and the old copy, says so in one line
-  of the log (`Vertex bundles: ...`), and the next start tries again. A plugin no
-  index lists keeps its old copy while its folder is on the volume.
-
-The record is `$DSH_HOME/profiles/web/.vertex-native.json`:
-`{"version": 2, "migrated": "<date>" | null, "market": true}`. `migrated` is set
-once nothing is left to replace; after that the migration never runs again.
+  the git credential helper `profile-setup.sh` sets. No token of the
+  deployment is involved. How to add one: `docs/server/plugins.md`, "Adding a
+  plugin index".
 
 The deployment's variables those plugins read reach admins' agents only, from
 a fixed list (`gate/users.mjs` `ADMIN_ENV`), never from the plugins: a plugin a
