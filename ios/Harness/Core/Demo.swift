@@ -25,7 +25,7 @@ enum Demo {
 
     static func session(_ id: String, _ title: String, minutesAgo: Double, running: Bool = false, parent: String? = nil, mode: String? = nil) -> JSONValue {
         var o: [String: JSONValue] = ["sessionId": .string(id), "updatedAt": .number((Date().timeIntervalSince1970 - minutesAgo * 60) * 1000),
-                                      "running": .bool(running), "blank": false, "cwd": "/home/agent/harness-ios",
+                                      "running": .bool(running), "blank": false, "cwd": "/home/agent/vertex-ios",
                                       "projections": ["values": ["title": .string(title)]]]
         if let parent { o["origin"] = "subagent"; o["parentSessionId"] = .string(parent) }
         if let mode { o["projections"] = ["values": ["title": .string(title), "agentPreset": .string(mode)]] }
@@ -34,7 +34,7 @@ enum Demo {
 
     static let workspaceBaseline: JSONValue = ["type": "baseline", "value": [
         "items": [
-            ["workspaceId": "w1", "path": "/home/agent/harness-ios", "title": "harness-ios",
+            ["workspaceId": "w1", "path": "/home/agent/vertex-ios", "title": "vertex-ios",
              "sessionIds": .array([.string(chatId), "s2", "s3", "s4", "s5"]), "updatedAt": .number(Date().timeIntervalSince1970 * 1000)],
             ["workspaceId": "w2", "path": "/home/agent/gate", "title": "gate", "sessionIds": ["s6", "s7"],
              "updatedAt": .number((Date().timeIntervalSince1970 - 7200) * 1000)],
@@ -49,7 +49,7 @@ enum Demo {
              "device": ["id": "mac-1", "name": "Mac mini", "root": "/Users/alex/GIT/Perso/gate"]],
             ["id": "s1", "name": "Infra", "kind": "server", "folders": [["path": "/data/home/infra", "worktree": true]]],
             ["id": "s2", "name": "Red team", "kind": "server", "folders": [["path": "/data/home/redteam", "worktree": false]]],
-            ["id": "r1", "name": "vertex-harness", "kind": "repos", "repos": ["acme/vertex-harness"]],
+            ["id": "r1", "name": "vertex", "kind": "repos", "repos": ["acme/vertex"]],
             ["id": "r2", "name": "Apps", "kind": "repos", "repos": ["acme/jobhub", "acme/infra"]],
             ["id": "h1", "name": "DGX", "kind": "ssh", "ssh": ["host": "gpu.example.com", "user": "agent", "port": 22, "root": "/srv/agent"]],
         ].compactMap(HarnessEnvironment.init)
@@ -59,7 +59,7 @@ enum Demo {
     static var openPicker: String? { isOn ? UserDefaults.standard.string(forKey: "HarnessDemoOpen") : nil }
 
     static var repos: [GitWorkspace.Repo] {
-        ["acme/vertex-harness", "acme/harness-ios", "acme/jobhub", "acme/infra", "acme/dotfiles", "acme/notes"].map {
+        ["acme/vertex", "acme/vertex-ios", "acme/jobhub", "acme/infra", "acme/dotfiles", "acme/notes"].map {
             GitWorkspace.Repo(fullName: $0, isPrivate: true, summary: "", defaultBranch: "main", updatedAt: nil)
         }
     }
@@ -68,7 +68,7 @@ enum Demo {
     static var devices: [HarnessDevice] {
         [
             ["id": "mac-1", "name": "Mac mini", "online": true, "roots": ["/Users/alex"],
-             "folders": ["/Users/alex/GIT/Perso/gate", "/Users/alex/GIT/harness-ios", "/Users/alex/GIT/Perso/x100v"]],
+             "folders": ["/Users/alex/GIT/Perso/gate", "/Users/alex/GIT/vertex-ios", "/Users/alex/GIT/Perso/x100v"]],
             ["id": "mac-2", "name": "MacBook Pro", "online": false, "roots": ["/Users/alex"], "folders": []],
         ].compactMap(HarnessDevice.init)
     }
@@ -260,14 +260,14 @@ enum Demo {
     /// git-pr-status for the demo chat: a branch with commits and no pull request yet.
     static func gitPR(_ sessionId: String) -> GitPR.Session {
         if sessionId == "s2" {
-            return GitPR.Session(["repo": "acme/harness-ios", "branch": "harness/access-reauth-3f2a",
-                                  "pr": ["number": 42, "title": "Fix the Access re-auth loop", "url": "https://github.com/acme/harness-ios/pull/42",
-                                         "state": "open", "branch": "harness/access-reauth-3f2a"]])
+            return GitPR.Session(["repo": "acme/vertex-ios", "branch": "vertex/access-reauth-3f2a",
+                                  "pr": ["number": 42, "title": "Fix the Access re-auth loop", "url": "https://github.com/acme/vertex-ios/pull/42",
+                                         "state": "open", "branch": "vertex/access-reauth-3f2a"]])
         }
         if let variant = prVariant {
-            return GitPR.Session(["repo": "acme/harness-ios", "branch": "harness/status-panel-9c1e", "pr": demoPR(variant)])
+            return GitPR.Session(["repo": "acme/vertex-ios", "branch": "vertex/status-panel-9c1e", "pr": demoPR(variant)])
         }
-        return GitPR.Session(["repo": "acme/harness-ios", "branch": "harness/status-panel-9c1e",
+        return GitPR.Session(["repo": "acme/vertex-ios", "branch": "vertex/status-panel-9c1e",
                               "create": ["base": "main", "ahead": 3]])
     }
 
@@ -277,13 +277,13 @@ enum Demo {
 
     static func demoPR(_ variant: String) -> JSONValue {
         let checks: JSONValue = switch variant {
-        case "failing": ["state": "failure", "total": 4, "failing": 1, "pending": 0, "url": "https://github.com/acme/harness-ios/pull/57/checks"]
-        case "running", "waiting": ["state": "pending", "total": 4, "failing": 0, "pending": 2, "url": "https://github.com/acme/harness-ios/pull/57/checks"]
-        default: ["state": "success", "total": 4, "failing": 0, "pending": 0, "url": "https://github.com/acme/harness-ios/pull/57/checks"]
+        case "failing": ["state": "failure", "total": 4, "failing": 1, "pending": 0, "url": "https://github.com/acme/vertex-ios/pull/57/checks"]
+        case "running", "waiting": ["state": "pending", "total": 4, "failing": 0, "pending": 2, "url": "https://github.com/acme/vertex-ios/pull/57/checks"]
+        default: ["state": "success", "total": 4, "failing": 0, "pending": 0, "url": "https://github.com/acme/vertex-ios/pull/57/checks"]
         }
         let mergeable: JSONValue = variant == "conflicts" ? false : variant == "waiting" || variant == "draft" ? nil : true
-        return ["number": 57, "title": "Add a status panel to the chat", "url": "https://github.com/acme/harness-ios/pull/57",
-                "state": .string(variant == "draft" ? "draft" : "open"), "branch": "harness/status-panel-9c1e", "base": "main",
+        return ["number": 57, "title": "Add a status panel to the chat", "url": "https://github.com/acme/vertex-ios/pull/57",
+                "state": .string(variant == "draft" ? "draft" : "open"), "branch": "vertex/status-panel-9c1e", "base": "main",
                 "headSha": "3f2a9c1e0b7d", "mergeable": mergeable, "mergeState": variant == "conflicts" ? "dirty" : "clean",
                 "conflicts": .bool(variant == "conflicts"), "checks": checks,
                 "merge": variant == "draft" ? nil : ["method": "squash", "title": "Add a status panel to the chat",
@@ -299,29 +299,29 @@ enum Demo {
     static func readyPR() -> GitPR.PullRequest { GitPR.PullRequest(demoPR("passing"))! }
 
     static func createdPR(draft: Bool) -> GitPR.PullRequest {
-        GitPR.PullRequest(["number": 57, "title": "Add a status panel to the chat", "url": "https://github.com/acme/harness-ios/pull/57",
-                           "state": .string(draft ? "draft" : "open"), "branch": "harness/status-panel-9c1e"])!
+        GitPR.PullRequest(["number": 57, "title": "Add a status panel to the chat", "url": "https://github.com/acme/vertex-ios/pull/57",
+                           "state": .string(draft ? "draft" : "open"), "branch": "vertex/status-panel-9c1e"])!
     }
 
-    static let gitBranches = GitPR.Branches(["repo": "acme/harness-ios", "defaultBranch": "main", "branches": [
+    static let gitBranches = GitPR.Branches(["repo": "acme/vertex-ios", "defaultBranch": "main", "branches": [
         ["name": "main", "at": .number((Date().timeIntervalSince1970 - 3600) * 1000)],
-        ["name": "harness/access-reauth-3f2a", "at": .number((Date().timeIntervalSince1970 - 7200) * 1000)],
+        ["name": "vertex/access-reauth-3f2a", "at": .number((Date().timeIntervalSince1970 - 7200) * 1000)],
         ["name": "feature/offline-cache", "at": .number((Date().timeIntervalSince1970 - 86400 * 3) * 1000)],
     ]])!
 
-    static let gitWork = GitPR.Work(["repo": "acme/harness-ios",
+    static let gitWork = GitPR.Work(["repo": "acme/vertex-ios",
         "issues": [
-            ["number": 213, "title": "Reconnect after the phone sleeps", "url": "https://github.com/acme/harness-ios/issues/213",
+            ["number": 213, "title": "Reconnect after the phone sleeps", "url": "https://github.com/acme/vertex-ios/issues/213",
              "labels": ["bug"], "author": "alex-m", "comments": 2, "updatedAt": "2026-11-06T09:00:00Z",
              "body": "The socket stays closed after a long sleep until the app is relaunched."],
-            ["number": 208, "title": "Dark app icon", "url": "https://github.com/acme/harness-ios/issues/208",
+            ["number": 208, "title": "Dark app icon", "url": "https://github.com/acme/vertex-ios/issues/208",
              "labels": ["design"], "author": "sam-k", "updatedAt": "2026-11-05T09:00:00Z", "body": ""],
         ],
         "pulls": [
-            ["number": 42, "title": "Fix the Access re-auth loop", "url": "https://github.com/acme/harness-ios/pull/42",
-             "branch": "harness/access-reauth-3f2a", "base": "main", "fork": false, "draft": false, "author": "alex-m",
+            ["number": 42, "title": "Fix the Access re-auth loop", "url": "https://github.com/acme/vertex-ios/pull/42",
+             "branch": "vertex/access-reauth-3f2a", "base": "main", "fork": false, "draft": false, "author": "alex-m",
              "updatedAt": "2026-11-07T08:00:00Z", "body": "Stops the loop when Access expires during a turn."],
-            ["number": 39, "title": "Polish the drawer", "url": "https://github.com/acme/harness-ios/pull/39",
+            ["number": 39, "title": "Polish the drawer", "url": "https://github.com/acme/vertex-ios/pull/39",
              "branch": "polish-drawer", "base": "main", "fork": true, "draft": true, "author": "contrib",
              "updatedAt": "2026-11-04T08:00:00Z", "body": ""],
         ]])!
@@ -548,7 +548,7 @@ enum Demo {
              ]],
             ["id": "t2", "name": "Review new pull requests", "status": "paused", "api": false, "secret": "gh-hmac-demo-secret",
              "prompt": "When a pull request is opened or updated, review it and post a summary of risks.",
-             "schedule": nil, "github": ["events": ["pull_request"], "repo": "acme/harness-ios", "actions": ["opened", "synchronize"]],
+             "schedule": nil, "github": ["events": ["pull_request"], "repo": "acme/vertex-ios", "actions": ["opened", "synchronize"]],
              "permission": nil, "model": nil, "workspaceId": nil, "connectors": ["github"], "notify": ["mode": "never", "url": ""],
              "running": false, "hookPath": "/__hooks/alex-m/t2", "runs": []],
             ["id": "t3", "name": "Deploy notes", "status": "disabled", "api": true, "secret": "api-demo-token",
@@ -562,7 +562,7 @@ enum Demo {
             "permissions": [["value": "read-only", "name": "Read Only", "approval": "never"], ["value": "workspace-write", "name": "Workspace Write", "approval": "never"],
                             ["value": "danger-full-access", "name": "Full access", "approval": "never"], ["value": "auto", "name": "Auto review", "approval": "ask"]],
             "defaultPermission": "workspace-write",
-            "workspaces": [["id": "w1", "title": "harness-ios", "path": "/home/agent/harness-ios"]],
+            "workspaces": [["id": "w1", "title": "vertex-ios", "path": "/home/agent/vertex-ios"]],
             "connectors": [["name": "github", "enabled": true], ["name": "linear", "enabled": false]],
             "reminders": 2,
         ]]
@@ -687,7 +687,7 @@ extension Demo {
 
     static var projects: [HarnessProject] {
         let rows: [(String, String, String, Int, Int, Double)] = [
-            ("p1", "Infra", "🏠", 12, 4, 1), ("p2", "Vertex Harness", "🔺", 31, 9, 5),
+            ("p1", "Infra", "🏠", 12, 4, 1), ("p2", "Vertex", "🔺", 31, 9, 5),
             ("p3", "Steel Browser", "🌐", 6, 2, 130), ("p4", "DGX Sparks", "⚡", 18, 6, 1500),
             ("p5", "ITH", "💼", 9, 14, 4400), ("p6", "Travaux Maison", "🔨", 4, 7, 11000),
             ("p7", "Expatriation", "✈️", 3, 5, 21000),
@@ -722,11 +722,11 @@ extension Demo {
     }
 
     /// The demo workspace's files for the Mac composer's @ mentions (MentionSource),
-    /// relative to /home/agent/harness-ios, as `workspaceFiles/list` would walk them.
+    /// relative to /home/agent/vertex-ios, as `workspaceFiles/list` would walk them.
     static let workspaceFiles: [String] = [
         "README.md", "project.yml",
-        "Harness/HarnessApp.swift", "Harness/UI/RootView.swift", "Harness/UI/ChatView.swift", "Harness/UI/Composer.swift",
-        "Harness/Core/HarnessStore.swift", "Harness/Core/Mentions.swift",
+        "Vertex/VertexApp.swift", "Vertex/UI/RootView.swift", "Vertex/UI/ChatView.swift", "Vertex/UI/Composer.swift",
+        "Vertex/Core/VertexStore.swift", "Vertex/Core/Mentions.swift",
         "Mac/MacRootView.swift", "Mac/CommandPalette.swift",
     ]
 
@@ -734,7 +734,7 @@ extension Demo {
         let rows: [(String, String, String, String, String, Double, String)] = [
             ("f1", "Night evals plan", "night-evals-plan.md", "text/markdown", "DGX Sparks", 60,
              "## Night evals\nQuality campaigns run 01:00 to 06:30 UTC through the switch planner.\n| model | score |\n| Nemotron 3.5 | 81.2 |"),
-            ("f2", "RootView.swift", "RootView.swift", "text/x-swift", "Vertex Harness", 180,
+            ("f2", "RootView.swift", "RootView.swift", "text/x-swift", "Vertex", 180,
              "struct RootView: View {\n    @State private var tab: PhoneTab = .chat\n    var body: some View { phone }\n}"),
             ("f3", "Hero render", "hero-render.png", "image/png", "DGX Sparks", 1500, ""),
             ("f4", "Leaderboard", "leaderboard.html", "text/html", "DGX Sparks", 2900,
@@ -831,7 +831,7 @@ extension Demo {
         let rows: [(String, String, String, String, String, Double, String, [JSONValue], Int)] = [
             ("demo-thread-1", "Rotate the LiteLLM key for Coder", "code", "blocked", "Waiting on you: approve the vault write", 2, "coordinator", [], 0),
             ("demo-thread-2", "Group code sessions by project in sidebar", "code", "working", "Build option A: server list of sessions per project", 0.2, "coordinator", [], 2),
-            ("demo-thread-3", "Add coordinator and threads to harness projects", "code", "working", "Drawing the screens for web, iPhone and Mac", 3, "coordinator", [], 0),
+            ("demo-thread-3", "Add coordinator and threads to Vertex projects", "code", "working", "Drawing the screens for web, iPhone and Mac", 3, "coordinator", [], 0),
             ("demo-thread-4", "Run Amazon Ergo on both Sparks", "chat", "idle", "Ergo-1.0-Compact upload 3/10; llama.cpp PR #337 open", 1440, "person", [], 0),
             ("demo-thread-5", "Weekly check of the best Spark models", "chat", "idle", "Inkling 2 Mini and MiMo V2.6 installed and verified", 4320, "coordinator",
              [["repo": "acme/infra", "number": 882, "url": "https://github.com/acme/infra/pull/882"]], 0),
@@ -843,7 +843,7 @@ extension Demo {
             var o: [String: JSONValue] = ["id": .string(r.0), "title": .string(r.1), "kind": .string(r.2), "state": .string(r.3),
                                           "status": .string(r.4), "updatedAt": iso(r.5), "startedBy": .string(r.6),
                                           "pullRequests": .array(r.7), "artifacts": .number(Double(r.8)), "coordinatorId": .string(coordinatorId)]
-            if r.2 == "code" { o["repo"] = "acme/vertex-harness" }
+            if r.2 == "code" { o["repo"] = "acme/vertex" }
             if r.3 == "done" { o["resolvedAt"] = iso(r.5) }
             return .object(o)
         }
@@ -873,8 +873,8 @@ extension Demo {
         func ev(_ seq: Int, _ type: String, _ data: JSONValue) -> JSONValue {
             ["type": "event", "event": ["type": .string(type), "seq": .number(Double(seq)), "time": .number(t - Double(40 - seq) * 30_000), "data": data]]
         }
-        let args = "{\"title\":\"Add coordinator and threads to harness projects\",\"kind\":\"code\",\"repo\":\"acme/vertex-harness\",\"brief\":\"...\"}"
-        let result = "{\"sessionId\":\"demo-thread-3\",\"title\":\"Add coordinator and threads to harness projects\",\"kind\":\"code\",\"repo\":\"acme/vertex-harness\",\"state\":\"working\"}"
+        let args = "{\"title\":\"Add coordinator and threads to Vertex projects\",\"kind\":\"code\",\"repo\":\"acme/vertex\",\"brief\":\"...\"}"
+        let result = "{\"sessionId\":\"demo-thread-3\",\"title\":\"Add coordinator and threads to Vertex projects\",\"kind\":\"code\",\"repo\":\"acme/vertex\",\"state\":\"working\"}"
         return [
             ["type": "snapshot", "cursor": 0, "records": [], "hasMore": false],
             ev(1, "turn/start", ["turn": 1]),

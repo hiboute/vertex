@@ -132,10 +132,10 @@ struct EnvironmentChip: View {
             switch Demo.openPicker {
             case "env": open = true
             case "folder": var e = Self.mac(devices[0]); e.root = devices[0].folders[0]; selection = e
-            // One repository already cloned on the server (the demo's harness-ios workspace): the branch chip shows.
-            case "cloned": selection = { var e = HarnessEnvironment(kind: "repos"); e.id = "r-cloned"; e.name = "harness-ios"; e.repos = ["agent/harness-ios"]; return e }()
+            // One repository already cloned on the server (the demo's vertex-ios workspace): the branch chip shows.
+            case "cloned": selection = { var e = HarnessEnvironment(kind: "repos"); e.id = "r-cloned"; e.name = "vertex-ios"; e.repos = ["agent/vertex-ios"]; return e }()
             case "editor-local": editing = { var e = Self.mac(devices[0]); e.name = ""; e.id = ""; return e }()
-            case "editor-cloud": editing = { var e = HarnessEnvironment(kind: "repos"); e.repos = ["acme/vertex-harness", "acme/harness-ios"]; return e }()
+            case "editor-cloud": editing = { var e = HarnessEnvironment(kind: "repos"); e.repos = ["acme/vertex", "acme/vertex-ios"]; return e }()
             default: break
             }
             return
@@ -620,7 +620,7 @@ struct RepoChip: View {
             #if DEBUG
             .task {
                 if Demo.openPicker == "repo" {
-                    picked = ["acme/vertex-harness", "acme/harness-ios", "acme/jobhub"]
+                    picked = ["acme/vertex", "acme/vertex-ios", "acme/jobhub"]
                     try? await Task.sleep(for: .milliseconds(700)); open = true
                 }
             }
@@ -997,7 +997,7 @@ struct EnvironmentEditor: View {
     /// Server folders: environments of this kind made on the web stay editable here.
     private var serverSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Folders on the harness server").font(EnvUI.font(13, weight: .medium))
+            Text("Folders on the Vertex server").font(EnvUI.font(13, weight: .medium))
             if !draft.folders.isEmpty {
                 card {
                     ForEach(Array(draft.folders.enumerated()), id: \.element.path) { i, f in
@@ -1036,8 +1036,8 @@ struct EnvironmentEditor: View {
                 }.frame(width: 70)
             }
             labeled("Workspace") { FilledField(text: $draft.ssh.root, prompt: "/srv/app", monospaced: true) }
-            labeled("Identity file (optional)") { FilledField(text: $draft.ssh.identity, prompt: "A path on the harness server", monospaced: true) }
-            Text("The host's key must already be in the harness user's known_hosts. Commands and files run there.")
+            labeled("Identity file (optional)") { FilledField(text: $draft.ssh.identity, prompt: "A path on the Vertex server", monospaced: true) }
+            Text("The host's key must already be in the server user's known_hosts. Commands and files run there.")
                 .font(EnvUI.font(12)).foregroundStyle(Theme.tertiary)
         }
     }

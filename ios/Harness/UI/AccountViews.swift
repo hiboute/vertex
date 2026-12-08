@@ -86,7 +86,7 @@ struct AccountSection: View {
             Text("Account")  // the Mac pane already has this title
             #endif
         } footer: {
-            if store.account != nil { Text("Signed in to Vertex Harness with GitHub. Sign out ends this device's session.") }
+            if store.account != nil { Text("Signed in to Vertex with GitHub. Sign out ends this device's session.") }
         }
         .sheet(isPresented: $showPeople) {
             NavigationStack {

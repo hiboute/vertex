@@ -1,4 +1,4 @@
-# Harness for iOS
+# Vertex for iPhone, iPad and Mac
 
 A native SwiftUI client for the self-hosted DeepSeek Harness (`dsh web`,
 `@deepseek-ai/dsh@0.2.1-rc.5`) at `vertex.example.com`, behind Cloudflare Access
@@ -27,19 +27,19 @@ The same project builds a native macOS app (`VertexMac` scheme, macOS 14, AppKit
 not Catalyst). It shares `Harness/Core` and the screens in `Harness/UI` (the few
 UIKit names they use get an AppKit meaning in `Harness/Platform/MacShims.swift`);
 `Mac/` holds the window layout, the menus, Settings, the runner and the browser
-panel. The app signs in to one harness, like the iPhone app (Access, then GitHub).
+panel. The app signs in to one Vertex server, like the iPhone app (Access, then GitHub).
 
-The browser panel (the header's globe, ⌥⌘B) is the harness's own Steel panel,
+The browser panel (the header's globe, ⌥⌘B) is the server's own Steel panel,
 the web app's "Steel browser" tab (`Mac/SteelPanel.swift`, shared logic in
 `Harness/Core/SteelWebPanel.swift`, as the iPad's `PadBrowserPanel`). It loads the
-web app through the gate with the app's harness session, selects the chat on
+web app through the gate with the app's Vertex session, selects the chat on
 screen (`dsh.sessions.current`) and opens that tab, so live video, Take control,
 inbox and comments work with no second sign-in, and it follows the chat (a
 subagent's parent). The globe shows for admins: `GET /api/steel-browser/state`
 answers 403 for an account without a Steel identity, 503 when Steel is not set up
 and 404 without the plugin, and the panel then says why, with Retry. A redirect to
-a sign-in page in the panel says the harness sign-in expired. Reload reloads the
-web app; the open button opens the harness, or the Steel viewer a server announces
+a sign-in page in the panel says the Vertex sign-in expired. Reload reloads the
+web app; the open button opens Vertex, or the Steel viewer a server announces
 (`links.steelViewer`, steel.example.com behind an Access that only offers Google,
 which refuses embedded web views), in your browser. In the demo
 (`-HarnessDemo YES -mac.browserOpen YES`) the panel shows a placeholder.
@@ -59,7 +59,7 @@ xcodebuild test -scheme VertexMac -destination 'platform=macOS'
 touches `ios/`, on GitHub's hosted `macos-latest` by default (the repository
 variable `APPS_RUNNER` overrides it as JSON, e.g. `'["self-hosted","macOS"]'`):
 VertexMac tests and a universal Release DMG, ad-hoc signed and kept 30 days as a
-workflow artifact, plus the Harness simulator build and unit tests. It uses no
+workflow artifact, plus the iOS simulator build and unit tests. It uses no
 signing secrets.
 
 A signed, notarized DMG is built locally with `ios/scripts/build-mac-dmg.sh`
@@ -70,15 +70,15 @@ it to a prefix you own before signing. The Sparkle update feed is off until you
 set `VERTEX_UPDATE_PUBLIC_KEY` in `project.yml` to your own EdDSA public key and
 publish releases with `.sparkle.json` metadata (see `gate/app-updates.mjs`).
 
-## How it talks to the harness
+## How it talks to the server
 
 The full protocol notes live in `docs/dsh-api-map.md`. In short:
 
 | Concern | How |
 |---|---|
-| Sign-in | System sheet on the gate's `/__app/auth`: Cloudflare Access, then the harness's own GitHub sign-in (`/__harness/login`) when the sheet has no session. The gate seals `{v: 2, cf, dsh, hs, email, login}` to the app's key (`AppHandoff`). The app keeps `CF_Authorization`, `harness_session` (`hs`) and the `dsh-auth-*` cookie traded for `dsh` in the Keychain, and sends all three on every request and WebSocket upgrade. Local `dsh web` (plain http) still signs in with its `/?token=` link in a web view. |
-| Re-auth | Gate 403, a redirect or an HTML answer means Access expired. A 401 with `{"error":"Sign in at /__harness/login"}`, or a 401 on the WebSocket upgrade, means the harness session ended: the stored session is dropped and the sign-in screen comes back. Cookies stored before the harness sign-in (no `harness_session`) also mean signing in again. |
-| Cold start | Each person has their own dsh. While it starts, the gate answers 503 with `retry-after`; the app retries for up to a minute and shows "Starting your harness". |
+| Sign-in | System sheet on the gate's `/__app/auth`: Cloudflare Access, then the server's own GitHub sign-in (`/__harness/login`) when the sheet has no session. The gate seals `{v: 2, cf, dsh, hs, email, login}` to the app's key (`AppHandoff`). The app keeps `CF_Authorization`, `harness_session` (`hs`) and the `dsh-auth-*` cookie traded for `dsh` in the Keychain, and sends all three on every request and WebSocket upgrade. Local `dsh web` (plain http) still signs in with its `/?token=` link in a web view. |
+| Re-auth | Gate 403, a redirect or an HTML answer means Access expired. A 401 with `{"error":"Sign in at /__harness/login"}`, or a 401 on the WebSocket upgrade, means the Vertex session ended: the stored session is dropped and the sign-in screen comes back. Cookies stored before the Vertex sign-in (no `harness_session`) also mean signing in again. |
+| Cold start | Each person has their own dsh. While it starts, the gate answers 503 with `retry-after`; the app retries for up to a minute and shows "Starting your server". |
 | Account | `GET /__harness/api/me` gives `{login, name, avatar, role}` for the drawer's account button and Settings. Admins get People (`/__harness/admin` in a web view with the session cookies). Sign out posts `/__harness/logout` with the gate's `Origin`, then clears the Keychain. |
 | Calls | `POST /api/<method>` with `{type:"client-request", rpcId, method, payload:{args}}`. Cookie header set by hand, no `Origin` header. |
 | Streams | One WebSocket `/api/remote.mux`: `open`/`cancel` from the client, `item`/`end`/`error` from the server. Reopened with 0.5 to 10 s backoff. |
@@ -93,7 +93,7 @@ The full protocol notes live in `docs/dsh-api-map.md`. In short:
 - **Files**: browse the workspace, read text with line numbers, zoom images, and review this session's edits as unified diffs. File paths in tool rows open the file.
 - **Jobs**: live output of background jobs (`job/follow`) with Stop; bash rows link to their job.
 - **Plugins and skills**: toggles when the host allows plugin management, read-only otherwise.
-- **Settings**: the harness configuration as a native form generated from its schema, plus the app's own settings.
+- **Settings**: the server configuration as a native form generated from its schema, plus the app's own settings.
 - **Media and export**: full-screen images, camera capture, and session export (the host's ZIP archive or a Markdown transcript).
 - **Notifications**: approvals, questions and finished turns while the app is in the background, an app badge for what waits, and background refresh.
 

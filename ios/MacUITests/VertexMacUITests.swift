@@ -272,7 +272,7 @@ final class VertexMacUITests: XCTestCase {
 
         // Two matches: RootView.swift (name starts with it), then MacRootView.swift.
         field.typeText("RootV")
-        wait(shown("Mention Harness/UI/RootView.swift"), 10, "RootView row")
+        wait(shown("Mention Vertex/UI/RootView.swift"), 10, "RootView row")
         wait(shown("Mention Mac/MacRootView.swift"), 10, "MacRootView row")
         waitGone(shown("Mention README.md"), 10, "README.md row once filtered")
 

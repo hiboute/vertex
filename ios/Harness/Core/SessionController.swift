@@ -61,7 +61,7 @@ final class SessionController {
             if subagent == nil, sessionId == Demo.chatId { for f in Demo.subagentFrames { transcript.apply(frame: f) } }
             loaded = true
             commands = Demo.commands.compactMap(SlashCommand.init)
-            jobs = [Job(["id": "bash-1", "label": "xcodebuild test -scheme Harness", "status": "running", "progress": "Compiling 31 of 40",
+            jobs = [Job(["id": "bash-1", "label": "xcodebuild test -scheme Vertex", "status": "running", "progress": "Compiling 31 of 40",
                          "startedAt": .number((Date().timeIntervalSince1970 - 95) * 1000)]),
                     Job(["id": "bash-2", "label": "swift package resolve", "status": "completed", "detail": "exit code: 0"])].compactMap { $0 }
             return

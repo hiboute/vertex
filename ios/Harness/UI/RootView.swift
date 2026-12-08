@@ -307,7 +307,7 @@ struct ConnectionBanner: View {
         if store.auth.starting {
             HStack(spacing: Space.s) {
                 ProgressView().controlSize(.small)
-                Text("Starting your harness…").font(Typo.footnoteStrong)
+                Text("Starting your server…").font(Typo.footnoteStrong)
             }
             .padding(.horizontal, 14).padding(.vertical, 8)
             .background(Theme.surface, in: Capsule())

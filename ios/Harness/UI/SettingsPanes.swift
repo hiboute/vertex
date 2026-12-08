@@ -26,12 +26,12 @@ struct SettingsView: View {
                         pane("Notify me", "bell.badge", id: "notify") { NotifyMePane() }
                         pane("Message Edit", "pencil.and.list.clipboard", id: "messageEdit") { MessageEditPane() }
                     } header: {
-                        Text("Vertex Harness")
+                        Text("Vertex")
                     } footer: {
                         Text("The same settings as the web app's: a change here shows there, and the other way round.")
                     }
                     Section {
-                        NavigationLink("All harness settings") { HarnessSettingsView() }
+                        NavigationLink("All server settings") { HarnessSettingsView() }
                         GitHubAccountRow()
                     } header: {
                         Text("Advanced")

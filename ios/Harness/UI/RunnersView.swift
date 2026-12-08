@@ -179,7 +179,7 @@ struct RunnersView: View {
 
     private func load() async {
         do { state = try await store.rpc.http("GET", "api/runtime-tools/state"); error = nil }
-        catch HarnessError.remote(let code, _) where code == "http-404" { error = "Runners and previews are not on this harness." }
+        catch HarnessError.remote(let code, _) where code == "http-404" { error = "Runners and previews are not on this server." }
         catch { if state == nil { self.error = error.localizedDescription } }
     }
 

@@ -81,7 +81,7 @@ enum Studio {
         }
 
         var note: String? {
-            if isReady && manual { return "Started outside the harness: it stays on until stopped" }
+            if isReady && manual { return "Started outside Vertex: it stays on until stopped" }
             if isReady, let m = idleStopMin { return "Gives the LLM back after \(m) idle min" }
             if isOff { return "The Sparks are serving chats. Generate starts the studio (about 2 min)." }
             return nil

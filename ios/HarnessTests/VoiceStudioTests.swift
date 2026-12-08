@@ -55,14 +55,14 @@ final class VoiceStudioTests: XCTestCase {
     func testCloudflareErrorReadsAsOneSentence() {
         let cf = Data(#"{"type":"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/","title":"Error 502: Bad gateway","status":502,"detail":"The origin web server returned an invalid or incomplete response to Cloudflare."}"#.utf8)
         let m = RPCClient.httpFailure(status: 502, contentType: "application/problem+json", body: cf)
-        XCTAssertEqual(m, "The harness did not answer through Cloudflare (Bad gateway, HTTP 502). It may be restarting or busy: try again in a minute.")
+        XCTAssertEqual(m, "The server did not answer through Cloudflare (Bad gateway, HTTP 502). It may be restarting or busy: try again in a minute.")
         XCTAssertFalse(m.contains("{"))
         let page = Data("<html><title>vertex.example.com | 504: Gateway time-out</title>cloudflare</html>".utf8)
         XCTAssertEqual(RPCClient.httpFailure(status: 504, contentType: "text/html", body: page),
-                       "The harness did not answer through Cloudflare (HTTP 504). It may be restarting or busy: try again in a minute.")
+                       "The server did not answer through Cloudflare (HTTP 504). It may be restarting or busy: try again in a minute.")
         XCTAssertEqual(RPCClient.httpFailure(status: 502, contentType: "text/plain", body: Data("upstream error: socket hang up".utf8)),
-                       "The harness answered HTTP 502: upstream error: socket hang up")
-        XCTAssertEqual(RPCClient.httpFailure(status: 500, contentType: "text/html", body: Data("<h1>x</h1>".utf8)), "The harness answered HTTP 500.")
+                       "The server answered HTTP 502: upstream error: socket hang up")
+        XCTAssertEqual(RPCClient.httpFailure(status: 500, contentType: "text/html", body: Data("<h1>x</h1>".utf8)), "The server answered HTTP 500.")
     }
 
     func testVoiceboxLanguagesFollowTheEngine() {

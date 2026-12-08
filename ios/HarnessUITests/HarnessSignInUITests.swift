@@ -40,7 +40,7 @@ final class HarnessSignInUITests: XCTestCase {
 
     func testStartingBanner() {
         launch("chat", extra: ["-HarnessDemoStarting", "YES"])
-        XCTAssertTrue(app.staticTexts["Starting your harness…"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Starting your server…"].waitForExistence(timeout: 10))
         shot("signin starting banner")
     }
 }

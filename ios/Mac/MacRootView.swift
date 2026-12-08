@@ -293,7 +293,7 @@ extension RootView.Sheet {
         switch self {
         case .workspaces: "Folders on the host where sessions run."
         case .jobs: "Background commands the agent started."
-        case .plugins: "Plugins installed on the harness."
+        case .plugins: "Plugins installed on the server."
         case .connectors: "MCP servers the agent can use."
         case .archived: "Sessions you archived. Unarchive to bring one back."
         default: nil

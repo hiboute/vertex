@@ -753,8 +753,8 @@ final class RunnerLifecycleTests: XCTestCase {
         XCTAssertEqual(EventPost.classify(unknown!), .unknownDevice)
         // 404 without JSON keeps its special case (routes not registered yet while the harness restarts).
         let missing = await runnerError(404, ["Content-Type": "text/plain"], "not found")
-        XCTAssertEqual(missing, .remote(code: "http-404", message: "This harness does not have that feature."))
-        XCTAssertEqual(EventPost.classify(missing!), .retry("This harness does not have that feature."))
+        XCTAssertEqual(missing, .remote(code: "http-404", message: "This server does not have that feature."))
+        XCTAssertEqual(EventPost.classify(missing!), .retry("This server does not have that feature."))
         // Expired, from the gate's Access check; and a WAF challenge, which is not.
         let expired = await runnerError(403, ["Content-Type": "text/plain; charset=utf-8"], "Forbidden: expired\n")
         XCTAssertEqual(expired, .accessExpired)

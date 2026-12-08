@@ -118,7 +118,7 @@ extension AppUpdater: SPUUpdaterDelegate {
         } else if !overridden {
             updater.httpHeaders = nil
             throw NSError(domain: SUSparkleErrorDomain, code: Int(SUError.noUpdateError.rawValue),
-                          userInfo: [NSLocalizedDescriptionKey: "Sign in to your harness to check for updates of Vertex."])
+                          userInfo: [NSLocalizedDescriptionKey: "Sign in to Vertex to check for updates."])
         }
     }
 }

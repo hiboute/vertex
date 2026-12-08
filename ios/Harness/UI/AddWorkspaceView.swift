@@ -50,7 +50,7 @@ struct CloneFromGitHubView: View {
                 VStack(alignment: .leading, spacing: Space.s) {
                     Text(error).font(Typo.callout).foregroundStyle(Theme.danger)
                     if reauth && flow == nil && config?.auth.throughHarness == true {
-                        Text("GitHub access comes from your harness sign-in. Sign out of Vertex Harness in Settings and sign in again to refresh it.")
+                        Text("GitHub access comes from your Vertex sign-in. Sign out of Vertex in Settings and sign in again to refresh it.")
                             .font(Typo.footnote).foregroundStyle(Theme.secondary)
                     } else if reauth && flow == nil {
                         Button { Task { reauth = false; await startDevice() } } label: {
@@ -65,7 +65,7 @@ struct CloneFromGitHubView: View {
             if reauth, let f = flow, f.isPending { signIn }
             if unsupported {
                 ContentUnavailableView("Cloning is not available", systemImage: "arrow.down.doc",
-                                       description: Text("This harness does not run the git-workspace plugin. Use Existing folder."))
+                                       description: Text("This server does not run the git-workspace plugin. Use Existing folder."))
                     .listRowBackground(Color.clear)
             } else if let config {
                 if let job {
@@ -111,7 +111,7 @@ struct CloneFromGitHubView: View {
                 .padding(.vertical, Space.s)
             } else {
                 VStack(alignment: .leading, spacing: Space.m) {
-                    Text("Sign the harness in to GitHub to list and clone your repositories. The token stays on the host.")
+                    Text("Sign the server in to GitHub to list and clone your repositories. The token stays on the host.")
                         .font(Typo.callout).foregroundStyle(Theme.secondary)
                     Button { Task { await startDevice() } } label: {
                         Label("Sign in with GitHub", systemImage: "person.badge.key")

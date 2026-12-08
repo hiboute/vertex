@@ -209,7 +209,7 @@ final class EndToEndTests: XCTestCase {
         tapWhenReady(app.buttons["Settings"])
         waitFor(app.navigationBars["Settings"], 10)
         shot("18 settings")
-        app.buttons["Harness settings"].tap()
+        app.buttons["All server settings"].tap()
         waitFor(text("Agent Default Model"), 20)
         shot("19 harness settings")
         text("Agent Default Model").tap()
