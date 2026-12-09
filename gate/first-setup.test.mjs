@@ -45,7 +45,7 @@ async function startGate(t, extra = {}) {
   const api = await fakeGitHub(t)
   // No GATE_INSECURE_NO_ACCESS: the setup is checked as a real server runs it.
   const env = {
-    PATH: `${bin}:${process.env.PATH}`, AUTH_DIR: auth, GATE_PORT: String(port), PUBLIC_HOST: '127.0.0.1',
+    PATH: `${bin}:${process.env.PATH}`, AUTH_DIR: auth, GATE_PORT: String(port), VERTEX_NETWORK_POLICY: 'off', PUBLIC_HOST: '127.0.0.1',
     VERTEX_ADMINS: 'Alice', VERTEX_LEGACY_USER: 'alice', VERTEX_LEGACY_UID: String(process.getuid()),
     VERTEX_LEGACY_HOME: path.join(dir, 'home'), VERTEX_LEGACY_DSH_HOME: path.join(dir, 'dsh'), HARNESS_USERS_DIR: path.join(dir, 'users'),
     DSH_PORT: String(await freePort()), HARNESS_PROFILE_SETUP: path.join(dir, 'setup.sh'), HARNESS_CONTEXT_SYNC: path.join(dir, 'absent.mjs'),

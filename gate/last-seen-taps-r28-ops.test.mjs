@@ -49,7 +49,7 @@ test('Last seen: only the reading itself is left out; a tap, another value of th
   fs.writeFileSync(path.join(auth, 'sessions.json'), JSON.stringify({ [hash(ADMIN)]: session('alice'), [hash(BOB)]: session('bob'), [hash(CAROL)]: session('carol'), [hash(DAVE)]: session('dave'), [hash(ERIN)]: { ...session('erin'), lastSeen: started - 400 * 24 * HOUR }, [hash(FAY)]: session('fay') }))
   const port = await freePort()
   const env = {
-    PATH: process.env.PATH, AUTH_DIR: auth, GATE_PORT: String(port), GATE_INSECURE_NO_ACCESS: '1', PUBLIC_HOST: '127.0.0.1',
+    PATH: process.env.PATH, AUTH_DIR: auth, GATE_PORT: String(port), VERTEX_NETWORK_POLICY: 'off', GATE_INSECURE_NO_ACCESS: '1', PUBLIC_HOST: '127.0.0.1',
     HARNESS_ADMINS: 'alice', HARNESS_LEGACY_USER: 'alice', HARNESS_LEGACY_UID: String(process.getuid()),
     HARNESS_LEGACY_HOME: path.join(dir, 'home'), HARNESS_LEGACY_DSH_HOME: path.join(dir, 'dsh'), HARNESS_USERS_DIR: path.join(dir, 'users'),
     DSH_PORT: String(await freePort()), HARNESS_PROFILE_SETUP: path.join(dir, 'setup.sh'), HARNESS_CONTEXT_SYNC: path.join(dir, 'absent.mjs'),

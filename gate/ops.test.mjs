@@ -68,7 +68,7 @@ async function startGate(t, more = {}) {
   for (const [name, value] of Object.entries(more.files ?? {})) fs.writeFileSync(path.join(auth, name), JSON.stringify(value))
   const port = await freePort()
   const env = {
-    PATH: `${bin}:${process.env.PATH}`, AUTH_DIR: auth, GATE_PORT: String(port), GATE_INSECURE_NO_ACCESS: '1', PUBLIC_HOST: '127.0.0.1',
+    PATH: `${bin}:${process.env.PATH}`, AUTH_DIR: auth, GATE_PORT: String(port), VERTEX_NETWORK_POLICY: 'off', GATE_INSECURE_NO_ACCESS: '1', PUBLIC_HOST: '127.0.0.1',
     HARNESS_ADMINS: 'alice', HARNESS_LEGACY_USER: 'alice', HARNESS_LEGACY_UID: String(process.getuid()),
     HARNESS_LEGACY_HOME: path.join(dir, 'home'), HARNESS_LEGACY_DSH_HOME: path.join(dir, 'dsh'), HARNESS_USERS_DIR: path.join(dir, 'users'),
     DSH_PORT: String(await freePort()), HARNESS_PROFILE_SETUP: path.join(dir, 'setup.sh'), HARNESS_CONTEXT_SYNC: path.join(dir, 'absent.mjs'),
@@ -326,7 +326,8 @@ test('the self-test asks every dependency and never shows a key', async (t) => {
     assert.equal(out.status, 200)
     const by = Object.fromEntries(out.json.checks.map((c) => [c.id, c]))
     assert.deepEqual(Object.keys(by), ['model', 'second-model', 'agent', 'volume', 'push', 'push-signing', 'voice', 'backup', 'release-notes', 'notice-files', 'network'])
-    // No network rule from a gate under test: off (not in a container) or said to be off.
+    // No network rule from a gate under test: the test turns the policy off, so a CI job that runs as
+    // root in a container (a self-hosted runner) never writes rules into the runner's own network.
     assert.ok(['off', 'warn'].includes(by.network.state), by.network.says)
     // What the running gate keeps per person for notifications, read from its own data volume.
     assert.equal(by['notice-files'].state, 'ok', by['notice-files'].says)
