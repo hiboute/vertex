@@ -7,7 +7,7 @@
  *   webserver's index render): a `tapIndex` transform sets the title to
  *   "Vertex", adds the Apple touch icon, the `favicon.ico` link and
  *   the `apple-mobile-web-app-title` / `application-name` meta tags, and
- *   points the manifest link at the gate's `/__harness/manifest.webmanifest`
+ *   the boot page's name (`bootStyle`), and points the manifest link at the gate's `/__harness/manifest.webmanifest`
  *   (a browser reads the manifest without the sign-in cookie, so the gate
  *   serves it: gate/pwa.mjs).
  * - The icon files the page names (`/favicon.svg`, `/favicon-dark.svg`,
@@ -88,6 +88,24 @@ export const ASSETS = {
 const TITLE_TAG = /<title>[^<]*<\/title>/i;
 const MANIFEST_LINK = /<link rel="manifest" href="[^"]*"\s*\/?>/i;
 const escapeAttribute = (value) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+/** A CSS string literal of `value` (brandName already drops `<` and `>`). */
+const cssString = (value) => `"${value.replace(/[\\"\n\r\f]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `)}"`;
+
+/**
+ * The name on dsh's boot page (the screen shown while the client plugins
+ * load, before any of them runs): dsh writes the word HARNESS into its first
+ * line (client-web boot-page.ts, `[data-dsh-boot]` > card > wordmark). This
+ * rule hides that text and shows the product name in capitals in its place,
+ * at the wordmark's own size and spacing (16px, 0.08em). The hidden text is
+ * also left out of what a screen reader or a copy reads.
+ * @param {string} product
+ * @returns {string} a `<style>` element.
+ */
+export function bootStyle(product) {
+  const line = '[data-dsh-boot]>div>div:first-child';
+  return `<style data-vertex-boot>${line}{font-size:0;letter-spacing:0;visibility:hidden}`
+    + `${line}::before{content:${cssString(product)};visibility:visible;font-size:16px;letter-spacing:.08em;text-transform:uppercase}</style>`;
+}
 
 /**
  * Check and complete the row's config.
@@ -122,7 +140,8 @@ export function brandIndex(html, { manifestHref = DEFAULT_MANIFEST_HREF, product
       + '<link rel="apple-touch-icon" href="./apple-touch-icon.png" />'
       + '<link rel="icon" type="image/x-icon" href="./favicon.ico" sizes="any" />'
       + '<meta name="apple-mobile-web-app-title" content="Vertex" />'
-      + `<meta name="application-name" content="${escapeAttribute(product)}" />`);
+      + `<meta name="application-name" content="${escapeAttribute(product)}" />`
+      + bootStyle(product));
   } else missing.push('title');
   if (MANIFEST_LINK.test(out)) out = out.replace(MANIFEST_LINK, () => `<link rel="manifest" href="${escapeAttribute(manifestHref)}" />`);
   else missing.push('manifest');
