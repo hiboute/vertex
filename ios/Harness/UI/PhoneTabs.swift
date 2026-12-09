@@ -78,12 +78,10 @@ struct PhoneTabBar: View {
                     tapped(t)
                     if tab == t { reselect(t) } else { withAnimation(Motion.standard) { tab = t } }
                 } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: t.icon).font(.scaled(size: 20))
-                            .frame(height: 24)
-                        Text(t.title).font(.scaled(size: 12, weight: .medium))
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // Icons only, no name under them (his word, 9 Dec 2026); VoiceOver reads the title.
+                    Image(systemName: t.icon).font(.scaled(size: 20))
+                        .frame(height: 24)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(tab == t ? Theme.selected : .clear, in: Capsule())
                     .contentShape(Capsule())
                 }
@@ -175,6 +173,8 @@ struct ProjectsTabView: View {
     var newChat: (HarnessProject) -> Void
     /// Start a code session from the project's repository.
     var newCode: (ProjectCodeStart) -> Void = { _ in }
+    /// The app bar inside a project: leave it for another tab.
+    var switchTab: (PhoneTab) -> Void = { _ in }
 
     @Environment(HarnessStore.self) private var store
     @State private var projects: [HarnessProject] = []
@@ -296,7 +296,8 @@ struct ProjectsTabView: View {
     private func projectHome(_ p: HarnessProject) -> some View {
         // Leaving the project for one of its sessions is on purpose: it stays in the app's tabs.
         ProjectHomeView(project: p, openChat: { sid in ProjectRouting.keepOutside(sid); opened = nil; store.open(sid) },
-                        newCode: { start in opened = nil; newCode(start) }, startThread: openedThread)
+                        newCode: { start in opened = nil; newCode(start) },
+                        switchTab: { t in opened = nil; switchTab(t) }, startThread: openedThread)
     }
 
     private func openRequested() async {
@@ -312,7 +313,13 @@ struct ProjectsTabView: View {
     }
 
     private func load() async {
-        do { projects = try await Projects.list(store.rpc); unavailable = nil; ProjectIndex.shared.apply(projects) }
+        do {
+            projects = try await Projects.list(store.rpc); unavailable = nil; ProjectIndex.shared.apply(projects)
+            #if DEBUG
+            // Debug screenshots: -HarnessDemoScreen tab-project opens the first project.
+            if Demo.isOn, Demo.screen == "tab-project", !loaded, opened == nil { opened = projects.first }
+            #endif
+        }
         catch let e as HarnessError where FeatureAvailability.isRouteMissing(e) {
             // No Projects plugin for this person (any more): the tab or page goes away.
             FeatureAvailability.shared.noteMissing(.projects)

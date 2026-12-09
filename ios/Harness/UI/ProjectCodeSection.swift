@@ -34,7 +34,7 @@ struct ProjectCodeSection: View {
             }
             if let error { Text(error).font(Typo.footnote).foregroundStyle(Theme.danger) }
         } header: {
-            Text("Code")
+            Text("Code sessions")
         } footer: {
             if !project.isRepository {
                 Text(project.repo.isEmpty

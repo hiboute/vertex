@@ -15,6 +15,15 @@ enum Demo {
 
     static let chatId = "demo-chat"
 
+    /// Plugins the demo server lacks: `-HarnessDemoMissing chatMode,artifacts` (ServerFeature names).
+    static var missing: Set<String> {
+        #if DEBUG
+        Set((UserDefaults.standard.string(forKey: "HarnessDemoMissing") ?? "").split(separator: ",").map(String.init))
+        #else
+        []
+        #endif
+    }
+
     #if DEBUG
     static func frames(_ name: String) -> [JSONValue] {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
