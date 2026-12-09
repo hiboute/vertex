@@ -263,10 +263,48 @@ export function seedPluginIndexes(profileDir, YAML, indexes) {
   return out;
 }
 
+/** The pnpm settings dsh's own `dsh profile` writes into a new profile's pnpm-workspace.yaml. */
+const DSH_PNPM_WORKSPACE = 'packages:\n  - .\n\nnodeLinker: hoisted\nautoInstallPeers: false\n';
+
+/**
+ * Lets the plugins a person installs from a git index use the image's kit. The profile holds the
+ * kit as `link:` (installRoadmap), and pnpm 12 refuses a `link:` dependency of a package that is
+ * not local itself (ERR_PNPM_LOCAL_SUBDEP_NOT_ALLOWED): the second plugin installed from an index
+ * that peers on the kit, and every one after it, fails. pnpm still takes a local dependency that
+ * the workspace sets through `overrides`, so the kit's `link:` goes into the profile's
+ * pnpm-workspace.yaml as an override too. Only while the profile links the kit; every other key of
+ * the file stays as it is, and a profile without the file gets dsh's settings with it. Returns
+ * whether the file changed.
+ */
+export function pinKitOverride(profileDir, YAML, root = HERE) {
+  const kit = resolve(root, 'kit');
+  if (!existsSync(join(kit, 'package.json'))) return false;
+  const { name } = JSON.parse(readFileSync(join(kit, 'package.json'), 'utf8'));
+  const pkg = JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8'));
+  const spec = pkg.dependencies?.[name];
+  if (typeof spec !== 'string' || !spec.startsWith('link:')) return false;
+  const wanted = `link:${resolve(profileDir, spec.slice('link:'.length))}`;
+  const file = join(profileDir, 'pnpm-workspace.yaml');
+  let before = null;
+  try { before = readFileSync(file, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  const doc = YAML.parseDocument(before ?? DSH_PNPM_WORKSPACE);
+  if (doc.errors.length) throw new Error(`${file} is not valid YAML: ${doc.errors[0].message}`);
+  if (doc.contents === null) doc.contents = doc.createNode({});
+  if (!YAML.isMap(doc.contents)) throw new Error(`${file} is not a mapping`);
+  if (!YAML.isMap(doc.get('overrides'))) doc.set('overrides', doc.createNode({}));
+  const overrides = doc.get('overrides');
+  if (before !== null && overrides.get(name) === wanted) return false;
+  overrides.set(name, wanted);
+  const tmp = `${file}.roadmap.${process.pid}.tmp`;
+  writeFileSync(tmp, String(doc), { mode: 0o600 });
+  renameSync(tmp, file);
+  return true;
+}
+
 /**
  * The profile's setup before each dsh start: the image's bundles linked (installRoadmap), the
- * old gate registry's index taken out of Discover's list, and the deployment's plugin indexes
- * listed in Discover once (seedPluginIndexes). Returns {linked, dropped, seeded}.
+ * kit pinned as a pnpm override (pinKitOverride), the old gate registry's index taken out of
+ * Discover's list, and the deployment's plugin indexes listed in Discover once (seedPluginIndexes). Returns {linked, dropped, seeded}.
  */
 export async function setupProfile(profile, root = HERE, pluginsDir, options = {}) {
   const { env = process.env, log = () => {} } = options;
@@ -276,6 +314,9 @@ export async function setupProfile(profile, root = HERE, pluginsDir, options = {
     dropped = dropOldRegistryIndex(profile, options.yaml ?? loadYaml());
     if (dropped.length) log(`Discover no longer lists ${dropped.join(', ')}`);
   } catch (e) { log(`Discover's list of plugin indexes was left as it is: ${e.message}`); }
+  try {
+    if (pinKitOverride(profile, options.yaml ?? loadYaml(), root)) log('plugins from an index use the image\'s kit (pnpm override)');
+  } catch (e) { log(`The kit override was not written, so a second plugin from an index may not install: ${e.message}`); }
   let seeded = { market: false, added: [] };
   try {
     seeded = seedPluginIndexes(profile, options.yaml ?? loadYaml(), pluginIndexesFrom(env));

@@ -10,7 +10,7 @@
 // and says "Vertex" where dsh's own text says "DeepSeek Harness":
 //   - the window title (ui-layout sets document.title to its built-in product
 //     name; the setter on `document` swaps that name);
-//   - dsh's translated strings (Settings welcome, plugin install warning,
+//   - dsh's translated strings, "DeepSeek Harness" and the short "Harness" (Settings welcome, plugin install warning,
 //     onboarding, Office preview, computer use): the locale registry has no
 //     override for another plugin's dictionary, so the registry's lookup is
 //     wrapped and rewrites the name in the dictionary text it returns
@@ -75,7 +75,10 @@ window.__ModuleLoader__.load({
 		const FROM = "DeepSeek Harness";
 		const DEFAULT_NAME = "Vertex";
 		const productName = () => snapshot.brand?.name || DEFAULT_NAME;
-		const rebrand = (text) => typeof text === "string" && text.includes(FROM) ? text.replaceAll(FROM, productName()) : text;
+		// dsh's strings also say the short "Harness" alone ("restart Harness",
+		// "This Harness did not report ..."): the whole word, capitalised.
+		const SHORT = /(?<![\w-])Harness(?![\w-])/g;
+		const rebrand = (text) => typeof text === "string" && text.includes("Harness") ? text.replaceAll(FROM, productName()).replace(SHORT, productName()) : text;
 		// ui-layout's title is its product name alone, or the session title, an
 		// em dash (U+2014) and the product name.
 		function titleOf(value) {
