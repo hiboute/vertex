@@ -538,10 +538,7 @@ struct PluginsView: View {
     }
 
     private var discover: some View {
-        Section {
-            Text("Custom plugin markets are on. Searching and installing from a market is in the web app for now.")
-                .foregroundStyle(Theme.secondary)
-        }
+        MarketDiscoverSections(installed: { await load(); await store.loadNav() })
     }
 
     /// A card's settings: its one served namespace as a form, or the list when several are served.
