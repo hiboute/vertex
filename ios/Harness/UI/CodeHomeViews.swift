@@ -6,6 +6,9 @@ import SwiftUI
 /// a dot), and a composer at the bottom that starts a session. Used by the app's Code tab and a
 /// project's Code tab.
 enum CodeHome {
+    /// The column the page keeps on an iPad, as the Claude app's (a phone is narrower).
+    static let columnWidth: CGFloat = 720
+
     /// The large title under the header.
     static func title(_ text: String) -> some View {
         Text(text).font(Typo.xl).foregroundStyle(Theme.ink)

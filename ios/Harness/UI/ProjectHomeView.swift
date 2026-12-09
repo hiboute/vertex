@@ -516,6 +516,7 @@ struct ProjectHomeView: View {
             .environment(\.defaultMinListRowHeight, 0)
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await load() }
+            .frame(maxWidth: CodeHome.columnWidth)
             CodeStartBar(text: $codeText, attachments: $codeAttachments,
                          placeholder: codeStart == nil ? "Link a repository first" : "Start a coding session",
                          enabled: codeStart != nil) { now in
@@ -524,6 +525,7 @@ struct ProjectHomeView: View {
                 codeText = ""; codeAttachments = []
                 newCode(start)
             }
+            .frame(maxWidth: CodeHome.columnWidth)
         }
     }
 
@@ -587,8 +589,7 @@ struct ProjectHomeView: View {
         let what = chat ? "Project chat" : s.code ? "Code session" : "Chat"
         let parts = [waiting ? "Waiting for you" : s.running ? "Working" : what, s.updatedAt.map { Ago.text($0) }].compactMap { $0 }
         return CodeLine(id: s.id, kind: chat ? .projectChat : .session(s), title: s.title, subtitle: parts.joined(separator: " · "),
-                        mark: mark, pinned: store.pinned.contains(s.id), updatedAt: s.updatedAt,
-                        leading: chat ? "bubble.left.and.bubble.right" : nil)
+                        mark: mark, pinned: store.pinned.contains(s.id), updatedAt: s.updatedAt)
     }
 
     /// The project chat first, then threads and the person's sessions, newest first; pinned ones
@@ -610,7 +611,7 @@ struct ProjectHomeView: View {
         }
         .foregroundStyle(Theme.ink)
         .codeRow()
-        .accessibilityIdentifier(line.leading != nil ? "code.projectChat" : "code.thread.\(line.id)")
+        .accessibilityIdentifier({ if case .projectChat = line.kind { return "code.projectChat" }; return "code.thread.\(line.id)" }())
         .contextMenu {
             Button(line.pinned ? "Unpin" : "Pin", systemImage: line.pinned ? "pin.slash" : "pin") { Task { await setPinned(line, !line.pinned) } }
         }

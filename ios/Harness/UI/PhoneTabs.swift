@@ -640,11 +640,13 @@ struct CodeTabView: View {
             .environment(\.defaultMinListRowHeight, 0)
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await store.refresh(); await loadPlaces() }
+            .frame(maxWidth: CodeHome.columnWidth)
             CodeStartBar(text: $text, attachments: $attachments) { now in
                 let draft = CodeDraft(text: text, attachments: attachments, send: now)
                 text = ""; attachments = []
                 newSession(environment, draft)
             }
+            .frame(maxWidth: CodeHome.columnWidth)
         }
         .task { await loadPlaces() }
     }
