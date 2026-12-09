@@ -5,7 +5,7 @@ import QuickLook
 /// A project's four pages: Project chat (the coordinator, who starts each piece of work as a
 /// thread, follows it and reports back), Threads (by state, with the project's artifacts on top),
 /// Code (the repository, New code session, the Coder workspace) and Context (files, instructions,
-/// memories). On the iPad (regular width) they are the project's own labelled bar, and the project
+/// memories). On the iPad (regular width) they are the project's own bar, and the project
 /// chat keeps a right panel (Threads, Context, Scheduled) where a thread opens beside it. On the
 /// iPhone the bar stays the app's (Projects selected, Chat only with its plugin): the project chat
 /// is the page, its header's Threads pill and title menu reach the others, and a thread opens over it.
