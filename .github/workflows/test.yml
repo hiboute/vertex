@@ -5,6 +5,11 @@ name: Test
 #          model (tests/image-smoke). Catches what the bundle tests cannot: a
 #          page error on load, a chat that gets no answer, and a chat that
 #          hangs after restarts mid-answer.
+#
+# Runner (every workflow here): GitHub's hosted ubuntu-latest by default. The
+# repository variable CI_RUNNER overrides it as JSON, e.g. '"harness"' for a
+# self-hosted pool. A pull request from a fork always runs on ubuntu-latest:
+# a self-hosted runner must never run a stranger's code.
 on:
   pull_request:
   push:
@@ -16,7 +21,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && '"ubuntu-latest"') || vars.CI_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -33,7 +38,7 @@ jobs:
       - run: npm run test:all
 
   image:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && '"ubuntu-latest"') || vars.CI_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
