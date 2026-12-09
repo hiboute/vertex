@@ -158,7 +158,9 @@ struct RootView: View {
             case "project-code", "project-threads":
                 // A project's page: the first demo project, on the tab the screen names.
                 tab = .projects
+                #if DEBUG
                 ProjectIndex.shared.openRequest = Demo.projects.first?.id
+                #endif
             #endif
             default: break
             }
