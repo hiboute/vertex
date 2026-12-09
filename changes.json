@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-09-theme-for-everyone",
+    "date": "2026-12-09",
+    "title": "Admins can apply a theme to everyone",
+    "items": [
+      "Settings > Brand has a new Theme for everyone control, for admins only: pick a theme plugin you installed and apply it to every person on the server, on the web and in the iPhone, iPad and Mac apps, including people who never installed it and people who join later.",
+      "Turning it off brings back everyone's own look. Nobody needs to restart anything."
+    ]
+  },
+  {
     "id": "2026-12-09-boot-name",
     "date": "2026-12-09",
     "title": "The loading screen says Vertex",

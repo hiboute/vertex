@@ -40,6 +40,19 @@ The server checks what a file really is from its content, not its name. An SVG w
 
 Vertex's own mark and name follow the light and dark theme by themselves (they are drawn in the text colour). An uploaded picture keeps its own colours, so upload a dark-mode version when the light one does not read on a dark background.
 
+## Theme for everyone
+
+A theme plugin (a plugin whose `package.json` keywords hold `theme`, such as a company theme kept in a private plugin repository) normally shows only to the people who installed it. An admin can apply one to everyone instead, at the top of **Settings > Brand**, under **Theme for everyone**:
+
+1. Install the theme yourself, from **Plugins > Discover**.
+2. In Settings > Brand, pick it and press **Apply to everyone**.
+
+Every person on the server then gets it, on the web and in the iPhone, iPad and Mac apps (they read the theme's `/vertex-theme.json` after sign-in), including people who never installed it, people who cannot reach the repository it comes from, and people who join later. Running agents take it without a restart; a page already open shows it after a reload, the apps at their next refresh. **Stop applying** takes it off everyone the same way, and each person is back to the look they had. Only admins see the control, and the server refuses the change from anyone else. Each change is written to the audit trail.
+
+How: the server copies the theme's own files out of the admin's profile into `<VERTEX_BRAND_DIR>/theme/` (root-owned, readable by everyone), and links that copy into each person's profile as one of their bundles, at once for every existing profile and at every start. A new version of the theme reaches everyone when an admin who updated it presses **Update everyone to** the new version. A person who installed the same theme themselves keeps their own copy. A theme that depends on other packages cannot be applied this way (only its own files are copied).
+
+What the theme cannot change: the sign-in page and the screens before the apps connect (set the sign-in logo and background under Pictures), and the apps' icon. People cannot opt out while a theme applies to everyone.
+
 ## As files
 
 The brand lives in one folder, `VERTEX_BRAND_DIR` (default `/data/brand`, inside the data volume, so it is kept by backups and across updates). Uploads write there; you can also put files there yourself, for example from a provisioning script:

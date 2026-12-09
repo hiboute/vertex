@@ -41,6 +41,7 @@ const FIRST_UID = 200001
 const FIRST_PORT = 3101
 const LEGACY_PORT = Number(env.DSH_PORT || 3080)
 const SETUP = env.VERTEX_PROFILE_SETUP || env.HARNESS_PROFILE_SETUP || '/opt/harness/profile-setup.sh'
+const ROADMAP = env.VERTEX_INSTALL_ROADMAP || '/opt/harness/install-roadmap.mjs'
 const CONTEXT_SYNC = env.VERTEX_CONTEXT_SYNC || env.HARNESS_CONTEXT_SYNC || '/opt/harness/context-sync.mjs'
 const IS_ROOT = typeof process.getuid === 'function' && process.getuid() === 0
 
@@ -679,6 +680,33 @@ export function stopAll(sig = 'SIGTERM') {
       p.sync?.kill(sig)
     } catch {}
   }
+}
+
+/**
+ * Link the image's bundles and the platform theme into every person's web profile again
+ * (install-roadmap.mjs, run as each person so their files stay their own). A running dsh reloads
+ * its bundles when its profile's package.json changes, so it takes the change without a restart;
+ * a profile whose dsh is not running gets the same at its next start anyway. Profiles not made
+ * yet are left alone (their first start links them). Resolves to {done, failed} logins.
+ */
+export async function relinkProfiles() {
+  const out = { done: [], failed: [] }
+  if (!fs.existsSync(ROADMAP)) return out
+  for (const u of Object.values(load().users)) {
+    const profile = path.join(u.dshHome, 'profiles', 'web')
+    if (!fs.existsSync(path.join(profile, 'package.json'))) continue
+    const status = await new Promise((resolve) => {
+      const child = spawnPrivate(process.execPath, [ROADMAP, profile], { env: childEnv(u), cwd: u.home, stdio: ['ignore', 'pipe', 'pipe'], ...asUser(u) })
+      const timer = setTimeout(() => child.kill('SIGKILL'), 60_000)
+      relay(u, child.stdout, process.stdout, () => {})
+      relay(u, child.stderr, process.stderr, () => {})
+      child.on('error', () => (clearTimeout(timer), resolve('error')))
+      child.on('exit', (code, signal) => (clearTimeout(timer), resolve(code ?? signal)))
+    })
+    ;(status === 0 ? out.done : out.failed).push(u.login)
+  }
+  if (out.failed.length) log(`profiles not linked again: ${out.failed.join(', ')}`)
+  return out
 }
 
 /** Token of a running dsh, without starting it (for the iOS app handoff). */

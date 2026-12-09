@@ -373,6 +373,21 @@ window.__ModuleLoader__.load({
 			lookSaved: 'Colors and fonts saved.',
 			pick: 'Pick',
 			sameAsLight: 'Same as light',
+			themeTitle: 'Theme for everyone',
+			themeHint: 'Apply a theme plugin to every person on this server, on the web and in the iPhone, iPad and Mac apps, including people who never installed it and people who join later. Install the theme yourself first (Plugins, Discover), then pick it here. Only admins see this.',
+			themeOff: 'No theme is applied: each person sees the look they chose.',
+			themeOn: '{name} {version} is applied to everyone.',
+			themeBy: 'Applied by @{by}.',
+			themeNone: 'No theme plugin is installed in your profile. Install one from Plugins, Discover.',
+			themePick: 'Theme',
+			themeApply: 'Apply to everyone',
+			themeUpdate: 'Update everyone to {version}',
+			themeRemove: 'Stop applying',
+			themeApplied: '{name} now applies to everyone. Pages already open show it after a reload; the apps at their next refresh.',
+			themeRemoved: 'The theme no longer applies to everyone. Pages already open go back after a reload.',
+			themeFailedFor: 'Not linked for: {who}. They get it at their next start.',
+			themeCannot: 'Cannot be shared: {why}.',
+			themeWorking: 'Applying to every profile…',
 		};
 		const zhBrand = {
 			nav: '品牌',
@@ -420,6 +435,21 @@ window.__ModuleLoader__.load({
 			lookSaved: '颜色和字体已保存。',
 			pick: '选取',
 			sameAsLight: '同浅色',
+			themeTitle: '所有人的主题',
+			themeHint: '将一个主题插件应用到此服务器上的每个人，包括网页以及 iPhone、iPad 和 Mac 应用，也包括从未安装它的人和以后加入的人。请先自己安装该主题（插件 > 发现），再在这里选择。只有管理员能看到此项。',
+			themeOff: '未应用主题：每个人看到自己选择的外观。',
+			themeOn: '{name} {version} 已应用到所有人。',
+			themeBy: '由 @{by} 应用。',
+			themeNone: '你的配置中没有安装主题插件。请从"插件 > 发现"安装一个。',
+			themePick: '主题',
+			themeApply: '应用到所有人',
+			themeUpdate: '将所有人更新到 {version}',
+			themeRemove: '停止应用',
+			themeApplied: '{name} 现已应用到所有人。已打开的页面重新加载后显示；应用在下次刷新时显示。',
+			themeRemoved: '主题不再应用到所有人。已打开的页面重新加载后恢复。',
+			themeFailedFor: '未能为以下人员链接：{who}。他们会在下次启动时获得。',
+			themeCannot: '无法共享：{why}。',
+			themeWorking: '正在应用到每个配置…',
 		};
 		const BRAND_NS = 'harness-brand';
 		const DICTIONARIES = [['en', en, NS], ['zh', zh, NS], ['en', enUsers, USERS_NS], ['zh', zhUsers, USERS_NS], ['en', enBrand, BRAND_NS], ['zh', zhBrand, BRAND_NS]];
@@ -940,6 +970,45 @@ window.__ModuleLoader__.load({
 				Object.keys(fonts).map(fontRow),
 				h('button', { type: 'submit', style: { ...css.btn, marginTop: 8 }, disabled: busy }, t('saveLook')));
 		}
+		// The theme for everyone (gate/platform-theme.mjs): one of the admin's installed theme plugins, applied to every profile.
+		const THEME = '/__harness/api/brand/theme';
+		function BrandTheme({ t }) {
+			const [data, setData] = React.useState(null);
+			const [choice, setChoice] = React.useState('');
+			const [busy, setBusy] = React.useState(false);
+			const [note, setNote] = React.useState(null);
+			const alive = React.useRef(true);
+			React.useEffect(() => { alive.current = true; gateApi('GET', THEME).then((j) => { if (alive.current) setData(j); }, (error) => { if (alive.current) setNote({ text: error.message, bad: true }); }); return () => { alive.current = false; }; }, []);
+			if (!data) return h('section', { 'data-brand-theme': '' }, h('div', { style: usersCss.heading }, t('themeTitle')), h('div', { style: css.hint }, note ? note.text : t('loading')));
+			const installed = data.installed || [], applied = data.applied;
+			const picked = installed.find((theme) => theme.name === (choice || (applied && applied.name) || '')) || installed.find((theme) => !theme.problem) || installed[0];
+			const run = (method, body, said) => {
+				setBusy(true);
+				setNote({ text: t('themeWorking') });
+				gateApi(method, THEME, body).then((out) => {
+					if (!alive.current) return;
+					setData(out);
+					const failed = (out.failed || []).length ? ' ' + fill(t('themeFailedFor'), { who: out.failed.map((login) => '@' + login).join(', ') }) : '';
+					setNote({ text: said(out) + failed });
+				}, (error) => { if (alive.current) setNote({ text: error.message, bad: true }); }).then(() => { if (alive.current) setBusy(false); });
+			};
+			const same = applied && picked && applied.name === picked.name;
+			const label = same ? (applied.version !== picked.version ? fill(t('themeUpdate'), { version: picked.version }) : null) : t('themeApply');
+			return h('section', { 'data-brand-theme': '', style: { marginBottom: 8 } },
+				h('div', { style: usersCss.heading }, t('themeTitle')),
+				h('div', { style: { ...css.hint, lineHeight: 1.5 } }, t('themeHint')),
+				h('div', { 'data-theme-state': applied ? 'on' : 'off', style: { fontSize: 14, margin: '10px 0 6px' } },
+					applied ? [h('span', { key: 'on' }, fill(t('themeOn'), { name: applied.name, version: applied.version })), applied.by && h('span', { key: 'by', style: { ...css.hint, marginLeft: 6 } }, fill(t('themeBy'), { by: applied.by }))] : t('themeOff')),
+				installed.length === 0 && h('div', { style: css.hint }, t('themeNone')),
+				(installed.length > 0 || applied) && h('div', { style: { ...usersCss.line, flexWrap: 'wrap' } },
+						installed.length > 0 && h('select', { value: picked ? picked.name : '', 'aria-label': t('themePick'), 'data-theme-pick': '', disabled: busy, onChange: (event) => setChoice(event.target.value), style: { ...usersCss.input, flex: '1 1 220px', height: 34 } },
+							installed.map((theme) => h('option', { key: theme.name, value: theme.name, disabled: Boolean(theme.problem) }, theme.name + ' ' + theme.version))),
+						installed.length > 0 && label && h('button', { type: 'button', style: css.btn, 'data-theme-apply': '', disabled: busy || !picked || Boolean(picked.problem), onClick: () => run('POST', { name: picked.name }, (out) => fill(t('themeApplied'), { name: out.applied ? out.applied.name : picked.name })) }, label),
+						applied && h('button', { type: 'button', style: { ...css.btn, ...usersCss.danger }, 'data-theme-remove': '', disabled: busy, onClick: () => run('DELETE', undefined, () => t('themeRemoved')) }, t('themeRemove'))),
+				picked && picked.problem && h('div', { style: { ...css.hint, ...usersCss.danger } }, fill(t('themeCannot'), { why: picked.problem })),
+				picked && picked.description && h('div', { style: { ...css.hint, marginTop: 6 } }, picked.description),
+				h('div', { role: note && note.bad ? 'alert' : 'status', 'data-theme-note': '', style: { ...css.hint, minHeight: 18, marginTop: 6, ...(note && note.bad ? usersCss.danger : {}) } }, note ? note.text : ''));
+		}
 		function BrandSection({ t }) {
 			const [data, setData] = React.useState(null);
 			const [failed, setFailed] = React.useState(false);
@@ -964,6 +1033,7 @@ window.__ModuleLoader__.load({
 			const images = data.images || {};
 			return h('div', { 'data-harness-brand': '' },
 				h('div', { style: { fontSize: 13, color: 'var(--dsw-alias-text-secondary, #6b7280)', lineHeight: 1.5, marginBottom: 12 } }, t('intro')),
+				h(BrandTheme, { t }),
 				h('form', { 'data-brand-name': '', onSubmit: (event) => {
 					event.preventDefault();
 					const value = event.currentTarget.elements.name.value.trim();
