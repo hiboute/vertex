@@ -236,6 +236,9 @@ struct PadRootView: View {
         switch screen {
         case "settings": showSettings = true
         case "nosidebar", "browser": break
+        case "project-code", "project-threads", "project-artifacts":
+            ProjectIndex.shared.openRequest = Demo.projects.first?.id
+            page = .projects
         default:
             if let s = RootView.Sheet(rawValue: screen), s != .settings { page = s }
         }
