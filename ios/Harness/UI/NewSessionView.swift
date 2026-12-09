@@ -144,7 +144,8 @@ struct NewSessionView: View {
                 // The Code tab's place, set in onAppear, before the send reads it.
                 if runnersOn, let initialEnvironment, environment == nil { environment = initialEnvironment }
                 #endif
-                if ready { await send() }
+                // Its own task: send() opens the conversation, which ends this view and its .task.
+                if ready { Task { await send() } }
             }
         }
         .onChange(of: environment?.id) { _, _ in

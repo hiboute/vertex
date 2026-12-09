@@ -597,7 +597,13 @@ struct ProjectHomeView: View {
     private func allLines(_ g: ProjectCodeGroups) -> [CodeLine] {
         let rest = (g.threads.map(threadLine) + g.mine.map { sessionLine($0) })
             .sorted { ($0.updatedAt ?? .distantPast) > ($1.updatedAt ?? .distantPast) }
-        return (g.projectChat.map { [sessionLine($0, chat: true)] } ?? []) + rest
+        // Project chats from before a restart stay reachable, after the rest.
+        let earlier = g.earlierChats.map { c -> CodeLine in
+            var l = sessionLine(c)
+            l.subtitle = ["Earlier project chat", c.updatedAt.map { Ago.text($0) }].compactMap { $0 }.joined(separator: " · ")
+            return l
+        }
+        return (g.projectChat.map { [sessionLine($0, chat: true)] } ?? []) + rest + earlier
     }
 
     private func pinnedLines(_ g: ProjectCodeGroups) -> [CodeLine] { allLines(g).filter(\.pinned) }

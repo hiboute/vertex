@@ -649,6 +649,14 @@ struct CodeTabView: View {
             .frame(maxWidth: CodeHome.columnWidth)
         }
         .task { await loadPlaces() }
+        // One choice with the new session screen's place chip (it restores the last pick), so a
+        // session sent from the bar runs where the row says, Cloud included.
+        .onChange(of: environmentId) { _, id in
+            let e = environments.first { $0.id == id }
+            let key = e.map { $0.isLocal ? "device:" + ($0.deviceId ?? "") : $0.id }
+            if let key { UserDefaults.standard.set(key, forKey: HarnessEnvironments.lastKey) }
+            else { UserDefaults.standard.removeObject(forKey: HarnessEnvironments.lastKey) }
+        }
     }
 
     @ViewBuilder private func rows(_ list: [SessionSummary]) -> some View {
@@ -736,8 +744,13 @@ struct CodeTabView: View {
         if let l = await list { environments = l }
         if let m = await macs { devices = m }
         if let s = await state { sourceState = s }
-        // A place deleted since: back to Cloud.
-        if !environmentId.isEmpty, !environments.isEmpty, environment == nil { environmentId = "" }
+        // The place last picked on either screen; a place deleted since: back to Cloud.
+        let last = UserDefaults.standard.string(forKey: HarnessEnvironments.lastKey)
+        let match = last.flatMap { l in
+            environments.first { l.hasPrefix("device:") ? ($0.isLocal && "device:" + ($0.deviceId ?? "") == l) : (!$0.isLocal && $0.id == l) }
+        }
+        if let match { environmentId = match.id }
+        else if last == nil || !environments.isEmpty { environmentId = "" }
     }
 }
 
