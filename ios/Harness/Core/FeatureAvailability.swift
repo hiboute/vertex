@@ -111,7 +111,7 @@ final class FeatureAvailability {
 
     /// Whether the app shows the feature's entry points: unless it is known missing.
     func offers(_ feature: ServerFeature) -> Bool {
-        if Demo.isOn { return true }
+        if Demo.isOn { return !Demo.missing.contains(feature.rawValue) }
         return state(feature) != .missing
     }
 
