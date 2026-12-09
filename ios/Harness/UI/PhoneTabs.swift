@@ -315,7 +315,13 @@ struct ProjectsTabView: View {
     }
 
     private func load() async {
-        do { projects = try await Projects.list(store.rpc); unavailable = nil; ProjectIndex.shared.apply(projects) }
+        do {
+            projects = try await Projects.list(store.rpc); unavailable = nil; ProjectIndex.shared.apply(projects)
+            #if DEBUG
+            // Debug screenshots: -HarnessDemoScreen tab-project opens the first project.
+            if Demo.isOn, Demo.screen == "tab-project", !loaded, opened == nil { opened = projects.first }
+            #endif
+        }
         catch let e as HarnessError where FeatureAvailability.isRouteMissing(e) {
             // No Projects plugin for this person (any more): the tab or page goes away.
             FeatureAvailability.shared.noteMissing(.projects)
