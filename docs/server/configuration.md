@@ -222,6 +222,7 @@ The image, the gate or a bundle sets these for the processes it starts. Do not s
 | `VERTEX_USERS_DIR` | gate (default `/data/users`) | Per-person folders. |
 | `VERTEX_PROFILE_SETUP` | gate (default `/opt/harness/profile-setup.sh`) | Script that prepares a person's dsh profile. |
 | `VERTEX_CONTEXT_SYNC` | gate (default `/opt/harness/context-sync.mjs`) | Script that keeps a profile in step with the endpoint. |
+| `VERTEX_INSTALL_ROADMAP` | gate (default `/opt/harness/install-roadmap.mjs`) | Script that links the image's bundles and the theme applied to everyone into a person's profile, run as each person when an admin changes that theme. |
 | `VERTEX_USER` | gate | The GitHub login an agent belongs to. The gate also sets it as `HARNESS_USER`, its old name, while plugins still read that one. |
 | `VERTEX_GIT_NAME`, `VERTEX_GIT_EMAIL` | gate | A person's git identity, from GitHub. |
 | `DSH_HOME` | gate | A person's dsh state folder. |

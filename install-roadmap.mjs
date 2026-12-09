@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { findPluginsIn } from './gate/plugins.mjs';
+import { appliedTheme, themeDir } from './gate/platform-theme.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -35,13 +36,17 @@ export function pluginBundles(pluginsDir) {
  * a spec that is not `link:` is never touched here, even when the image ships a
  * bundle of the same name.
  */
-export function installRoadmap(profile, root = HERE, pluginsDir = process.env.VERTEX_PLUGINS_DIR || join(root, 'plugins')) {
+export function installRoadmap(profile, root = HERE, pluginsDir = process.env.VERTEX_PLUGINS_DIR || join(root, 'plugins'), themeFolder = themeDir()) {
   const listed = JSON.parse(readFileSync(join(root, 'roadmap-bundles.json'), 'utf8'))
     .map(({ name, directory }) => ({ name, directory: resolve(root, directory) }));
   // A plugin bundle named like one of the core's takes its place.
   const plugged = pluginBundles(pluginsDir);
   const replaced = new Set(plugged.map((p) => p.name));
   const packages = [...listed.filter((p) => !replaced.has(p.name)), ...plugged];
+  // The theme an admin applied to everyone (gate/platform-theme.mjs, Settings > Brand), unless it is
+  // named like a bundle of the image's.
+  const theme = themeFolder ? appliedTheme(themeFolder) : null;
+  if (theme && !packages.some((p) => p.name === theme.name)) packages.push({ name: theme.name, directory: theme.directory });
   const file = join(profile, 'package.json');
   const pkg = JSON.parse(readFileSync(file, 'utf8'));
   pkg.dependencies ??= {};
@@ -95,13 +100,16 @@ export function installRoadmap(profile, root = HERE, pluginsDir = process.env.VE
   // roadmap-bundles.json, a plugin of `pluginsDir`, a community plugin of catalog/ of earlier
   // releases, whatever its name), or a `@local` one of earlier releases (their plugin store). Only
   // `link:` lines: a package the person's dsh installed under the same name is never touched.
-  const imageDirs = [root, ...[pluginsDir].flat()].filter(Boolean).map((dir) => resolve(dir));
+  // The platform theme's folder counts as the image's: a theme taken off everyone goes from every profile.
+  const imageDirs = [root, ...[pluginsDir].flat(), themeFolder].filter(Boolean).map((dir) => resolve(dir));
   const inImage = (target) => imageDirs.some((dir) => target === dir || target.startsWith(dir.endsWith(sep) ? dir : dir + sep));
   for (const [name, spec] of Object.entries(pkg.dependencies)) {
     if (names.has(name) || typeof spec !== 'string' || !spec.startsWith('link:')) continue;
     const target = resolve(profile, spec.slice('link:'.length));
     if (!name.startsWith('@local/') && !inImage(target)) continue;
-    if (existsSync(target)) continue;
+    // A platform theme no longer applied goes even while its copy is still there (it is removed after every profile).
+    const offTheme = themeFolder && (target + sep).startsWith(resolve(themeFolder) + sep);
+    if (existsSync(target) && !offTheme) continue;
     delete pkg.dependencies[name];
     pkg.dsh.profile.bundles = pkg.dsh.profile.bundles.filter((b) => b !== name);
     const dest = join(profile, 'node_modules', name);

@@ -85,6 +85,7 @@ import { createPushGate } from './gate/push.mjs'
 import { safeNext } from './gate/next.mjs'
 import { createPwa } from './gate/pwa.mjs'
 import { createBrand } from './gate/brand.mjs'
+import { createPlatformTheme } from './gate/platform-theme.mjs'
 import { createWaits } from './gate/waits.mjs'
 import { createGuard } from './gate/guard.mjs'
 import { createLimits, parseLimits } from './gate/limits.mjs'
@@ -494,6 +495,40 @@ async function brandRoute(req, res, url, me, access) {
   }
 }
 
+// The theme for everyone (gate/platform-theme.mjs), admins only: GET what is applied and the themes the
+// admin installed; POST {name} applies one of those to everyone; DELETE takes it off everyone.
+let themeChange = Promise.resolve()
+async function themeRoute(req, res, me, access) {
+  if (!me || access.service) return json(res, 401, { error: 'signed out' })
+  if (me.role !== 'admin') return json(res, 403, { error: 'admins only' })
+  const profile = path.join(users.getUser(me.login).dshHome, 'profiles', 'web')
+  const view = () => ({ applied: platformTheme.current(), installed: platformTheme.themesIn(profile).map(({ name, version, description, problem }) => ({ name, version, description, problem })) })
+  if (req.method === 'GET') return json(res, 200, view(), { 'cache-control': 'no-store' })
+  if (!sameOrigin(req, true)) return json(res, 403, { error: 'cross-site request refused' })
+  const said = (detail) => { log(`@${me.login}: ${detail}`); audit.record({ who: me.login, kind: 'admin', detail }) }
+  try {
+    let detail
+    if (req.method === 'POST') {
+      const body = await readBody(req)
+      const out = platformTheme.apply(profile, String(body?.name ?? ''), me.login)
+      detail = `Applied the theme ${out.name} ${out.version} to everyone (Brand)`
+    } else if (req.method === 'DELETE') {
+      const was = platformTheme.current()
+      platformTheme.clear()
+      detail = was ? `Took the theme ${was.name} off everyone (Brand)` : null
+    } else return json(res, 405, { error: 'method not allowed' })
+    // One change at a time: every profile is linked again, then the copies nothing uses go.
+    const run = themeChange.then(() => users.relinkProfiles()).finally(() => { try { platformTheme.tidy() } catch (e) { log(`theme: ${e.message}`) } })
+    themeChange = run.catch(() => {})
+    const linked = await run
+    if (detail) said(detail)
+    return json(res, 200, { ...view(), linked: linked.done.length, failed: linked.failed })
+  } catch (e) {
+    if (!e.status) log(`theme: ${e.stack || e.message}`)
+    return json(res, e.status || 500, { error: e.status ? e.message : 'The change did not go through' })
+  }
+}
+
 // --------------------------------------------------------- /__harness/ pages
 async function harnessRoute(req, res, access, url) {
   const p = url.pathname
@@ -513,6 +548,7 @@ async function harnessRoute(req, res, access, url) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'method not allowed\n', { 'content-type': 'text/plain' })
     return brand.serve(req, res, decodeURIComponent(p.slice('/__harness/brand/'.length)), url) ? undefined : send(res, 404, 'not found\n', { 'content-type': 'text/plain' })
   }
+  if (p === '/__harness/api/brand/theme') return themeRoute(req, res, me, access)
   if (p === '/__harness/api/brand' || p.startsWith('/__harness/api/brand/')) return brandRoute(req, res, url, me, access)
 
   if (pages.FAVICONS[p.slice('/__harness/'.length)]) {
@@ -1526,6 +1562,8 @@ const pushGate = createPushGate({
 pushGate.start()
 // The server's brand: pictures and name an admin can replace from Settings > Brand (gate/brand.mjs).
 const brand = createBrand({ log })
+// The theme an admin applies to everyone (Settings > Brand), linked into each profile by install-roadmap.mjs.
+const platformTheme = createPlatformTheme({ log })
 pages.useBrand(brand)
 let waitsGate
 const pwa = createPwa({
