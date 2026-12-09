@@ -175,6 +175,8 @@ struct ProjectsTabView: View {
     var newChat: (HarnessProject) -> Void
     /// Start a code session from the project's repository.
     var newCode: (ProjectCodeStart) -> Void = { _ in }
+    /// The app bar inside a project (iPhone): leave it for another tab.
+    var switchTab: (PhoneTab) -> Void = { _ in }
 
     @Environment(HarnessStore.self) private var store
     @State private var projects: [HarnessProject] = []
@@ -296,7 +298,8 @@ struct ProjectsTabView: View {
     private func projectHome(_ p: HarnessProject) -> some View {
         // Leaving the project for one of its sessions is on purpose: it stays in the app's tabs.
         ProjectHomeView(project: p, openChat: { sid in ProjectRouting.keepOutside(sid); opened = nil; store.open(sid) },
-                        newCode: { start in opened = nil; newCode(start) }, startThread: openedThread)
+                        newCode: { start in opened = nil; newCode(start) },
+                        switchTab: { t in opened = nil; switchTab(t) }, startThread: openedThread)
     }
 
     private func openRequested() async {

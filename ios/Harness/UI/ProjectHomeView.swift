@@ -2,12 +2,13 @@
 import SwiftUI
 import QuickLook
 
-/// A project on the iPhone and the iPad, as the Claude app's: its own bar of four tabs.
-/// Project chat (the coordinator, who starts each piece of work as a thread, follows it and
-/// reports back), Threads (by state, with the project's artifacts on top), Code (the
-/// repository, New code session, the Coder workspace) and Artifacts (files, instructions,
-/// memories). On the iPhone a thread opens over the tabs; on the iPad (regular width) the project
-/// chat keeps a right panel (Threads, Context, Scheduled) where a thread opens beside it.
+/// A project's four pages: Project chat (the coordinator, who starts each piece of work as a
+/// thread, follows it and reports back), Threads (by state, with the project's artifacts on top),
+/// Code (the repository, New code session, the Coder workspace) and Context (files, instructions,
+/// memories). On the iPad (regular width) they are the project's own labelled bar, and the project
+/// chat keeps a right panel (Threads, Context, Scheduled) where a thread opens beside it. On the
+/// iPhone the bar stays the app's (Projects selected, Chat only with its plugin): the project chat
+/// is the page, its header's Threads pill and title menu reach the others, and a thread opens over it.
 enum ProjectHomeTab: String, CaseIterable, Identifiable {
     case chat, threads, code, artifacts
     var id: String { rawValue }
@@ -38,6 +39,8 @@ struct ProjectHomeView: View {
     var openChat: (String) -> Void
     /// A code session from the project's repository (ProjectCodeSection).
     var newCode: (ProjectCodeStart) -> Void
+    /// The iPhone's app bar: leave the project for another tab of the app (Projects is the list itself).
+    var switchTab: (PhoneTab) -> Void
 
     @Environment(HarnessStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -87,10 +90,11 @@ struct ProjectHomeView: View {
     private let startThread: String?
 
     init(project: HarnessProject, openChat: @escaping (String) -> Void, newCode: @escaping (ProjectCodeStart) -> Void,
-         startThread: String? = nil) {
+         switchTab: @escaping (PhoneTab) -> Void = { _ in }, startThread: String? = nil) {
         _project = State(initialValue: project)
         self.openChat = openChat
         self.newCode = newCode
+        self.switchTab = switchTab
         self.startThread = startThread
         _model = State(initialValue: ProjectThreadsModel(projectId: project.id))
         var first: ProjectHomeTab = .chat
@@ -108,9 +112,9 @@ struct ProjectHomeView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             Group {
-                // A thread shows above the project's bar, as a chat above the app's tabs: the bar
-                // stays the project's (Project chat, Threads, Code, Artifacts) and a tap on it
-                // leaves the thread for that page of the project.
+                // A thread shows above the bar, as a chat above the app's tabs: a tap on the bar
+                // leaves the thread (on the iPad for that page of the project, on the iPhone for
+                // the projects list or another tab of the app).
                 if let thread {
                     threadScreen(thread)
                         .transition(.move(edge: .trailing))
@@ -128,8 +132,15 @@ struct ProjectHomeView: View {
             .safeAreaInset(edge: .bottom) { Color.clear.frame(height: keyboardUp ? 0 : TabMetrics.barHeight + TabMetrics.barBottom) }
 
             if !keyboardUp {
-                ProjectHomeTabBar(tab: $tab, waiting: model.counts.blocked, tapped: { _ in closeThread() })
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                Group {
+                    if hasPanel {
+                        ProjectHomeTabBar(tab: $tab, waiting: model.counts.blocked, tapped: { _ in closeThread() })
+                    } else {
+                        // The app's own bar, on Projects: never a second bar that looks like it with other meanings.
+                        PhoneTabBar(tab: .constant(.projects), tapped: leaveProject)
+                    }
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .background(Theme.bg.ignoresSafeArea())
@@ -276,7 +287,10 @@ struct ProjectHomeView: View {
             Menu {
                 Button { settingsOpen = true } label: { Label("Project settings", systemImage: "gearshape") }
                 Button { editing = .instructions } label: { Label("Instructions", systemImage: "text.alignleft") }
-                Button { withAnimation(Motion.standard) { tab = .artifacts } } label: { Label("Files and memories", systemImage: "square.on.square") }
+                Button { withAnimation(Motion.standard) { tab = .code } } label: { Label("Code", systemImage: ProjectHomeTab.code.icon) }
+                    .accessibilityIdentifier("project.menu.code")
+                Button { withAnimation(Motion.standard) { tab = .artifacts } } label: { Label("Context: files and memories", systemImage: ProjectHomeTab.artifacts.icon) }
+                    .accessibilityIdentifier("project.menu.context")
                 Divider()
                 Toggle(isOn: $chatDetails) { Label("Show activity and stats", systemImage: "list.bullet.rectangle") }
             } label: {
@@ -668,6 +682,14 @@ struct ProjectHomeView: View {
         old?.close()
     }
 
+    /// The iPhone's app bar, tapped inside the project: Projects goes back to the projects list,
+    /// another tab leaves the project for that tab.
+    private func leaveProject(_ t: PhoneTab) {
+        closeThread()
+        dismiss()
+        if t != .projects { switchTab(t) }
+    }
+
     private func closeThread() {
         if panelThread != nil { withAnimation(Motion.standard) { panelThread = nil } }
         closeOverlay()
@@ -726,7 +748,7 @@ struct ProjectHomeView: View {
 
 }
 
-/// The project home's bar: four icons, as the Claude app's project screen.
+/// The project's bar on the iPad: its four pages, each icon with its name.
 struct ProjectHomeTabBar: View {
     @Binding var tab: ProjectHomeTab
     /// Threads waiting on the person: a count on Threads, as Claude's.
@@ -741,15 +763,18 @@ struct ProjectHomeTabBar: View {
                     tapped(t)
                     withAnimation(Motion.standard) { tab = t }
                 } label: {
-                    Image(systemName: t.icon)
-                        .font(.scaled(size: 20))
-                        .frame(height: 24)
-                        .overlay(alignment: .topTrailing) {
-                            if t == .threads && waiting > 0 {
-                                WaitBadge(count: waiting).offset(x: 10, y: -6)
+                    VStack(spacing: 3) {
+                        Image(systemName: t.icon)
+                            .font(.scaled(size: 20))
+                            .frame(height: 24)
+                            .overlay(alignment: .topTrailing) {
+                                if t == .threads && waiting > 0 {
+                                    WaitBadge(count: waiting).offset(x: 10, y: -6)
+                                }
                             }
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        Text(t.title).font(.scaled(size: 12, weight: .medium))
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(tab == t ? Theme.selected : .clear, in: Capsule())
                         .contentShape(Capsule())
                 }
