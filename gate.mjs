@@ -1769,15 +1769,15 @@ const server = http.createServer(async (req, res) => {
     if (await runtimeGate.handle(req,res,{user:u,access,dsh,origin:ORIGIN})) return
     if (await plugins.route(req,res,{user:u,access,dsh,origin:ORIGIN})) return
     // A change in the workbench that can be a reminder (its action says so): what the gate keeps of them follows at once (gate/push.mjs).
-    if (req.method === 'POST' && url.pathname === '/api/workbench/act') pushGate.afterAct(req, res, u.login)
-    const forwarding = rpcOnce.applies(req, url)
-      ? rpcOnce.handle(req, res, u.login, (body) => forwardRead(req, dsh, body))
-      : proxy(req, res, url, dsh)
-    forwarding.catch((e) => {
+    const upstreamFailed = (e) => {
       log(`error on ${req.method} ${logPath(req)}: ${e.stack || e.message}`)
       if (!res.headersSent) send(res, 502, 'upstream error\n', { 'content-type': 'text/plain' })
       else res.end()
-    })
+    }
+    // Plugin management calls: once per rpcId (gate/rpc-once.mjs).
+    if (rpcOnce.applies(req, url)) return void rpcOnce.handle(req, res, u.login, (body) => forwardRead(req, dsh, body)).catch(upstreamFailed)
+    if (req.method === 'POST' && url.pathname === '/api/workbench/act') pushGate.afterAct(req, res, u.login)
+    proxy(req, res, url, dsh).catch(upstreamFailed)
   } catch (e) {
     log(`error on ${req.method} ${logPath(req)}: ${e.stack || e.message}`)
     status.report('gate', e.message || String(e), { detail: `${req.method} ${logPath(req)}` })
