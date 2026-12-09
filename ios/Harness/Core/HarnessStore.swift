@@ -199,6 +199,8 @@ final class HarnessStore {
         }
         // Optional plugins (Projects, Artifacts, Today...): hide what this person has not installed.
         Task { await FeatureAvailability.shared.check(self) }
+        // A theme plugin's colors, font and logo (ServerTheme).
+        Task { await ServerTheme.shared.load(self) }
         if let p = try? await rpc.call("permissionPresets/catalog") {
             presets = PermissionPreset.parse(p)
             defaultPreset = p["defaultPreset"]?.string ?? defaultPreset

@@ -166,16 +166,18 @@ struct NewSessionView: View {
             VStack(spacing: Space.l) {
                 // The web's hero: the mark beside the title, and its Preview tag.
                 HStack(spacing: 10) {
-                    HarnessMark(size: 24)
+                    HarnessMark(size: 24, themedHeight: 44)
                     Text(style == .chat ? heroTitle : "What should the agent work on?")
                         .font(.system(size: 25, weight: .medium)).multilineTextAlignment(.center)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("newSession.hero")
+                        .hiddenWithServerTheme()
                     Text("Preview").font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundStyle(Theme.brand)
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Theme.accentTint, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .accessibilityHidden(true)
+                        .hiddenWithServerTheme()
                 }
                 VStack(spacing: Space.m) {
                     if style == .chat, let project {
@@ -262,13 +264,14 @@ struct NewSessionView: View {
                             .font(.system(size: 44, weight: .medium)).foregroundStyle(Theme.brand)
                             .accessibilityHidden(true)
                     } else {
-                        HarnessMark(size: 48, color: Theme.brand)
+                        HarnessMark(size: 48, color: Theme.brand, themedHeight: 36)
                     }
                     Text(heroTitle)
                         .font(.scaled(size: 28, weight: .semibold)).multilineTextAlignment(.center)
                         .padding(.horizontal, 28)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("newSession.hero")
+                        .hiddenWithServerTheme()
                     if style == .code, let work, !(work.issues.isEmpty && work.pulls.isEmpty) {
                         Button { showWork = true } label: {
                             Label("Issues & pull requests", systemImage: "arrow.triangle.pull")
