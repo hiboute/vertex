@@ -148,7 +148,7 @@ struct RootView: View {
             case "voice": sheet = .voice
             case "train": sheet = .train
             #if os(iOS)
-            case "tab-projects": tab = .projects
+            case "tab-projects", "tab-project": tab = .projects
             case "tab-code": tab = .code
             case "tab-code-new": tab = .code; composingCode = true
             case "tab-artifacts": tab = .artifacts
@@ -215,7 +215,7 @@ struct RootView: View {
                         codeEnvironment = nil; codeStart = start; codeDraft = nil
                         tab = .code
                         withAnimation(Motion.standard) { composingCode = true }
-                    })
+                    }, switchTab: { t in withAnimation(Motion.standard) { tab = t } })
                 case .code:
                     if composingCode {
                         NewSessionView(openDrawer: openDrawer, style: .code,
@@ -270,8 +270,7 @@ struct RootView: View {
             let t = PhoneTab.shown(store.kind(of: s) == .chat ? .chat : .code, FeatureAvailability.shared)
             if tab != t && tab != .projects { tab = t }
         }
-        // A project chat or thread opens inside its project, whose bar keeps Chat on the project
-        // chat and Threads, Code and Artifacts on the project's (ProjectRouting).
+        // A project chat or thread opens inside its project, on the Projects tab (ProjectRouting).
         .task(id: store.current?.sessionId) {
             guard let c = store.current, c.subagent == nil else { return }
             guard let place = await ProjectRouting.place(of: c.sessionId, store: store),

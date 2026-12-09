@@ -152,6 +152,9 @@ struct PadRootView: View {
                         leavePage(); store.closeCurrent(); chatProject = p
                     }, newCode: { start in
                         leavePage(); store.closeCurrent(); codeStart = start
+                    }, switchTab: { t in
+                        // The app bar inside a project: Artifacts is its page, Chat and Code the new session.
+                        if t == .artifacts { page = .artifacts } else { leavePage(); store.closeCurrent() }
                     })
                 case .artifacts: ArtifactsTabView(openDrawer: toggleSidebar)
                 }
