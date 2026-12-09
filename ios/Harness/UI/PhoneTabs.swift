@@ -173,7 +173,7 @@ struct ProjectsTabView: View {
     var newChat: (HarnessProject) -> Void
     /// Start a code session from the project's repository.
     var newCode: (ProjectCodeStart) -> Void = { _ in }
-    /// The app bar inside a project (iPhone): leave it for another tab.
+    /// The app bar inside a project: leave it for another tab.
     var switchTab: (PhoneTab) -> Void = { _ in }
 
     @Environment(HarnessStore.self) private var store

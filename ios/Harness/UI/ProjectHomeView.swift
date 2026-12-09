@@ -5,10 +5,10 @@ import QuickLook
 /// A project's four pages: Project chat (the coordinator, who starts each piece of work as a
 /// thread, follows it and reports back), Threads (by state, with the project's artifacts on top),
 /// Code (the repository, New code session, the Coder workspace) and Context (files, instructions,
-/// memories). On the iPad (regular width) they are the project's own bar, and the project
-/// chat keeps a right panel (Threads, Context, Scheduled) where a thread opens beside it. On the
-/// iPhone the bar stays the app's (Projects selected, Chat only with its plugin): the project chat
-/// is the page, its header's Threads pill and title menu reach the others, and a thread opens over it.
+/// memories). The bar stays the app's (Projects selected, Chat only with its plugin): the project
+/// chat is the page, its header's Threads pill and title menu reach the others. On the iPhone a
+/// thread opens over it; on the iPad (regular width) the project chat keeps a right panel
+/// (Threads, Context, Scheduled) where a thread opens beside it.
 enum ProjectHomeTab: String, CaseIterable, Identifiable {
     case chat, threads, code, artifacts
     var id: String { rawValue }
@@ -39,7 +39,7 @@ struct ProjectHomeView: View {
     var openChat: (String) -> Void
     /// A code session from the project's repository (ProjectCodeSection).
     var newCode: (ProjectCodeStart) -> Void
-    /// The iPhone's app bar: leave the project for another tab of the app (Projects is the list itself).
+    /// The app's bar: leave the project for another tab of the app (Projects is the list itself).
     var switchTab: (PhoneTab) -> Void
 
     @Environment(HarnessStore.self) private var store
@@ -113,8 +113,7 @@ struct ProjectHomeView: View {
         ZStack(alignment: .bottom) {
             Group {
                 // A thread shows above the bar, as a chat above the app's tabs: a tap on the bar
-                // leaves the thread (on the iPad for that page of the project, on the iPhone for
-                // the projects list or another tab of the app).
+                // leaves the thread for the projects list or another tab of the app.
                 if let thread {
                     threadScreen(thread)
                         .transition(.move(edge: .trailing))
@@ -132,15 +131,10 @@ struct ProjectHomeView: View {
             .safeAreaInset(edge: .bottom) { Color.clear.frame(height: keyboardUp ? 0 : TabMetrics.barHeight + TabMetrics.barBottom) }
 
             if !keyboardUp {
-                Group {
-                    if hasPanel {
-                        ProjectHomeTabBar(tab: $tab, waiting: model.counts.blocked, tapped: { _ in closeThread() })
-                    } else {
-                        // The app's own bar, on Projects: never a second bar that looks like it with other meanings.
-                        PhoneTabBar(tab: .constant(.projects), tapped: leaveProject)
-                    }
-                }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                // The app's own bar, on Projects: never a second bar that looks like it with other meanings.
+                PhoneTabBar(tab: .constant(.projects), tapped: leaveProject)
+                    .frame(maxWidth: hasPanel ? 520 : .infinity)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .background(Theme.bg.ignoresSafeArea())
@@ -682,7 +676,7 @@ struct ProjectHomeView: View {
         old?.close()
     }
 
-    /// The iPhone's app bar, tapped inside the project: Projects goes back to the projects list,
+    /// The app's bar, tapped inside the project: Projects goes back to the projects list,
     /// another tab leaves the project for that tab.
     private func leaveProject(_ t: PhoneTab) {
         closeThread()
@@ -748,47 +742,4 @@ struct ProjectHomeView: View {
 
 }
 
-/// The project's bar on the iPad: its four pages, icons only.
-struct ProjectHomeTabBar: View {
-    @Binding var tab: ProjectHomeTab
-    /// Threads waiting on the person: a count on Threads, as Claude's.
-    var waiting = 0
-    /// Every tap, before the tab changes (an open thread closes).
-    var tapped: (ProjectHomeTab) -> Void = { _ in }
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(ProjectHomeTab.allCases) { t in
-                Button {
-                    tapped(t)
-                    withAnimation(Motion.standard) { tab = t }
-                } label: {
-                    Image(systemName: t.icon)
-                        .font(.scaled(size: 20))
-                        .frame(height: 24)
-                        .overlay(alignment: .topTrailing) {
-                            if t == .threads && waiting > 0 {
-                                WaitBadge(count: waiting).offset(x: 10, y: -6)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(tab == t ? Theme.selected : .clear, in: Capsule())
-                        .contentShape(Capsule())
-                }
-                .foregroundStyle(Theme.ink)
-                .accessibilityLabel(t.title)
-                .accessibilityValue(t == .threads && waiting > 0 ? (waiting == 1 ? "A thread waits on you" : "\(waiting) threads wait on you") : "")
-                .accessibilityAddTraits(tab == t ? [.isSelected, .isButton] : .isButton)
-                .accessibilityIdentifier("projectTab.\(t.rawValue)")
-            }
-        }
-        .padding(5)
-        .frame(height: TabMetrics.barHeight)
-        .background(.regularMaterial, in: Capsule())
-        .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.08), radius: 14, y: 4)
-        .padding(.horizontal, Space.l)
-        .padding(.bottom, TabMetrics.barBottom)
-    }
-}
 #endif
