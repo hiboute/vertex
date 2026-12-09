@@ -251,7 +251,7 @@ struct ArtifactGalleryCard: View {
 /// rounded frame, then the title and "<Kind> · <when>". White with hairlines, no grey.
 struct ArtifactLargeCard: View {
     var file: ProjectFile
-    var height: CGFloat = 176
+    var height: CGFloat = 160
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
