@@ -4,10 +4,10 @@ The `@local/vertex-look` bundle gives DeepSeek Harness (`dsh web`) the Vertex lo
 
 | Where | What changes |
 | --- | --- |
-| Left sidebar | A warm-grey fill that meets the page without a rule. "New session" is a plain row with its icon. The links (Plugins, Automation tasks, More) sit at the foot of the sidebar, under the sessions, and stay in view while the list scrolls. A selected session or link is one quiet grey. |
-| Pages (Plugins, Automation tasks, other global pages) | Serif page titles. The main action stays a black button with 8 px corners; the other buttons are grey without an outline. Search fields are a grey well. Filters (Enabled, Paused...) are pills in a grey bar, the chosen one white. Recommendation cards and plugin icons sit on soft grey without an outline. |
+| Left sidebar | White like the page, parted from it by a hairline. "New session" is a plain row with its icon. The links (Plugins, Automation tasks, More) sit at the foot of the sidebar, under the sessions, and stay in view while the list scrolls. A selected session or link has a faint tint. |
+| Pages (Plugins, Automation tasks, other global pages) | Serif page titles. The main action stays a black button with 8 px corners; the other buttons, search fields, recommendation cards and plugin icons are white with a hairline. Filters (Enabled, Paused...) are pills, the chosen one outlined. |
 | New session | The headline is in the serif of the page titles. |
-| Session | The user's message is on a soft sage grey; the chosen tab (Chat, Trajectory) is underlined in ink. |
+| Session | The user's message is on a faint neutral tint; the chosen tab (Chat, Trajectory) is underlined in ink. |
 | Dark | A warm near-black: page `#1f1f1e`, sidebar `#181817`, cards and fields a step lighter. |
 
 ## How

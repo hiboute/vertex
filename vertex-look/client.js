@@ -1,8 +1,8 @@
 // vertex-look, Client half: the Vertex look of dsh's Web UI, after the desktop
-// look of today's chat apps: a quiet warm-grey sidebar whose links (Plugins,
+// look of today's chat apps: an all-white sidebar whose links (Plugins,
 // Automation tasks, More) sit at its foot, a white page with a centred column,
-// serif page titles, soft grey cards, grey pill filters and search fields, and
-// black buttons. Light and dark.
+// serif page titles, white cards, pill filters and search fields with
+// hairlines, and black buttons. Light and dark.
 //
 // Nothing of dsh is edited. The look is one stylesheet in two layers:
 //   1. tokens: dsh's own `--dsw-*` palette tokens, set on `body` with a
@@ -36,40 +36,40 @@ window.__ModuleLoader__.load({
 		const TOKENS = {
 			light: {
 				"--dsw-alias-bg-base": "#ffffff",
-				"--dsw-specific-sidebar-fill": "#f0eeed",
-				"--dsw-specific-sidebar-nav-item-active": "#e3e1df",
-				"--dsw-specific-sidebar-nav-item-active-accent": "#e3e1df",
-				"--dsw-alias-interactive-bg-hover": "rgb(31 30 29 / 5%)",
-				"--dsw-alias-interactive-bg-active": "rgb(31 30 29 / 9%)",
-				"--dsw-alias-interactive-bg-hover-solid": "#f3f3f2",
-				"--dsw-alias-bg-module-platform": "#f3f3f2",
-				"--dsw-alias-bg-multi-select": "#f3f3f2",
-				"--dsw-alias-card-fill": "#f7f7f6",
-				"--dsw-alias-card-fill-hover": "#f0f0ef",
-				"--dsw-alias-button-floating-hover": "#f3f3f2",
-				"--dsw-alias-button-ghost-active-fill": "#ebebea",
-				"--dsw-alias-button-primary-dimmed": "#ebebea",
-				"--dsw-specific-bubble": "#ecf1ef",
-				"--dsw-alias-markdown-code-block": "#f7f7f6",
-				"--vertex-look-selected": "#e3e1df",
-				"--vertex-look-field": "#f3f3f2",
-				"--vertex-look-rule": "rgb(31 30 29 / 8%)",
+				"--dsw-specific-sidebar-fill": "#ffffff",
+				"--dsw-specific-sidebar-nav-item-active": "rgb(31 30 29 / 6%)",
+				"--dsw-specific-sidebar-nav-item-active-accent": "rgb(31 30 29 / 6%)",
+				"--dsw-alias-interactive-bg-hover": "rgb(31 30 29 / 4%)",
+				"--dsw-alias-interactive-bg-active": "rgb(31 30 29 / 7%)",
+				"--dsw-alias-interactive-bg-hover-solid": "#f7f7f7",
+				"--dsw-alias-bg-module-platform": "#ffffff",
+				"--dsw-alias-bg-multi-select": "#ffffff",
+				"--dsw-alias-card-fill": "#ffffff",
+				"--dsw-alias-card-fill-hover": "#fafafa",
+				"--dsw-alias-button-floating-hover": "#fafafa",
+				"--dsw-alias-button-ghost-active-fill": "#f5f5f5",
+				"--dsw-alias-button-primary-dimmed": "#f5f5f5",
+				"--dsw-specific-bubble": "#f4f4f4",
+				"--dsw-alias-markdown-code-block": "#fafafa",
+				"--vertex-look-selected": "rgb(31 30 29 / 6%)",
+				"--vertex-look-field": "#ffffff",
+				"--vertex-look-rule": "rgb(31 30 29 / 12%)",
 			},
 			dark: {
 				"--dsw-alias-bg-base": "#1f1f1e",
 				"--dsw-alias-bg-layer-1": "#262625",
 				"--dsw-alias-bg-layer-2": "#2c2c2a",
 				"--dsw-alias-bg-layer-3": "#343432",
-				"--dsw-specific-sidebar-fill": "#181817",
-				"--dsw-specific-sidebar-nav-item-active": "#2e2e2c",
-				"--dsw-specific-sidebar-nav-item-active-accent": "#2e2e2c",
+				"--dsw-specific-sidebar-fill": "#1f1f1e",
+				"--dsw-specific-sidebar-nav-item-active": "rgb(255 255 255 / 7%)",
+				"--dsw-specific-sidebar-nav-item-active-accent": "rgb(255 255 255 / 7%)",
 				"--dsw-alias-interactive-bg-hover": "rgb(255 255 255 / 6%)",
 				"--dsw-alias-interactive-bg-active": "rgb(255 255 255 / 10%)",
 				"--dsw-alias-interactive-bg-hover-solid": "#2a2a28",
-				"--dsw-alias-bg-module-platform": "#2a2a28",
-				"--dsw-alias-bg-multi-select": "#2a2a28",
-				"--dsw-alias-card-fill": "#262625",
-				"--dsw-alias-card-fill-hover": "#2c2c2a",
+				"--dsw-alias-bg-module-platform": "#1f1f1e",
+				"--dsw-alias-bg-multi-select": "#1f1f1e",
+				"--dsw-alias-card-fill": "#1f1f1e",
+				"--dsw-alias-card-fill-hover": "#242423",
 				"--dsw-alias-button-floating-fill": "#262625",
 				"--dsw-alias-button-floating-hover": "#2c2c2a",
 				"--dsw-alias-button-elevated-fill": "#343432",
@@ -80,9 +80,9 @@ window.__ModuleLoader__.load({
 				"--dsw-specific-bubble": "#2b302e",
 				"--dsw-alias-markdown-code-block": "#262625",
 				"--dsw-alias-markdown-code-segment-unselected": "#1f1f1e",
-				"--vertex-look-selected": "#2e2e2c",
-				"--vertex-look-field": "#2a2a28",
-				"--vertex-look-rule": "rgb(255 255 255 / 8%)",
+				"--vertex-look-selected": "rgb(255 255 255 / 7%)",
+				"--vertex-look-field": "#1f1f1e",
+				"--vertex-look-rule": "rgb(255 255 255 / 12%)",
 			},
 		};
 		const HEADING = 'ui-serif, "New York", "Iowan Old Style", Charter, "Source Serif 4", "Source Serif Pro", Georgia, Cambria, "Times New Roman", serif';
@@ -96,8 +96,8 @@ window.__ModuleLoader__.load({
 				`body{--vertex-look-heading-font:${HEADING}}`,
 
 				// ---------------------------------------------------------- sidebar
-				// No rule between the sidebar and the page: the two fills meet.
-				`html ${c("sidebarCol")}{border-right-color:transparent}`,
+				// Sidebar and page share one fill; a hairline parts them.
+				`html ${c("sidebarCol")}{border-right-color:var(--vertex-look-rule)}`,
 				// "New session" is a plain row with its icon, like the links under it.
 				`${OPEN} ${c("newSession")}{justify-content:flex-start;background:transparent;border-color:transparent;height:34px;padding:0 9px;font-weight:400}`,
 				`${OPEN} ${c("newSession")}:hover{background:var(--dsw-alias-interactive-bg-hover)}`,
@@ -108,7 +108,7 @@ window.__ModuleLoader__.load({
 				`${OPEN} ${c("scrollArea")}{grid-template-rows:4px 0 0 1fr max-content;align-content:stretch}`,
 				`${OPEN} ${c("panelList")}{grid-row:5;position:sticky;bottom:0;z-index:2;margin:0;padding:8px 0 4px;background:var(--dsw-specific-sidebar-fill);box-shadow:0 -1px 0 var(--vertex-look-rule)}`,
 				`${OPEN} ${c("regionArea")}{grid-row:4;min-height:0}`,
-				// Selected rows: one quiet grey, no accent.
+				// Selected rows: a faint tint, no accent.
 				`${SIDEBAR} ${c("sessionRow")}${c("selected")},${SIDEBAR} ${c("panelEntryActive")} ${c("panelRow")}{background-color:var(--vertex-look-selected)}`,
 				`${SIDEBAR} ${c("sectionLabel")}{font-size:12px;color:var(--dsw-alias-label-tertiary)}`,
 
@@ -119,23 +119,23 @@ window.__ModuleLoader__.load({
 				`html ${c("titleGroup")}>span:first-child{font-size:32px;line-height:40px}`,
 				// From here on, `html` in front outranks dsh's rules of one class
 				// (or one class and a state), whatever order the stylesheets load in.
-				// Buttons: black and rounded for the main action, grey without an
-				// outline for the others.
+				// Buttons: black and rounded for the main action, white with a
+				// hairline for the others.
 				`html ${c("button")}${c("primary")}{border-radius:8px}`,
-				`html ${c("button")}${c("outline")}{background:var(--vertex-look-field);box-shadow:none;border-color:transparent;border-radius:8px}`,
+				`html ${c("button")}${c("outline")}{background:var(--vertex-look-field);box-shadow:inset 0 0 0 1px var(--vertex-look-rule);border-color:transparent;border-radius:8px}`,
 				`html ${c("button")}${c("outline")}:hover:not(:disabled){background:var(--dsw-alias-button-ghost-active-fill)}`,
-				// Search fields: a grey well without an outline.
-				`html ${c("wrap")}:has(>input[type="search"]),html ${c("searchField")}{background:var(--vertex-look-field);border-color:transparent;border-radius:8px}`,
+				// Search fields: white with a hairline.
+				`html ${c("wrap")}:has(>input[type="search"]),html ${c("searchField")}{background:var(--vertex-look-field);border-color:var(--vertex-look-rule);border-radius:8px}`,
 				`html ${c("searchField")}>${c("wrap")}{background:transparent}`,
-				// Filters as pills: a grey bar, the chosen one white.
-				`html ${c("filterTabs")}{display:inline-flex;gap:2px;padding:2px;border-radius:10px;background:var(--vertex-look-field)}`,
+				// Filters as pills: no bar, the chosen one outlined.
+				`html ${c("filterTabs")}{display:inline-flex;gap:2px;padding:2px;border-radius:10px;background:transparent}`,
 				`html ${c("filterTab")}{border-radius:8px;height:28px;color:var(--dsw-alias-label-secondary)}`,
 				`html ${c("filterTab")}:hover{background:transparent;color:var(--dsw-alias-label-primary)}`,
-				`html ${c("filterTab")}[aria-pressed="true"],html ${c("filterTabActive")}{background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);box-shadow:0 1px 2px rgb(0 0 0 / 10%)}`,
-				// Cards and lists: a soft grey fill, no outline; icons in a grey tile.
-				`html ${c("recommendation")}{background:var(--dsw-alias-card-fill);border-radius:12px}`,
+				`html ${c("filterTab")}[aria-pressed="true"],html ${c("filterTabActive")}{background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);box-shadow:inset 0 0 0 1px var(--vertex-look-rule)}`,
+				// Cards and lists: white with a hairline; icons in an outlined tile.
+				`html ${c("recommendation")}{background:var(--dsw-alias-card-fill);box-shadow:inset 0 0 0 1px var(--vertex-look-rule);border-radius:12px}`,
 				`html ${c("recommendation")}:hover:not(:disabled){background:var(--dsw-alias-card-fill-hover)}`,
-				`html ${c("cardIcon")},html ${c("rowIcon")}{border-color:transparent;background:var(--vertex-look-field);border-radius:10px}`,
+				`html ${c("cardIcon")},html ${c("rowIcon")}{border-color:var(--vertex-look-rule);background:var(--vertex-look-field);border-radius:10px}`,
 
 				// ---------------------------------------------------------- session
 				// The session's tabs underline in ink, not in the accent color.

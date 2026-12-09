@@ -68,15 +68,15 @@ for (const dshFirst of [true, false]) {
       const page = await open({ dshFirst, dark });
       const got = await read(page);
       assert.equal(got.base, dark ? '#1f1f1e' : '#ffffff');
-      assert.equal(got.sidebar, dark ? '#181817' : '#f0eeed');
+      assert.equal(got.sidebar, got.base, 'no grey: the sidebar is the page fill');
       assert.equal(got.primary, dark ? '#f9fafb' : '#0f1115', 'the black button stays dsh\'s');
       assert.match(got.newSession, /^(flex|flow)-start$/, 'left-aligned');
       assert.equal(got.linksRow, '5');
       assert.equal(got.linksPosition, 'sticky');
-      assert.equal(got.rule, 'rgba(0, 0, 0, 0)');
+      assert.equal(got.rule, dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(31, 30, 29, 0.12)', 'a hairline parts sidebar and page');
       assert.match(got.title, /^ui-serif, "New York"/);
       assert.equal(got.titleWeight, '400');
-      assert.equal(got.refresh, 'none');
+      assert.match(got.refresh, /0px 0px 0px 1px inset$/, 'a hairline, not a grey fill');
       await page.close();
     }
   });
