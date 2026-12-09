@@ -152,6 +152,10 @@ struct RootView: View {
             case "tab-code": tab = .code
             case "tab-code-new": tab = .code; composingCode = true
             case "tab-artifacts": tab = .artifacts
+            case "project-code", "project-threads", "project-artifacts":
+                // A project's page: the first demo project, on the tab the screen names.
+                tab = .projects
+                ProjectIndex.shared.openRequest = Demo.projects.first?.id
             #endif
             default: break
             }
@@ -185,6 +189,9 @@ struct RootView: View {
     @State private var codeEnvironment: HarnessEnvironment?
     /// A code session started from a project's page.
     @State private var codeStart: ProjectCodeStart?
+    /// The Code tab bar's draft: what the new session screen opens with (and sends at once).
+    @State private var codeDraft: CodeDraft?
+    @State private var codeDraftId = UUID()
     @State private var keyboardUp = false
     /// Chat: the project a new chat starts in, from a project's New chat.
     @State private var chatProject: HarnessProject?
@@ -205,20 +212,20 @@ struct RootView: View {
                         chatProject = p
                         withAnimation(Motion.standard) { tab = .chat }
                     }, newCode: { start in
-                        codeEnvironment = nil; codeStart = start
+                        codeEnvironment = nil; codeStart = start; codeDraft = nil
                         tab = .code
                         withAnimation(Motion.standard) { composingCode = true }
                     })
                 case .code:
                     if composingCode {
                         NewSessionView(openDrawer: openDrawer, style: .code,
-                                       back: { withAnimation(Motion.standard) { composingCode = false; codeStart = nil } },
-                                       initialEnvironment: codeEnvironment, start: codeStart)
-                            .id(codeStart.map { $0.id.uuidString } ?? codeEnvironment?.id ?? "default")
+                                       back: { withAnimation(Motion.standard) { composingCode = false; codeStart = nil; codeDraft = nil } },
+                                       initialEnvironment: codeEnvironment, start: codeStart, draft: codeDraft)
+                            .id(codeStart.map { $0.id.uuidString } ?? "\(codeEnvironment?.id ?? "default")-\(codeDraftId)")
                             .transition(.move(edge: .trailing))
                     } else {
-                        CodeTabView(openDrawer: openDrawer, newSession: { e in
-                            codeEnvironment = e; codeStart = nil
+                        CodeTabView(openDrawer: openDrawer, newSession: { e, draft in
+                            codeEnvironment = e; codeStart = nil; codeDraft = draft; codeDraftId = UUID()
                             withAnimation(Motion.standard) { composingCode = true }
                         }, showArchived: { sheet = .archived })
                     }
@@ -255,7 +262,7 @@ struct RootView: View {
         }
         .onChange(of: store.current == nil) { _, closed in
             // Back from a conversation started on the Code screen: show the list.
-            if closed { composingCode = false; codeStart = nil } else { chatProject = nil }
+            if closed { composingCode = false; codeStart = nil; codeDraft = nil } else { chatProject = nil }
         }
         .onChange(of: store.current?.sessionId) { _, id in
             // The bar shows where the open conversation belongs.

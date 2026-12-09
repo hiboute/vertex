@@ -81,6 +81,8 @@ struct ProjectCodeStart: Equatable, Identifiable {
     var projectId: String
     var git: GitSource?
     var workspaceId: String?
+    /// What the project's Code tab bar typed: the new session screen opens with it.
+    var draft: CodeDraft?
 
     /// nil when the project has neither a linked repository nor a repository folder.
     init?(_ project: HarnessProject) {
@@ -89,6 +91,14 @@ struct ProjectCodeStart: Equatable, Identifiable {
         else if !project.repo.isEmpty { git = GitSource(repo: project.repo) }
         else { return nil }
     }
+}
+
+/// What a Code screen's bottom bar hands to the new session screen: the task typed there, its
+/// attachments, and whether to start at once (send) or only open the screen with it (more options).
+struct CodeDraft: Equatable {
+    var text: String
+    var attachments: [SessionController.Attachment] = []
+    var send = true
 }
 
 /// A file the agent or the person added to a project: the Artifacts tab.

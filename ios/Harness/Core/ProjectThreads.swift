@@ -235,6 +235,15 @@ struct ProjectThread: Identifiable, Equatable {
 
     var startedByCoordinator: Bool { startedBy == "coordinator" }
 
+    /// The Code tab's grey line: "2/5 · Split the deploy workflow", or the status when it has no steps.
+    var codeSubline: String? {
+        if let p = progress {
+            return [p.count, p.current ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        }
+        let s = statusLine
+        return s.isEmpty || s == state.title ? nil : s
+    }
+
     /// The grey line, or what the state says when the server gave none.
     var statusLine: String {
         if !status.isEmpty { return status }

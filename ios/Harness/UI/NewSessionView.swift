@@ -15,6 +15,9 @@ struct NewSessionView: View {
     /// Code: started from a project's "New code session" (its linked repository in a Coder
     /// sandbox, or its own folder).
     var start: ProjectCodeStart? = nil
+    /// Code: the task typed in a Code screen's bottom bar (the project's comes in `start`). With
+    /// `send` the session starts as soon as the place is known, as the Claude app's Code composer.
+    var draft: CodeDraft? = nil
 
     @Environment(HarnessStore.self) private var store
     @State private var text = ""
@@ -133,7 +136,16 @@ struct NewSessionView: View {
         .task(id: gitPath) { await loadGit() }
         .task {
             if let start { apply(start) }
+            let typed = start?.draft ?? draft
+            if let typed { text = typed.text; attachments = typed.attachments }
             await loadSources()
+            if let typed, typed.send, !sending {
+                #if os(iOS)
+                // The Code tab's place, set in onAppear, before the send reads it.
+                if runnersOn, let initialEnvironment, environment == nil { environment = initialEnvironment }
+                #endif
+                if ready { await send() }
+            }
         }
         .onChange(of: environment?.id) { _, _ in
             repos = environment?.kind == "repos" ? environment?.repos ?? [] : []
