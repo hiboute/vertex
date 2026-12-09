@@ -66,7 +66,7 @@ async function startGate(t, base, { withBundle }) {
   writeFileSync(join(auth, 'sessions.json'), JSON.stringify({ [hash(SID)]: { userId: 'ada', createdAt: now, lastSeen: now, via: 'github' } }));
   const port = await freePort();
   const env = {
-    PATH: `${bin}:${process.env.PATH}`, AUTH_DIR: auth, GATE_PORT: String(port), GATE_INSECURE_NO_ACCESS: '1', PUBLIC_HOST: '127.0.0.1',
+    PATH: `${bin}:${process.env.PATH}`, AUTH_DIR: auth, GATE_PORT: String(port), VERTEX_NETWORK_POLICY: 'off', GATE_INSECURE_NO_ACCESS: '1', PUBLIC_HOST: '127.0.0.1',
     HARNESS_ADMINS: 'ada', HARNESS_LEGACY_USER: 'ada', HARNESS_LEGACY_UID: String(process.getuid()),
     HARNESS_LEGACY_HOME: join(dir, 'home'), HARNESS_LEGACY_DSH_HOME: join(dir, 'dsh'), HARNESS_USERS_DIR: join(dir, 'users'),
     DSH_PORT: String(await freePort()), HARNESS_PROFILE_SETUP: join(dir, 'setup.sh'), HARNESS_CONTEXT_SYNC: join(dir, 'absent.mjs'),

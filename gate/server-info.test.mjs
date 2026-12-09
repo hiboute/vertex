@@ -20,7 +20,7 @@ async function startGate(extra) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-server-info-'))
   const port = await freePort()
   const child = spawn(process.execPath, [GATE], {
-    env: { PATH: process.env.PATH, AUTH_DIR: dir, GATE_PORT: String(port), GATE_INSECURE_NO_ACCESS: '1', HARNESS_ADMINS: 'alice', ...extra },
+    env: { PATH: process.env.PATH, AUTH_DIR: dir, GATE_PORT: String(port), VERTEX_NETWORK_POLICY: 'off', GATE_INSECURE_NO_ACCESS: '1', HARNESS_ADMINS: 'alice', ...extra },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let out = ''
