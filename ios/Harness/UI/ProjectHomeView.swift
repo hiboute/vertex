@@ -37,7 +37,7 @@ struct ProjectHomeView: View {
     @State private var project: HarnessProject
     /// Leave the project for a session of the app (a session the person opens outside the project).
     var openChat: (String) -> Void
-    /// A code session from the project's repository (ProjectCodeSection).
+    /// A code session from the project's repository (the Code tab's bottom bar).
     var newCode: (ProjectCodeStart) -> Void
     /// The app's bar: leave the project for another tab of the app (Projects is the list itself).
     var switchTab: (PhoneTab) -> Void
@@ -83,6 +83,9 @@ struct ProjectHomeView: View {
     @State private var removingFile: ProjectFile?
     @State private var filesBusy = false
     @State private var filesError: String?
+    /// The Code tab's bottom bar: the task being typed, before New code session starts it.
+    @State private var codeText = ""
+    @State private var codeAttachments: [SessionController.Attachment] = []
 
     /// A thread to open as the project comes up (from the side menu, the Code tab, a notification).
     private let startThread: String?
@@ -485,28 +488,157 @@ struct ProjectHomeView: View {
     // MARK: Code
 
     private var codeTab: some View {
-        VStack(spacing: 0) {
+        let groups = ProjectCodeGroups.make(sessions: sessions, page: model.page)
+        let codeStart = ProjectCodeStart(project)
+        return VStack(spacing: 0) {
             pageHeader("Code") { EmptyView() }
             List {
-                ProjectCodeSection(project: project, newCode: newCode, pickRepo: { editing = .repo },
-                                   saving: linking, error: linkError)
+                // Where the project's code sessions start, in the place of the Claude app's Devices row.
+                CodeHome.label("Repository")
+                repositoryRow
+                if let linkError {
+                    Text(linkError).font(Typo.footnote).foregroundStyle(Theme.danger)
+                        .padding(.horizontal, Space.xl).codeRow()
+                }
                 CoderWorkspaceSection(projectId: project.id, repo: project.repo)
-                let groups = ProjectCodeGroups.make(sessions: sessions, page: model.page)
-                if groups.hasGroup {
-                    ProjectChatGroupSection(groups: groups, open: { id in
-                        if id == model.page?.coordinatorId { withAnimation(Motion.standard) { tab = .chat } } else { openThread(id) }
-                    })
+                CodeHome.label("Pinned")
+                let pinned = pinnedLines(groups)
+                if pinned.isEmpty {
+                    CodeHome.pinnedEmpty("Pin threads and sessions you use often. They'll show here.")
+                } else {
+                    ForEach(pinned) { codeLine($0) }
                 }
-                if !groups.mine.isEmpty {
-                    Section(groups.hasGroup ? "Your code sessions" : groups.mine.contains(where: \.code) ? "Chats and code sessions" : "Chats") {
-                        ForEach(groups.mine) { c in
-                            ProjectSessionRowView(session: c) { openThread(c.id) }
-                        }
-                    }
+                CodeHome.label("Recent sessions")
+                let recent = recentLines(groups)
+                if recent.isEmpty {
+                    Text(codeStart == nil ? "Link a repository to start code sessions from it." : "No sessions yet. Describe a task below to start one.")
+                        .font(Typo.callout).foregroundStyle(Theme.tertiary)
+                        .padding(.horizontal, Space.xl).padding(.vertical, Space.s).codeRow()
                 }
+                ForEach(recent) { codeLine($0) }
             }
+            .listStyle(.plain)
             .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight, 0)
+            .scrollDismissesKeyboard(.interactively)
             .refreshable { await load() }
+            .frame(maxWidth: CodeHome.columnWidth)
+            CodeStartBar(text: $codeText, attachments: $codeAttachments,
+                         placeholder: codeStart == nil ? "Link a repository first" : "Start a coding session",
+                         enabled: codeStart != nil) { now in
+                guard var start = codeStart else { return }
+                start.draft = CodeDraft(text: codeText, attachments: codeAttachments, send: now)
+                codeText = ""; codeAttachments = []
+                newCode(start)
+            }
+            .frame(maxWidth: CodeHome.columnWidth)
+        }
+    }
+
+    /// The repository (or the project's own folder) code sessions start from; a tap changes it.
+    @ViewBuilder private var repositoryRow: some View {
+        if project.isRepository {
+            CodePlaceLabel(icon: "folder", title: project.name, subtitle: "This project is a repository's folder: sessions start there",
+                           trailing: "folder")
+                .codeRow()
+        } else {
+            Button { editing = .repo } label: {
+                CodePlaceLabel(icon: "book.closed", title: project.repo.isEmpty ? "Link a repository" : project.repo,
+                               subtitle: linking ? "Saving…" : project.repo.isEmpty ? "Code sessions start from it"
+                                   : "Each session gets a Coder workspace of its own")
+            }
+            .foregroundStyle(Theme.ink)
+            .disabled(linking)
+            .accessibilityLabel(project.repo.isEmpty ? "Link a repository" : "Repository, \(project.repo). Change")
+            .accessibilityIdentifier("project.repo")
+            .codeRow()
+        }
+    }
+
+    /// One row of the project's Code tab: the project chat, a thread, or a session of the person's.
+    private struct CodeLine: Identifiable {
+        enum Kind { case projectChat, thread(ProjectThread), session(ProjectSessionRow) }
+        var id: String
+        var kind: Kind
+        var title: String
+        var subtitle: String
+        var mark: CodeRowMark
+        var pinned: Bool
+        var updatedAt: Date?
+        var leading: String? = nil
+    }
+
+    private func threadLine(_ t: ProjectThread) -> CodeLine {
+        let mark: CodeRowMark = switch t.state {
+        case .blocked: .attention
+        case .working: .running
+        case .failed: .failed
+        case .done: .done
+        case .idle: .idle
+        }
+        var parts: [String] = []
+        switch t.state {
+        case .blocked: parts.append("Waiting for you")
+        case .failed, .done: parts.append(t.state.title)
+        default: break
+        }
+        if let line = t.codeSubline { parts.append(line) }
+        if let d = t.updatedAt { parts.append(Ago.text(d)) }
+        return CodeLine(id: t.id, kind: .thread(t), title: t.title, subtitle: parts.joined(separator: " · "), mark: mark,
+                        pinned: t.pinnedAt != nil, updatedAt: t.updatedAt)
+    }
+
+    private func sessionLine(_ s: ProjectSessionRow, chat: Bool = false) -> CodeLine {
+        let waiting = store.pending.contains { $0.sessionId == s.id }
+        let unread = store.sessions[s.id].map(store.hasUnread) ?? false
+        let mark: CodeRowMark = waiting || unread ? .attention : s.running ? .running : .idle
+        let what = chat ? "Project chat" : s.code ? "Code session" : "Chat"
+        let parts = [waiting ? "Waiting for you" : s.running ? "Working" : what, s.updatedAt.map { Ago.text($0) }].compactMap { $0 }
+        return CodeLine(id: s.id, kind: chat ? .projectChat : .session(s), title: s.title, subtitle: parts.joined(separator: " · "),
+                        mark: mark, pinned: store.pinned.contains(s.id), updatedAt: s.updatedAt)
+    }
+
+    /// The project chat first, then threads and the person's sessions, newest first; pinned ones
+    /// show in Pinned instead.
+    private func allLines(_ g: ProjectCodeGroups) -> [CodeLine] {
+        let rest = (g.threads.map(threadLine) + g.mine.map { sessionLine($0) })
+            .sorted { ($0.updatedAt ?? .distantPast) > ($1.updatedAt ?? .distantPast) }
+        // Project chats from before a restart stay reachable, after the rest.
+        let earlier = g.earlierChats.map { c -> CodeLine in
+            var l = sessionLine(c)
+            l.subtitle = ["Earlier project chat", c.updatedAt.map { Ago.text($0) }].compactMap { $0 }.joined(separator: " · ")
+            return l
+        }
+        return (g.projectChat.map { [sessionLine($0, chat: true)] } ?? []) + rest + earlier
+    }
+
+    private func pinnedLines(_ g: ProjectCodeGroups) -> [CodeLine] { allLines(g).filter(\.pinned) }
+    private func recentLines(_ g: ProjectCodeGroups) -> [CodeLine] { allLines(g).filter { !$0.pinned } }
+
+    private func codeLine(_ line: CodeLine) -> some View {
+        Button {
+            if case .projectChat = line.kind { withAnimation(Motion.standard) { tab = .chat } } else { openThread(line.id) }
+        } label: {
+            CodeSessionLine(title: line.title, subtitle: line.subtitle, mark: line.mark, leading: line.leading)
+        }
+        .foregroundStyle(Theme.ink)
+        .codeRow()
+        .accessibilityIdentifier({ if case .projectChat = line.kind { return "code.projectChat" }; return "code.thread.\(line.id)" }())
+        .contextMenu {
+            Button(line.pinned ? "Unpin" : "Pin", systemImage: line.pinned ? "pin.slash" : "pin") { Task { await setPinned(line, !line.pinned) } }
+        }
+        .swipeActions(edge: .leading) {
+            Button { Task { await setPinned(line, !line.pinned) } } label: {
+                Label(line.pinned ? "Unpin" : "Pin", systemImage: line.pinned ? "pin.slash" : "pin")
+            }
+            .tint(Theme.brand)
+        }
+    }
+
+    private func setPinned(_ line: CodeLine, _ on: Bool) async {
+        switch line.kind {
+        case .thread(let t): await model.pin(t, on, store)
+        case .projectChat, .session: await store.setPinned(line.id, on)
         }
     }
 

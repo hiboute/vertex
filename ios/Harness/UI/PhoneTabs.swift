@@ -545,23 +545,45 @@ struct ProjectDetailView: View {
 
 struct CodeTabView: View {
     var openDrawer: () -> Void
-    /// Open the new code session screen, in this environment (nil: the default).
-    var newSession: (HarnessEnvironment?) -> Void
+    /// Open the new session screen in this environment (nil: the default), with the bar's draft;
+    /// the draft's `send` starts the session at once, as the Claude app's Code composer.
+    var newSession: (HarnessEnvironment?, CodeDraft?) -> Void
     var showArchived: () -> Void
 
     @Environment(HarnessStore.self) private var store
     @State private var environments: [HarnessEnvironment] = []
+    @State private var devices: [HarnessDevice] = []
+    @State private var sourceState = SessionSourceState()
     @State private var query = ""
     @State private var searching = false
     @State private var filter: Filter = .all
+    @State private var text = ""
+    @State private var attachments: [SessionController.Attachment] = []
+    /// Where the bar starts sessions, kept across launches ("" is Cloud, the default).
+    @AppStorage("code.environmentId") private var environmentId = ""
+    /// The new session screen's own choices, read to say what the bar starts from.
+    @AppStorage("newSession.sourceMode") private var sourceModeRaw = SessionSourceMode.git.rawValue
+    @AppStorage(HarnessEnvironments.sandboxedKey) private var sandboxed = false
 
     enum Filter: String, CaseIterable { case all = "All sessions", running = "Running", needsYou = "Needs you" }
+
+    private var runnersOn: Bool { FeatureAvailability.shared.offers(.runners) }
+    private var environment: HarnessEnvironment? { environments.first { $0.id == environmentId } }
+
+    private func isCode(_ s: SessionSummary) -> Bool {
+        !s.blank && !s.isChild && !store.archived.contains(s.id) && store.kind(of: s) == .code
+    }
+
+    private var pinned: [SessionSummary] { store.pinnedSessions.filter(isCode) }
 
     private var sessions: [SessionSummary] {
         let needs = Set(store.pending.map(\.sessionId))
         let q = query.trimmingCharacters(in: .whitespaces)
+        let filtering = !q.isEmpty || filter != .all
         return store.sessions.values
-            .filter { !$0.blank && !$0.isChild && !store.archived.contains($0.id) && store.kind(of: $0) == .code }
+            .filter(isCode)
+            // Pinned sessions show in Pinned, not twice; a search or filter looks at all of them.
+            .filter { filtering || !store.pinned.contains($0.id) }
             .filter { q.isEmpty || $0.displayTitle.localizedCaseInsensitiveContains(q) }
             .filter {
                 switch filter {
@@ -573,84 +595,169 @@ struct CodeTabView: View {
             .sorted { ($0.updatedAt ?? .distantPast) > ($1.updatedAt ?? .distantPast) }
     }
 
+    private var filtering: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty || filter != .all }
+
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            VStack(spacing: 0) {
-                TabHeader(openDrawer: openDrawer) {
-                    Button(action: showArchived) { Image(systemName: "clock") }.accessibilityLabel("Archived sessions")
-                    Menu {
-                        Picker("Show", selection: $filter) { ForEach(Filter.allCases, id: \.self) { Text($0.rawValue) } }
-                    } label: { Image(systemName: filter == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") }
-                        .accessibilityLabel("Filter sessions")
-                    Button { withAnimation(Motion.standard) { searching.toggle(); if !searching { query = "" } } } label: {
-                        Image(systemName: "magnifyingglass")
-                    }
-                    .accessibilityLabel("Search sessions")
+        VStack(spacing: 0) {
+            TabHeader(openDrawer: openDrawer) {
+                Button { withAnimation(Motion.standard) { searching.toggle(); if !searching { query = "" } } } label: {
+                    Image(systemName: "magnifyingglass")
                 }
-                if searching { TabSearchField(query: $query, prompt: "Search sessions") }
-                List {
-                    if FeatureAvailability.shared.offers(.runners) && !environments.isEmpty && query.isEmpty {
-                        sectionHeader("Environments", plus: { newSession(nil) })
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: Space.s) {
-                                ForEach(environments) { e in
-                                    Button { newSession(e) } label: { EnvironmentPill(environment: e) }
-                                        .foregroundStyle(Theme.ink)
-                                }
-                            }
-                            .padding(.horizontal, Space.xl)
-                        }
-                        .drawerRow()
-                    }
-                    sectionHeader("Sessions", plus: nil)
-                    ForEach(sessions) { s in
-                        Button { store.open(s.id) } label: { CodeSessionRow(session: s) }
-                            .foregroundStyle(Theme.ink)
-                            .drawerRow()
-                            .contextMenu { SessionMenu(session: s) }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                Button { Task { await store.archive(s.id) } } label: { Label("Archive", systemImage: "archivebox") }
-                                    .tint(Theme.secondary)
-                            }
-                    }
+                .accessibilityLabel("Search sessions")
+                Menu {
+                    Picker("Show", selection: $filter) { ForEach(Filter.allCases, id: \.self) { Text($0.rawValue) } }
+                    Divider()
+                    Button("New session with options", systemImage: "slider.horizontal.3") { newSession(environment, nil) }
+                    Button("Archived sessions", systemImage: "archivebox", action: showArchived)
+                } label: {
+                    Image(systemName: filter == .all ? "ellipsis" : "line.3.horizontal.decrease.circle.fill")
+                        .frame(height: Size.iconButton)
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                .environment(\.defaultMinListRowHeight, 0)
-                .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 60) }
-                .refreshable { await store.refresh(); await loadEnvironments() }
-                .overlay {
-                    if sessions.isEmpty && query.isEmpty && filter == .all {
-                        ContentUnavailableView("No sessions yet", systemImage: "chevron.left.forwardslash.chevron.right",
-                                               description: Text("Start one with New session.")).padding(.top, 120)
+                .accessibilityLabel("More")
+                .accessibilityIdentifier("code.more")
+            }
+            if searching { TabSearchField(query: $query, prompt: "Search sessions") }
+            List {
+                if !searching { CodeHome.title("Code") }
+                if filtering {
+                    CodeHome.label(filter == .all ? "Results" : filter.rawValue)
+                    rows(sessions)
+                    if sessions.isEmpty {
+                        Text("No sessions match.").font(Typo.callout).foregroundStyle(Theme.tertiary)
+                            .padding(.horizontal, Space.xl).codeRow()
                     }
+                } else {
+                    if runnersOn {
+                        CodeHome.label("Environment")
+                        placeMenu
+                    }
+                    CodeHome.label("Pinned")
+                    if pinned.isEmpty { CodeHome.pinnedEmpty() } else { rows(pinned) }
+                    CodeHome.label("Recent sessions")
+                    if sessions.isEmpty {
+                        Text("No sessions yet. Describe a task below to start one.")
+                            .font(Typo.callout).foregroundStyle(Theme.tertiary)
+                            .padding(.horizontal, Space.xl).padding(.vertical, Space.s).codeRow()
+                    }
+                    rows(sessions)
                 }
             }
-            FloatingPill(title: "New session") { newSession(nil) }
-                .accessibilityIdentifier("code.newSession")
-        }
-        .task { await loadEnvironments() }
-    }
-
-    private func sectionHeader(_ title: String, plus: (() -> Void)?) -> some View {
-        HStack {
-            Text(title).font(Typo.callout).foregroundStyle(Theme.tertiary)
-            Spacer()
-            if let plus {
-                Button(action: plus) { Image(systemName: "plus").font(.scaled(size: 17)) }
-                    .foregroundStyle(Theme.ink).accessibilityLabel("New session in an environment")
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight, 0)
+            .scrollDismissesKeyboard(.interactively)
+            .refreshable { await store.refresh(); await loadPlaces() }
+            .frame(maxWidth: CodeHome.columnWidth)
+            CodeStartBar(text: $text, attachments: $attachments) { now in
+                let draft = CodeDraft(text: text, attachments: attachments, send: now)
+                text = ""; attachments = []
+                newSession(environment, draft)
             }
+            .frame(maxWidth: CodeHome.columnWidth)
         }
-        .padding(.horizontal, Space.xl).padding(.top, Space.l).padding(.bottom, Space.s)
-        .accessibilityAddTraits(.isHeader)
-        .drawerRow()
+        .task { await loadPlaces() }
+        // One choice with the new session screen's place chip (it restores the last pick), so a
+        // session sent from the bar runs where the row says, Cloud included.
+        .onChange(of: environmentId) { _, id in
+            let e = environments.first { $0.id == id }
+            let key = e.map { $0.isLocal ? "device:" + ($0.deviceId ?? "") : $0.id }
+            if let key { UserDefaults.standard.set(key, forKey: HarnessEnvironments.lastKey) }
+            else { UserDefaults.standard.removeObject(forKey: HarnessEnvironments.lastKey) }
+        }
     }
 
-    private func loadEnvironments() async {
+    @ViewBuilder private func rows(_ list: [SessionSummary]) -> some View {
+        ForEach(list) { s in
+            Button { store.open(s.id) } label: { CodeSessionRow(session: s) }
+                .foregroundStyle(Theme.ink)
+                .codeRow()
+                .accessibilityIdentifier("code.session.\(s.id)")
+                .contextMenu { SessionMenu(session: s) }
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                    Button { Task { await store.archive(s.id) } } label: { Label("Archive", systemImage: "archivebox") }
+                        .tint(Theme.secondary)
+                }
+                .swipeActions(edge: .leading) {
+                    let on = store.pinned.contains(s.id)
+                    Button { Task { await store.setPinned(s.id, !on) } } label: { Label(on ? "Unpin" : "Pin", systemImage: on ? "pin.slash" : "pin") }
+                        .tint(Theme.brand)
+                }
+        }
+    }
+
+    // MARK: Environment
+
+    /// The Claude app's Devices row: where the bar starts sessions, with every place in its menu.
+    private var placeMenu: some View {
+        Menu {
+            Picker("Environment", selection: $environmentId) {
+                Label("Cloud", systemImage: "cloud").tag("")
+                ForEach(environments.filter { !$0.sandboxed }) { e in
+                    Label(placeName(e), systemImage: e.icon).tag(e.id)
+                }
+            }
+            Divider()
+            Button("More options", systemImage: "slider.horizontal.3") { newSession(environment, nil) }
+        } label: {
+            CodePlaceLabel(icon: environment?.icon ?? "cloud", title: environment?.title ?? "Cloud",
+                           subtitle: placeSubtitle, online: environment.flatMap(online))
+        }
+        .foregroundStyle(Theme.ink)
+        .accessibilityLabel("Environment, \(environment?.title ?? "Cloud")")
+        .accessibilityIdentifier("code.environment")
+        .codeRow()
+    }
+
+    private func online(_ e: HarnessEnvironment) -> Bool? {
+        guard e.isLocal else { return nil }
+        guard let id = e.deviceId, let d = devices.first(where: { $0.id == id }) else { return devices.isEmpty ? nil : false }
+        return d.online
+    }
+
+    private func placeName(_ e: HarnessEnvironment) -> String {
+        online(e) == false ? "\(e.title) (offline)" : e.title
+    }
+
+    /// What a session from the bar starts from: the repository the new session screen would pick.
+    private var placeSubtitle: String? {
+        var parts: [String] = []
+        if let e = environment {
+            if let s = e.subtitle, e.kind != "device" { parts.append(s) }
+            if e.isLocal, online(e) == false { parts.append("Offline") }
+        } else if sourceState.supportsGit, sourceModeRaw == SessionSourceMode.git.rawValue, let r = sourceState.recentRepos.first {
+            parts.append([r.repo, r.branch].compactMap { $0 }.joined(separator: " · "))
+        } else {
+            parts.append("Default workspace")
+        }
+        if sandboxed && sourceState.sandbox.any && (environment?.isCloud ?? true) { parts.append("Sandboxed") }
+        return parts.joined(separator: " · ")
+    }
+
+    private func loadPlaces() async {
         #if DEBUG
-        if Demo.isOn { environments = Demo.environments; return }
+        if Demo.isOn {
+            environments = Demo.environments; devices = Demo.devices
+            var state = SessionSourceState()
+            state.supportsGit = true
+            state.recentRepos = [RecentRepo(repo: "acme/vertex", branch: "main")]
+            sourceState = state
+            return
+        }
         #endif
-        if let list = try? await HarnessEnvironments.list(store.rpc) { environments = list }
+        guard runnersOn else { return }
+        async let list = try? HarnessEnvironments.list(store.rpc)
+        async let macs = try? HarnessEnvironments.devices(store.rpc)
+        async let state = try? SessionSources.state(store.rpc)
+        if let l = await list { environments = l }
+        if let m = await macs { devices = m }
+        if let s = await state { sourceState = s }
+        // The place last picked on either screen; a place deleted since: back to Cloud.
+        let last = UserDefaults.standard.string(forKey: HarnessEnvironments.lastKey)
+        let match = last.flatMap { l in
+            environments.first { l.hasPrefix("device:") ? ($0.isLocal && "device:" + ($0.deviceId ?? "") == l) : (!$0.isLocal && $0.id == l) }
+        }
+        if let match { environmentId = match.id }
+        else if last == nil || !environments.isEmpty { environmentId = "" }
     }
 }
 
@@ -683,28 +790,14 @@ struct CodeSessionRow: View {
     var body: some View {
         let running = store.running.contains(session.id)
         let waiting = store.pending.contains { $0.sessionId == session.id }
-        HStack(alignment: .top, spacing: Space.l) {
-            Group {
-                if waiting { Image(systemName: "exclamationmark.bubble").foregroundStyle(Theme.warn) }
-                else if running { RingSpinner(size: 16, color: Theme.brand) }
-                else { Image(systemName: "circle").font(.scaled(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary) }
-            }
-            .frame(width: 22, height: 24)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(session.displayTitle).font(Typo.body).lineLimit(1)
-                Text(subtitle(running: running, waiting: waiting)).font(Typo.footnote).foregroundStyle(Theme.tertiary).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            if store.hasUnread(session) { Circle().fill(Theme.brand).frame(width: 8, height: 8).padding(.top, 8) }
-        }
-        .padding(.horizontal, Space.xl).padding(.vertical, Space.m)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+        let mark: CodeRowMark = waiting || store.hasUnread(session) ? .attention : running ? .running : .idle
+        CodeSessionLine(title: session.displayTitle, subtitle: subtitle(running: running, waiting: waiting), mark: mark)
     }
 
+    /// "Waiting for you · vertex · 2h", as the Claude app's grey line.
     private func subtitle(running: Bool, waiting: Bool) -> String {
         var parts: [String] = []
-        if waiting { parts.append("Needs you") } else if running { parts.append("Running") }
+        if waiting { parts.append("Waiting for you") } else if running { parts.append("Working") }
         if let w = store.workspace(for: session.id) { parts.append(w.title) }
         else if let cwd = session.cwd { parts.append((cwd as NSString).lastPathComponent) }
         if let d = session.updatedAt { parts.append(DrawerView.age(d)) }
