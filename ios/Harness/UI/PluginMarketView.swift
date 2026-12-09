@@ -1,0 +1,152 @@
+import SwiftUI
+
+/// The Plugins page's Discover tab, as the web's: pick one of the profile's
+/// plugin indexes, search its plugins, and install one (turned on once
+/// installed). Sections for the page's list.
+struct MarketDiscoverSections: View {
+    @Environment(HarnessStore.self) private var store
+    /// After an install: the page reads its plugins again.
+    var installed: () async -> Void
+
+    @State private var indexes: [PluginMarket.Index] = []
+    @State private var selected: String?
+    @State private var query = ""
+    @State private var entries: [PluginMarket.Entry] = []
+    @State private var loading = true
+    @State private var error: String?
+    @State private var notice: String?
+    @State private var installing: String?
+    @State private var confirming: PluginMarket.Entry?
+
+    var body: some View {
+        Group {
+            Section {
+                if indexes.count > 1 {
+                    Picker("Market", selection: Binding(get: { selected ?? "" }, set: { selected = $0 })) {
+                        ForEach(indexes) { Text($0.label).tag($0.url) }
+                    }
+                    .accessibilityIdentifier("plugins.market.index")
+                }
+                HStack(spacing: Space.s) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.tertiary)
+                    TextField("Search plugins", text: $query).autocorrectionDisabled().font(Typo.body)
+                        .accessibilityIdentifier("plugins.market.search")
+                }
+            } footer: {
+                if let i = indexes.first(where: { $0.url == selected }), let e = i.error { Text(e).foregroundStyle(Theme.danger) }
+            }
+            if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+            if let notice { Section { Label(notice, systemImage: "info.circle").font(Typo.footnote).foregroundStyle(Theme.warnText) } }
+            Section {
+                if loading && entries.isEmpty {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                } else if indexes.isEmpty {
+                    Text("No plugin market is set up for your profile yet. Add one in the web app's Discover tab.")
+                        .foregroundStyle(Theme.secondary)
+                } else if entries.isEmpty {
+                    Text(query.isEmpty ? "This market lists no plugins." : "No plugin matches \u{201C}\(query)\u{201D}.")
+                        .foregroundStyle(Theme.secondary)
+                }
+                ForEach(entries) { e in row(e) }
+            }
+        }
+        .task { await loadIndexes() }
+        .task(id: "\(selected ?? "")|\(query)") {
+            // Typing settles before each search.
+            if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
+            guard !Task.isCancelled else { return }
+            await search()
+        }
+        .confirmationDialog(confirming.map { "Install \($0.title)?" } ?? "", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
+                            titleVisibility: .visible, presenting: confirming) { e in
+            Button("Install") { Task { await install(e) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { e in
+            Text("Version \(e.version ?? "?") from \(e.author ?? "its author"). A plugin runs with your account's access on the server: install only plugins you trust.")
+        }
+    }
+
+    private func row(_ e: PluginMarket.Entry) -> some View {
+        HStack(alignment: .center, spacing: Space.m) {
+            MarketIcon(icon: e.icon)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(e.title).font(.scaled(size: 17, weight: .medium)).lineLimit(1)
+                if let s = e.summary, !s.isEmpty { Text(s).font(Typo.footnote).foregroundStyle(Theme.secondary).lineLimit(2) }
+                Text([e.version, e.author].compactMap { $0 }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(Theme.tertiary)
+            }
+            Spacer(minLength: Space.s)
+            action(e)
+        }
+        .padding(.vertical, 2)
+        .accessibilityIdentifier("plugins.market.\(e.name)")
+    }
+
+    @ViewBuilder private func action(_ e: PluginMarket.Entry) -> some View {
+        if installing == e.name {
+            ProgressView()
+        } else if e.isInstalled {
+            Text(e.status == "update-available" ? "Update in web app" : "Installed").font(Typo.footnote).foregroundStyle(Theme.secondary)
+        } else if !e.installable || e.spec == nil {
+            Text("Not compatible").font(Typo.footnote).foregroundStyle(Theme.tertiary)
+        } else {
+            Button("Install") { confirming = e }
+                .buttonStyle(.bordered).controlSize(.small)
+                .disabled(installing != nil)
+                .accessibilityIdentifier("plugins.market.install.\(e.name)")
+        }
+    }
+
+    private func loadIndexes() async {
+        do {
+            indexes = PluginMarket.Index.parse(try await store.rpc.call("pluginMarket/listIndexes"))
+            if selected == nil || !indexes.contains(where: { $0.url == selected }) { selected = indexes.first?.url }
+            if indexes.isEmpty { loading = false }
+            error = nil
+        } catch let e { error = e.localizedDescription; loading = false }
+    }
+
+    private func search() async {
+        guard let url = selected else { return }
+        loading = true
+        defer { loading = false }
+        do {
+            entries = PluginMarket.entries(try await store.rpc.call("pluginMarket/search", PluginMarket.searchArgs(url: url, text: query)))
+            error = nil
+        } catch is CancellationError {
+        } catch let e { error = e.localizedDescription }
+    }
+
+    private func install(_ e: PluginMarket.Entry) async {
+        guard let args = PluginMarket.installArgs(e) else { return }
+        installing = e.name
+        defer { installing = nil }
+        do {
+            let change = PluginChange(try await store.rpc.call("pluginManager/installBundle", args))
+            notice = change.message ?? "\(e.title) is installed and on."
+            await search()
+            await installed()
+            // A plugin with a tab or page shows it now.
+            await FeatureAvailability.shared.check(store, force: true)
+        } catch let err { error = err.localizedDescription }
+    }
+}
+
+/// An index entry's icon: a data URL as is; an http(s) URL is read first (SVGRaster draws data URLs).
+private struct MarketIcon: View {
+    var icon: String?
+    @State private var dataURL: String?
+
+    var body: some View {
+        PluginArtwork(source: .manifest(dataURL))
+            .task(id: icon) {
+                guard let icon else { return }
+                if icon.hasPrefix("data:") { dataURL = icon; return }
+                guard let url = URL(string: icon), ["http", "https"].contains(url.scheme ?? ""),
+                      let (data, response) = try? await URLSession.shared.data(from: url) else { return }
+                let type = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type")?.split(separator: ";").first.map(String.init)
+                    ?? (url.pathExtension.lowercased() == "svg" ? "image/svg+xml" : "image/png")
+                let mime = type.contains("svg") || url.pathExtension.lowercased() == "svg" ? "image/svg+xml" : type
+                dataURL = "data:\(mime);base64,\(data.base64EncodedString())"
+            }
+    }
+}
