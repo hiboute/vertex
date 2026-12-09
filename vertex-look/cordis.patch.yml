@@ -1,0 +1,5 @@
+# vertex-look: the Vertex look of dsh's Web UI (one stylesheet). See README.md.
+# Turning the row off (`disabled: true` in the profile patch) brings back dsh's own look.
+- insert:
+    - id: vertex-look
+      name: '@local/vertex-look'

@@ -160,6 +160,7 @@ test('colors and fonts: checked, stored, and turned into one stylesheet', () => 
   // The dark accent falls back to the accent; the dark primary stays Vertex's.
   assert.match(info.css, /html body\[data-ds-dark-theme\]\{--dsw-alias-state-business-primary:#ff6600;--dsw-alias-button-info-fill:#ff6600;--dsw-alias-brand-primary-new-colorprimary-new-color:#ff6600\}/)
   assert.match(info.css, /--dsh-font-family-text-default:"Inter", sans-serif, -apple-system/)
+  assert.match(info.css, /html body\{--vertex-look-heading-font:"Inter", sans-serif, -apple-system/)
   assert.match(info.css, /--dsh-font-family-code-default:"JetBrains Mono", ui-monospace/)
   assert.match(brand.pageCss(), /@media not \(prefers-color-scheme:dark\)\{:root\{--blue:#ff6600;--btn:#123456;--btnfg:#ffffff\}\}/)
   // Only the fields given change; '' puts one back.
