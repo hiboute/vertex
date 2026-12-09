@@ -181,6 +181,14 @@ final class HarnessStore {
 
     /// Pull the lists that have no stream. Cheap, so it runs on foreground too.
     func refresh() async {
+        // Who is signed in, then a theme plugin's colors, font and logo
+        // (ServerTheme, keyed on the login): asked first, so a first launch does
+        // not show the built-in look while the lists load.
+        if account == nil, let me = try? await rpc.http("GET", "__harness/api/me") {
+            account = HarnessAccount(me)
+            if let account { ServerLinks.save(account) }
+        }
+        Task { await ServerTheme.shared.load(self) }
         do {
             let list = try await rpc.call("session/list", ["_request": [:]])
             var next: [String: SessionSummary] = [:]
@@ -193,14 +201,8 @@ final class HarnessStore {
         await reloadModels()
         await loadNav()
         loadWebSidebar()
-        if account == nil, let me = try? await rpc.http("GET", "__harness/api/me") {
-            account = HarnessAccount(me)
-            if let account { ServerLinks.save(account) }
-        }
         // Optional plugins (Projects, Artifacts, Today...): hide what this person has not installed.
         Task { await FeatureAvailability.shared.check(self) }
-        // A theme plugin's colors, font and logo (ServerTheme).
-        Task { await ServerTheme.shared.load(self) }
         if let p = try? await rpc.call("permissionPresets/catalog") {
             presets = PermissionPreset.parse(p)
             defaultPreset = p["defaultPreset"]?.string ?? defaultPreset
