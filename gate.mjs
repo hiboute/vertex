@@ -507,20 +507,27 @@ async function themeRoute(req, res, me, access) {
   if (!sameOrigin(req, true)) return json(res, 403, { error: 'cross-site request refused' })
   const said = (detail) => { log(`@${me.login}: ${detail}`); audit.record({ who: me.login, kind: 'admin', detail }) }
   try {
-    let detail
-    if (req.method === 'POST') {
-      const body = await readBody(req)
-      const out = platformTheme.apply(profile, String(body?.name ?? ''), me.login)
-      detail = `Applied the theme ${out.name} ${out.version} to everyone (Brand)`
-    } else if (req.method === 'DELETE') {
-      const was = platformTheme.current()
-      platformTheme.clear()
-      detail = was ? `Took the theme ${was.name} off everyone (Brand)` : null
-    } else return json(res, 405, { error: 'method not allowed' })
-    // One change at a time: every profile is linked again, then the copies nothing uses go.
-    const run = themeChange.then(() => users.relinkProfiles()).finally(() => { try { platformTheme.tidy() } catch (e) { log(`theme: ${e.message}`) } })
+    let body = null
+    if (req.method === 'POST') body = await readBody(req)
+    else if (req.method !== 'DELETE') return json(res, 405, { error: 'method not allowed' })
+    // One change at a time, whole: the change, every profile linked again, then the copies nothing uses removed
+    // (kept when a profile could not be linked: it may still point at one).
+    const run = themeChange.then(async () => {
+      let detail = null
+      if (body) {
+        const out = platformTheme.apply(profile, String(body?.name ?? ''), me.login)
+        detail = `Applied the theme ${out.name} ${out.version} to everyone (Brand)`
+      } else {
+        const was = platformTheme.current()
+        platformTheme.clear()
+        if (was) detail = `Took the theme ${was.name} off everyone (Brand)`
+      }
+      const linked = await users.relinkProfiles()
+      if (!linked.failed.length) { try { platformTheme.tidy() } catch (e) { log(`theme: ${e.message}`) } }
+      return { detail, linked }
+    })
     themeChange = run.catch(() => {})
-    const linked = await run
+    const { detail, linked } = await run
     if (detail) said(detail)
     return json(res, 200, { ...view(), linked: linked.done.length, failed: linked.failed })
   } catch (e) {

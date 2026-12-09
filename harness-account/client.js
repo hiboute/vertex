@@ -999,12 +999,11 @@ window.__ModuleLoader__.load({
 				h('div', { style: { ...css.hint, lineHeight: 1.5 } }, t('themeHint')),
 				h('div', { 'data-theme-state': applied ? 'on' : 'off', style: { fontSize: 14, margin: '10px 0 6px' } },
 					applied ? [h('span', { key: 'on' }, fill(t('themeOn'), { name: applied.name, version: applied.version })), applied.by && h('span', { key: 'by', style: { ...css.hint, marginLeft: 6 } }, fill(t('themeBy'), { by: applied.by }))] : t('themeOff')),
-				installed.length === 0
-					? h('div', { style: css.hint }, t('themeNone'))
-					: h('div', { style: { ...usersCss.line, flexWrap: 'wrap' } },
-						h('select', { value: picked ? picked.name : '', 'aria-label': t('themePick'), 'data-theme-pick': '', disabled: busy, onChange: (event) => setChoice(event.target.value), style: { ...usersCss.input, flex: '1 1 220px', height: 34 } },
+				installed.length === 0 && h('div', { style: css.hint }, t('themeNone')),
+				(installed.length > 0 || applied) && h('div', { style: { ...usersCss.line, flexWrap: 'wrap' } },
+						installed.length > 0 && h('select', { value: picked ? picked.name : '', 'aria-label': t('themePick'), 'data-theme-pick': '', disabled: busy, onChange: (event) => setChoice(event.target.value), style: { ...usersCss.input, flex: '1 1 220px', height: 34 } },
 							installed.map((theme) => h('option', { key: theme.name, value: theme.name, disabled: Boolean(theme.problem) }, theme.name + ' ' + theme.version))),
-						label && h('button', { type: 'button', style: css.btn, 'data-theme-apply': '', disabled: busy || !picked || Boolean(picked.problem), onClick: () => run('POST', { name: picked.name }, (out) => fill(t('themeApplied'), { name: out.applied ? out.applied.name : picked.name })) }, label),
+						installed.length > 0 && label && h('button', { type: 'button', style: css.btn, 'data-theme-apply': '', disabled: busy || !picked || Boolean(picked.problem), onClick: () => run('POST', { name: picked.name }, (out) => fill(t('themeApplied'), { name: out.applied ? out.applied.name : picked.name })) }, label),
 						applied && h('button', { type: 'button', style: { ...css.btn, ...usersCss.danger }, 'data-theme-remove': '', disabled: busy, onClick: () => run('DELETE', undefined, () => t('themeRemoved')) }, t('themeRemove'))),
 				picked && picked.problem && h('div', { style: { ...css.hint, ...usersCss.danger } }, fill(t('themeCannot'), { why: picked.problem })),
 				picked && picked.description && h('div', { style: { ...css.hint, marginTop: 6 } }, picked.description),

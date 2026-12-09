@@ -60,7 +60,8 @@ export function installRoadmap(profile, root = HERE, pluginsDir = process.env.VE
     names.add(name);
     // Installed by the person's dsh as a package: pnpm owns that folder and that line.
     const spec = pkg.dependencies[name];
-    if (name.startsWith('@local/') && typeof spec === 'string' && !spec.startsWith('link:')) continue;
+    // The theme applied to everyone too, whatever its scope: a person who installed it keeps their copy.
+    if ((name.startsWith('@local/') || name === theme?.name) && typeof spec === 'string' && !spec.startsWith('link:')) continue;
     linked.push(name);
     const manifest = JSON.parse(readFileSync(join(target, 'package.json'), 'utf8'));
     if (manifest.name !== name) throw new Error(`Bundle identity mismatch: ${target}`);

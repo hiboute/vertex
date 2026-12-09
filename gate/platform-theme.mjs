@@ -12,8 +12,8 @@
 // dsh takes the theme, or drops it, without a restart.
 //
 // A theme is a package whose keywords hold "theme" and that has a dsh web client.
-// It may not bring dependencies of its own (only peers, which the profile already
-// has): the copy is the package's own files, nothing else.
+// It may not bring dependencies or peer dependencies: the copy is the package's own
+// files, nothing else, outside every profile, so Node would find neither there.
 //
 // Files in the theme folder:
 //   theme.json           {name, version, description, folder, by, at}: what is applied
@@ -49,6 +49,9 @@ export function themeProblem(manifest) {
   if (!NAME.test(manifest.name)) return 'its name is not a package name'
   const deps = Object.keys(manifest.dependencies ?? {})
   if (deps.length) return `it depends on ${deps.slice(0, 3).join(', ')}`
+  // The copy lives outside every profile: Node resolves its imports from there, where no peer is installed.
+  const peers = Object.keys(manifest.peerDependencies ?? {})
+  if (peers.length) return `it needs ${peers.slice(0, 3).join(', ')} installed beside it`
   return null
 }
 

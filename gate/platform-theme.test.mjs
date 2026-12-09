@@ -127,3 +127,23 @@ test('a person who installed the theme themselves keeps their own copy', (t) => 
   assert.equal(pkg.dependencies['@local/acme-theme'], '1.0.0')
   assert.ok(!fs.lstatSync(path.join(admin, 'node_modules/@local/acme-theme')).isSymbolicLink())
 })
+
+test('a theme with peer dependencies cannot be shared (the copy would not find them)', () => {
+  assert.match(themeProblem(theme('1.0.0', { peerDependencies: { '@local/vertex-kit': '*' } })), /needs @local\/vertex-kit/)
+})
+
+test('a person who installed an unscoped theme keeps it too (no refusal, no replacement)', (t) => {
+  const root = tmp(t)
+  const profile = path.join(root, 'admin')
+  write(path.join(profile, 'package.json'), { dependencies: { 'company-theme': '1.0.0' }, dsh: { profile: { bundles: ['company-theme'] } } })
+  write(path.join(profile, 'node_modules/company-theme/package.json'), theme('1.0.0', { name: 'company-theme' }))
+  const dir = path.join(root, 'brand/theme')
+  createPlatformTheme({ dir }).apply(profile, 'company-theme', 'admin')
+  const image = path.join(root, 'image')
+  write(path.join(image, 'roadmap-bundles.json'), [])
+  assert.deepEqual(installRoadmap(profile, image, path.join(image, 'plugins'), dir), [])
+  assert.ok(!fs.lstatSync(path.join(profile, 'node_modules/company-theme')).isSymbolicLink())
+  // Someone without it gets the link.
+  const { profile: other, image: img, plugins } = member(root)
+  assert.deepEqual(installRoadmap(other, img, plugins, dir), ['company-theme'])
+})
