@@ -48,7 +48,7 @@ struct ProjectCodeSection: View {
         HStack(spacing: Space.s) {
             Image(systemName: "book.closed").foregroundStyle(Theme.secondary)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Code sessions").font(Typo.body)
+                Text("Repository").font(Typo.body)
                 Text(project.repo.isEmpty ? "None linked" : project.repo)
                     .font(Typo.footnote).foregroundStyle(Theme.tertiary).lineLimit(1)
             }
