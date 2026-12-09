@@ -72,7 +72,10 @@ struct RootView: View {
             main
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.bg.ignoresSafeArea())
-                .clipShape(RoundedRectangle(cornerRadius: offset > 0 ? Radius.panel : 0, style: .continuous))
+                // Closed, the clip reaches past the safe areas so the page's background runs under the
+                // status bar and the home indicator (clipping to the frame showed the drawer's scrim there).
+                .clipShape(RoundedRectangle(cornerRadius: offset > 0 ? Radius.panel : 0, style: .continuous)
+                    .inset(by: offset > 0 ? 0 : -200))
                 .shadow(color: .black.opacity(offset > 0 ? 0.08 : 0), radius: 16, x: -2)
                 .overlay {
                     if offset > 0 {
@@ -148,11 +151,11 @@ struct RootView: View {
             case "voice": sheet = .voice
             case "train": sheet = .train
             #if os(iOS)
-            case "tab-projects", "tab-project": tab = .projects
+            case "tab-projects", "tab-project", "project-artifacts": tab = .projects
             case "tab-code": tab = .code
             case "tab-code-new": tab = .code; composingCode = true
             case "tab-artifacts": tab = .artifacts
-            case "project-code", "project-threads", "project-artifacts":
+            case "project-code", "project-threads":
                 // A project's page: the first demo project, on the tab the screen names.
                 tab = .projects
                 ProjectIndex.shared.openRequest = Demo.projects.first?.id

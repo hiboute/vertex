@@ -316,8 +316,8 @@ struct ProjectsTabView: View {
         do {
             projects = try await Projects.list(store.rpc); unavailable = nil; ProjectIndex.shared.apply(projects)
             #if DEBUG
-            // Debug screenshots: -HarnessDemoScreen tab-project opens the first project.
-            if Demo.isOn, Demo.screen == "tab-project", !loaded, opened == nil { opened = projects.first }
+            // Debug screenshots: -HarnessDemoScreen tab-project opens the first project (project-artifacts on its Context page).
+            if Demo.isOn, ["tab-project", "project-artifacts"].contains(Demo.screen), !loaded, opened == nil { opened = projects.first }
             #endif
         }
         catch let e as HarnessError where FeatureAvailability.isRouteMissing(e) {
@@ -829,33 +829,36 @@ struct ArtifactsTabView: View {
         ArtifactLibrary.shown(files, scope: scope, category: category, query: query)
     }
 
+    /// The iPhone: one full-width card per artifact, as the Claude app; the iPad: a grid of them.
+    private var compact: Bool { sizeClass != .regular }
+
     var body: some View {
         VStack(spacing: 0) {
             TabHeader(openDrawer: openDrawer) {
-                Menu {
-                    Picker("Type", selection: $category) { ForEach(ProjectFile.Category.allCases) { Text($0.rawValue).tag($0) } }
-                } label: { Image(systemName: category == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") }
-                    .accessibilityLabel("Filter artifacts")
-                Button { withAnimation(Motion.standard) { rows.toggle() } } label: {
-                    Image(systemName: rows ? "square.grid.2x2" : "list.bullet")
-                }
-                .accessibilityLabel(rows ? "Show as grid" : "Show as list")
                 Button { withAnimation(Motion.standard) { searching.toggle(); if !searching { query = "" } } } label: {
                     Image(systemName: "magnifyingglass")
                 }
                 .accessibilityLabel("Search artifacts")
+                Menu {
+                    Picker("Show", selection: $scope) { ForEach(ArtifactScope.allCases) { Label($0.rawValue, systemImage: $0.icon).tag($0) } }
+                    Divider()
+                    Button(rows ? "Show as cards" : "Show as list", systemImage: rows ? "rectangle.grid.1x2" : "list.bullet") {
+                        withAnimation(Motion.standard) { rows.toggle() }
+                    }
+                    Button("Design systems", systemImage: "paintpalette") { showSystems = true }
+                        .accessibilityIdentifier("artifacts.designSystems")
+                } label: { Image(systemName: "ellipsis") }
+                    .accessibilityLabel("Artifact options")
+                    .accessibilityIdentifier("artifacts.menu")
             }
             if searching { TabSearchField(query: $query, prompt: "Search artifacts") }
             ScrollView {
-                VStack(alignment: .leading, spacing: Space.l) {
-                    ArtifactScopeTabs(scope: $scope)
-                        .padding(.top, Space.m)
-                    ArtifactMakeRow(busy: making, tile: sizeClass == .regular ? 84 : 70) { make($0) }
-                    Button { showSystems = true } label: {
-                        Label("Design systems", systemImage: "paintpalette").font(Typo.callout)
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("artifacts.designSystems")
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(scope == .all ? "Artifacts" : "\(scope.rawValue) artifacts").font(Typo.xl).foregroundStyle(Theme.ink)
+                        .padding(.horizontal, Space.xl).padding(.top, Space.m)
+                    ArtifactMakeRow(busy: making, tile: compact ? 84 : 96, width: compact ? 118 : 150) { make($0) }
+                        .padding(.leading, Space.xl).padding(.top, Space.l)
+                    categoryChips.padding(.top, Space.xl).padding(.bottom, Space.m)
                     if rows {
                         LazyVStack(spacing: 0) {
                             ForEach(shown) { f in
@@ -865,17 +868,18 @@ struct ArtifactsTabView: View {
                                 Divider()
                             }
                         }
+                        .padding(.horizontal, Space.xl)
                     } else {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeClass == .regular ? 200 : 150), spacing: Space.m)], spacing: Space.m) {
+                        LazyVGrid(columns: compact ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 300), spacing: Space.l)], spacing: Space.l) {
                             ForEach(shown) { f in
-                                Button { viewing = ArtifactTarget(id: f.id) } label: { ArtifactGalleryCard(file: f, height: sizeClass == .regular ? 140 : 110) }
+                                Button { viewing = ArtifactTarget(id: f.id) } label: { ArtifactLargeCard(file: f) }
                                     .buttonStyle(.plain)
                                     .accessibilityIdentifier("artifacts.card.\(f.filename)")
                             }
                         }
+                        .padding(.horizontal, Space.l)
                     }
                 }
-                .padding(.horizontal, Space.l)
                 .padding(.bottom, Space.l)
             }
             .refreshable { await load() }
@@ -884,8 +888,8 @@ struct ArtifactsTabView: View {
                     ContentUnavailableView("Artifacts are not on this server yet", systemImage: "square.on.square", description: Text(unavailable))
                 } else if loaded && shown.isEmpty {
                     ContentUnavailableView(files.isEmpty ? "No artifacts yet" : "Nothing here", systemImage: "square.on.square",
-                                           description: Text(files.isEmpty ? "Make a doc above, or ask a chat for a page, a deck or a sheet." : "No artifact matches this tab, filter or search."))
-                        .padding(.top, 200)
+                                           description: Text(files.isEmpty ? "Make one above, or ask a chat for a doc, a deck or a sheet." : "No artifact matches this filter or search."))
+                        .padding(.top, 330)
                 }
             }
         }
@@ -893,6 +897,30 @@ struct ArtifactsTabView: View {
         .artifactViewer($viewing)
         .onChange(of: viewing) { _, now in if now == nil { Task { await load() } } }
         .sheet(isPresented: $showSystems) { DesignSystemsListView() }
+        // The page runs under the status bar and the tab bar: no band of another colour.
+        .background(Theme.bg.ignoresSafeArea())
+    }
+
+    /// All, Docs, Pages, Code, Images as capsules: black when picked, hairline otherwise.
+    private var categoryChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Space.s) {
+                ForEach(ProjectFile.Category.allCases) { c in
+                    Button { withAnimation(Motion.standard) { category = c } } label: {
+                        Text(c.rawValue).font(Typo.calloutStrong)
+                            .padding(.horizontal, Space.l).frame(height: 34)
+                            .foregroundStyle(category == c ? Theme.onAccent : Theme.secondary)
+                            .background(category == c ? Theme.accent : .clear, in: Capsule())
+                            .overlay(Capsule().stroke(category == c ? .clear : Theme.hairline, lineWidth: 1))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(category == c ? .isSelected : [])
+                    .accessibilityIdentifier("artifacts.type.\(c.rawValue)")
+                }
+            }
+            .padding(.horizontal, Space.xl)
+        }
     }
 
     private func load() async {
