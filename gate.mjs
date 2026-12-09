@@ -107,6 +107,7 @@ import { createWeekly } from './gate/weekly.mjs'
 import { createAlerts } from './gate/alerts.mjs'
 import { createVoiceGate, PATH as VOICE_PATH } from './gate/voice.mjs'
 import { createAppUpdates, PREFIX as APP_UPDATES_PATH } from './gate/app-updates.mjs'
+import { createRpcOnce } from './gate/rpc-once.mjs'
 import { modelIdentity } from './compute-queue/identity.js'
 import { CORE_CHECK_ID, createCoreConsole } from './gate/spark-console.mjs'
 import { createRuntimeGate } from './gate/preview.mjs'
@@ -1300,6 +1301,36 @@ function injectAccount(htmlText) {
   return i >= 0 ? htmlText.slice(0, i) + added + htmlText.slice(i) : htmlText + added
 }
 
+// Plugin management calls run once per rpcId, whatever repeats the request on the way (gate/rpc-once.mjs).
+const rpcOnce = createRpcOnce({ log })
+
+/**
+ * Send a read body to a person's dsh and resolve with its whole answer, for rpcOnce. Same headers and
+ * sign-in as proxy(); only for the JSON calls rpcOnce takes, so no page, entry or cookie rewriting
+ * beyond fixCookies.
+ */
+async function forwardRead(req, dsh, body) {
+  const headers = { ...req.headers }
+  for (const key of Object.keys(headers)) if (stripped(key)) delete headers[key]
+  const ck = cookieForDsh(headers.cookie)
+  if (ck) headers.cookie = ck
+  else delete headers.cookie
+  const signed = await signForward(dsh, req, headers).catch(() => false)
+  delete headers['transfer-encoding']
+  headers['content-length'] = String(body.length)
+  return await new Promise((resolve, reject) => {
+    const up = http.request({ host: '127.0.0.1', port: dsh.port, method: req.method, path: req.url, headers }, (ur) => {
+      if (signed && ur.statusCode === 401) dsh.auth.invalidate()
+      const chunks = []
+      ur.on('data', (c) => chunks.push(c))
+      ur.once('error', reject)
+      ur.once('end', () => resolve({ status: ur.statusCode, statusMessage: ur.statusMessage, headers: fixCookies({ ...ur.headers }), body: Buffer.concat(chunks) }))
+    })
+    up.once('error', reject)
+    up.end(body)
+  })
+}
+
 async function proxy(req, res, url, dsh) {
   // The gate-auth bundle's own routes answer the gate only (gate/gate-auth.mjs).
   if (isGateAuthPath(url.pathname)) return send(res, 404, 'not found\n', { 'content-type': 'text/plain' })
@@ -1738,12 +1769,15 @@ const server = http.createServer(async (req, res) => {
     if (await runtimeGate.handle(req,res,{user:u,access,dsh,origin:ORIGIN})) return
     if (await plugins.route(req,res,{user:u,access,dsh,origin:ORIGIN})) return
     // A change in the workbench that can be a reminder (its action says so): what the gate keeps of them follows at once (gate/push.mjs).
-    if (req.method === 'POST' && url.pathname === '/api/workbench/act') pushGate.afterAct(req, res, u.login)
-    proxy(req, res, url, dsh).catch((e) => {
+    const upstreamFailed = (e) => {
       log(`error on ${req.method} ${logPath(req)}: ${e.stack || e.message}`)
       if (!res.headersSent) send(res, 502, 'upstream error\n', { 'content-type': 'text/plain' })
       else res.end()
-    })
+    }
+    // Plugin management calls: once per rpcId (gate/rpc-once.mjs).
+    if (rpcOnce.applies(req, url)) return void rpcOnce.handle(req, res, u.login, (body) => forwardRead(req, dsh, body)).catch(upstreamFailed)
+    if (req.method === 'POST' && url.pathname === '/api/workbench/act') pushGate.afterAct(req, res, u.login)
+    proxy(req, res, url, dsh).catch(upstreamFailed)
   } catch (e) {
     log(`error on ${req.method} ${logPath(req)}: ${e.stack || e.message}`)
     status.report('gate', e.message || String(e), { detail: `${req.method} ${logPath(req)}` })
