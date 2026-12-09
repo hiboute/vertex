@@ -80,8 +80,6 @@ struct ProjectHomeView: View {
     @State private var linking = false
     @State private var linkError: String?
     @State private var importing = false
-    /// The Context tab on a phone: Claude's context list (0) or the artifacts grid (1).
-    @State private var filesView = 0
     @State private var removingFile: ProjectFile?
     @State private var filesBusy = false
     @State private var filesError: String?
@@ -514,8 +512,6 @@ struct ProjectHomeView: View {
 
     // MARK: Artifacts
 
-    private var shownFiles: [ProjectFile] { ProjectFile.filtered(files, category: category, query: "") }
-
     private var artifactsTab: some View {
         VStack(spacing: 0) {
             pageHeader("Context") {
@@ -534,71 +530,13 @@ struct ProjectHomeView: View {
                 .accessibilityLabel("Project options")
                 .accessibilityIdentifier("project.menu")
             }
-            Picker("Show", selection: $filesView) {
-                Text("Context").tag(0)
-                Text("Artifacts").tag(1)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, Space.l).padding(.bottom, Space.s)
-            .accessibilityIdentifier("project.filesView")
-            if filesView == 0 {
-                ProjectContextView(project: project, files: files, openFile: open,
-                                   editDetails: { editing = .details }, editInstructions: { editing = .instructions },
-                                   openMemories: { editing = .knowledge },
-                                   setInContext: { f, on in Task { await fileAct { try await Projects.setInContext(store.rpc, file: f, on) } } },
-                                   removeFile: { removingFile = $0 }, addFiles: { importing = true })
-            } else {
-                List {
-                    if !files.isEmpty {
-                        Section {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: Space.s) {
-                                    ForEach(ProjectFile.Category.allCases) { c in
-                                        Button { withAnimation(Motion.standard) { category = c } } label: {
-                                            Text(c.rawValue).font(Typo.calloutStrong)
-                                                .padding(.horizontal, Space.l).frame(height: 34)
-                                                .foregroundStyle(category == c ? Theme.onAccent : Theme.secondary)
-                                                .background(category == c ? Theme.accent : .clear, in: Capsule())
-                                                .overlay(Capsule().stroke(category == c ? .clear : Theme.hairline, lineWidth: 1))
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                            }
-                            .listRowBackground(Color.clear)
-                            .listRowInsets(EdgeInsets(top: Space.s, leading: Space.l, bottom: Space.s, trailing: Space.l))
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Space.m, alignment: .top)],
-                                      alignment: .leading, spacing: Space.l) {
-                                ForEach(shownFiles) { f in
-                                    Button { open(f) } label: { artifactTile(f) }
-                                        .buttonStyle(.plain)
-                                        .accessibilityIdentifier("project.artifact.\(f.filename)")
-                                }
-                            }
-                            .listRowBackground(Color.clear)
-                            .listRowInsets(EdgeInsets(top: Space.s, leading: Space.l, bottom: Space.s, trailing: Space.l))
-                        }
-                    }
-                    ProjectInstructionsSection(project: project) { editing = .instructions }
-                    Section {
-                        Button { editing = .knowledge } label: {
-                            Label("Memories", systemImage: "brain.head.profile").frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .foregroundStyle(Theme.ink)
-                        .accessibilityIdentifier("project.memories")
-                    } footer: { Text("Decisions and lessons kept from this project's chats.") }
-                    ProjectFilesSection(files: files, busy: filesBusy, error: filesError,
-                                        open: open,
-                                        addFiles: { importing = true },
-                                        setContext: { f, on in Task { await fileAct { try await Projects.setInContext(store.rpc, file: f, on) } } },
-                                        remove: { removingFile = $0 })
-                    if let error {
-                        Section { Text(error).font(Typo.footnote).foregroundStyle(Theme.danger) }
-                    }
-                }
-                .scrollContentBackground(.hidden)
-                .refreshable { await load() }
-            }
+            // Context only: what the project knows (instructions, memory, repository, files). What its
+            // chats make lives in the app's Artifacts tab and the Threads page's Library.
+            ProjectContextView(project: project, files: files, openFile: open,
+                               editDetails: { editing = .details }, editInstructions: { editing = .instructions },
+                               openMemories: { editing = .knowledge },
+                               setInContext: { f, on in Task { await fileAct { try await Projects.setInContext(store.rpc, file: f, on) } } },
+                               removeFile: { removingFile = $0 }, addFiles: { importing = true })
         }
     }
 

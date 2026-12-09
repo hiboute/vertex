@@ -696,7 +696,7 @@ struct ProjectContextView: View {
         .buttonStyle(.plain).accessibilityLabel(label).help(label)
     }
 
-    // A white card on a grey tray, as Claude's.
+    // A white card with a hairline: no grey tray.
     private var instructionsCard: some View {
         Button(action: editInstructions) {
             VStack(alignment: .leading, spacing: 4) {
@@ -705,12 +705,9 @@ struct ProjectContextView: View {
                     .font(Typo.footnote).foregroundStyle(Theme.secondary).lineLimit(3).multilineTextAlignment(.leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Space.m)
-            .background(Theme.surface, in: UnevenRoundedRectangle(topLeadingRadius: Radius.sm + 2, topTrailingRadius: Radius.sm + 2, style: .continuous))
-            .overlay(UnevenRoundedRectangle(topLeadingRadius: Radius.sm + 2, topTrailingRadius: Radius.sm + 2, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
-            .padding([.top, .horizontal], Space.s + 2)
-            .background(Theme.sunken, in: RoundedRectangle(cornerRadius: Radius.md + 2, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: Radius.md + 2, style: .continuous))
+            .padding(Space.m + 2)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.md + 2, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radius.md + 2, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
