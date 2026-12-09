@@ -65,5 +65,7 @@ is an admin. It reads `GET /__harness/api/brand` and shows the product name
 its preview, Upload or Replace (`PUT /__harness/api/brand/<slot>`, the file as
 the body) and Use Vertex's (`DELETE`). After each change it sends the
 `vertex-brand:changed` event with the new brand, so this page's sidebar
-follows at once. The slots and their rules: `gate/brand.mjs` and
+follows at once. At the top, Theme for everyone (`GET`, `POST {name}` and
+`DELETE /__harness/api/brand/theme`, gate/platform-theme.mjs) applies one of
+the admin's installed theme plugins to every person. The slots and their rules: `gate/brand.mjs` and
 [docs/server/brand.md](../docs/server/brand.md).
