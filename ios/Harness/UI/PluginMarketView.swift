@@ -57,13 +57,6 @@ struct MarketDiscoverSections: View {
             guard !Task.isCancelled else { return }
             await search()
         }
-        .confirmationDialog(confirming.map { "Install \($0.title)?" } ?? "", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
-                            titleVisibility: .visible, presenting: confirming) { e in
-            Button("Install") { Task { await install(e) } }
-            Button("Cancel", role: .cancel) {}
-        } message: { e in
-            Text("Version \(e.version ?? "?") from \(e.author ?? "its author"). A plugin runs with your account's access on the server: install only plugins you trust.")
-        }
     }
 
     private func row(_ e: PluginMarket.Entry) -> some View {
@@ -93,6 +86,14 @@ struct MarketDiscoverSections: View {
                 .buttonStyle(.bordered).controlSize(.small)
                 .disabled(installing != nil)
                 .accessibilityIdentifier("plugins.market.install.\(e.name)")
+                // On the button itself, so the iPad and iPhone popover points at the Install that was tapped.
+                .confirmationDialog("Install \(e.title)?", isPresented: Binding(get: { confirming?.name == e.name }, set: { if !$0 { confirming = nil } }),
+                                    titleVisibility: .visible) {
+                    Button("Install") { Task { await install(e) } }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("Version \(e.version ?? "?") from \(e.author ?? "its author"). A plugin runs with your account's access on the server: install only plugins you trust.")
+                }
         }
     }
 

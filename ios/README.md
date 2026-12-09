@@ -57,7 +57,8 @@ xcodebuild test -scheme VertexMac -destination 'platform=macOS'
 
 `.github/workflows/apps.yml` runs on every pull request and main push that
 touches `ios/`, on GitHub's hosted `macos-latest` by default (the repository
-variable `APPS_RUNNER` overrides it as JSON, e.g. `'["self-hosted","macOS"]'`):
+variable `APPS_RUNNER` overrides it as JSON, e.g. `'["self-hosted","macOS"]'`,
+except for pull requests from forks, which always use `macos-latest`):
 VertexMac tests and a universal Release DMG, ad-hoc signed and kept 30 days as a
 workflow artifact, plus the iOS simulator build and unit tests. It uses no
 signing secrets.
