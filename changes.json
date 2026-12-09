@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-09-plugins-for-everyone",
+    "date": "2026-12-09",
+    "title": "Admins can keep everyone on the same plugin versions",
+    "items": [
+      "Settings has a new Plugins for everyone page, for admins only: for each plugin you installed, choose whether each person decides, whether people who have it get your version, or whether everyone gets it at your version.",
+      "Apply to everyone brings every person in line at once, without a restart, and says who changed and who could not. People who were away or join later follow at their next start.",
+      "While a plugin is managed, a person's own update of it explains that an admin keeps it on a version, and a plugin installed for everyone cannot be removed."
+    ]
+  },
+  {
     "id": "2026-12-09-theme-for-everyone",
     "date": "2026-12-09",
     "title": "Admins can apply a theme to everyone",

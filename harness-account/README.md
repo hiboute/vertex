@@ -69,3 +69,12 @@ follows at once. At the top, Theme for everyone (`GET`, `POST {name}` and
 `DELETE /__harness/api/brand/theme`, gate/platform-theme.mjs) applies one of
 the admin's installed theme plugins to every person. The slots and their rules: `gate/brand.mjs` and
 [docs/server/brand.md](../docs/server/brand.md).
+
+## Plugins for everyone (admins only)
+
+Registered, like Brand, only for an admin. It reads `GET /__harness/api/plugin-versions` (the admin's
+installed plugins, each with its setting, and what is managed at which version) and shows one row per
+plugin with a choice of Each person chooses, Your version for people who have it, or Installed for
+everyone. Apply to everyone sends `POST /__harness/api/plugin-versions` with `{plugins: {<name>: 'same' |
+'everyone' | null}}`; the answer says, per person, what changed and what failed. The rules:
+`gate/plugin-versions.mjs` and [docs/server/plugins.md](../docs/server/plugins.md#plugins-for-everyone).

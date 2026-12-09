@@ -18,11 +18,22 @@ Each person adds other indexes in Discover:
 
 **A private repository.** Each person's dsh reads a git index, and clones the plugins it lists, with that person's own GitHub sign-in (the git credential helper the server configures in each profile). Someone whose GitHub account cannot read the repository sees Discover say so.
 
-Each person decides for their own dsh: beyond the default indexes, listed once, the server adds no index, installs nothing for anyone, and needs no restart.
+Each person decides for their own dsh: beyond the default indexes, listed once, the server adds no index, installs nothing for anyone unless an admin says so ([Plugins for everyone](#plugins-for-everyone)), and needs no restart.
 
 **From earlier releases.** Plugins a profile got from the old plugin catalog (the gate's Plugins page and the Vertex tab, both gone) stay as they are; the person removes them, or replaces them with the copy from an index, on dsh's Plugins page. The index of the old gate registry is taken out of Discover's list.
 
 How an index is built: [`plugins/README.md`](../../plugins/README.md) and dsh's plugin index format (`@deepseek-ai/dsh-plugin-market-index`).
+
+## Plugins for everyone
+
+Each person installs and updates plugins on their own, so two people can hold two versions of the same plugin. An admin can keep everyone on their own versions instead, in **Settings > Plugins for everyone** (admins only):
+
+1. Install or update the plugin in your own **Plugins** page.
+2. In Settings > Plugins for everyone, pick for each of your plugins one of **Each person chooses** (the default), **Your version, for people who have it**, or **Installed for everyone, your version**, then press **Apply to everyone**.
+
+The server records the exact commit (or registry version) you have, and each other person's own dsh then removes a different version and installs yours, or installs a plugin set for everyone that they lack, with their own GitHub sign-in and without a restart. A plugin switched off stays off. When your version cannot be installed for someone (a repository they cannot read), they keep their own and the page names them and the reason. The result for each person shows under the button, and every change goes to the audit trail. A person who was not running when you applied, or who joins later, is brought in line when their Vertex next starts.
+
+While a plugin is managed, a person's own **Update** of it is refused with "Your admin keeps … on version … for everyone", an install of another commit of it installs yours, and a plugin installed for everyone cannot be removed. Admins keep their own versions, so you can try a new version first; the page then says "Everyone is on 1.0.0; you have 1.0.1", and **Apply to everyone** moves everyone to it. Picking **Each person chooses** again stops managing a plugin: nobody's copy changes, and people update it themselves again. How it works: `gate/plugin-versions.mjs`.
 
 ## What a plugin needs
 

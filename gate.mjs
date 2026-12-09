@@ -108,6 +108,7 @@ import { createAlerts } from './gate/alerts.mjs'
 import { createVoiceGate, PATH as VOICE_PATH } from './gate/voice.mjs'
 import { createAppUpdates, PREFIX as APP_UPDATES_PATH } from './gate/app-updates.mjs'
 import { createRpcOnce } from './gate/rpc-once.mjs'
+import { createPluginVersions } from './gate/plugin-versions.mjs'
 import { modelIdentity } from './compute-queue/identity.js'
 import { CORE_CHECK_ID, createCoreConsole } from './gate/spark-console.mjs'
 import { createRuntimeGate } from './gate/preview.mjs'
@@ -537,6 +538,99 @@ async function themeRoute(req, res, me, access) {
   }
 }
 
+// Plugin versions for everyone (gate/plugin-versions.mjs), admins only: GET what is managed and the plugins
+// the admin installed; POST {plugins: {name: 'same' | 'everyone' | null}} sets them at the admin's versions
+// and brings every other person's profile in line at once.
+let versionsChange = Promise.resolve()
+const versionsFollowed = new Map() // login -> revision their profile was last brought in line with
+const versionsRunning = new Set()
+
+/** One plugin manager call to a person's dsh, as the gate: resolves with its value, rejects on a refusal. */
+async function pluginCall(dsh, method, args) {
+  const out = await hooks.dshRequest(dsh, PUBLIC_HOST, { method: 'POST', path: `/api/pluginManager/${method}`, headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify({ type: 'client-request', rpcId: crypto.randomUUID(), method: `pluginManager/${method}`, payload: { args } })) })
+  let answer = null
+  try { answer = JSON.parse(out.body.toString('utf8')) } catch { /* not JSON: said below */ }
+  if (out.status !== 200 || !answer?.result) throw new Error(`dsh answered ${out.status} to ${method}`)
+  if (!answer.result.ok) throw new Error(answer.result.error?.message || `dsh refused ${method}`)
+  return answer.result.value
+}
+
+/** Bring one person's profile in line with what is managed. Admins keep their own versions. */
+async function alignPerson(u, { start = false } = {}) {
+  const full = users.getUser(u.login)
+  if (!full || full.role === 'admin') return { done: [], failed: [] }
+  const { revision } = pluginVersions.current()
+  const plan = pluginVersions.planFor(path.join(full.dshHome, 'profiles', 'web'))
+  if (!plan.length) { versionsFollowed.set(u.login, revision); return { done: [], failed: [] } }
+  const dsh = start ? await users.ensureDsh(full, PUBLIC_HOST) : users.runningDsh(full)
+  if (!dsh) return { done: [], failed: [], later: true }
+  const out = await pluginVersions.carryOut(plan, (method, args) => pluginCall(dsh, method, args))
+  if (!out.failed.length) versionsFollowed.set(u.login, revision)
+  for (const f of out.failed) log(`plugin versions: @${u.login} ${f.name}: ${f.why}`)
+  if (out.done.length) audit.record({ who: u.login, kind: 'admin', detail: `Plugins set to the admin's versions: ${out.done.map((d) => `${d.name} ${d.version}`).join(', ')}` })
+  return out
+}
+
+/** After a person's dsh is up: their profile follows a change made while it was not, once per change. */
+function followVersions(u) {
+  if (u.role === 'admin' || versionsRunning.has(u.login)) return
+  if (versionsFollowed.get(u.login) === pluginVersions.current().revision) return
+  versionsRunning.add(u.login)
+  const { revision } = pluginVersions.current()
+  versionsChange.then(() => alignPerson(u))
+    // Tried once per change: what failed is in the log, and the admin's next Apply tries again.
+    .then((out) => { if (!out.later) versionsFollowed.set(u.login, revision) })
+    .catch((e) => { versionsFollowed.set(u.login, revision); log(`plugin versions: @${u.login}: ${e.message}`) })
+    .finally(() => versionsRunning.delete(u.login))
+}
+
+async function pluginVersionsRoute(req, res, me, access) {
+  if (!me || access.service) return json(res, 401, { error: 'signed out' })
+  if (me.role !== 'admin') return json(res, 403, { error: 'admins only' })
+  const profile = path.join(users.getUser(me.login).dshHome, 'profiles', 'web')
+  const view = () => {
+    const managed = pluginVersions.current()
+    return {
+      managed: Object.entries(managed.plugins).map(([name, p]) => ({ name, ...p })), by: managed.by, at: managed.at,
+      installed: pluginVersions.installedIn(profile).map(({ name, version, description }) => ({ name, version, description, mode: managed.plugins[name]?.mode ?? null })),
+    }
+  }
+  if (req.method === 'GET') return json(res, 200, view(), { 'cache-control': 'no-store' })
+  if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' })
+  if (!sameOrigin(req, true)) return json(res, 403, { error: 'cross-site request refused' })
+  try {
+    const body = await readBody(req)
+    // One change at a time, whole: the setting, then every person's profile brought in line.
+    const run = versionsChange.then(async () => {
+      const before = pluginVersions.current().plugins
+      const after = pluginVersions.set(profile, body?.plugins, me.login).plugins
+      const said = []
+      for (const [name, p] of Object.entries(after)) if (JSON.stringify(before[name]) !== JSON.stringify(p)) said.push(`${name} ${p.version} ${p.mode === 'everyone' ? 'installed for everyone' : 'same version for everyone who has it'}`)
+      for (const name of Object.keys(before)) if (!after[name]) said.push(`${name} no longer managed`)
+      if (said.length) { log(`@${me.login}: plugin versions: ${said.join('; ')}`); audit.record({ who: me.login, kind: 'admin', detail: `Plugins for everyone: ${said.join('; ')}` }) }
+      const people = { done: [], failed: [] }
+      for (const person of users.listUsers()) {
+        if (person.role === 'admin') continue
+        try {
+          const out = await alignPerson(person, { start: true })
+          if (out.done.length) people.done.push({ login: person.login, plugins: out.done })
+          for (const f of out.failed) people.failed.push({ login: person.login, ...f })
+        } catch (e) {
+          log(`plugin versions: @${person.login}: ${e.message}`)
+          people.failed.push({ login: person.login, name: '', why: e.message })
+        }
+      }
+      return people
+    })
+    versionsChange = run.catch(() => {})
+    const people = await run
+    return json(res, 200, { ...view(), people })
+  } catch (e) {
+    if (!e.status) log(`plugin versions: ${e.stack || e.message}`)
+    return json(res, e.status || 500, { error: e.status ? e.message : 'The change did not go through' })
+  }
+}
+
 // --------------------------------------------------------- /__harness/ pages
 async function harnessRoute(req, res, access, url) {
   const p = url.pathname
@@ -557,6 +651,7 @@ async function harnessRoute(req, res, access, url) {
     return brand.serve(req, res, decodeURIComponent(p.slice('/__harness/brand/'.length)), url) ? undefined : send(res, 404, 'not found\n', { 'content-type': 'text/plain' })
   }
   if (p === '/__harness/api/brand/theme') return themeRoute(req, res, me, access)
+  if (p === '/__harness/api/plugin-versions') return pluginVersionsRoute(req, res, me, access)
   if (p === '/__harness/api/brand' || p.startsWith('/__harness/api/brand/')) return brandRoute(req, res, url, me, access)
 
   if (pages.FAVICONS[p.slice('/__harness/'.length)]) {
@@ -1602,6 +1697,7 @@ pushGate.start()
 const brand = createBrand({ log })
 // The theme an admin applies to everyone (Settings > Brand), linked into each profile by install-roadmap.mjs.
 const platformTheme = createPlatformTheme({ log })
+const pluginVersions = createPluginVersions({ file: path.join(store.AUTH_DIR, 'plugin-versions.json'), log })
 pages.useBrand(brand)
 let waitsGate
 const pwa = createPwa({
@@ -1775,7 +1871,14 @@ const server = http.createServer(async (req, res) => {
       else res.end()
     }
     // Plugin management calls: once per rpcId (gate/rpc-once.mjs).
-    if (rpcOnce.applies(req, url)) return void rpcOnce.handle(req, res, u.login, (body) => forwardRead(req, dsh, body)).catch(upstreamFailed)
+    // A person's own change to a plugin an admin manages for everyone (gate/plugin-versions.mjs) is refused or
+    // turned into the admin's version; their profile follows a change made while their dsh was not running.
+    if (u.role !== 'admin') followVersions(u)
+    if (rpcOnce.applies(req, url)) return void rpcOnce.handle(req, res, u.login, (body) => {
+      const checked = u.role === 'admin' ? null : pluginVersions.guard(body)
+      if (checked?.answer) return Promise.resolve({ status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }, body: Buffer.from(JSON.stringify(checked.answer)) })
+      return forwardRead(req, dsh, checked?.body ?? body)
+    }).catch(upstreamFailed)
     if (req.method === 'POST' && url.pathname === '/api/workbench/act') pushGate.afterAct(req, res, u.login)
     proxy(req, res, url, dsh).catch(upstreamFailed)
   } catch (e) {

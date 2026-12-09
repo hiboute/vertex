@@ -38,7 +38,7 @@ users.recordRequest({id: 78, login: 'mallory', name: 'Mallory', avatar: null});
 const client = await readFile(new URL('./client.js', import.meta.url), 'utf8');
 // A shell in small: User access is drawn into #root, Account into #account, Brand into #brand, and the launcher's openSettings is recorded.
 const bundle = (await build({stdin: {contents: `import React from 'react';import{createRoot}from'react-dom/client';
-const dictionaries={};const places={'harness-users':'root','harness-account':'account','harness-brand':'brand'};
+const dictionaries={};const places={'harness-users':'root','harness-account':'account','harness-brand':'brand','harness-plugin-versions':'versions'};
 window.__opened=[];
 window.__ModuleLoader__={load(def){def.factory((name)=>{if(name==='react')return React;throw Error(name)}).apply({
  effect(run){run()},
@@ -49,7 +49,10 @@ window.__ModuleLoader__={load(def){def.factory((name)=>{if(name==='react')return
   return()=>{}}}})}};
 ${client}`, resolveDir: tmpdir()}, bundle: true, write: false, format: 'iife', nodePaths: [modules], define: {'process.env.NODE_ENV': '"production"'}})).outputFiles[0].text;
 
-const world = {role: 'admin', asked: [], removed: [], signedOut: []};
+const world = {role: 'admin', asked: [], removed: [], signedOut: [], versionsAsked: [], versions: {
+  managed: [{name: '@local/coder', mode: 'everyone', version: '2.0.0', spec: 'github:o/r#y', description: ''}, {name: '@local/old', mode: 'same', version: '0.1.0', spec: 'github:o/r#z', description: ''}],
+  installed: [{name: '@local/coder', version: '2.1.0', description: 'Coder dev boxes', mode: 'everyone'}, {name: '@local/sidebar-more', version: '1.0.1', description: '', mode: null}],
+  by: 'carol', at: '2026-12-09T12:00:00Z'}};
 const body = async (req) => { let text = ''; for await (const chunk of req) text += chunk; return text ? JSON.parse(text) : {}; };
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -90,10 +93,20 @@ const server = createServer(async (req, res) => {
       if (parts[2] === 'members' && req.method === 'POST') return json(200, users.addToTeam(parts[1], (await body(req)).login));
       if (parts[2] === 'members' && req.method === 'DELETE') return json(200, users.removeFromTeam(parts[1], parts[3]));
     }
+    if (url.pathname === '/__harness/api/plugin-versions') {
+      if (req.method === 'POST') {
+        const asked = (await body(req)).plugins;
+        world.versionsAsked.push(asked);
+        world.versions.managed = Object.entries(asked).filter(([, mode]) => mode).map(([name, mode]) => ({name, mode, version: world.versions.installed.find((p) => p.name === name).version, spec: 'github:o/r#x', description: ''}));
+        world.versions.installed = world.versions.installed.map((p) => ({...p, mode: asked[p.name] ?? null}));
+        return json(200, {...world.versions, by: 'ada', people: {done: [{login: 'bob', plugins: [{name: '@local/sidebar-more', version: '1.0.1'}]}], failed: [{login: 'dave', name: '@local/coder', why: 'repository not found'}]}});
+      }
+      return json(200, world.versions);
+    }
     if (url.pathname === '/bundle.js') { res.writeHead(200, {'content-type': 'text/javascript'}); return res.end(bundle); }
     if (url.pathname.startsWith('/__harness/')) return json(404, {error: 'not found'});
     res.writeHead(200, {'content-type': 'text/html'});
-    res.end('<!doctype html><title>Settings</title><div id="launcher"></div><div id="root"></div><div id="account"></div><div id="brand"></div><script src="/bundle.js"></script>');
+    res.end('<!doctype html><title>Settings</title><div id="launcher"></div><div id="root"></div><div id="account"></div><div id="brand"></div><div id="versions"></div><script src="/bundle.js"></script>');
   } catch (e) { return json(e.status || 500, {error: e.message}); }
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -114,7 +127,7 @@ test('User access: each person with badge, last seen and seven days, and allowin
   const {page, errors} = await open();
   const section = page.locator('#root [data-harness-users]');
   await section.waitFor();
-  assert.deepEqual(await page.evaluate(() => window.__sections), [{id: 'harness-account', order: 1, label: 'Account'}, {id: 'harness-users', order: 2, label: 'User access'}, {id: 'harness-brand', order: 3, label: 'Brand'}]);
+  assert.deepEqual(await page.evaluate(() => window.__sections), [{id: 'harness-account', order: 1, label: 'Account'}, {id: 'harness-users', order: 2, label: 'User access'}, {id: 'harness-brand', order: 3, label: 'Brand'}, {id: 'harness-plugin-versions', order: 4, label: 'Plugins for everyone'}]);
   const person = (login) => page.locator(`#root [data-person="${login}"]`);
   assert.deepEqual(await page.locator('#root [data-person]').evaluateAll((rows) => rows.map((row) => row.dataset.person)), ['ada', 'carol', 'bob', 'dave']);
   assert.match(await person('ada').textContent(), /^AadaAdmin@adaYouActive now/);
@@ -302,7 +315,28 @@ test('User access: the old address lands on it, Account has no button for it, an
 test('User access: the section speaks Chinese too', async () => {
   const {page, errors} = await open('/?lang=zh');
   await page.locator('#root [data-harness-users]').waitFor();
-  assert.deepEqual(await page.evaluate(() => window.__sections.map((s) => s.label)), ['账户', '用户访问', '品牌']);
+  assert.deepEqual(await page.evaluate(() => window.__sections.map((s) => s.label)), ['账户', '用户访问', '品牌', '所有人的插件']);
   assert.match(await page.locator('#root [data-teams]').textContent(), /^团队/);
+  assert.deepEqual(errors, []);
+});
+
+test('Plugins for everyone: each plugin with its setting and versions, applied for everyone with what happened per person', async () => {
+  const {page, errors} = await open();
+  const section = page.locator('#versions [data-plugin-versions]');
+  await section.waitFor();
+  const row = (name) => section.locator(`[data-plugin="${name}"]`);
+  assert.equal(await row('@local/coder').locator('[data-plugin-state]').textContent(), 'Everyone is on 2.0.0; you have 2.1.0. Apply to update everyone.');
+  assert.equal(await row('@local/coder').locator('select').inputValue(), 'everyone');
+  assert.equal(await row('@local/sidebar-more').locator('[data-plugin-state]').textContent(), 'Your version 1.0.1');
+  assert.deepEqual(await row('@local/sidebar-more').locator('option').allTextContents(), ['Each person chooses', 'Your version, for people who have it', 'Installed for everyone, your version']);
+  assert.match(await row('@local/old').textContent(), /Managed at 0\.1\.0, but no longer installed in your profile\.Stop managing/);
+  assert.match(await section.textContent(), /Last applied by @carol\./);
+  await row('@local/sidebar-more').locator('select').selectOption('same');
+  await section.locator('[data-plugin-versions-apply]').click();
+  await section.locator('[data-plugin-versions-note]').filter({hasText: 'Applied.'}).waitFor();
+  assert.deepEqual(world.versionsAsked.at(-1), {'@local/coder': 'everyone', '@local/sidebar-more': 'same'});
+  assert.equal(await section.locator('[data-plugin-versions-note]').textContent(), 'Applied. Changed for @bob (@local/sidebar-more 1.0.1). Not done for @dave (@local/coder): repository not found. They keep their own version until the next try.');
+  assert.equal(await section.locator('[data-plugin-versions-note]').getAttribute('role'), 'alert');
+  assert.equal(await row('@local/sidebar-more').locator('[data-plugin-state]').textContent(), 'Everyone is on 1.0.1');
   assert.deepEqual(errors, []);
 });
