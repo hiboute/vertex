@@ -455,10 +455,10 @@ window.__ModuleLoader__.load({
 		const DICTIONARIES = [['en', en, NS], ['zh', zh, NS], ['en', enUsers, USERS_NS], ['zh', zhUsers, USERS_NS], ['en', enBrand, BRAND_NS], ['zh', zhBrand, BRAND_NS]];
 
 		const css = {
-			row: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '16px 0', borderTop: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.2))' },
-			hint: { fontSize: 12, color: 'var(--dsw-alias-text-tertiary, #6b7280)', marginTop: 4 },
-			btn: { height: 34, padding: '0 14px', borderRadius: 10, border: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.3))', background: 'var(--dsw-alias-bg-secondary, transparent)', color: 'inherit', font: 'inherit', fontSize: 14, cursor: 'pointer', whiteSpace: 'nowrap' },
-			chip: { fontSize: 12, padding: '2px 8px', borderRadius: 999, marginLeft: 8, background: 'rgba(77,107,254,.12)', color: '#4d6bfe' },
+			row: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '16px 0', borderTop: '1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.2))' },
+			hint: { fontSize: 12, color: 'var(--dsw-alias-label-tertiary, #6b7280)', marginTop: 4 },
+			btn: { height: 34, padding: '0 14px', borderRadius: 10, border: '1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.3))', background: 'var(--dsw-alias-interactive-bg-hover, transparent)', color: 'inherit', font: 'inherit', fontSize: 14, cursor: 'pointer', whiteSpace: 'nowrap' },
+			chip: { fontSize: 12, padding: '2px 8px', borderRadius: 999, marginLeft: 8, background: 'rgba(77,107,254,.12)', color: 'var(--dsw-alias-state-business-primary,#4d6bfe)' },
 		};
 
 		function avatarUrl(url) {
@@ -586,7 +586,7 @@ window.__ModuleLoader__.load({
 			return h('div', { style: css.row, 'data-harness-my-data': '' },
 				h('div', null, h('div', null, t('myData')), h('div', { style: css.hint }, t('myDataHint')),
 					h(MyDataSummary, { t, summary }),
-					state === 'failed' && h('div', { role: 'alert', 'data-refused': refused ? '' : undefined, style: { ...css.hint, color: 'var(--dsw-alias-text-danger, #dc2626)' } }, refused || t('myDataFailed'))),
+					state === 'failed' && h('div', { role: 'alert', 'data-refused': refused ? '' : undefined, style: { ...css.hint, color: 'var(--dsw-alias-state-error-primary, #dc2626)' } }, refused || t('myDataFailed'))),
 				h('button', { type: 'button', style: css.btn, disabled: state === 'busy', onClick: run }, state === 'busy' ? t('myDataBusy') : t('myData')));
 		}
 
@@ -618,7 +618,7 @@ window.__ModuleLoader__.load({
 			if (on) try { time = until.toLocaleTimeString(undefined, { timeStyle: 'short' }); } catch { time = until.toISOString().slice(11, 16) + ' UTC'; }
 			return h('div', { style: css.row, 'data-harness-quiet': on ? 'on' : 'off' },
 				h('div', null, h('div', null, t('quiet')), h('div', { style: css.hint, role: 'status' }, on ? t('quietUntil').replace('{time}', time) : t('quietHint')),
-					state === 'failed' && h('div', { role: 'alert', style: { ...css.hint, color: 'var(--dsw-alias-text-danger, #dc2626)' } }, t('quietFailed'))),
+					state === 'failed' && h('div', { role: 'alert', style: { ...css.hint, color: 'var(--dsw-alias-state-error-primary, #dc2626)' } }, t('quietFailed'))),
 				on
 					? h('button', { type: 'button', style: css.btn, disabled: state === 'busy', onClick: () => ask(0) }, t('quietResume'))
 					: h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' } }, (Array.isArray(quiet.hours) ? quiet.hours : []).map((hours) =>
@@ -645,11 +645,11 @@ window.__ModuleLoader__.load({
 			if (!me) return h('div', { style: css.hint }, t('loading'));
 			const pic = avatarUrl(me.avatar);
 			return h('div', null,
-				h('div', { style: { fontSize: 13, color: 'var(--dsw-alias-text-secondary, #6b7280)', lineHeight: 1.5, marginBottom: 12 } }, t('intro')),
+				h('div', { style: { fontSize: 13, color: 'var(--dsw-alias-label-secondary, #6b7280)', lineHeight: 1.5, marginBottom: 12 } }, t('intro')),
 				h('div', { style: { ...css.row, justifyContent: 'flex-start' } },
 					pic
 						? h('img', { src: pic, alt: '', width: 44, height: 44, referrerPolicy: 'no-referrer', style: { borderRadius: '50%' } })
-						: h('div', { style: { width: 44, height: 44, borderRadius: '50%', background: '#4d6bfe', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600 } }, me.login[0].toUpperCase()),
+						: h('div', { style: { width: 44, height: 44, borderRadius: '50%', background: 'var(--dsw-alias-state-business-primary,#4d6bfe)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600 } }, me.login[0].toUpperCase()),
 					h('div', null,
 						h('div', { style: { fontWeight: 500 } }, me.name || me.login, h('span', { style: css.chip }, t(me.role === 'admin' ? 'admin' : 'member'))),
 						h('div', { style: css.hint }, '@' + me.login))),
@@ -667,7 +667,7 @@ window.__ModuleLoader__.load({
 				h('div', { style: css.row },
 					h('div', null, h('div', null, t('signOut')), h('div', { style: css.hint }, t('signOutHint'))),
 					h('form', { method: 'post', action: '/__harness/logout', style: { margin: 0 }, onSubmit: signOut },
-						h('button', { type: 'submit', style: { ...css.btn, color: 'var(--dsw-alias-text-danger, #dc2626)' } }, t('signOut')))));
+						h('button', { type: 'submit', style: { ...css.btn, color: 'var(--dsw-alias-state-error-primary, #dc2626)' } }, t('signOut')))));
 		}
 
 		// ------------------------------------------------------------ User access
@@ -693,22 +693,22 @@ window.__ModuleLoader__.load({
 			return hours < 48 ? fill(t('hoursAgo'), { n: hours }) : fill(t('daysAgo'), { n: Math.round(hours / 24) });
 		};
 		const usersCss = {
-			input: { height: 34, minWidth: 0, borderRadius: 10, border: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.3))', background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 14, padding: '0 12px', boxSizing: 'border-box' },
-			small: { height: 28, padding: '0 10px', borderRadius: 8, border: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.3))', background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' },
+			input: { height: 34, minWidth: 0, borderRadius: 10, border: '1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.3))', background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 14, padding: '0 12px', boxSizing: 'border-box' },
+			small: { height: 28, padding: '0 10px', borderRadius: 8, border: '1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.3))', background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' },
 			heading: { fontSize: 14, fontWeight: 600, margin: '20px 0 4px' },
 			list: { listStyle: 'none', margin: 0, padding: 0 },
-			item: { padding: '14px 0', borderTop: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.2))' },
+			item: { padding: '14px 0', borderTop: '1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.2))' },
 			line: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-			team: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, padding: '2px 4px 2px 8px', borderRadius: 999, border: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.3))' },
+			team: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, padding: '2px 4px 2px 8px', borderRadius: 999, border: '1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.3))' },
 			x: { border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer', padding: '0 4px', fontSize: 13, lineHeight: 1 },
-			ask: { marginTop: 10, padding: 12, borderRadius: 10, background: 'var(--dsw-alias-bg-secondary, rgba(127,127,127,.08))', fontSize: 13 },
-			danger: { color: 'var(--dsw-alias-text-danger, #dc2626)' },
+			ask: { marginTop: 10, padding: 12, borderRadius: 10, background: 'var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.08))', fontSize: 13 },
+			danger: { color: 'var(--dsw-alias-state-error-primary, #dc2626)' },
 		};
 		function Face({ person, size }) {
 			const pic = person.avatar ? person.avatar + (person.avatar.includes('?') ? '&' : '?') + 's=' + size * 2 : null;
 			return pic
 				? h('img', { src: pic, alt: '', width: size, height: size, referrerPolicy: 'no-referrer', style: { borderRadius: '50%', flex: 'none', display: 'block' } })
-				: h('div', { 'aria-hidden': true, style: { width: size, height: size, borderRadius: '50%', flex: 'none', background: '#4d6bfe', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: Math.round(size * 0.4) } }, String(person.login || '?')[0].toUpperCase());
+				: h('div', { 'aria-hidden': true, style: { width: size, height: size, borderRadius: '50%', flex: 'none', background: 'var(--dsw-alias-state-business-primary,#4d6bfe)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: Math.round(size * 0.4) } }, String(person.login || '?')[0].toUpperCase());
 		}
 		function Who({ person, extra }) {
 			return h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: '1 1 220px' } },
@@ -758,7 +758,7 @@ window.__ModuleLoader__.load({
 			const login = person.login;
 			return h('li', { style: usersCss.item, 'data-person': login },
 				h('div', { style: { ...usersCss.line, justifyContent: 'space-between' } },
-					h(Who, { person, extra: h('span', { style: person.role === 'admin' ? css.chip : { ...css.chip, background: 'transparent', color: 'inherit', border: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.3))' } }, t(person.role === 'admin' ? 'admin' : 'member')) }),
+					h(Who, { person, extra: h('span', { style: person.role === 'admin' ? css.chip : { ...css.chip, background: 'transparent', color: 'inherit', border: '1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.3))' } }, t(person.role === 'admin' ? 'admin' : 'member')) }),
 					h('div', { style: { ...usersCss.line, justifyContent: 'flex-end' } },
 						mine ? h('span', { style: css.hint }, t('you')) : [
 							h('button', { key: 'out', type: 'button', style: usersCss.small, disabled: busy, onClick: () => state.setAsking({ login, kind: 'signout' }) }, t('signOut')),
@@ -864,7 +864,7 @@ window.__ModuleLoader__.load({
 			const capacity = defaults && defaults.capacity ? defaults.capacity : 64;
 			const state = { editing, setEditing, asking, setAsking, busy };
 			return h('div', { 'data-harness-users': '' },
-				h('div', { style: { fontSize: 13, color: 'var(--dsw-alias-text-secondary, #6b7280)', lineHeight: 1.5, marginBottom: 12 } }, t('intro')),
+				h('div', { style: { fontSize: 13, color: 'var(--dsw-alias-label-secondary, #6b7280)', lineHeight: 1.5, marginBottom: 12 } }, t('intro')),
 				h('form', { style: usersCss.line, 'data-allow': '', onSubmit: (event) => {
 					event.preventDefault();
 					const field = event.currentTarget.elements.login, login = field.value.trim().replace(/^@/, '');
@@ -922,12 +922,12 @@ window.__ModuleLoader__.load({
 			const label = t('label_' + slot) || image.label;
 			return h('li', { style: { ...usersCss.item, display: 'flex', alignItems: 'center', gap: 14 }, 'data-brand-slot': slot },
 				h('div', { style: { width: 96, height: 56, flex: 'none', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
-					background: (dark ? '#151517 ' : '#fff ') + checker, color: dark ? '#f9fafb' : '#0f1115', border: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.2))' } },
+					background: (dark ? '#151517 ' : '#fff ') + checker, color: dark ? '#f9fafb' : '#0f1115', border: '1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.2))' } },
 					/^font/.test(slot) ? (image.custom ? h('span', { style: { fontFamily: '"Vertex Brand", sans-serif', fontSize: 26, fontWeight: slot === 'font-bold' ? 700 : 400 } }, 'Aa') : h('span', { style: css.hint }, t('none')))
 					: image.url ? h('img', { src: image.url, alt: '', style: { filter: dark && !image.custom && !(light && light.custom) && image.type === 'image/svg+xml' ? 'invert(1)' : undefined, maxWidth: slot === 'background' ? '100%' : 84, maxHeight: slot === 'background' ? '100%' : 44, objectFit: slot === 'background' ? 'cover' : 'contain', display: 'block' } })
 						: h('span', { style: css.hint }, t('none'))),
 				h('div', { style: { flex: 1, minWidth: 0 } },
-					h('div', { style: { fontSize: 14 } }, label, h('span', { style: image.custom ? css.chip : { ...css.chip, background: 'transparent', color: 'var(--dsw-alias-text-tertiary, #6b7280)' } }, image.custom ? t('custom') : light && light.custom ? t('sameAsLight') : t('standard'))),
+					h('div', { style: { fontSize: 14 } }, label, h('span', { style: image.custom ? css.chip : { ...css.chip, background: 'transparent', color: 'var(--dsw-alias-label-tertiary, #6b7280)' } }, image.custom ? t('custom') : light && light.custom ? t('sameAsLight') : t('standard'))),
 					h('div', { style: css.hint }, t('hint_' + slot) || image.hint)),
 				h('input', { ref: input, type: 'file', accept: (image.accept || []).join(','), style: { display: 'none' }, 'data-brand-file': slot, onChange: (event) => {
 					const file = event.target.files && event.target.files[0];
@@ -948,7 +948,7 @@ window.__ModuleLoader__.load({
 			const edit = (key) => (event) => { const value = event.target.value; setDraft((d) => ({ ...d, [key]: value })); };
 			const hex = /^#[0-9a-f]{6}$/i;
 			const colorRow = (key) => h('div', { key, style: { ...usersCss.line, padding: '8px 0' }, 'data-brand-color': key },
-				h('input', { type: 'color', value: hex.test(draft['c:' + key]) ? draft['c:' + key] : '#808080', 'aria-label': t('pick') + ' ' + t('color_' + key), onChange: edit('c:' + key), style: { width: 34, height: 34, padding: 2, border: '1px solid var(--dsw-alias-border-default, rgba(127,127,127,.3))', borderRadius: 8, background: 'transparent', flex: 'none', opacity: draft['c:' + key] ? 1 : 0.4 } }),
+				h('input', { type: 'color', value: hex.test(draft['c:' + key]) ? draft['c:' + key] : '#808080', 'aria-label': t('pick') + ' ' + t('color_' + key), onChange: edit('c:' + key), style: { width: 34, height: 34, padding: 2, border: '1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.3))', borderRadius: 8, background: 'transparent', flex: 'none', opacity: draft['c:' + key] ? 1 : 0.4 } }),
 				h('input', { value: draft['c:' + key], onChange: edit('c:' + key), placeholder: '#rrggbb', maxLength: 7, 'aria-label': t('color_' + key), style: { ...usersCss.input, width: 110, fontFamily: 'var(--ds-font-family-code, monospace)' } }),
 				h('div', { style: { flex: 1, minWidth: 140 } }, h('div', { style: { fontSize: 14 } }, t('color_' + key)), h('div', { style: css.hint }, t('colorHint_' + key))));
 			const fontRow = (key) => h('div', { key, style: { padding: '8px 0' }, 'data-brand-font': key },
@@ -1032,7 +1032,7 @@ window.__ModuleLoader__.load({
 			if (!data) return h('div', { style: css.hint }, t('loading'));
 			const images = data.images || {};
 			return h('div', { 'data-harness-brand': '' },
-				h('div', { style: { fontSize: 13, color: 'var(--dsw-alias-text-secondary, #6b7280)', lineHeight: 1.5, marginBottom: 12 } }, t('intro')),
+				h('div', { style: { fontSize: 13, color: 'var(--dsw-alias-label-secondary, #6b7280)', lineHeight: 1.5, marginBottom: 12 } }, t('intro')),
 				h(BrandTheme, { t }),
 				h('form', { 'data-brand-name': '', onSubmit: (event) => {
 					event.preventDefault();
@@ -1113,7 +1113,7 @@ window.__ModuleLoader__.load({
 			const pic = me && !broken ? avatarUrl(me.avatar) : null;
 			const avatar = pic
 				? h('img', { src: pic, alt: '', width: 24, height: 24, referrerPolicy: 'no-referrer', onError: () => setBroken(true), style: { borderRadius: '50%', flex: 'none', display: 'block' } })
-				: h('span', { 'aria-hidden': true, style: { width: 24, height: 24, borderRadius: '50%', flex: 'none', background: '#4d6bfe', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600 } }, me ? me.login[0].toUpperCase() : '');
+				: h('span', { 'aria-hidden': true, style: { width: 24, height: 24, borderRadius: '50%', flex: 'none', background: 'var(--dsw-alias-state-business-primary,#4d6bfe)', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600 } }, me ? me.login[0].toUpperCase() : '');
 			return h('button', {
 				type: 'button',
 				'data-harness-launcher': '',
@@ -1126,7 +1126,7 @@ window.__ModuleLoader__.load({
 					border: 0, borderRadius: 10, background: 'transparent', color: 'inherit', font: 'inherit',
 					fontSize: 14, cursor: 'pointer', textAlign: 'left', minWidth: 0,
 				},
-				onMouseEnter: (e) => { e.currentTarget.style.background = 'var(--dsw-alias-bg-hover, rgba(127,127,127,.12))'; },
+				onMouseEnter: (e) => { e.currentTarget.style.background = 'var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.12))'; },
 				onMouseLeave: (e) => { e.currentTarget.style.background = 'transparent'; },
 			},
 				avatar,
