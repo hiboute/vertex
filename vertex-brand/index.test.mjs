@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import vm from 'node:vm';
 import YAML from 'yaml';
-import { ASSETS, DEFAULT_ASSETS_DIR, IDENTITY, apply, brandIndex, brandName, resolveConfig } from './index.js';
+import { ASSETS, DEFAULT_ASSETS_DIR, IDENTITY, apply, bootStyle, brandIndex, brandName, resolveConfig } from './index.js';
 
 // dsh-web-frontend/dist/index.html of @deepseek-ai/dsh 0.2.2-rc.5 (head as shipped).
 const RC5_HEAD = `<!doctype html>
@@ -32,7 +32,7 @@ const RC5_HEAD = `<!doctype html>
 /** What brand/apply.sh's two seds made of that page (the build-time rebrand this bundle replaces). */
 function applyShOutput(html) {
   return html
-    .replace('<title>DeepSeek Harness</title>', '<title>Vertex</title><link rel="apple-touch-icon" href="./apple-touch-icon.png" /><link rel="icon" type="image/x-icon" href="./favicon.ico" sizes="any" /><meta name="apple-mobile-web-app-title" content="Vertex" /><meta name="application-name" content="Vertex" />')
+    .replace('<title>DeepSeek Harness</title>', '<title>Vertex</title><link rel="apple-touch-icon" href="./apple-touch-icon.png" /><link rel="icon" type="image/x-icon" href="./favicon.ico" sizes="any" /><meta name="apple-mobile-web-app-title" content="Vertex" /><meta name="application-name" content="Vertex" />' + bootStyle('Vertex'))
     .replace('<link rel="manifest" href="./manifest.webmanifest" />', '<link rel="manifest" href="/__harness/manifest.webmanifest" />');
 }
 
@@ -61,6 +61,13 @@ test('the page head is what apply.sh wrote into dsh 0.2.2-rc.5', () => {
   assert.doesNotMatch(html, /DeepSeek Harness|\.\/manifest\.webmanifest/);
   // Another manifest href is escaped into the attribute.
   assert.match(brandIndex(RC5_HEAD, { manifestHref: '/app.webmanifest?a=1&b="2"' }).html, /<link rel="manifest" href="\/app\.webmanifest\?a=1&amp;b=&quot;2&quot;" \/>/);
+});
+
+test('the boot page shows the product name, not HARNESS', () => {
+  const html = brandIndex(RC5_HEAD, { product: 'Acme "Labs"\\' }).html;
+  assert.match(html, /<style data-vertex-boot>\[data-dsh-boot\]>div>div:first-child\{font-size:0;letter-spacing:0;visibility:hidden\}/);
+  assert.match(html, /::before\{content:"Acme \\22 Labs\\22 \\5c ";visibility:visible;font-size:16px;letter-spacing:\.08em;text-transform:uppercase\}<\/style>/);
+  assert.ok(html.indexOf('data-vertex-boot') < html.indexOf('<script'), 'the rule is in the head before dsh\'s script draws the page');
 });
 
 test('a page without the tags loads unchanged and says what it missed', () => {
@@ -171,7 +178,7 @@ function client(answer = null) {
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
     MutationObserver: class { observe() {} disconnect() {} },
   };
-  const dicts = { 'pm:en': { safety: 'can damage DeepSeek Harness or leak {what}' } };
+  const dicts = { 'pm:en': { safety: 'can damage DeepSeek Harness or leak {what}', reload: 'restart Harness', keep: 'a harness-adapter or Harnesses' } };
   const locale = {
     registered: [],
     lookup(ns, key) { return dicts[`${ns}:en`]?.[key]; },
@@ -205,6 +212,8 @@ test('client: brand slots, window title and dsh strings', () => {
   assert.equal(c.document.title, 'Other page');
   // Dictionary text is renamed; what fills its parameters is not.
   assert.equal(c.locale.translate('pm', 'safety', { what: 'DeepSeek Harness data' }), 'can damage Vertex or leak DeepSeek Harness data');
+  assert.equal(c.locale.translate('pm', 'reload'), 'restart Vertex');
+  assert.equal(c.locale.translate('pm', 'keep'), 'a harness-adapter or Harnesses');
   assert.equal(c.locale.translate('pm', 'missing'), 'missing');
   assert.deepEqual(JSON.parse(JSON.stringify(c.locale.registered)), [['vertex-brand', 'en', { name: 'Vertex' }]]);
   c.dispose();
