@@ -30,6 +30,17 @@
     workspaceRoot: !!js process.cwd()
     additionalWritableRoots: !!js '[`${process.env.HOME}/.local`, `${process.env.HOME}/.cache`]'
 
+# First sign-in: dsh makes a default workspace under the system Documents
+# folder, which it asks `xdg-user-dir` for on Linux. The image has no such
+# command, so it failed ("Unable to create default workspace") and the composer
+# stayed on "Choose a workspace to start". The person's home stands in for
+# Documents: the workspace is ~/deepseek-harness/default-workspace. A profile
+# whose first try failed gets it on its next page load (dsh retries while the
+# person has no workspace and no session).
+- id: workspace-controller
+  config:
+    documentsDirectory: !!js process.env.HOME
+
 # The page script (message layout default, Cmd+K): index.js.
 - insert:
     - id: vertex-defaults

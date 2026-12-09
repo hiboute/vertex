@@ -84,8 +84,10 @@ test('other keys, synthetic events and repeats are left alone', () => {
 test('the bundle rows are defaults for dsh rows, and insert the page script plugin', () => {
   const patch = readFileSync(new URL('./cordis.patch.yml', import.meta.url), 'utf8');
   const ids = [...patch.matchAll(/^\s*- id: ([\w-]+)$/gm)].map((m) => m[1]);
-  assert.deepEqual(ids, ['ui-chat', 'llm-deepseek', 'llm-deepseek-account', 'sandbox-policy', 'vertex-defaults']);
+  assert.deepEqual(ids, ['ui-chat', 'llm-deepseek', 'llm-deepseek-account', 'sandbox-policy', 'workspace-controller', 'vertex-defaults']);
   assert.match(patch, /transcriptView: verbose/);
   assert.match(patch, /additionalWritableRoots: !!js/);
   assert.match(patch, /name: '@local\/vertex-defaults'/);
+  // The image has no xdg-user-dir: without this the first sign-in has no default workspace.
+  assert.match(patch, /- id: workspace-controller\n  config:\n    documentsDirectory: !!js process\.env\.HOME\n/);
 });

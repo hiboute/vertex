@@ -3,7 +3,7 @@
 //   BASE_URL     the gate, e.g. http://127.0.0.1:8080
 //   SESSION      a harness_session value (gate/store.mjs createSession)
 //   RESTART_CMD  shell command that restarts the gate (the container)
-//   WORKSPACE    name of a folder under ~/workspace to work in (default demo)
+//   WORKSPACE    folder under ~/workspace to pick when no default workspace opened (default demo)
 //   MOCK_URL     the mock model, to ask it whether the prompt stayed reusable
 //
 // It fails on: a page error on load, a chat that gets no answer, a request
@@ -54,8 +54,8 @@ async function open() {
   // The page is ready when its composer shows (below), not when its last script has loaded: on a runner
   // that has just written the image, the load event came after more than 30 s, twice in a row.
   await page.goto(`${base}/`, {waitUntil: 'domcontentloaded', timeout: 90_000});
-  // A first visit may show a welcome step before the composer, and a fresh
-  // profile shows no composer until a workspace is chosen (say() does that).
+  // A first visit may show a welcome step before the composer. A fresh profile
+  // opens on dsh's default workspace; without one, say() picks WORKSPACE.
   const composer = page.locator('textarea, [contenteditable=true]').first();
   const choose = page.getByRole('button', {name: /Choose workspace/}).first();
   const proceed = page.getByRole('button', {name: /^(continue|get started|skip)$/i}).first();
@@ -76,9 +76,13 @@ async function open() {
   return {context, page, errors};
 }
 
+// dsh opens a first-use profile on its default workspace; the picker is only
+// needed when that did not happen (the composer then says so).
+const needsWorkspace = async (page) => (await page.getByText('Choose a workspace to start').count()) > 0;
+
 async function chooseWorkspace(page) {
   const choose = page.getByRole('button', {name: /Choose workspace/});
-  if (!(await choose.count())) return;
+  if (!(await needsWorkspace(page)) || !(await choose.count())) return;
   await choose.first().click();
   await page.waitForTimeout(600);
   const known = page.getByRole('menuitem', {name: new RegExp(workspace)}).or(page.getByRole('option', {name: new RegExp(workspace)}));
@@ -118,6 +122,10 @@ try {
   step('the app loads without a page error');
   let view = await open();
   if (view.errors.length) failures.push(`page errors on load: ${view.errors.join(' | ')}`);
+
+  step('a first sign-in lands in the default workspace');
+  if (await view.page.getByText('Unable to create default workspace').count()) failures.push('"Unable to create default workspace" on first sign-in');
+  if (await needsWorkspace(view.page)) failures.push('the composer asks to choose a workspace on first sign-in');
 
   step('Settings -> Models lists only the standard provider: no DeepSeek, no second or cloud models');
   {
