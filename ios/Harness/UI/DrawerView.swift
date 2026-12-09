@@ -32,13 +32,22 @@ struct DrawerView: View {
         VStack(spacing: 0) {
             // Large title with round actions, as in iOS chat apps.
             HStack(spacing: 12) {
-                // The wordmark fills the width up to the search button.
-                Image("VertexWordmark").resizable().aspectRatio(1028.0 / 248.0, contentMode: .fit)
-                    .frame(maxWidth: .infinity, maxHeight: 40, alignment: .leading)
-                    .clearsWindowControls(sizeToFit: true)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Vertex")
-                    .accessibilityAddTraits(.isHeader)
+                // The wordmark fills the width up to the search button; a server
+                // theme's logo (ServerTheme) takes its place.
+                Group {
+                    if ServerTheme.shared.file?.logo != nil {
+                        ThemeLogo(height: 30)
+                            .frame(maxWidth: .infinity, maxHeight: 40, alignment: .leading)
+                            .clipped()
+                    } else {
+                        Image("VertexWordmark").resizable().aspectRatio(1028.0 / 248.0, contentMode: .fit)
+                            .frame(maxWidth: .infinity, maxHeight: 40, alignment: .leading)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("Vertex")
+                    }
+                }
+                .clearsWindowControls(sizeToFit: true)
+                .accessibilityAddTraits(.isHeader)
                 if tabbed { moreMenu }
             }
             .padding(.leading, Space.xl).padding(.trailing, Space.l)
