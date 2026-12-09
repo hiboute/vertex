@@ -804,6 +804,8 @@ struct ArtifactsTabView: View {
         .artifactViewer($viewing)
         .onChange(of: viewing) { _, now in if now == nil { Task { await load() } } }
         .sheet(isPresented: $showSystems) { DesignSystemsListView() }
+        // The page runs under the status bar and the tab bar: no band of another colour.
+        .background(Theme.bg.ignoresSafeArea())
     }
 
     /// All, Docs, Pages, Code, Images as capsules: black when picked, hairline otherwise.
