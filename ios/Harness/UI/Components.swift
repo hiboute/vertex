@@ -270,13 +270,23 @@ struct HarnessWordmark: View {
     /// Shrinks below `size` when the row is narrower (the Mac sidebar dragged
     /// thin) instead of pushing the row past its edge.
     var shrinks = false
+    /// The built-in wordmark even with a server theme: the screens before sign-in.
+    var builtIn = false
     var body: some View {
         // 1028x248 artwork: its width follows from the height.
         let w = size * 1.3 * 1028 / 248, h = size * 1.3
-        Image("VertexWordmark").resizable().interpolation(.high).antialiased(true).aspectRatio(1028.0 / 248.0, contentMode: .fit)
-            .frame(minWidth: shrinks ? 0 : w, maxWidth: w, minHeight: shrinks ? 0 : h, maxHeight: h, alignment: .leading)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Vertex")
+        if !builtIn, ServerTheme.shared.file?.logo != nil {
+            // The server theme's logo and its tag, as tall as the wordmark; cut at
+            // the row's edge when the Mac sidebar is dragged thin.
+            ThemeLogo(height: h)
+                .frame(minWidth: shrinks ? 0 : nil, alignment: .leading)
+                .clipped()
+        } else {
+            Image("VertexWordmark").resizable().interpolation(.high).antialiased(true).aspectRatio(1028.0 / 248.0, contentMode: .fit)
+                .frame(minWidth: shrinks ? 0 : w, maxWidth: w, minHeight: shrinks ? 0 : h, maxHeight: h, alignment: .leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Vertex")
+        }
     }
 }
 

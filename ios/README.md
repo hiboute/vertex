@@ -98,6 +98,18 @@ The full protocol notes live in `docs/dsh-api-map.md`. In short:
 - **Media and export**: full-screen images, camera capture, and session export (the host's ZIP archive or a Markdown transcript).
 - **Notifications**: approvals, questions and finished turns while the app is in the background, an app badge for what waits, and background refresh.
 
+## Server themes
+
+A plugin can restyle the apps for the people who install it, such as the
+L'Oréal theme in hiboute/vertex-plugins. After sign-in the apps ask
+`GET /vertex-theme.json` (`Harness/Core/ServerTheme.swift`). Format 1 names
+light and dark colors for the `Theme` tokens (`bg`, `ink`, `accent`...), a font
+(TTF files, used for every non-code text), a logo with an optional tag (shown in
+place of the Vertex mark and wordmark, with the new-session headline hidden) and
+soft color glows over the window. The files are kept for the next launch and
+dropped on sign-out or when the route answers 404. The home-screen icon and the
+screens before sign-in are never themed: they are drawn before the server is known.
+
 ## Screenshots
 
 The screenshot tour (`docs/e2e.md`) attaches every screen, in light and dark,

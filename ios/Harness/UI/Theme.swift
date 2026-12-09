@@ -27,61 +27,61 @@ enum Theme {
 
     // MARK: Backgrounds (alias-bg-*)
     /// The page: alias-bg-base.
-    static let bg = dyn(P.n00, P.n950)
+    static let bg = dyn("bg", P.n00, P.n950)
     /// Cards and sheets: alias-bg-layer-1.
-    static let surface = dyn(P.n00, P.n875)
+    static let surface = dyn("surface", P.n00, P.n875)
     /// Filled controls, selects, search fields: specific-selector.
-    static let sunken = dyn(P.n60, P.n800)
+    static let sunken = dyn("sunken", P.n60, P.n800)
     /// The sidebar (drawer): specific-sidebar-fill.
-    static let drawerScrim = dyn(P.n50, P.n900)
+    static let drawerScrim = dyn("drawerScrim", P.n50, P.n900)
     /// Active nav item in the sidebar: specific-sidebar-nav-item-active.
-    static let selected = dyn(P.n100, P.n750)
+    static let selected = dyn("selected", P.n100, P.n750)
 
     // MARK: Labels (alias-label-*)
-    static let ink = dyn(P.n1000, P.n50)
-    static let secondary = dyn(P.n700, P.n300)
+    static let ink = dyn("ink", P.n1000, P.n50)
+    static let secondary = dyn("secondary", P.n700, P.n300)
     /// Captions and hints: alias-label-tertiary.
-    static let tertiary = dyn(P.n600, P.n400)
+    static let tertiary = dyn("tertiary", P.n600, P.n400)
     /// Placeholder-level text: alias-label-caption.
-    static let caption = dyn(P.n400, P.n600)
+    static let caption = dyn("caption", P.n400, P.n600)
 
     // MARK: Borders (alias-border-l*)
-    static let hairline = dynA(0x0000001A, 0xFFFFFF1F)
-    static let borderSoft = dynA(0x0000000A, 0xFFFFFF0F)
-    static let borderStrong = dynA(0x00000029, 0xFFFFFF33)
+    static let hairline = dynA("hairline", 0x0000001A, 0xFFFFFF1F)
+    static let borderSoft = dynA("borderSoft", 0x0000000A, 0xFFFFFF0F)
+    static let borderStrong = dynA("borderStrong", 0x00000029, 0xFFFFFF33)
 
     // MARK: Brand and actions
     /// Primary buttons, toggles, the send button: alias-brand-primary (ink, not a hue).
-    static let accent = dyn(P.n1000, P.n50)
-    static let onAccent = dyn(P.n00, P.n1000)
+    static let accent = dyn("accent", P.n1000, P.n50)
+    static let onAccent = dyn("onAccent", P.n00, P.n1000)
     /// DeepSeek blue: links, the running state, the stop button, focus.
-    static let brand = dyn(P.ds500, P.ds400)
-    static let accentText = dyn(P.ds500, P.ds400)
+    static let brand = dyn("brand", P.ds500, P.ds400)
+    static let accentText = dyn("accentText", P.ds500, P.ds400)
     /// Selected option fill: specific-bubble / state-business-tertiary.
-    static let accentTint = dyn(P.ds50, P.ds800)
+    static let accentTint = dyn("accentTint", P.ds50, P.ds800)
 
     // MARK: Message surfaces
-    static let userBubble = dyn(P.ds50, P.n850)
-    static let inlineCode = dyn(P.n75, P.n850)
-    static let codeBlock = dyn(P.n50, P.n900)
-    static let codeBanner = dyn(P.n60, P.n850)
-    static let codeInk = dyn(P.n1000, P.n50)
-    static let codeSecondary = dyn(P.n600, P.n400)
+    static let userBubble = dyn("userBubble", P.ds50, P.n850)
+    static let inlineCode = dyn("inlineCode", P.n75, P.n850)
+    static let codeBlock = dyn("codeBlock", P.n50, P.n900)
+    static let codeBanner = dyn("codeBanner", P.n60, P.n850)
+    static let codeInk = dyn("codeInk", P.n1000, P.n50)
+    static let codeSecondary = dyn("codeSecondary", P.n600, P.n400)
 
     // MARK: States (alias-state-*)
-    static let success = dyn(0x01A241, 0x41C977)
-    static let successTint = dyn(P.green100, P.green900)
-    static let warn = dyn(P.amber500, P.amber500)
-    static let warnText = dyn(P.amber600, P.amber400)
-    static let warnTint = dyn(P.amber100, P.amber900)
-    static let warnBorder = dyn(0xFAD9A6, 0x4A3B1F)
-    static let danger = dyn(P.red600, P.red400)
-    static let dangerTint = dyn(P.red50, 0x3C1F1B)
-    static let idle = dyn(0xD4D4D4, 0x545557)
+    static let success = dyn("success", 0x01A241, 0x41C977)
+    static let successTint = dyn("successTint", P.green100, P.green900)
+    static let warn = dyn("warn", P.amber500, P.amber500)
+    static let warnText = dyn("warnText", P.amber600, P.amber400)
+    static let warnTint = dyn("warnTint", P.amber100, P.amber900)
+    static let warnBorder = dyn("warnBorder", 0xFAD9A6, 0x4A3B1F)
+    static let danger = dyn("danger", P.red600, P.red400)
+    static let dangerTint = dyn("dangerTint", P.red50, 0x3C1F1B)
+    static let idle = dyn("idle", 0xD4D4D4, 0x545557)
 
     // MARK: Diffs (alias-file-diff-*)
-    static let diffAddedBg = dyn(0xE6F4E7, 0x1F3124)
-    static let diffDeletedBg = dyn(0xFCE6E2, 0x3C1F1B)
+    static let diffAddedBg = dyn("diffAddedBg", 0xE6F4E7, 0x1F3124)
+    static let diffDeletedBg = dyn("diffDeletedBg", 0xFCE6E2, 0x3C1F1B)
 
     static var mono: Font { .scaled(size: 14, design: .monospaced) }
 
@@ -102,13 +102,18 @@ enum Theme {
         return .scaled(size: size, weight: .medium)
     }
 
-    private static func dyn(_ light: UInt32, _ dark: UInt32) -> Color {
-        Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
+    /// A token's light and dark colors, unless a server theme names its own
+    /// for `key` (ServerTheme, read each time the color is drawn).
+    private static func dyn(_ key: String, _ light: UInt32, _ dark: UInt32) -> Color {
+        dynA(key, light << 8 | 0xFF, dark << 8 | 0xFF)
     }
 
     /// Like `dyn`, with alpha as the last byte (0xRRGGBBAA).
-    private static func dynA(_ light: UInt32, _ dark: UInt32) -> Color {
-        Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(rgba: dark) : UIColor(rgba: light) })
+    private static func dynA(_ key: String, _ light: UInt32, _ dark: UInt32) -> Color {
+        Color(UIColor {
+            let isDark = $0.userInterfaceStyle == .dark
+            return UIColor(rgba: ThemeOverrides.current.rgba(key, dark: isDark) ?? (isDark ? dark : light))
+        })
     }
 }
 
@@ -215,9 +220,15 @@ enum Motion {
 
 extension Font {
     /// The system font at a design size, scaled with Dynamic Type.
+    /// With a server theme's font (ServerTheme), its face for the weight; code stays monospaced.
     static func scaled(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
-        .system(size: Theme.scale(size), weight: weight, design: design)
+        if design == .default, let name = ThemeOverrides.current.fontName(bold: Self.boldWeights.contains(weight)) {
+            return .custom(name, fixedSize: Theme.scale(size))
+        }
+        return .system(size: Theme.scale(size), weight: weight, design: design)
     }
+
+    private static let boldWeights: Set<Font.Weight> = [.medium, .semibold, .bold, .heavy, .black]
 }
 
 #if os(iOS)
@@ -262,7 +273,20 @@ extension Color {
 struct HarnessMark: View {
     var size: CGFloat = 44
     var color: Color = Theme.ink
+    /// The built-in mark even with a server theme.
+    var builtIn = false
+    /// The height of a server theme's logo in its place (default: 0.6 of `size`).
+    var themedHeight: CGFloat?
     var body: some View {
+        if !builtIn, ServerTheme.shared.file?.logo != nil {
+            // A server theme's logo in place of the mark (the web hero's logo above the title).
+            ThemeLogo(height: themedHeight ?? size * 0.6)
+        } else {
+            builtInMark
+        }
+    }
+
+    private var builtInMark: some View {
         Image("VertexMark").renderingMode(.template).resizable().scaledToFit()
             .foregroundStyle(color)
             .frame(width: size * 1.5, height: size)

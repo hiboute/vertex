@@ -68,7 +68,7 @@ struct MacNewSessionView: View {
             TopBar(openDrawer: openDrawer, newSession: nil) { EmptyView() }
             Spacer(minLength: Space.xl)
             VStack(spacing: 18) {
-                HarnessMark(size: 26, color: Theme.brand)
+                HarnessMark(size: 26, color: Theme.brand, themedHeight: 44)
                     // The UI tests find the new-session screen by this element.
                     .overlay {
                         Color.clear

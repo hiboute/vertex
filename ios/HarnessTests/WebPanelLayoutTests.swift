@@ -23,7 +23,13 @@ final class WebPanelLayoutTests: XCTestCase {
         </div></body></html>
         """
         web.loadHTMLString(html, baseURL: nil)
-        for _ in 0..<50 where web.isLoading { try await Task.sleep(for: .milliseconds(100)) }
+        // Until the page is in: `isLoading` can still be false before the load starts,
+        // and the script then finds the blank page (no nav).
+        for _ in 0..<100 {
+            let ready = try? await web.evaluateJavaScript("document.readyState === 'complete' && !!document.querySelector('nav') && !!document.getElementById('inner')") as? Bool
+            if ready == true { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
         try await Task.sleep(for: .milliseconds(200))
         _ = try await web.evaluateJavaScript(WebSidebar.viewportScript)
         let r = try await web.evaluateJavaScript(WebSidebar.layoutScript("Red Team")) as? String

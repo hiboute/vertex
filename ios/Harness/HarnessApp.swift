@@ -19,7 +19,9 @@ struct HarnessApp: App {
                     SignInView(reason: reason)
                 case .signedIn:
                     // Fonts are sized from UIFontMetrics; rebuild when the text size changes.
-                    RootView().id(typeSize)
+                    // A server theme (ServerTheme) changes colors and fonts: rebuild then too.
+                    RootView().id("\(typeSize)|\(ServerTheme.shared.revision)")
+                        .overlay { ThemeGlow() }
                 }
             }
             .environment(store)
@@ -34,7 +36,11 @@ struct HarnessApp: App {
                 if s == .signedIn {
                     store.start()
                     Task { await store.notifier.requestPermissionIfNeeded() }
-                } else { store.stopStreams(); store.mux.stop() }
+                } else {
+                    store.stopStreams(); store.mux.stop()
+                    // The server theme belonged to that account.
+                    if case .signedOut = s { ServerTheme.shared.signedOut() }
+                }
             }
             .onChange(of: phase) { _, p in
                 store.notifier.isActive = p == .active

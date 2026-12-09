@@ -151,7 +151,9 @@ struct MacContent: View {
         Group {
             switch store.auth.state {
             case .signedIn:
-                MacRootView()
+                // A server theme (ServerTheme) changes colors and fonts: rebuild when it does.
+                MacRootView().id(ServerTheme.shared.revision)
+                    .overlay { ThemeGlow() }
             case .checking:
                 MacWelcomeView()
             case .signedOut(let reason):
@@ -163,7 +165,11 @@ struct MacContent: View {
             if s == .signedIn {
                 store.start()
                 Task { await store.notifier.requestPermissionIfNeeded() }
-            } else { store.stopStreams(); store.mux.stop() }
+            } else {
+                store.stopStreams(); store.mux.stop()
+                // The server theme belonged to that account.
+                if case .signedOut = s { ServerTheme.shared.signedOut() }
+            }
         }
         .onChange(of: phase) { _, p in
             store.notifier.isActive = p == .active

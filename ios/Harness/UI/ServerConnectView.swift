@@ -45,7 +45,7 @@ struct ServerConnectView: View {
     var body: some View {
         VStack(spacing: 18) {
             Spacer()
-            HarnessWordmark(size: 34)
+            HarnessWordmark(size: 34, builtIn: true)
             Text("Connect to your Vertex server.")
                 .font(Typo.body).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
