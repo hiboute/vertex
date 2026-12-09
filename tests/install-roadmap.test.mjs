@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readlinkSync, rmSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
-import { installRoadmap, dropOldRegistryIndex, setupProfile, seedPluginIndexes, pluginIndexesFrom, DEFAULT_PLUGIN_INDEXES, MARKET_BUNDLE, SEED_MARKER } from '../install-roadmap.mjs';
+import { installRoadmap, dropOldRegistryIndex, setupProfile, pinKitOverride, seedPluginIndexes, pluginIndexesFrom, DEFAULT_PLUGIN_INDEXES, MARKET_BUNDLE, SEED_MARKER } from '../install-roadmap.mjs';
 
 const YAML = createRequire(import.meta.url)('yaml');
 
@@ -324,4 +324,41 @@ test('a profile without a patch file gets one; an empty list seeds nothing; a br
   assert.throws(() => seedPluginIndexes(q.profile, YAML, [PUBLIC]), /not valid YAML/);
   assert.equal(existsSync(join(q.profile, SEED_MARKER)), false, 'tried again at the next start');
   assert.deepEqual(q.pkg().dsh.profile.bundles, []);
+});
+
+test('the linked kit becomes a pnpm override, so pnpm 12 lets a second plugin from a git index peer on it', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'vertex-kit-override-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const profile = join(root, 'profile'), source = join(root, 'source');
+  mkdirSync(profile); mkdirSync(join(source, 'kit'), { recursive: true });
+  writeFileSync(join(source, 'roadmap-bundles.json'), '[]');
+  writeFileSync(join(source, 'kit/package.json'), JSON.stringify({ name: '@local/vertex-kit', version: '1.2.0' }));
+  writeFileSync(join(profile, 'package.json'), JSON.stringify({ private: true, dependencies: {} }));
+  writeFileSync(join(profile, 'pnpm-workspace.yaml'), 'packages:\n  - .\n\nnodeLinker: hoisted\nautoInstallPeers: false\nonlyBuiltDependencies:\n  - esbuild\n');
+  installRoadmap(profile, source, join(root, 'plugins'));
+  assert.equal(pinKitOverride(profile, YAML, source), true);
+  const doc = YAML.parse(readFileSync(join(profile, 'pnpm-workspace.yaml'), 'utf8'));
+  assert.deepEqual(doc.overrides, { '@local/vertex-kit': `link:${join(source, 'kit')}` });
+  assert.equal(doc.nodeLinker, 'hoisted');
+  assert.equal(doc.autoInstallPeers, false);
+  assert.deepEqual(doc.onlyBuiltDependencies, ['esbuild']);
+  const first = readFileSync(join(profile, 'pnpm-workspace.yaml'), 'utf8');
+  assert.equal(pinKitOverride(profile, YAML, source), false);
+  assert.equal(readFileSync(join(profile, 'pnpm-workspace.yaml'), 'utf8'), first);
+});
+
+test('a profile without pnpm-workspace.yaml gets dsh\'s settings with the override; a kit the profile installed itself gets none', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'vertex-kit-override-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const profile = join(root, 'profile'), source = join(root, 'source');
+  mkdirSync(profile); mkdirSync(join(source, 'kit'), { recursive: true });
+  writeFileSync(join(source, 'kit/package.json'), JSON.stringify({ name: '@local/vertex-kit', version: '1.2.0' }));
+  writeFileSync(join(profile, 'package.json'), JSON.stringify({ private: true, dependencies: { '@local/vertex-kit': `link:${join(source, 'kit')}` } }));
+  assert.equal(pinKitOverride(profile, YAML, source), true);
+  const doc = YAML.parse(readFileSync(join(profile, 'pnpm-workspace.yaml'), 'utf8'));
+  assert.deepEqual(doc, { packages: ['.'], nodeLinker: 'hoisted', autoInstallPeers: false, overrides: { '@local/vertex-kit': `link:${join(source, 'kit')}` } });
+  rmSync(join(profile, 'pnpm-workspace.yaml'));
+  writeFileSync(join(profile, 'package.json'), JSON.stringify({ private: true, dependencies: { '@local/vertex-kit': 'file:/opt/harness/vertex-kit.tgz' } }));
+  assert.equal(pinKitOverride(profile, YAML, source), false);
+  assert.equal(existsSync(join(profile, 'pnpm-workspace.yaml')), false);
 });
