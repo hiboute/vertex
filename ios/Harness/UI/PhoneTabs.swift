@@ -316,8 +316,8 @@ struct ProjectsTabView: View {
         do {
             projects = try await Projects.list(store.rpc); unavailable = nil; ProjectIndex.shared.apply(projects)
             #if DEBUG
-            // Debug screenshots: -HarnessDemoScreen tab-project opens the first project.
-            if Demo.isOn, Demo.screen == "tab-project", !loaded, opened == nil { opened = projects.first }
+            // Debug screenshots: -HarnessDemoScreen tab-project opens the first project (project-artifacts on its Context page).
+            if Demo.isOn, ["tab-project", "project-artifacts"].contains(Demo.screen), !loaded, opened == nil { opened = projects.first }
             #endif
         }
         catch let e as HarnessError where FeatureAvailability.isRouteMissing(e) {
