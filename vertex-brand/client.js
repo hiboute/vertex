@@ -10,7 +10,8 @@
 // and says "Vertex" where dsh's own text says "DeepSeek Harness":
 //   - the window title (ui-layout sets document.title to its built-in product
 //     name; the setter on `document` swaps that name);
-//   - dsh's translated strings, "DeepSeek Harness" and the short "Harness" (Settings welcome, plugin install warning,
+//   - dsh's translated strings and plugin titles and descriptions,
+//     "DeepSeek Harness" and the short "Harness" (Settings welcome, plugin install warning,
 //     onboarding, Office preview, computer use): the locale registry has no
 //     override for another plugin's dictionary, so the registry's lookup is
 //     wrapped and rewrites the name in the dictionary text it returns
@@ -76,8 +77,9 @@ window.__ModuleLoader__.load({
 		const DEFAULT_NAME = "Vertex";
 		const productName = () => snapshot.brand?.name || DEFAULT_NAME;
 		// dsh's strings also say the short "Harness" alone ("restart Harness",
-		// "This Harness did not report ..."): the whole word, capitalised.
-		const SHORT = /(?<![\w-])Harness(?![\w-])/g;
+		// "This Harness did not report ..."): the whole word, capitalised. The
+		// "Harness adapter" plugin keeps its name (a fine-tuning term).
+		const SHORT = /(?<![\w-])Harness(?![\w-]| adapters?\b)/g;
 		const rebrand = (text) => typeof text === "string" && text.includes("Harness") ? text.replaceAll(FROM, productName()).replace(SHORT, productName()) : text;
 		// ui-layout's title is its product name alone, or the session title, an
 		// em dash (U+2014) and the product name.
@@ -100,20 +102,28 @@ window.__ModuleLoader__.load({
 			document.title = native.get.call(document);
 			return () => { delete document.title; };
 		}
-		function brandStrings(locale) {
-			const lookup = locale.lookup;
-			if (typeof lookup !== "function") {
-				console.warn("vertex-brand: the locale registry has no lookup; dsh's strings keep its name");
+		// Wrap one method of the locale service so the text it returns is renamed.
+		function wrapMethod(locale, method) {
+			const original = locale[method];
+			if (typeof original !== "function") {
+				console.warn(`vertex-brand: the locale service has no ${method}; that text keeps dsh's name`);
 				return () => {};
 			}
-			const own = Object.hasOwn(locale, "lookup");
-			const wrapped = function (...args) { return rebrand(lookup.apply(this, args)); };
-			locale.lookup = wrapped;
+			const own = Object.hasOwn(locale, method);
+			const wrapped = function (...args) { return rebrand(original.apply(this, args)); };
+			locale[method] = wrapped;
 			return () => {
-				if (locale.lookup !== wrapped) return;
-				if (own) locale.lookup = lookup;
-				else delete locale.lookup;
+				if (locale[method] !== wrapped) return;
+				if (own) locale[method] = original;
+				else delete locale[method];
 			};
+		}
+		// `lookup`: dsh's own dictionaries. `resolveText`: the titles and
+		// descriptions plugins give in their package metadata (Plugins page,
+		// Discover, model and connector pickers).
+		function brandStrings(locale) {
+			const undo = [wrapMethod(locale, "lookup"), wrapMethod(locale, "resolveText")];
+			return () => { for (const fn of undo) fn(); };
 		}
 		// Follow dsh's theme, and read the server's brand once (then on each change in Settings > Brand).
 		function followBrand(locale) {

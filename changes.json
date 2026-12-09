@@ -5,7 +5,8 @@
     "title": "The loading screen says Vertex",
     "items": [
       "The screen shown while the web app loads said HARNESS; it now shows VERTEX, or the name an admin set in Settings > Brand.",
-      "A few remaining messages that said Harness alone (such as \"restart Harness\") now say Vertex too."
+      "A few remaining messages that said Harness alone (such as \"restart Harness\") now say Vertex too.",
+      "Plugin titles and descriptions that said Harness (the Plugins page, Discover, model and connector pickers) now say Vertex. The Harness adapter plugin keeps its name."
     ]
   },
   {

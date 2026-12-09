@@ -182,6 +182,7 @@ function client(answer = null) {
   const locale = {
     registered: [],
     lookup(ns, key) { return dicts[`${ns}:en`]?.[key]; },
+    resolveText(text) { return typeof text === 'string' ? text : text.en; },
     translate(ns, key, params) { const t = this.lookup(ns, key) ?? key; return params ? t.replace(/\{(\w+)\}/g, (m, n) => params[n] ?? m) : t; },
     register(...args) { this.registered.push(args); return () => {}; },
   };
@@ -214,12 +215,17 @@ test('client: brand slots, window title and dsh strings', () => {
   assert.equal(c.locale.translate('pm', 'safety', { what: 'DeepSeek Harness data' }), 'can damage Vertex or leak DeepSeek Harness data');
   assert.equal(c.locale.translate('pm', 'reload'), 'restart Vertex');
   assert.equal(c.locale.translate('pm', 'keep'), 'a harness-adapter or Harnesses');
+  // Plugin package text (Plugins page): renamed, except the Harness adapter plugin's name.
+  assert.equal(c.locale.resolveText({ en: 'Connect to MCP servers and make their tools available in Harness.' }), 'Connect to MCP servers and make their tools available in Vertex.');
+  assert.equal(c.locale.resolveText('Run Harness in a subprocess'), 'Run Vertex in a subprocess');
+  assert.equal(c.locale.resolveText('Harness adapter'), 'Harness adapter');
   assert.equal(c.locale.translate('pm', 'missing'), 'missing');
   assert.deepEqual(JSON.parse(JSON.stringify(c.locale.registered)), [['vertex-brand', 'en', { name: 'Vertex' }]]);
   c.dispose();
   c.document.title = 'DeepSeek Harness';
   assert.equal(c.document.title, 'DeepSeek Harness');
   assert.equal(c.locale.translate('pm', 'safety', { what: 'x' }), 'can damage DeepSeek Harness or leak x');
+  assert.equal(c.locale.resolveText('in Harness'), 'in Harness');
 });
 
 test('client: the server\'s brand name reaches the window title and dsh strings', async () => {
