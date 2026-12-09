@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-09-look",
+    "date": "2026-12-09",
+    "title": "A new look for the web app",
+    "items": [
+      "A quieter grey sidebar: New session is a plain row, and Plugins, Automation tasks and More sit at its foot, always in view under your sessions.",
+      "Page titles are in serif; filters are grey pills with the chosen one in white; search fields, secondary buttons and cards are soft grey without outlines. Dark mode is a warm near-black.",
+      "What an admin set in Settings, Brand (colors, fonts) still comes first."
+    ]
+  },
+  {
     "id": "2026-12-08-brand",
     "date": "2026-12-08",
     "title": "Admins can give the server its own name, pictures, colors and fonts",

@@ -1,0 +1,42 @@
+{
+  "name": "@local/vertex-look",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Vertex look of dsh's Web UI: a quiet grey sidebar with its links at the bottom, serif page titles, soft grey cards and pill filters, through dsh's theme tokens and one stylesheet (no installed file is edited).",
+  "keywords": [
+    "dsh-plugin",
+    "dsh",
+    "deepseek-harness",
+    "vertex-harness"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hiboute/vertex.git",
+    "directory": "vertex-look"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.2.3-beta"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": []
+    }
+  }
+}

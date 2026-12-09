@@ -30,11 +30,11 @@ Settings > **Brand** is in the Settings menu of every admin. It has:
 | Accent, dark mode | The same in dark mode (empty: the accent) |
 | Primary | Main buttons and the brand text (`--dsw-alias-brand-primary`), and the sign-in button. Text on it turns black or white by itself |
 | Primary, dark mode | The same in dark mode (empty: Vertex's near white) |
-| Text font | Interface and chat text: font names, comma-separated, before the usual fonts |
+| Text font | Interface and chat text, and the page titles (which are otherwise in serif): font names, comma-separated, before the usual fonts |
 | Code font | Code blocks and the terminal |
 | Font file, Font file bold (`font`, `font-bold` slots) | A font of your own (WOFF2, WOFF, TTF or OTF, 2 MB each), used first as the text font. One file of a variable font is enough |
 
-Colors are written `#rrggbb`. A font a person chose for themselves in Settings > General still comes first for them: the brand replaces only the default list.
+Colors are written `#rrggbb`. A font a person chose for themselves in Settings > General still comes first for them: the brand replaces only the default list. The brand goes over Vertex's own look ([`vertex-look`](../../vertex-look/README.md): grey sidebar, serif titles, grey cards), which keeps what the brand does not set.
 
 The server checks what a file really is from its content, not its name. An SVG with a script, event handlers, embedded HTML or a link to another site is refused, and every picture is served sandboxed. Each change is written to the audit trail.
 

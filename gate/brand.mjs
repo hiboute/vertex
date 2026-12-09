@@ -265,6 +265,8 @@ export function createBrand({ dir = process.env.VERTEX_BRAND_DIR || '/data/brand
     if (text) root.push(`--dsh-font-family-text-default:${text}, ${TEXT_STACK}`, `--dsw-font-family-brand:${text}, ${TEXT_STACK}`)
     if (fonts.code) root.push(`--dsh-font-family-code-default:${cssFonts(fonts.code)}, ${CODE_STACK}`)
     if (root.length) rules.push(`html:root{${root.join(';')}}`)
+    // The serif page titles of vertex-look take the brand's text font too.
+    if (text) rules.push(`html body{--vertex-look-heading-font:${text}, ${TEXT_STACK}}`)
     const tokens = (accent, primary) => [
       ...(accent ? [`--dsw-alias-state-business-primary:${accent}`, `--dsw-alias-button-info-fill:${accent}`, `--dsw-alias-brand-primary-new-colorprimary-new-color:${accent}`] : []),
       ...(primary ? [`--dsw-alias-brand-primary-invert:${onColor(primary)}`, `--dsw-alias-brand-primary:${primary}`, `--dsw-alias-button-primary-fill:${primary}`, `--dsw-alias-button-primary-hover:color-mix(in srgb, ${primary} 85%, #808080)`, `--dsw-alias-brand-text:${primary}`] : []),
