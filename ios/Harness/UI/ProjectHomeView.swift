@@ -748,7 +748,7 @@ struct ProjectHomeView: View {
 
 }
 
-/// The project's bar on the iPad: its four pages, each icon with its name.
+/// The project's bar on the iPad: its four pages, icons only.
 struct ProjectHomeTabBar: View {
     @Binding var tab: ProjectHomeTab
     /// Threads waiting on the person: a count on Threads, as Claude's.
@@ -763,18 +763,15 @@ struct ProjectHomeTabBar: View {
                     tapped(t)
                     withAnimation(Motion.standard) { tab = t }
                 } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: t.icon)
-                            .font(.scaled(size: 20))
-                            .frame(height: 24)
-                            .overlay(alignment: .topTrailing) {
-                                if t == .threads && waiting > 0 {
-                                    WaitBadge(count: waiting).offset(x: 10, y: -6)
-                                }
+                    Image(systemName: t.icon)
+                        .font(.scaled(size: 20))
+                        .frame(height: 24)
+                        .overlay(alignment: .topTrailing) {
+                            if t == .threads && waiting > 0 {
+                                WaitBadge(count: waiting).offset(x: 10, y: -6)
                             }
-                        Text(t.title).font(.scaled(size: 12, weight: .medium))
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(tab == t ? Theme.selected : .clear, in: Capsule())
                         .contentShape(Capsule())
                 }

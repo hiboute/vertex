@@ -78,12 +78,10 @@ struct PhoneTabBar: View {
                     tapped(t)
                     if tab == t { reselect(t) } else { withAnimation(Motion.standard) { tab = t } }
                 } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: t.icon).font(.scaled(size: 20))
-                            .frame(height: 24)
-                        Text(t.title).font(.scaled(size: 12, weight: .medium))
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // Icons only, no name under them (his word, 9 Dec 2026); VoiceOver reads the title.
+                    Image(systemName: t.icon).font(.scaled(size: 20))
+                        .frame(height: 24)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(tab == t ? Theme.selected : .clear, in: Capsule())
                     .contentShape(Capsule())
                 }
