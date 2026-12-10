@@ -99,6 +99,11 @@ struct MarkdownView: View {
                 a[run.range].backgroundColor = Theme.inlineCode
             }
             if run.link != nil { a[run.range].foregroundColor = Theme.accentText }
+            // A server theme's face has no bold trait for SwiftUI to apply: its medium face instead.
+            if let intent = run.inlinePresentationIntent, intent.contains(.stronglyEmphasized), !intent.contains(.code),
+               ThemeOverrides.current.fontName(bold: true) != nil {
+                a[run.range].font = Typo.contentStrong
+            }
         }
         return a
     }
