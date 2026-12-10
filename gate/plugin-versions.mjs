@@ -22,6 +22,9 @@
 // Admins are left out: they keep their own versions, so an admin can try a newer version first and then
 // press "Update everyone".
 //
+// A choice made for bundles that later became one (gate/plugin-merges.mjs, `replaced`) is not carried out
+// any more: it becomes one choice for the new bundle once an admin's own profile has moved (`adoptMerge`).
+//
 // File (in the gate's AUTH_DIR): plugin-versions.json
 //   {plugins: {<name>: {mode, spec, version, description}}, by, at}
 
@@ -108,9 +111,10 @@ export function whyFailed(result) {
 
 /**
  * The plugin versions store.
- * @param {{file: string, log?: (...a: unknown[]) => void}} options file: plugin-versions.json.
+ * @param {{file: string, log?: (...a: unknown[]) => void, replaced?: Map<string, string>}} options file:
+ *   plugin-versions.json; replaced: bundle name -> the bundle that replaced it (gate/plugin-merges.mjs REPLACED).
  */
-export function createPluginVersions({ file, log = () => {} }) {
+export function createPluginVersions({ file, log = () => {}, replaced = new Map() }) {
   let cache = null
 
   function read() {
@@ -149,13 +153,37 @@ export function createPluginVersions({ file, log = () => {} }) {
       plugins[name] = { mode, spec: mine.spec, version: mine.version, description: mine.description }
     }
     if (Object.keys(plugins).length > MAX_PLUGINS) throw fail(400, `At most ${MAX_PLUGINS} plugins`)
-    const record = { plugins, by, at: new Date().toISOString() }
+    return save({ plugins, by, at: new Date().toISOString() })
+  }
+
+  function save(record) {
     fs.mkdirSync(path.dirname(file), { recursive: true })
     const tmp = `${file}.${process.pid}.tmp`
     fs.writeFileSync(tmp, JSON.stringify(record, null, 2) + '\n', { mode: 0o600 })
     fs.renameSync(tmp, file)
     cache = null
     return read()
+  }
+
+  /**
+   * An admin's profile moved from bundles that became one to the new bundle (gate/plugin-merges.mjs): what was
+   * chosen for those bundles becomes one choice for the new one, at the version the admin now has. `everyone`
+   * when it was chosen for any of them, else `same`. Nothing changes when none of them was managed.
+   * @param {string} by the admin's login.
+   * @param {{into: string, parts: string[], spec: string, version: string, description?: string}} merge
+   * @returns {boolean} whether the choices changed.
+   */
+  function adoptMerge(by, { into, parts, spec, version, description = '' }) {
+    const saved = read()
+    const chosen = parts.filter((name) => saved.plugins[name])
+    if (!chosen.length || !specOrigin(spec, into)) return false
+    const plugins = { ...saved.plugins }
+    const mode = chosen.some((name) => plugins[name].mode === 'everyone') || plugins[into]?.mode === 'everyone' ? 'everyone' : 'same'
+    for (const name of chosen) delete plugins[name]
+    plugins[into] = { mode, spec, version, description }
+    save({ plugins, by, at: new Date().toISOString() })
+    log(`plugin versions: ${chosen.join(', ')} became ${into} ${version} (${mode})`)
+    return true
   }
 
   /**
@@ -168,6 +196,8 @@ export function createPluginVersions({ file, log = () => {} }) {
     try { deps = JSON.parse(fs.readFileSync(path.join(profileDir, 'package.json'), 'utf8')).dependencies ?? {} } catch { return [] }
     const out = []
     for (const [name, want] of Object.entries(plugins)) {
+      // A bundle that became part of another is never installed again; its choice waits for adoptMerge.
+      if (replaced.has(name)) continue
       const has = Object.hasOwn(deps, name) ? deps[name] : undefined
       if (has === undefined) {
         if (want.mode === 'everyone') out.push({ name, action: 'install', mode: want.mode, spec: want.spec, version: want.version, from: null })
@@ -232,12 +262,12 @@ export function createPluginVersions({ file, log = () => {} }) {
     const answer = (value) => ({ answer: { type: 'server-response', rpcId: message.rpcId, result: { ok: true, value } } })
     const refused = (target, diagnostic) => ({ changed: false, application: 'failed', stage: method === 'removeBundle' ? 'remove' : 'install', target, error: { code: 'operation-error', diagnostic } })
     if (method === 'updateBundle') {
-      const want = plugins[args.name]
+      const want = replaced.has(args.name) ? null : plugins[args.name]
       if (!want) return null
       return answer({ from: '', to: String(args.version ?? ''), step: 'check', result: refused(args.name, `Your admin keeps ${args.name} on version ${want.version} for everyone. Ask an admin to update it.`) })
     }
     if (method === 'removeBundle') {
-      const want = plugins[args.name]
+      const want = replaced.has(args.name) ? null : plugins[args.name]
       if (want?.mode !== 'everyone') return null
       return answer(refused(args.name, `Your admin installed ${args.name} for everyone, so it cannot be removed.`))
     }
@@ -245,6 +275,7 @@ export function createPluginVersions({ file, log = () => {} }) {
       const asked = specOrigin(args.spec)
       if (!asked) return null
       for (const [name, want] of Object.entries(plugins)) {
+        if (replaced.has(name)) continue
         const mine = specOrigin(want.spec, name)
         if (!mine || mine.origin !== asked.origin || mine.pin === asked.pin) continue
         // The admin's version of the same plugin is installed instead.
@@ -255,5 +286,5 @@ export function createPluginVersions({ file, log = () => {} }) {
     return null
   }
 
-  return { current, set, planFor, carryOut, guard, installedIn }
+  return { current, set, adoptMerge, planFor, carryOut, guard, installedIn }
 }
