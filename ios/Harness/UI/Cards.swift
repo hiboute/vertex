@@ -304,7 +304,7 @@ struct Segmented: View {
                 let (id, name) = options[i]
                 let on = id == selection
                 Button { selection = id } label: {
-                    Text(name).font(.system(size: 13, weight: on ? .medium : .regular))
+                    Text(name).font(.ui(size: 13, weight: on ? .medium : .regular))
                         .foregroundStyle(on ? Theme.ink : Theme.secondary)
                         .padding(.horizontal, 10).frame(height: 26)
                         .background(on ? Theme.selected : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))

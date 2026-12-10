@@ -11,7 +11,7 @@ struct HarnessSettingsView: View {
         PaneList {
             Group {
                 if let error {
-                    ContentUnavailableView("Cannot load settings", systemImage: "gearshape.2", description: Text(error))
+                    EmptyState("Cannot load settings", systemImage: "gearshape.2", description: Text(error))
                 }
                 if let s = settings {
                     if !s.writable {

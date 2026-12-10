@@ -98,7 +98,7 @@ struct PadBrowserPanel: View {
 
     @ViewBuilder private var content: some View {
         if Demo.isOn {
-            ContentUnavailableView("Steel browser", systemImage: "globe",
+            EmptyState("Steel browser", systemImage: "globe",
                                    description: Text("The agent's browser for this chat, live: watch it, take control, answer its inbox."))
         } else if let unavailable {
             notice("globe", unavailable.title, unavailable.detail)
@@ -134,7 +134,7 @@ struct PadBrowserPanel: View {
     }
 
     private func notice(_ icon: String, _ title: String, _ message: String, retry: Bool = true, signIn: Bool = false) -> some View {
-        ContentUnavailableView {
+        EmptyState {
             Label(title, systemImage: icon)
         } description: {
             Text(message)

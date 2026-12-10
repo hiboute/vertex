@@ -364,7 +364,7 @@ struct ArchivedView: View {
                 Group {
                     let list = store.archivedSessions
                     if list.isEmpty {
-                        ContentUnavailableView("Nothing archived", systemImage: "archivebox",
+                        EmptyState("Nothing archived", systemImage: "archivebox",
                                                description: Text("Swipe a session left in the drawer to archive it."))
                             .listRowBackground(Color.clear)
                     }

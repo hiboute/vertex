@@ -21,6 +21,8 @@ struct HarnessApp: App {
                     // Fonts are sized from UIFontMetrics; rebuild when the text size changes.
                     // A server theme (ServerTheme) changes colors and fonts: rebuild then too.
                     RootView().id("\(typeSize)|\(ServerTheme.shared.revision)")
+                        // Text with no font of its own (rows, buttons, menus) in the theme's face too.
+                        .font(ServerTheme.shared.isActive ? .scaled(size: 17) : nil)
                         .overlay { ThemeGlow() }
                 }
             }

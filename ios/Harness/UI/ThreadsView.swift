@@ -526,10 +526,10 @@ struct ThreadsList: View {
         .overlay {
             if model.loaded && sections.sections.isEmpty && sections.resolved.isEmpty {
                 if model.threadList.isEmpty {
-                    ContentUnavailableView("No threads yet", systemImage: "tray.full",
+                    EmptyState("No threads yet", systemImage: "tray.full",
                                            description: Text("Ask the project chat for a piece of work, or start a thread with New thread."))
                 } else {
-                    ContentUnavailableView("No thread matches", systemImage: "magnifyingglass",
+                    EmptyState("No thread matches", systemImage: "magnifyingglass",
                                            description: Text("Try other words or another filter."))
                 }
             }
@@ -560,7 +560,7 @@ struct ThreadsList: View {
             .environment(\.defaultMinListRowHeight, 0)
             .overlay {
                 if list.isEmpty {
-                    ContentUnavailableView("No resolved threads", systemImage: "checkmark.circle")
+                    EmptyState("No resolved threads", systemImage: "checkmark.circle")
                 }
             }
         }

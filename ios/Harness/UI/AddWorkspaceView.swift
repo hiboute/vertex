@@ -64,7 +64,7 @@ struct CloneFromGitHubView: View {
             }
             if reauth, let f = flow, f.isPending { signIn }
             if unsupported {
-                ContentUnavailableView("Cloning is not available", systemImage: "arrow.down.doc",
+                EmptyState("Cloning is not available", systemImage: "arrow.down.doc",
                                        description: Text("This server does not run the git-workspace plugin. Use Existing folder."))
                     .listRowBackground(Color.clear)
             } else if let config {

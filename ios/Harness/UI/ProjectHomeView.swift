@@ -256,10 +256,10 @@ struct ProjectHomeView: View {
                 chatHeader
                 Spacer()
                 if let u = model.unavailable {
-                    ContentUnavailableView("Project chats are not on this server yet", systemImage: "bubble.left.and.bubble.right",
+                    EmptyState("Project chats are not on this server yet", systemImage: "bubble.left.and.bubble.right",
                                            description: Text(u))
                 } else if let e = model.chatError {
-                    ContentUnavailableView {
+                    EmptyState {
                         Label("The project chat did not open", systemImage: "exclamationmark.bubble")
                     } description: {
                         Text(e)
@@ -354,7 +354,7 @@ struct ProjectHomeView: View {
                         .refreshable { await model.load(store); await load() }
                         .overlay {
                             if let u = model.unavailable {
-                                ContentUnavailableView("Threads are not on this server yet", systemImage: "tray.full", description: Text(u))
+                                EmptyState("Threads are not on this server yet", systemImage: "tray.full", description: Text(u))
                                     .background(Theme.bg)
                             }
                         }
@@ -460,7 +460,7 @@ struct ProjectHomeView: View {
         .refreshable { await load() }
         .overlay {
             if files.isEmpty {
-                ContentUnavailableView("Nothing in the library yet", systemImage: "square.on.square",
+                EmptyState("Nothing in the library yet", systemImage: "square.on.square",
                                        description: Text("Pages, documents and files the project's threads make show here."))
             }
         }

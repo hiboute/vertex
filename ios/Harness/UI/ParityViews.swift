@@ -31,7 +31,7 @@ struct ConnectorsView: View {
                 Group {
                     if let error { Text(error).foregroundStyle(Theme.danger) }
                     if loaded && connectors.isEmpty && error == nil {
-                        ContentUnavailableView("No servers registered yet.", systemImage: "powerplug",
+                        EmptyState("No servers registered yet.", systemImage: "powerplug",
                                                description: Text("Add a server to give sessions its tools."))
                             .listRowBackground(Color.clear)
                     }
@@ -323,7 +323,7 @@ struct AutomationView: View {
                 Group {
                     if let error { Text(error).foregroundStyle(Theme.danger) }
                     if loaded && shown.isEmpty && error == nil {
-                        ContentUnavailableView("No automation tasks", systemImage: "clock",
+                        EmptyState("No automation tasks", systemImage: "clock",
                                                description: Text("Ask the agent in a session to run something on a schedule."))
                             .listRowBackground(Color.clear)
                     }

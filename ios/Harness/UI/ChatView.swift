@@ -270,6 +270,7 @@ struct ChatView: View {
             SubagentsOverview(root: controller.catalogRoot, current: controller.sessionId,
                               onOpenMain: { store.open(controller.catalogRoot) },
                               onOpen: { store.openSubagent($0) })
+                .themeGlowOverCover()
         }
         .environment(\.openSubagent, OpenSubagentAction { spawn in
             let root = controller.catalogRoot
@@ -591,7 +592,7 @@ struct ChatView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.top, Space.xl)
                         } else {
-                            ContentUnavailableView("Nothing here yet", systemImage: "text.bubble",
+                            EmptyState("Nothing here yet", systemImage: "text.bubble",
                                                    description: Text("Send a message to start this session."))
                                 .padding(.top, 60)
                         }

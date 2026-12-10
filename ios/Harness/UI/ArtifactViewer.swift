@@ -199,7 +199,7 @@ struct ArtifactViewer: View {
 
     @ViewBuilder private var content: some View {
         if let error {
-            ContentUnavailableView("Could not open it", systemImage: "exclamationmark.triangle", description: Text(error))
+            EmptyState("Could not open it", systemImage: "exclamationmark.triangle", description: Text(error))
         } else if let shown {
             if showCode && isText {
                 ScrollView([.vertical, .horizontal]) {
@@ -222,7 +222,7 @@ struct ArtifactViewer: View {
                         }
                     }
             } else {
-                ContentUnavailableView {
+                EmptyState {
                     Label(info?.title ?? "File", systemImage: shown.kind == "pdf" ? "doc.richtext" : "doc")
                 } description: {
                     Text(shown.kind == "pdf" ? "A PDF opens in the preview." : "This file cannot be shown here. Open it to save or share it.")
@@ -444,7 +444,7 @@ struct ArtifactPresenter: ViewModifier {
             }
             #if os(iOS)
             .fullScreenCover(item: $workspace, onDismiss: { if page == nil { target = nil } }) { t in
-                ArtifactViewer(target: t)
+                ArtifactViewer(target: t).themeGlowOverCover()
             }
             #else
             .overlay {

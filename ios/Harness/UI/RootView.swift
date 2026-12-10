@@ -134,7 +134,7 @@ struct RootView: View {
         .onChange(of: FeatureAvailability.shared.states) { _, _ in
             if let s = sheet, !s.isOffered(FeatureAvailability.shared) { sheet = nil }
         }
-        .fullScreenCover(item: $webPanel) { p in WebPanelView(label: p.label) }
+        .fullScreenCover(item: $webPanel) { p in WebPanelView(label: p.label).themeGlowOverCover() }
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { screenWidth = $0 }
         .onAppear {
             guard Demo.isOn, let screen = Demo.screen else { return }
@@ -151,7 +151,7 @@ struct RootView: View {
             case "voice": sheet = .voice
             case "train": sheet = .train
             #if os(iOS)
-            case "tab-projects", "tab-project", "project-artifacts": tab = .projects
+            case "tab-projects", "tab-project", "project-artifacts", "project-threads", "project-code", "project-thread": tab = .projects
             case "tab-code": tab = .code
             case "tab-code-new": tab = .code; composingCode = true
             case "tab-artifacts": tab = .artifacts
@@ -458,7 +458,7 @@ struct TopBar<Center: View>: View {
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
         #if os(iOS)
         .fullScreenCover(isPresented: $phoneBrowser) {
-            PadBrowserPanel(close: { phoneBrowser = false }).environment(store)
+            PadBrowserPanel(close: { phoneBrowser = false }).environment(store).themeGlowOverCover()
         }
         // Whether this harness offers its Steel panel to this account (the globe).
         .task(id: pad ? "" : store.account?.login ?? "") { if !pad { await SteelAvailability.shared.check(store) } }

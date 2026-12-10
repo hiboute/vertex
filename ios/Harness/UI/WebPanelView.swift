@@ -29,13 +29,13 @@ struct WebPanelView: View {
 
             ZStack {
                 if Demo.isOn {
-                    ContentUnavailableView(label, systemImage: "safari",
+                    EmptyState(label, systemImage: "safari",
                                            description: Text("Opens this panel from the web app."))
                 } else {
                     WebPanelWeb(label: label, cookieHeader: store.auth.cookieHeader, opened: $opened, failed: $failed)
                         .opacity(opened ? 1 : 0)
                     if failed {
-                        ContentUnavailableView("Could not open \(label)", systemImage: "exclamationmark.triangle",
+                        EmptyState("Could not open \(label)", systemImage: "exclamationmark.triangle",
                                                description: Text("The web app did not show this panel."))
                     } else if !opened {
                         ProgressView()

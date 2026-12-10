@@ -102,7 +102,7 @@ struct ProjectSidePanel<Context: View>: View {
                                     openFile: openFile, openingFile: openingFile)
                             .overlay {
                                 if let u = model.unavailable {
-                                    ContentUnavailableView("Threads are not on this server yet", systemImage: "tray.full", description: Text(u))
+                                    EmptyState("Threads are not on this server yet", systemImage: "tray.full", description: Text(u))
                                         .background(Theme.bg)
                                 }
                             }
@@ -867,10 +867,10 @@ struct ProjectScheduledView: View {
             .scrollContentBackground(.hidden)
             .overlay {
                 if !available {
-                    ContentUnavailableView("Scheduled tasks are off", systemImage: "calendar.badge.clock",
+                    EmptyState("Scheduled tasks are off", systemImage: "calendar.badge.clock",
                                            description: Text("Turn on Automations on the server to schedule work for this project."))
                 } else if loaded && tasks.isEmpty {
-                    ContentUnavailableView("Nothing scheduled", systemImage: "calendar.badge.clock",
+                    EmptyState("Nothing scheduled", systemImage: "calendar.badge.clock",
                                            description: Text("A scheduled task starts a thread of this project each time it runs."))
                 }
             }

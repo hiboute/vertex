@@ -490,7 +490,7 @@ struct DesignSystemsListView: View {
                 if !loaded {
                     ProgressView()
                 } else if shown.isEmpty {
-                    ContentUnavailableView(systems.isEmpty ? "No design systems" : "Nothing found", systemImage: "paintpalette",
+                    EmptyState(systems.isEmpty ? "No design systems" : "Nothing found", systemImage: "paintpalette",
                                            description: Text(systems.isEmpty ? "Make one with New design system." : "No design system has this name."))
                 }
             }
@@ -693,7 +693,7 @@ struct DesignSystemDetailView: View {
                     }
                 }
             } else if let error {
-                ContentUnavailableView("Could not open it", systemImage: "exclamationmark.triangle", description: Text(error))
+                EmptyState("Could not open it", systemImage: "exclamationmark.triangle", description: Text(error))
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -1113,7 +1113,7 @@ private struct DesignFilePreview: View {
                             .padding(Space.l)
                     }
                 } else if let error {
-                    ContentUnavailableView("Could not open it", systemImage: "exclamationmark.triangle", description: Text(error))
+                    EmptyState("Could not open it", systemImage: "exclamationmark.triangle", description: Text(error))
                 } else {
                     ProgressView()
                 }

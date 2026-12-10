@@ -261,9 +261,9 @@ struct ProjectsTabView: View {
                 .refreshable { await load() }
                 .overlay {
                     if let unavailable {
-                        ContentUnavailableView("Projects are not on this server yet", systemImage: "tray.full", description: Text(unavailable))
+                        EmptyState("Projects are not on this server yet", systemImage: "tray.full", description: Text(unavailable))
                     } else if loaded && projects.isEmpty {
-                        ContentUnavailableView("No projects yet", systemImage: "tray.full",
+                        EmptyState("No projects yet", systemImage: "tray.full",
                                                description: Text("A project keeps instructions, files and chats together."))
                     }
                 }
@@ -288,7 +288,7 @@ struct ProjectsTabView: View {
         // (Project chat, Threads, Code, Artifacts), on the iPad the project chat with its right panel.
         // A repository linked on the project's page changes the project: read the list again.
         .fullScreenCover(item: $opened, onDismiss: { openedThread = nil; Task { await load() } }) { p in
-            projectHome(p)
+            projectHome(p).themeGlowOverCover()
         }
     }
 
@@ -317,7 +317,7 @@ struct ProjectsTabView: View {
             projects = try await Projects.list(store.rpc); unavailable = nil; ProjectIndex.shared.apply(projects)
             #if DEBUG
             // Debug screenshots: -HarnessDemoScreen tab-project opens the first project (project-artifacts on its Context page).
-            if Demo.isOn, ["tab-project", "project-artifacts"].contains(Demo.screen), !loaded, opened == nil { opened = projects.first }
+            if Demo.isOn, ["tab-project", "project-artifacts", "project-threads", "project-code", "project-thread"].contains(Demo.screen), !loaded, opened == nil { opened = projects.first }
             #endif
         }
         catch let e as HarnessError where FeatureAvailability.isRouteMissing(e) {
@@ -885,9 +885,9 @@ struct ArtifactsTabView: View {
             .refreshable { await load() }
             .overlay {
                 if let unavailable {
-                    ContentUnavailableView("Artifacts are not on this server yet", systemImage: "square.on.square", description: Text(unavailable))
+                    EmptyState("Artifacts are not on this server yet", systemImage: "square.on.square", description: Text(unavailable))
                 } else if loaded && shown.isEmpty {
-                    ContentUnavailableView(files.isEmpty ? "No artifacts yet" : "Nothing here", systemImage: "square.on.square",
+                    EmptyState(files.isEmpty ? "No artifacts yet" : "Nothing here", systemImage: "square.on.square",
                                            description: Text(files.isEmpty ? "Make one above, or ask a chat for a doc, a deck or a sheet." : "No artifact matches this filter or search."))
                         .padding(.top, 330)
                 }
