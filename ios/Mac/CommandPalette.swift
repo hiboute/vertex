@@ -66,10 +66,10 @@ struct CommandPalette: View {
     private func panel(_ rows: [PaletteItem]) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").font(.system(size: 15)).foregroundStyle(Theme.tertiary)
+                Image(systemName: "magnifyingglass").font(.ui(size: 15)).foregroundStyle(Theme.tertiary)
                 TextField("Search sessions, pages, actions\u{2026}", text: $query)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 16))
+                    .font(.ui(size: 16))
                     .focused($focused)
                     .onSubmit { activate(at: selectedIndex(in: rows), in: rows) }
                     .onKeyPress(.upArrow) { move(-1, in: rows); return .handled }
@@ -85,7 +85,7 @@ struct CommandPalette: View {
 
             if rows.isEmpty {
                 Text(query.trimmingCharacters(in: .whitespaces).isEmpty ? "Type to search" : "Nothing matches \u{201C}\(query)\u{201D}")
-                    .font(.system(size: 13)).foregroundStyle(Theme.tertiary)
+                    .font(.ui(size: 13)).foregroundStyle(Theme.tertiary)
                     .frame(maxWidth: .infinity).frame(height: 56)
             } else {
                 list(rows)
@@ -110,7 +110,7 @@ struct CommandPalette: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(groups) { g in
                         Text(g.section.title)
-                            .font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.tertiary)
+                            .font(.ui(size: 11, weight: .medium)).foregroundStyle(Theme.tertiary)
                             .padding(.horizontal, 10).padding(.top, 8)
                             .frame(maxWidth: .infinity, minHeight: Self.headerHeight, maxHeight: Self.headerHeight, alignment: .bottomLeading)
                             .accessibilityAddTraits(.isHeader)
@@ -142,18 +142,18 @@ struct CommandPalette: View {
 
     private func row(_ item: PaletteItem, selected: Bool, hover: @escaping (CGPoint) -> Void) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: item.icon).font(.system(size: 13))
+            Image(systemName: item.icon).font(.ui(size: 13))
                 .frame(width: 18)
                 .foregroundStyle(selected ? Theme.ink : Theme.secondary)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title).font(.system(size: 13.5)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.tail)
+                Text(item.title).font(.ui(size: 13.5)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.tail)
                 if let s = item.subtitle, !s.isEmpty {
-                    Text(s).font(.system(size: 11.5)).foregroundStyle(Theme.tertiary).lineLimit(1).truncationMode(.tail)
+                    Text(s).font(.ui(size: 11.5)).foregroundStyle(Theme.tertiary).lineLimit(1).truncationMode(.tail)
                 }
             }
             Spacer(minLength: 8)
             if selected {
-                Image(systemName: "return").font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+                Image(systemName: "return").font(.ui(size: 11)).foregroundStyle(Theme.tertiary)
             }
         }
         .padding(.horizontal, 10)

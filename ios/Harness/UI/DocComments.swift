@@ -130,9 +130,9 @@ struct DocCommentsPanel: View {
                 ZStack {
                     Circle().fill(m.isAgent ? Theme.brand : Theme.sunken)
                     if m.isAgent {
-                        Image(systemName: "sparkle").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                        Image(systemName: "sparkle").font(.ui(size: 10, weight: .bold)).foregroundStyle(.white)
                     } else {
-                        Text(String((m.name.isEmpty ? "You" : m.name).prefix(1)).uppercased()).font(.system(size: 10, weight: .semibold))
+                        Text(String((m.name.isEmpty ? "You" : m.name).prefix(1)).uppercased()).font(.ui(size: 10, weight: .semibold))
                     }
                 }
                 .frame(width: 20, height: 20)

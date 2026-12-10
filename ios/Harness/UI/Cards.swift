@@ -194,11 +194,11 @@ struct ModelSheet: View {
                     Button { model = m; if !m.efforts.contains(where: { $0.id == effort }) { effort = m.fallbackEffort } } label: {
                         HStack(spacing: 10) {
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(m.name).font(.system(size: 13, weight: .medium))
-                                Text(m.groupName).font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+                                Text(m.name).font(.ui(size: 13, weight: .medium))
+                                Text(m.groupName).font(.ui(size: 11)).foregroundStyle(Theme.tertiary)
                             }
                             Spacer()
-                            if m.id == model?.id { Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)) }
+                            if m.id == model?.id { Image(systemName: "checkmark").font(.ui(size: 12, weight: .semibold)) }
                         }
                         .padding(.horizontal, 10).padding(.vertical, 7)
                         .background(m.id == model?.id ? Theme.selected : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -216,7 +216,7 @@ struct ModelSheet: View {
             Segmented(options: store.presets.map { ($0.id, Self.titled($0.name)) }, selection: $permission)
             if permission == "danger-full-access" {
                 Text("Full access lets commands run outside the workspace without asking.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.warnText)
+                    .font(.ui(size: 12)).foregroundStyle(Theme.warnText)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
@@ -239,7 +239,7 @@ struct ModelSheet: View {
     }
 
     private func macSection(_ t: String) -> some View {
-        Text(t).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.secondary)
+        Text(t).font(.ui(size: 12, weight: .medium)).foregroundStyle(Theme.secondary)
     }
 
     /// "auto" → "Auto": names from the server, capitalised like the others.

@@ -24,7 +24,7 @@ struct OrgAvatar: View {
         let hash = org.unicodeScalars.reduce(UInt32(0)) { ($0 &* 31 &+ $1.value) }
         let rgb = Self.colors[Int(hash % UInt32(Self.colors.count))]
         Text(String(org.first ?? "?").uppercased())
-            .font(.system(size: big ? 20 : 14, weight: .semibold))
+            .font(.ui(size: big ? 20 : 14, weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: big ? 44 : 32, height: big ? 44 : 32)
             .background(Color(red: Double((rgb >> 16) & 0xFF) / 255, green: Double((rgb >> 8) & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255),

@@ -317,10 +317,10 @@ struct DesignSystemPicker: View {
                 if busy {
                     ProgressView().controlSize(.mini)
                 } else {
-                    Image(systemName: "paintpalette").font(.system(size: 12, weight: .medium))
+                    Image(systemName: "paintpalette").font(.ui(size: 12, weight: .medium))
                 }
                 Text("Design system: \(currentName)").font(Typo.footnoteStrong).lineLimit(1)
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.tertiary)
+                Image(systemName: "chevron.down").font(.ui(size: 9, weight: .semibold)).foregroundStyle(Theme.tertiary)
             }
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, Space.m).padding(.vertical, 6)

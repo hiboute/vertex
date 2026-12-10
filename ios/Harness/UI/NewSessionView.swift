@@ -181,7 +181,7 @@ struct NewSessionView: View {
                 HStack(spacing: 10) {
                     HarnessMark(size: 24, themedHeight: 44)
                     Text(style == .chat ? heroTitle : "What should the agent work on?")
-                        .font(.system(size: 25, weight: .medium)).multilineTextAlignment(.center)
+                        .font(.ui(size: 25, weight: .medium)).multilineTextAlignment(.center)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("newSession.hero")
                         .hiddenWithServerTheme()
@@ -199,8 +199,8 @@ struct NewSessionView: View {
                             Button(action: clearProject) {
                                 HStack(spacing: 6) {
                                     ProjectTile(project: project, size: 18)
-                                    Text(project.name).font(.system(size: 12)).lineLimit(1)
-                                    Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.tertiary)
+                                    Text(project.name).font(.ui(size: 12)).lineLimit(1)
+                                    Image(systemName: "xmark").font(.ui(size: 9, weight: .semibold)).foregroundStyle(Theme.tertiary)
                                 }
                                 .padding(.leading, 4).padding(.trailing, 8).frame(height: 26)
                                 .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
@@ -274,7 +274,7 @@ struct NewSessionView: View {
                 VStack(spacing: 18) {
                     if style == .code {
                         Image(systemName: "chevron.left.forwardslash.chevron.right")
-                            .font(.system(size: 44, weight: .medium)).foregroundStyle(Theme.brand)
+                            .font(.ui(size: 44, weight: .medium)).foregroundStyle(Theme.brand)
                             .accessibilityHidden(true)
                     } else {
                         HarnessMark(size: 48, color: Theme.brand, themedHeight: 36)
@@ -424,9 +424,9 @@ struct NewSessionView: View {
                     Text(title).lineLimit(1)
                 }
                 if let detail { Text(detail).foregroundStyle(Theme.secondary) }
-                if menu { Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)).foregroundStyle(Theme.tertiary) }
+                if menu { Image(systemName: "chevron.down").font(.ui(size: 8, weight: .semibold)).foregroundStyle(Theme.tertiary) }
             }
-            .font(.system(size: 12))
+            .font(.ui(size: 12))
             .padding(.horizontal, 10).frame(height: 26)
             .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
             .contentShape(Rectangle())

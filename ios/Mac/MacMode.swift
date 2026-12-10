@@ -63,7 +63,7 @@ struct MacModeSwitch: View {
             withAnimation(Motion.standard) { mode = m }
             picked(m)
         } label: {
-            Image(systemName: m.icon).font(.system(size: 12, weight: .medium))
+            Image(systemName: m.icon).font(.ui(size: 12, weight: .medium))
                 .frame(width: 30, height: 24)
                 .foregroundStyle(mode == m ? Theme.ink : Theme.secondary)
                 .background(mode == m ? Theme.bg : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))

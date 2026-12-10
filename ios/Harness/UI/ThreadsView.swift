@@ -128,15 +128,15 @@ struct ThreadStateIcon: View {
         Group {
             switch state {
             case .blocked:
-                Image(systemName: "exclamationmark.bubble").font(.system(size: size * 0.95, weight: .medium))
+                Image(systemName: "exclamationmark.bubble").font(.ui(size: size * 0.95, weight: .medium))
             case .working:
                 RingSpinner(size: size, color: Theme.brand)
             case .failed:
-                Image(systemName: "exclamationmark.circle").font(.system(size: size * 0.95, weight: .medium))
+                Image(systemName: "exclamationmark.circle").font(.ui(size: size * 0.95, weight: .medium))
             case .idle:
                 Circle().stroke(style: StrokeStyle(lineWidth: 1.5, dash: [2, 2.6])).frame(width: size - 2, height: size - 2)
             case .done:
-                Image(systemName: "checkmark.circle").font(.system(size: size * 0.95, weight: .medium))
+                Image(systemName: "checkmark.circle").font(.ui(size: size * 0.95, weight: .medium))
             }
         }
         .foregroundStyle(Self.tint(state))
@@ -265,7 +265,7 @@ struct ThreadRow: View {
 
     private func chip(_ text: String, icon: String, tint: Color) -> some View {
         HStack(spacing: 5) {
-            Image(systemName: icon).font(.system(size: compact ? 10 : 12, weight: .medium))
+            Image(systemName: icon).font(.ui(size: compact ? 10 : 12, weight: .medium))
             Text(text).font(compact ? Typo.caption : Typo.footnote)
         }
         .foregroundStyle(tint)
@@ -326,14 +326,14 @@ struct ArtifactPreviewCard: View {
             Text(file.title).font(.system(size: width > 180 ? 16 : 13, design: .serif)).foregroundStyle(Theme.ink).lineLimit(2)
             if let d = file.updatedAt {
                 Text(d.formatted(date: .abbreviated, time: .omitted))
-                    .font(.system(size: 9)).foregroundStyle(Theme.secondary)
+                    .font(.ui(size: 9)).foregroundStyle(Theme.secondary)
                     .padding(.horizontal, 4).padding(.vertical, 1)
                     .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
             }
             if !file.excerpt.isEmpty && !ArtifactSnapshots.renders(file) {
-                Text(file.excerpt).font(.system(size: 9.5)).foregroundStyle(Theme.secondary).lineLimit(4)
+                Text(file.excerpt).font(.ui(size: 9.5)).foregroundStyle(Theme.secondary).lineLimit(4)
             } else {
-                Image(systemName: ArtifactCard.symbol(file)).font(.system(size: 22)).foregroundStyle(Theme.tertiary)
+                Image(systemName: ArtifactCard.symbol(file)).font(.ui(size: 22)).foregroundStyle(Theme.tertiary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -645,7 +645,7 @@ struct ThreadsList: View {
             HStack(spacing: 6) {
                 Text(count.map { "\(title) · \($0)" } ?? title)
                     .font(compact ? Typo.calloutStrong : Typo.title.weight(.regular))
-                Image(systemName: open ? "chevron.down" : "chevron.right").font(.system(size: compact ? 10 : 13, weight: .semibold))
+                Image(systemName: open ? "chevron.down" : "chevron.right").font(.ui(size: compact ? 10 : 13, weight: .semibold))
                 Spacer(minLength: 0)
             }
             .foregroundStyle(Theme.tertiary)

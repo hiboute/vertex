@@ -89,7 +89,7 @@ struct RecordVoiceSheet: View {
 
         Section {
             if useScript {
-                Text(script).font(.system(size: 19, weight: .regular)).lineSpacing(4)
+                Text(script).font(.ui(size: 19, weight: .regular)).lineSpacing(4)
                     .foregroundStyle(Theme.ink)
                     .padding(.vertical, Space.xs)
                     .textSelection(.enabled)

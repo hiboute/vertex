@@ -129,13 +129,13 @@ struct ArtifactMakeRow: View {
                 if busy == type {
                     ProgressView()
                 } else {
-                    Image(systemName: ArtifactKinds.symbol(type) ?? "doc").font(.system(size: tile * 0.36, weight: .medium)).foregroundStyle(tint)
+                    Image(systemName: ArtifactKinds.symbol(type) ?? "doc").font(.ui(size: tile * 0.36, weight: .medium)).foregroundStyle(tint)
                 }
             }
             .frame(width: width ?? tile, height: tile)
             .overlay(alignment: width == nil ? .topTrailing : .topLeading) {
                 if ArtifactKinds.beta.contains(type) {
-                    Text("Beta").font(.system(size: 9, weight: .semibold)).foregroundStyle(tint)
+                    Text("Beta").font(.ui(size: 9, weight: .semibold)).foregroundStyle(tint)
                         .padding(.horizontal, 5).padding(.vertical, 2)
                         .background(Theme.surface, in: Capsule())
                         .padding(5)

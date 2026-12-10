@@ -61,7 +61,7 @@ struct TrajectoryView: View {
         let isOpen = open.contains(r.id)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(r.turn.map { "Turn \($0)" } ?? "").font(.system(size: 10)).foregroundStyle(Theme.tertiary)
+                Text(r.turn.map { "Turn \($0)" } ?? "").font(.ui(size: 10)).foregroundStyle(Theme.tertiary)
                     .frame(width: 44, alignment: .leading)
                 Text(r.role.uppercased())
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))

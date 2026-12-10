@@ -133,7 +133,7 @@ struct NodView: View {
                     let v = text.trimmingCharacters(in: .whitespacesAndNewlines)
                     Task { await send(v, fromDraft: true) }
                 } label: {
-                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 30)).foregroundStyle(Theme.brand)
+                    Image(systemName: "arrow.up.circle.fill").font(.ui(size: 30)).foregroundStyle(Theme.brand)
                 }
                 .buttonStyle(.plain)
                 .disabled(busy || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

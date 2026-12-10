@@ -103,7 +103,7 @@ struct MoveSessionView: View {
             ZStack {
                 Circle().fill(Theme.sunken).frame(width: 32, height: 32)
                 Image(systemName: done != nil ? "checkmark" : "arrow.right")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.ui(size: 13, weight: .bold))
                     .foregroundStyle(done != nil ? Theme.success : (destination == nil ? Theme.tertiary : Theme.brand))
                     .symbolEffect(.pulse, isActive: working != nil)
             }
@@ -128,7 +128,7 @@ struct MoveSessionView: View {
             Text(caption.uppercased()).font(Typo.micro.weight(.semibold)).tracking(0.6).foregroundStyle(Theme.tertiary)
             HStack(spacing: Space.s) {
                 Image(systemName: place.icon)
-                    .font(.system(size: 18, weight: .regular))
+                    .font(.ui(size: 18, weight: .regular))
                     .foregroundStyle(emphasis ? Theme.brand : Theme.secondary)
                     .frame(width: 26)
                 Text(place.title).font(Typo.bodyStrong).foregroundStyle(place.isPlaceholder ? Theme.tertiary : Theme.ink).lineLimit(1)
@@ -174,7 +174,7 @@ struct MoveSessionView: View {
             HStack(spacing: Space.m) {
                 ZStack {
                     RoundedRectangle(cornerRadius: Radius.sm, style: .continuous).fill(picked ? Theme.brand.opacity(0.14) : Theme.sunken)
-                    Image(systemName: icon).font(.system(size: 17)).foregroundStyle(picked ? Theme.brand : Theme.secondary)
+                    Image(systemName: icon).font(.ui(size: 17)).foregroundStyle(picked ? Theme.brand : Theme.secondary)
                 }
                 .frame(width: 38, height: 38)
                 VStack(alignment: .leading, spacing: 2) {
@@ -187,7 +187,7 @@ struct MoveSessionView: View {
                 }
                 Spacer(minLength: 0)
                 Image(systemName: picked ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 18)).foregroundStyle(picked ? Theme.brand : Theme.hairline)
+                    .font(.ui(size: 18)).foregroundStyle(picked ? Theme.brand : Theme.hairline)
             }
             .padding(.horizontal, Space.m).padding(.vertical, Space.s + 2)
             .contentShape(Rectangle())
@@ -267,7 +267,7 @@ struct MoveSessionView: View {
                             Circle().fill(state == .done ? Theme.success : state == .current ? Theme.brand.opacity(0.15) : Theme.sunken)
                                 .frame(width: 22, height: 22)
                             switch state {
-                            case .done: Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                            case .done: Image(systemName: "checkmark").font(.ui(size: 10, weight: .bold)).foregroundStyle(.white)
                             case .current: ProgressView().controlSize(.mini)
                             case .waiting: Circle().fill(Theme.idle).frame(width: 6, height: 6)
                             }
@@ -302,7 +302,7 @@ struct MoveSessionView: View {
     private func doneCard(_ r: SessionMoveResult) -> some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.s) {
-                Image(systemName: "checkmark.seal.fill").font(.system(size: 22)).foregroundStyle(Theme.success)
+                Image(systemName: "checkmark.seal.fill").font(.ui(size: 22)).foregroundStyle(Theme.success)
                 Text("Moved to \(r.toKind == "device" ? (r.deviceName ?? "the Mac") : "the cloud")").font(Typo.title)
             }
             VStack(alignment: .leading, spacing: Space.xs) {

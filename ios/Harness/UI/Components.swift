@@ -100,7 +100,7 @@ struct DSButtonStyle: ButtonStyle {
         #if os(macOS)
         // Mac buttons hug their label at a native size: rounded 7, 13 pt, never full width.
         configuration.label
-            .font(.system(size: 13, weight: .medium))
+            .font(.ui(size: 13, weight: .medium))
             .lineLimit(1)
             .padding(.horizontal, 12)
             .frame(minHeight: 28)

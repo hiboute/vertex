@@ -103,8 +103,8 @@ struct ChatView: View {
                     Button("Export…", systemImage: "square.and.arrow.up") { showExport = true }
                 } label: {
                     HStack(spacing: 5) {
-                        Text(controller.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
-                        Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.tertiary)
+                        Text(controller.title).font(.ui(size: 14, weight: .medium)).lineLimit(1)
+                        Image(systemName: "chevron.down").font(.ui(size: 9, weight: .semibold)).foregroundStyle(Theme.tertiary)
                     }
                     .padding(.horizontal, 8).frame(height: 28)
                     .contentShape(Rectangle())

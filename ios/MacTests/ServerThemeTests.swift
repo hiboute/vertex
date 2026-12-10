@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 @testable import Vertex
 
 /// A theme plugin's `/vertex-theme.json` (ServerTheme): how the file reads,
@@ -86,5 +87,30 @@ final class ServerThemeTests: XCTestCase {
         try "https://other.example/|me".write(to: folder.appending(path: "key"), atomically: true, encoding: .utf8)
         XCTAssertFalse(ServerTheme(folder: folder).isActive)
         try? FileManager.default.removeItem(at: folder)
+    }
+
+    func testChromeFontsTakeTheThemeFace() {
+        XCTAssertEqual(Font.ui(size: 13), .system(size: 13))
+        XCTAssertEqual(Font.ui(size: 12, weight: .semibold), .system(size: 12, weight: .semibold))
+        ThemeOverrides.current.set(colors: nil, regular: "Jost-Regular", medium: "Jost-Medium")
+        XCTAssertEqual(Font.ui(size: 13), .custom("Jost-Regular", fixedSize: 13))
+        XCTAssertEqual(Font.ui(size: 12, weight: .semibold), .custom("Jost-Medium", fixedSize: 12))
+        XCTAssertEqual(Font.ui(size: 12, weight: .light), .custom("Jost-Regular", fixedSize: 12))
+    }
+
+    /// The Mac app's own screens draw their text in `Font.ui` or the `Theme`
+    /// fonts, so a theme's face reaches the sidebar, menus and pages; the
+    /// welcome window is drawn before any server is known.
+    func testMacScreensUseThemeableFonts() throws {
+        let mac = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Mac")
+        let files = try FileManager.default.contentsOfDirectory(at: mac, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "MacWelcomeView.swift" }
+        XCTAssertFalse(files.isEmpty)
+        let fixed = try NSRegularExpression(pattern: #"\.font\(\.system\(size: [^,)]+(, weight: \.[a-z]+)?\)\)"#)
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            let hits = fixed.numberOfMatches(in: text, range: NSRange(text.startIndex..., in: text))
+            XCTAssertEqual(hits, 0, "\(file.lastPathComponent): use .font(.ui(size:weight:)) so a server theme's font applies")
+        }
     }
 }

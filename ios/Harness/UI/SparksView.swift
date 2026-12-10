@@ -199,7 +199,7 @@ struct SparksView: View {
         } label: {
             HStack(spacing: 4) {
                 Text(selection.wrappedValue[keyPath: label])
-                Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
+                Image(systemName: "chevron.down").font(.ui(size: 10, weight: .semibold))
             }
             .font(Typo.footnoteStrong).foregroundStyle(Theme.ink)
             .padding(.horizontal, 10).padding(.vertical, 5)
@@ -504,8 +504,8 @@ struct SparksView: View {
 
     private func macMetric(_ title: String, _ value: String?) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.system(size: 11)).foregroundStyle(Theme.tertiary)
-            Text(value ?? "-").font(.system(size: 13, weight: .medium)).monospacedDigit()
+            Text(title).font(.ui(size: 11)).foregroundStyle(Theme.tertiary)
+            Text(value ?? "-").font(.ui(size: 13, weight: .medium)).monospacedDigit()
         }
     }
 

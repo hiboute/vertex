@@ -1179,7 +1179,7 @@ struct SandboxProgressCard: View {
                     let last = i == progress.phases.count - 1
                     HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                         Image(systemName: last ? "circle.dotted" : "checkmark.circle.fill")
-                            .font(.system(size: 11))
+                            .font(.ui(size: 11))
                             .foregroundStyle(last ? Theme.brand : Theme.success)
                             .frame(width: 14)
                         Text(p.text).font(last ? Typo.captionStrong : Typo.caption)

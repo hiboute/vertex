@@ -228,6 +228,15 @@ extension Font {
         return .system(size: Theme.scale(size), weight: weight, design: design)
     }
 
+    /// The system font at a fixed size (the app's chrome: sidebar, menus, rows).
+    /// With a server theme's font (ServerTheme), its face for the weight.
+    static func ui(size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        if let name = ThemeOverrides.current.fontName(bold: Self.boldWeights.contains(weight)) {
+            return .custom(name, fixedSize: size)
+        }
+        return .system(size: size, weight: weight)
+    }
+
     private static let boldWeights: Set<Font.Weight> = [.medium, .semibold, .bold, .heavy, .black]
 }
 
@@ -314,7 +323,7 @@ struct RoundIcon: View {
     var body: some View {
         #if os(macOS)
         // A toolbar glyph, as Mac apps draw them: no round face.
-        Image(systemName: systemName).font(.system(size: 14, weight: .regular))
+        Image(systemName: systemName).font(.ui(size: 14, weight: .regular))
             .frame(width: Size.iconButton, height: Size.iconButton)
             .contentShape(Rectangle())
         #else

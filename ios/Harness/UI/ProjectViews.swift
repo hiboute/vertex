@@ -44,9 +44,9 @@ struct ProjectTile: View {
             if project.icon.isEmpty {
                 // No emoji: the name's first letter, in the tile's colour.
                 Text(project.name.first.map { String($0).uppercased() } ?? "?")
-                    .font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(tint ?? Theme.secondary)
+                    .font(.ui(size: size * 0.42, weight: .semibold)).foregroundStyle(tint ?? Theme.secondary)
             } else {
-                Text(project.icon).font(.system(size: size * 0.46))
+                Text(project.icon).font(.ui(size: size * 0.46))
             }
         }
         .frame(width: size, height: size)

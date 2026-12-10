@@ -198,6 +198,16 @@ final class ServerTheme {
     #if DEBUG
     /// Tests and look snapshots: apply a theme whose assets are already in `folder`.
     func adoptForTesting(_ file: ServerThemeFile) { adopt(file) }
+
+    /// Look snapshots: apply the `theme.json` of a folder that also holds its
+    /// assets under their local names (`localName`). False when it holds no theme.
+    @discardableResult
+    func adoptForTesting(folder: URL) -> Bool {
+        guard let data = try? Data(contentsOf: folder.appending(path: "theme.json")),
+              let file = ServerThemeFile.parse(data) else { return false }
+        adopt(file, from: folder)
+        return true
+    }
     #endif
 
     // MARK: -
@@ -249,7 +259,8 @@ final class ServerTheme {
     }
 
     /// Apply a theme whose assets are in `folder`.
-    private func adopt(_ file: ServerThemeFile) {
+    private func adopt(_ file: ServerThemeFile, from assets: URL? = nil) {
+        let folder = assets ?? folder
         var regular: String?, medium: String?
         for f in file.font?.files ?? [] {
             guard let name = Self.registerFont(at: folder.appending(path: Self.localName(f.url))) else { continue }

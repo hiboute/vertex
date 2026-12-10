@@ -528,12 +528,12 @@ struct MacPageHeader<Actions: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .center, spacing: Space.s) {
-                Text(title).font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.ink)
+                Text(title).font(.ui(size: 22, weight: .semibold)).foregroundStyle(Theme.ink)
                 Spacer(minLength: Space.l)
                 if let search {
                     HStack(spacing: 6) {
-                        Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(Theme.tertiary)
-                        TextField(searchPrompt, text: search).textFieldStyle(.plain).font(.system(size: 13))
+                        Image(systemName: "magnifyingglass").font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
+                        TextField(searchPrompt, text: search).textFieldStyle(.plain).font(.ui(size: 13))
                     }
                     .padding(.horizontal, 8).frame(width: 220, height: 28)
                     .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8))
@@ -542,7 +542,7 @@ struct MacPageHeader<Actions: View>: View {
                 actions
             }
             if let subtitle {
-                Text(subtitle).font(.system(size: 13)).foregroundStyle(Theme.secondary)
+                Text(subtitle).font(.ui(size: 13)).foregroundStyle(Theme.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -608,7 +608,7 @@ private struct MacBackHeader: ViewModifier {
                     HStack(spacing: 6) {
                         Button { dismiss() } label: {
                             HStack(spacing: 4) {
-                                Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
+                                Image(systemName: "chevron.left").font(.ui(size: 11, weight: .semibold))
                                 Text(parent)
                             }
                             .contentShape(Rectangle())
@@ -617,11 +617,11 @@ private struct MacBackHeader: ViewModifier {
                         .foregroundStyle(Theme.secondary)
                         .keyboardShortcut("[", modifiers: .command)
                         .help("Back (⌘[)")
-                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.tertiary)
+                        Image(systemName: "chevron.right").font(.ui(size: 9, weight: .semibold)).foregroundStyle(Theme.tertiary)
                         Text(title).foregroundStyle(Theme.secondary).lineLimit(1)
                     }
-                    .font(.system(size: 13))
-                    Text(title).font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                    .font(.ui(size: 13))
+                    Text(title).font(.ui(size: 22, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
                 }
                 .padding(.horizontal, 28).padding(.top, 8).padding(.bottom, 12)
                 .frame(maxWidth: MacLayout.page, alignment: .leading)
