@@ -110,6 +110,7 @@ import { createAppUpdates, PREFIX as APP_UPDATES_PATH } from './gate/app-updates
 import { createRpcOnce } from './gate/rpc-once.mjs'
 import { createPluginVersions } from './gate/plugin-versions.mjs'
 import { createPluginAutoUpdate, findUpdates, installUpdates, loadUpdateRules } from './gate/plugin-auto-update.mjs'
+import { REPLACED, planFor as mergePlanFor, carryOut as mergeCarryOut } from './gate/plugin-merges.mjs'
 import { modelIdentity } from './compute-queue/identity.js'
 import { CORE_CHECK_ID, createCoreConsole } from './gate/spark-console.mjs'
 import { createRuntimeGate } from './gate/preview.mjs'
@@ -729,6 +730,45 @@ async function pluginAutoUpdateRoute(req, res, me, access) {
     if (!e.status) log(`plugin auto-update: ${e.stack || e.message}`)
     return json(res, e.status || 500, { error: e.status ? e.message : 'The change did not go through' })
   }
+}
+
+// Plugins that became one (gate/plugin-merges.mjs): once a person's dsh is up, the separate bundles they
+// installed are replaced by the one bundle, for admins too, before their profile follows "Plugins for
+// everyone". Once per person while the gate runs; a run that failed is tried again after MERGE_RETRY_MS.
+const MERGE_RETRY_MS = 10 * 60_000
+const mergesSettled = new Map() // login -> {ok, at}
+const mergesRunning = new Map() // login -> the run's promise
+
+/** @returns {Promise<void>} settled once the person's profile has nothing left to move, or the run ended. */
+function followMerges(u, dsh) {
+  if (mergesRunning.has(u.login)) return mergesRunning.get(u.login)
+  const last = mergesSettled.get(u.login)
+  if (last && (last.ok || Date.now() - last.at < MERGE_RETRY_MS)) return Promise.resolve()
+  const full = users.getUser(u.login)
+  if (!full) return Promise.resolve()
+  const profile = path.join(full.dshHome, 'profiles', 'web')
+  const plan = mergePlanFor(profile)
+  if (!plan.length) { mergesSettled.set(u.login, { ok: true, at: Date.now() }); return Promise.resolve() }
+  const run = versionsChange.then(() => mergeCarryOut(plan, {
+    manager: (method, args) => dshCall(dsh, 'pluginManager', method, args),
+    market: (method, args) => dshCall(dsh, 'pluginMarket', method, args),
+  })).then((out) => {
+    for (const d of out.done) {
+      log(`plugin merges: @${u.login} ${d.parts.join(', ')} -> ${d.into} ${d.version}`)
+      audit.record({ who: u.login, kind: 'admin', detail: `Plugins regrouped: ${d.parts.join(', ')} became ${d.into}${d.version ? ` ${d.version}` : ''}` })
+      if (full.role === 'admin' && d.spec) {
+        const mine = pluginVersions.installedIn(profile).find((p) => p.name === d.into)
+        pluginVersions.adoptMerge(u.login, { into: d.into, parts: d.parts, spec: mine?.spec ?? d.spec, version: mine?.version ?? d.version, description: mine?.description ?? '' })
+      }
+    }
+    for (const f of out.failed) log(`plugin merges: @${u.login} ${f.into}: ${f.why}`)
+    mergesSettled.set(u.login, { ok: !out.failed.length, at: Date.now() })
+  }).catch((e) => {
+    mergesSettled.set(u.login, { ok: false, at: Date.now() })
+    log(`plugin merges: @${u.login}: ${e.message}`)
+  }).finally(() => mergesRunning.delete(u.login))
+  mergesRunning.set(u.login, run)
+  return run
 }
 
 async function pluginVersionsRoute(req, res, me, access) {
@@ -1833,7 +1873,7 @@ pushGate.start()
 const brand = createBrand({ log })
 // The theme an admin applies to everyone (Settings > Brand), linked into each profile by install-roadmap.mjs.
 const platformTheme = createPlatformTheme({ log })
-const pluginVersions = createPluginVersions({ file: path.join(store.AUTH_DIR, 'plugin-versions.json'), log })
+const pluginVersions = createPluginVersions({ file: path.join(store.AUTH_DIR, 'plugin-versions.json'), log, replaced: REPLACED })
 // Automatic plugin updates on the admin's schedule (gate/plugin-auto-update.mjs), looked at every 5 minutes.
 const pluginAutoUpdate = createPluginAutoUpdate({ file: path.join(store.AUTH_DIR, 'plugin-auto-update.json'), log })
 setInterval(() => {
@@ -2015,8 +2055,10 @@ const server = http.createServer(async (req, res) => {
     // Plugin management calls: once per rpcId (gate/rpc-once.mjs).
     // A person's own change to a plugin an admin manages for everyone (gate/plugin-versions.mjs) is refused or
     // turned into the admin's version; their profile follows a change made while their dsh was not running.
-    if (u.role !== 'admin') followVersions(u)
-    followAutoUpdate(u)
+    followMerges(u, dsh).then(() => {
+      if (u.role !== 'admin') followVersions(u)
+      followAutoUpdate(u)
+    })
     if (rpcOnce.applies(req, url)) return void rpcOnce.handle(req, res, u.login, (body) => {
       const checked = u.role === 'admin' ? null : pluginVersions.guard(body)
       if (checked?.answer) return Promise.resolve({ status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }, body: Buffer.from(JSON.stringify(checked.answer)) })
