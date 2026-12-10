@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { MERGES, REPLACED, planFor, findTarget, carryOut } from './plugin-merges.mjs'
+import { MERGES, REPLACED, planFor, findTarget, carryOut, createPendingMerges, settledPending } from './plugin-merges.mjs'
 import { createPluginVersions } from './plugin-versions.mjs'
 
 const tmp = (t) => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugin-merges-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir }
@@ -79,9 +79,53 @@ test('planFor: one step per group with a part installed; links and profiles with
 test('findTarget takes the default version from the index of the parts\' repository', async () => {
   const { market } = fakeDsh()
   assert.deepEqual(await findTarget('@local/projects', [part('projects', 'project-memory')], market), { spec: whole('projects'), version: '2.0.0', index: INDEX })
-  // Parts from nowhere known: the first index that lists it.
-  assert.equal((await findTarget('@local/projects', ['1.0.0'], market)).index, 'https://elsewhere.test/index.json')
-  assert.match((await findTarget('@local/projects', [], fakeDsh({ entries: {} }).market)).spec, /someone\/fork/)
+  // Parts with no repository (a registry version): still only the Vertex plugins repository.
+  assert.equal((await findTarget('@local/projects', ['1.0.0'], market)).index, INDEX)
+  // Another index listing the same name from another repository installs nothing.
+  assert.equal(await findTarget('@local/projects', [part('projects', 'project-memory')], fakeDsh({ entries: {} }).market), null)
+})
+
+test('findTarget skips a version this dsh does not accept, and takes another one it accepts', async () => {
+  const at = (v, compatibility) => ({ version: v, compatibility, install: { spec: whole('projects').replace(NEW, v.replace(/\./g, '').padEnd(40, 'a')) } })
+  const market = async (method) => method === 'listIndexes' ? [{ url: INDEX }] : { entries: [{ name: '@local/projects', defaultVersion: '2.1.0', versions: [at('2.1.0', { compatible: false }), at('2.0.0', { compatible: true })] }] }
+  assert.equal((await findTarget('@local/projects', [], market)).version, '2.0.0')
+  const none = async (method) => method === 'listIndexes' ? [{ url: INDEX }] : { entries: [{ name: '@local/projects', defaultVersion: '2.1.0', versions: [at('2.1.0', { compatible: false })] }] }
+  assert.equal(await findTarget('@local/projects', [], none), null)
+  const exempt = async (method) => method === 'listIndexes' ? [{ url: INDEX }] : { entries: [{ name: '@local/projects', defaultVersion: '2.1.0', versions: [at('2.1.0', { compatible: false, exempted: true })] }] }
+  assert.equal((await findTarget('@local/projects', [], exempt)).version, '2.1.0')
+})
+
+test('a run that removed the parts but could not install the bundle or put them back is picked up again', async (t) => {
+  const root = tmp(t)
+  const deps = { '@local/project-memory': part('projects', 'project-memory'), '@local/project-threads': part('projects', 'project-threads') }
+  const dir = profile(root, deps)
+  const pending = createPendingMerges(path.join(root, 'pending.json'))
+  const keep = pending.keeper('bob')
+  const broken = fakeDsh({ listed: [{ name: '@local/project-threads', enabled: false }], fail: { [`installBundle ${whole('projects')}`]: 'offline', [`installBundle ${part('projects', 'project-memory')}`]: 'offline', [`installBundle ${part('projects', 'project-threads')}`]: 'offline' } })
+  const first = await carryOut(planFor(dir), { ...broken, keep })
+  assert.match(first.failed[0].why, /could not be put back/)
+  assert.deepEqual(pending.of('bob'), { '@local/projects': [
+    { name: '@local/project-memory', spec: part('projects', 'project-memory'), enabled: true },
+    { name: '@local/project-threads', spec: part('projects', 'project-threads'), enabled: false },
+  ] })
+  // The dsh removed them from the profile.
+  write(path.join(dir, 'package.json'), { dependencies: {} })
+  const plan = planFor(dir, pending.of('bob'))
+  assert.deepEqual(plan.map((s) => [s.into, s.parts.map((p) => [p.name, p.gone])]), [['@local/projects', [['@local/project-memory', true], ['@local/project-threads', true]]]])
+  const ok = fakeDsh()
+  const second = await carryOut(plan, { ...ok, keep })
+  assert.deepEqual(second.failed, [])
+  assert.deepEqual(ok.calls.slice(1), [['installBundle', whole('projects'), true]])
+  assert.deepEqual(pending.of('bob'), {})
+
+  // No index lists the bundle any more: the missing parts are put back instead.
+  keep('@local/chat', [{ name: '@local/chat-mode', spec: part('chat', 'chat-mode'), enabled: true }])
+  const unlisted = fakeDsh({ entries: {} })
+  unlisted.market = async (method) => (method === 'listIndexes' ? [{ url: INDEX }] : { entries: [] })
+  const third = await carryOut(planFor(dir, pending.of('bob')), { ...unlisted, keep })
+  assert.match(third.failed[0].why, /no plugin index lists it/)
+  assert.deepEqual(unlisted.calls.slice(1), [['installBundle', part('chat', 'chat-mode'), true]])
+  assert.deepEqual(pending.of('bob'), {})
 })
 
 test('carryOut removes the parts, then installs the bundle, enabled when any part was', async (t) => {
@@ -154,11 +198,18 @@ test('Plugins for everyone: a choice for the parts waits, then becomes one choic
   assert.equal(versions.guard(Buffer.from(JSON.stringify({ type: 'client-request', rpcId: '1', method: 'pluginManager/removeBundle', payload: { args: { name: '@local/project-threads' } } }))), null)
 
   assert.equal(versions.adoptMerge('alice', { into: '@local/runners', parts: ['@local/environments'], spec: whole('runners'), version: '2.0.0' }), false)
-  assert.equal(versions.adoptMerge('alice', { into: '@local/projects', parts: MERGES[0].from, spec: whole('projects'), version: '2.0.0', description: 'Projects' }), true)
+  // The admin had only project-memory: the choice for project-threads moves too.
+  assert.equal(versions.adoptMerge('alice', { into: '@local/projects', parts: ['@local/project-memory'], spec: whole('projects'), version: '2.0.0', description: 'Projects' }), true)
   const { plugins, by } = versions.current()
   assert.deepEqual(Object.keys(plugins).sort(), ['@local/coder-devbox', '@local/projects'])
   assert.deepEqual(plugins['@local/projects'], { mode: 'everyone', spec: whole('projects'), version: '2.0.0', description: 'Projects' })
   assert.equal(by, 'alice')
   // Now everyone gets the bundle, and nobody the parts.
   assert.deepEqual(versions.planFor(profile(path.join(root, 'carol'), {})), [{ name: '@local/projects', action: 'install', mode: 'everyone', spec: whole('projects'), version: '2.0.0', from: null }])
+})
+
+test('settledPending: a record whose bundle or parts are back can go', (t) => {
+  const pending = { '@local/chat': [{ name: '@local/chat-mode' }], '@local/projects': [{ name: '@local/project-memory' }, { name: '@local/lean-preset' }], '@local/runners': [{ name: '@local/environments' }] }
+  const dir = profile(tmp(t), { '@local/chat': whole('chat'), '@local/project-memory': part('projects', 'project-memory'), '@local/environments': part('runners', 'environments') })
+  assert.deepEqual(settledPending(dir, pending), ['@local/chat', '@local/runners'])
 })

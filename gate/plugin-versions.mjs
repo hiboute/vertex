@@ -175,7 +175,9 @@ export function createPluginVersions({ file, log = () => {}, replaced = new Map(
    */
   function adoptMerge(by, { into, parts, spec, version, description = '' }) {
     const saved = read()
-    const chosen = parts.filter((name) => saved.plugins[name])
+    // Every bundle the new one replaced, also those this admin did not have.
+    const group = new Set([...parts, ...[...replaced].filter(([, to]) => to === into).map(([name]) => name)])
+    const chosen = [...group].filter((name) => saved.plugins[name])
     if (!chosen.length || !specOrigin(spec, into)) return false
     const plugins = { ...saved.plugins }
     const mode = chosen.some((name) => plugins[name].mode === 'everyone') || plugins[into]?.mode === 'everyone' ? 'everyone' : 'same'

@@ -43,26 +43,52 @@ function dependenciesOf(profileDir) {
  * installed from an index or a registry. `installed` says the new bundle is already there (a run that was cut
  * off after its install): only the parts are left to remove. A link (the image's own bundle) is never touched.
  * @param {string} profileDir the person's web profile.
+ * @param {Record<string, Array<{name, spec, enabled}>>} [pending] parts a run removed without installing the
+ *   bundle (`keep` of carryOut), by bundle: planned again (`gone: true`) until the bundle or they are back.
  */
-export function planFor(profileDir) {
+export function planFor(profileDir, pending = {}) {
   const deps = dependenciesOf(profileDir)
   const out = []
   for (const { into, from } of MERGES) {
     const parts = from.filter((name) => Object.hasOwn(deps, name) && specOrigin(deps[name], name)).map((name) => ({ name, spec: deps[name] }))
-    if (!parts.length) continue
     const has = Object.hasOwn(deps, into) ? deps[into] : undefined
+    // Parts a cut-off or failed run removed, while the bundle is still missing: they count as the person's.
+    if (has === undefined) {
+      for (const p of pending[into] ?? []) if (!parts.some((x) => x.name === p.name) && specOrigin(p.spec, p.name)) parts.push({ name: p.name, spec: p.spec, gone: true, enabled: p.enabled !== false })
+    }
+    if (!parts.length) continue
     if (typeof has === 'string' && has.startsWith('link:')) continue
     out.push({ into, parts, installed: has !== undefined })
   }
   return out
 }
 
+/**
+ * The records of `pending` that are done: the bundle is installed, or every recorded part is in the profile
+ * again. The caller clears them, so a bundle the person removes later is not brought back.
+ * @param {string} profileDir the person's web profile.
+ * @param {Record<string, Array<{name}>>} pending
+ * @returns {string[]} the bundle names whose record can go.
+ */
+export function settledPending(profileDir, pending) {
+  const deps = dependenciesOf(profileDir)
+  return Object.entries(pending).filter(([into, parts]) => Object.hasOwn(deps, into) || (parts ?? []).every((p) => Object.hasOwn(deps, p.name))).map(([into]) => into)
+}
+
 /** The origin (`github.com/<owner>/<repo>`) of a Git spec, without its folder, or null. */
 const repoOf = (spec) => specOrigin(spec)?.origin.split('|')[0] ?? null
 
+/** The repository the regrouped bundles come from. */
+export const SOURCE_REPO = 'github.com/hiboute/vertex-plugins-public'
+
+/** A version this dsh accepts, as Discover and the Updates tab decide it. */
+const installable = (v) => v?.compatibility === undefined || v.compatibility?.compatible === true || v.compatibility?.exempted === true
+
 /**
- * The install target of a bundle from the indexes a person's dsh uses: the index that lists it from the same
- * repository as the parts comes first. Null when no index lists a version this dsh accepts.
+ * The install target of a bundle from the indexes a person's dsh uses. Only a version from SOURCE_REPO or
+ * from the repository the parts came from is taken: another index listing the same name installs nothing,
+ * since this runs without the person choosing it. Null when no index lists such a version that this dsh
+ * accepts (its default version, else the newest accepted one).
  * @param {string} name the bundle's package name.
  * @param {string[]} partSpecs the specs the parts were installed from.
  * @param {(method: string, args: object) => Promise<any>} market one plugin market call.
@@ -70,44 +96,52 @@ const repoOf = (spec) => specOrigin(spec)?.origin.split('|')[0] ?? null
  */
 export async function findTarget(name, partSpecs, market) {
   const indexes = ((await market('listIndexes', {})) || []).filter((i) => typeof i?.url === 'string' && !i.error)
-  const repos = new Set(partSpecs.map(repoOf).filter(Boolean))
-  const found = []
+  const trusted = new Set([SOURCE_REPO, ...partSpecs.map(repoOf).filter(Boolean)])
   for (const { url } of indexes) {
     let result
     try { result = await market('search', { url, query: { text: name, sort: { kind: 'index' }, offset: 0, limit: 100, refresh: true } }) } catch { continue }
     const entry = (result?.entries ?? []).find((e) => e?.name === name)
-    const version = entry?.versions?.find((v) => v.version === entry.defaultVersion)
-    if (!version || typeof version.install?.spec !== 'string') continue
-    found.push({ spec: version.install.spec, version: version.version, index: url, same: repos.has(repoOf(version.install.spec)) })
+    const ok = (v) => v && typeof v.install?.spec === 'string' && trusted.has(repoOf(v.install.spec)) && installable(v)
+    const versions = (entry?.versions ?? []).filter(ok)
+    const version = versions.find((v) => v.version === entry.defaultVersion) ?? versions[0]
+    if (version) return { spec: version.install.spec, version: version.version, index: url }
   }
-  const best = found.find((f) => f.same) ?? found[0]
-  return best ? { spec: best.spec, version: best.version, index: best.index } : null
+  return null
 }
 
 /**
  * Carry a plan out through a person's dsh.
  * @param {Array} plan from planFor.
- * @param {{manager: (method: string, args: object) => Promise<any>, market: (method: string, args: object) => Promise<any>}} calls
- *   one plugin manager call and one plugin market call, each resolving with its value.
+ * @param {{manager: (method: string, args: object) => Promise<any>, market: (method: string, args: object) => Promise<any>,
+ *   keep?: (into: string, parts: Array<{name, spec, enabled}> | null) => void}} calls
+ *   one plugin manager call and one plugin market call, each resolving with its value; `keep` records the
+ *   parts about to be removed before the first removal, and null once the bundle or the parts are back.
  * @returns {Promise<{done: Array<{into, version, spec, parts}>, failed: Array<{into, why}>}>}
  */
-export async function carryOut(plan, { manager, market }) {
+export async function carryOut(plan, { manager, market, keep = () => {} }) {
   const done = [], failed = []
   if (!plan.length) return { done, failed }
   let listed = []
   try { listed = (await manager('listBundles', {})) || [] } catch { /* each part counts as enabled */ }
-  const enabledOf = (name) => { const b = Array.isArray(listed) ? listed.find((x) => x?.name === name) : null; return b ? b.enabled !== false : true }
+  const enabledOf = (part) => {
+    if (part.gone) return part.enabled !== false
+    const b = Array.isArray(listed) ? listed.find((x) => x?.name === part.name) : null
+    return b ? b.enabled !== false : true
+  }
   for (const step of plan) {
     const removed = []
     try {
+      for (const part of step.parts) if (part.gone) removed.push(part)
       let target = null
       if (!step.installed) {
         target = await findTarget(step.into, step.parts.map((p) => p.spec), market)
+        if (!target && removed.length) throw new Error('no plugin index lists it')
         if (!target) { failed.push({ into: step.into, why: 'no plugin index lists it yet' }); continue }
       }
-      const enabled = step.parts.some((p) => enabledOf(p.name))
+      const enabled = step.parts.some((p) => enabledOf(p))
+      if (!step.installed) keep(step.into, step.parts.map((p) => ({ name: p.name, spec: p.spec, enabled: enabledOf(p) })))
       // The parts and the bundle declare the same rows: the parts go first.
-      for (const part of step.parts) {
+      for (const part of step.parts.filter((p) => !p.gone)) {
         const result = await manager('removeBundle', { name: part.name })
         if (!changed(result)) throw new Error(`${part.name} could not be removed: ${whyFailed(result)}`)
         removed.push(part)
@@ -115,16 +149,46 @@ export async function carryOut(plan, { manager, market }) {
       if (step.installed) { done.push({ into: step.into, version: '', spec: '', parts: step.parts.map((p) => p.name) }); continue }
       const result = await manager('installBundle', { spec: target.spec, options: { enabled } })
       if (!changed(result)) throw new Error(`${step.into} ${target.version} could not be installed: ${whyFailed(result)}`)
+      keep(step.into, null)
       done.push({ into: step.into, version: target.version, spec: target.spec, parts: step.parts.map((p) => p.name) })
     } catch (e) {
       // What was removed goes back, in the order it was installed.
       const lost = []
       for (const part of removed) {
-        const back = await manager('installBundle', { spec: part.spec, options: { enabled: enabledOf(part.name) } }).catch((err) => ({ application: 'failed', error: { diagnostic: err.message } }))
+        const back = await manager('installBundle', { spec: part.spec, options: { enabled: enabledOf(part) } }).catch((err) => ({ application: 'failed', error: { diagnostic: err.message } }))
         if (!changed(back)) lost.push(`${part.name} (${whyFailed(back)})`)
       }
+      // Kept for the next run while a removed part is still missing.
+      if (!lost.length) keep(step.into, null)
       failed.push({ into: step.into, why: e.message + (lost.length ? `; could not be put back: ${lost.join(', ')}` : '') })
     }
   }
   return { done, failed }
+}
+
+/**
+ * Where the gate keeps, per person, the parts a run removed before the bundle was installed
+ * (`{login: {into: [{name, spec, enabled}]}}`), so a run cut off or failed in between is picked up again.
+ * @param {string} file e.g. AUTH_DIR/plugin-merges-pending.json.
+ * @returns {{of: (login: string) => Record<string, Array<{name, spec, enabled}>>, keeper: (login: string) => (into: string, parts: Array | null) => void}}
+ */
+export function createPendingMerges(file) {
+  const read = () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) || {} } catch { return {} } }
+  const write = (all) => {
+    const tmp = `${file}.${process.pid}.tmp`
+    fs.writeFileSync(tmp, JSON.stringify(all, null, 2), { mode: 0o600 })
+    fs.renameSync(tmp, file)
+  }
+  return {
+    of: (login) => read()[login] ?? {},
+    keeper: (login) => (into, parts) => {
+      const all = read()
+      const mine = { ...(all[login] ?? {}) }
+      if (parts) mine[into] = parts
+      else delete mine[into]
+      if (Object.keys(mine).length) all[login] = mine
+      else delete all[login]
+      write(all)
+    },
+  }
 }
