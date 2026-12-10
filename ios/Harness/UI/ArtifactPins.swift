@@ -232,11 +232,11 @@ struct ArtifactPinPicker: View {
             }
             .overlay {
                 if let error {
-                    ContentUnavailableView("Could not list the artifacts", systemImage: "exclamationmark.triangle", description: Text(error))
+                    EmptyState("Could not list the artifacts", systemImage: "exclamationmark.triangle", description: Text(error))
                 } else if all == nil {
                     ProgressView()
                 } else if shown.isEmpty {
-                    ContentUnavailableView(all?.isEmpty == true ? "No artifacts in this project yet" : "Nothing left to pin", systemImage: "star",
+                    EmptyState(all?.isEmpty == true ? "No artifacts in this project yet" : "Nothing left to pin", systemImage: "star",
                                            description: Text(all?.isEmpty == true ? "Ask the project chat for a page or a report and it shows here." : "Every artifact of the project is pinned, or none matches."))
                 }
             }

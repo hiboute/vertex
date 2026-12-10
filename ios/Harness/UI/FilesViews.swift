@@ -41,7 +41,7 @@ struct DirectoryView: View {
         List {
             Group {
                 if let error {
-                    ContentUnavailableView("Cannot open this folder", systemImage: "folder.badge.questionmark",
+                    EmptyState("Cannot open this folder", systemImage: "folder.badge.questionmark",
                                            description: Text(error))
                 }
                 ForEach(visible) { e in
@@ -116,7 +116,7 @@ struct FileViewer: View {
     var body: some View {
         Group {
             if let error {
-                ContentUnavailableView("Cannot show this file", systemImage: "doc.questionmark", description: Text(error))
+                EmptyState("Cannot show this file", systemImage: "doc.questionmark", description: Text(error))
             } else if let image {
                 ZoomableImage(image: image)
             } else if text != nil {
@@ -263,7 +263,7 @@ struct ChangesView: View {
                 Group {
                     let changes = controller.fileChanges
                     if changes.isEmpty && live.isEmpty {
-                        ContentUnavailableView("No changes yet", systemImage: "doc.badge.plus",
+                        EmptyState("No changes yet", systemImage: "doc.badge.plus",
                                                description: Text("Files the agent edits in this session show up here."))
                     }
                     if !changes.isEmpty {

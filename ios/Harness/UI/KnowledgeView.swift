@@ -35,7 +35,7 @@ struct KnowledgeView: View {
         NavigationStack {
             List {
                 if loaded && state.projects.isEmpty {
-                    ContentUnavailableView("No project yet", systemImage: "brain",
+                    EmptyState("No project yet", systemImage: "brain",
                                            description: Text("Make a project in Projects: what you decide in its chats is kept here."))
                         .listRowBackground(Color.clear)
                 } else {

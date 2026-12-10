@@ -59,7 +59,7 @@ struct AutomationTasksView: View {
                                         .buttonStyle(.ds(.primary))
                                 }
                                 #else
-                                ContentUnavailableView {
+                                EmptyState {
                                     Label("No automation tasks yet.", systemImage: "clock.badge.checkmark")
                                 } description: {
                                     Text("A task runs your instructions on a schedule, a GitHub event or an API call, in a fresh session each time, and keeps every run.")

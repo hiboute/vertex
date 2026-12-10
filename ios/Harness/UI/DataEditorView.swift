@@ -150,7 +150,7 @@ struct DataEditorView: View {
 
     @ViewBuilder private var content: some View {
         if let error, !loaded {
-            ContentUnavailableView("Could not open it", systemImage: "exclamationmark.triangle", description: Text(error))
+            EmptyState("Could not open it", systemImage: "exclamationmark.triangle", description: Text(error))
         } else if !loaded {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -402,7 +402,7 @@ struct DataEditorView: View {
                     } else if shown.layout == "short" && shown.short != nil {
                         shortView
                     } else if shown.layout != nil && shown.layout != "dashboard" && shown.isBlank {
-                        ContentUnavailableView {
+                        EmptyState {
                             Label("Nothing here yet", systemImage: "text.below.photo")
                         } description: {
                             Text("Ask the agent to write it from your data.")
@@ -410,7 +410,7 @@ struct DataEditorView: View {
                             Button("Ask the agent") { openAsk(widget: nil) }
                         }
                     } else if shown.widgets.isEmpty {
-                        ContentUnavailableView {
+                        EmptyState {
                             Label("No widgets yet", systemImage: "square.grid.2x2")
                         } description: {
                             Text("Add a chart, a KPI or a table.")
@@ -620,7 +620,7 @@ struct DataEditorView: View {
                     Task { await send([["op": "set_column_type", "dataset": .string(ds.id), "column": .string(column), "type": .string(type)]]) }
                 }
             } else {
-                ContentUnavailableView("No data yet", systemImage: "tablecells", description: Text("Paste CSV text or pick a CSV file."))
+                EmptyState("No data yet", systemImage: "tablecells", description: Text("Paste CSV text or pick a CSV file."))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

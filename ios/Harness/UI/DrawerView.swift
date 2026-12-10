@@ -167,7 +167,7 @@ struct DrawerView: View {
             .task(id: "\(store.workspaces.count)|\(FeatureAvailability.shared.offers(.runners))") { await loadEnvironments() }
             .overlay {
                 if query.isEmpty && store.sessions.values.allSatisfy(\.blank) && store.pending.isEmpty {
-                    ContentUnavailableView("No sessions yet", systemImage: "bubble.left.and.text.bubble.right",
+                    EmptyState("No sessions yet", systemImage: "bubble.left.and.text.bubble.right",
                                            description: Text("Start one with New session."))
                         .padding(.top, 200)
                 }

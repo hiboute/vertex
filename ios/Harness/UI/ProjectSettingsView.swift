@@ -216,7 +216,7 @@ struct ProjectSettingsView: View {
     @ViewBuilder private var loadingOverlay: some View {
         if model.state == nil {
             if let e = model.loadError {
-                ContentUnavailableView {
+                EmptyState {
                     Label("Settings did not open", systemImage: "exclamationmark.triangle")
                 } description: { Text(e) } actions: {
                     Button("Try again") { Task { await model.load(store) } }

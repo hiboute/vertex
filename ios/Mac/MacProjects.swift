@@ -340,10 +340,10 @@ struct MacProjectDetail: View {
                      composerPlaceholder: "Message the project", header: AnyView(EmptyView()), quiet: !chatDetails)
                 .id(c.sessionId)
         } else if let u = threads.unavailable {
-            ContentUnavailableView("Project chats are not on this server yet", systemImage: "bubble.left.and.bubble.right",
+            EmptyState("Project chats are not on this server yet", systemImage: "bubble.left.and.bubble.right",
                                    description: Text(u))
         } else if let e = threads.chatError {
-            ContentUnavailableView {
+            EmptyState {
                 Label("The project chat did not open", systemImage: "exclamationmark.bubble")
             } description: {
                 Text(e)

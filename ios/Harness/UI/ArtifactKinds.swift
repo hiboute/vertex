@@ -82,7 +82,7 @@ struct ArtifactKindPlaceholder: View {
 
     var body: some View {
         NavigationStack {
-            ContentUnavailableView(artifact.title, systemImage: ArtifactKinds.symbol(artifact.type) ?? "doc",
+            EmptyState(artifact.title, systemImage: ArtifactKinds.symbol(artifact.type) ?? "doc",
                                    description: Text("\(ArtifactKinds.label(artifact.type) ?? "This kind") cannot be edited on this device yet."))
                 .toolbar {
                     if !embedded {

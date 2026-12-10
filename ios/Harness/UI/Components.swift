@@ -418,7 +418,7 @@ extension View {
     /// A section title on a Mac page (15 pt semibold, room above).
     @ViewBuilder func macSectionTitle() -> some View {
         #if os(macOS)
-        font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink).padding(.top, 14).padding(.bottom, 2)
+        font(.ui(size: 15, weight: .semibold)).foregroundStyle(Theme.ink).padding(.top, 14).padding(.bottom, 2)
         #else
         self
         #endif

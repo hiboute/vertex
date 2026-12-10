@@ -135,7 +135,9 @@ enum Typo {
     static var bodyStrong: Font { .scaled(size: bodySize, weight: .semibold) } // font-base-strong-16
     static var body: Font { .scaled(size: bodySize) }                          // font-base-16
     /// Replies (markdown base), at the web's conversation font size (Settings > General).
-    static var content: Font { .scaled(size: p(bodySize, 15) * AppPrefs.contentScale) }
+    static var content: Font { .scaled(size: contentSize) }
+    static var contentStrong: Font { .scaled(size: contentSize, weight: .semibold) }
+    static var contentSize: CGFloat { p(bodySize, 15) * AppPrefs.contentScale }
     /// Body, replies, rows and the composer; 18 pt like the iOS chat app reference, 14 on the Mac.
     static var bodySize: CGFloat { p(18, 14) }
     static var callout: Font { .scaled(size: p(15, 13)) }                       // font-s-14: labels, meta, tool rows

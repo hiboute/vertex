@@ -125,7 +125,7 @@ struct DesignEditorView: View {
     private var content: some View {
         if !loaded {
             if let error {
-                ContentUnavailableView("Design not available", systemImage: "exclamationmark.triangle", description: Text(error))
+                EmptyState("Design not available", systemImage: "exclamationmark.triangle", description: Text(error))
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }

@@ -229,6 +229,11 @@ final class HarnessStore {
 
     #if DEBUG
     private func loadDemo() {
+        // Look snapshots with a server theme: `-VertexSnapshotTheme /folder` (theme.json + its
+        // assets under ServerTheme.localName), as the Mac's.
+        if let folder = UserDefaults.standard.string(forKey: "VertexSnapshotTheme") {
+            ServerTheme.shared.adoptForTesting(folder: URL(fileURLWithPath: folder))
+        }
         onWorkspace(Demo.workspaceBaseline)
         for s in Demo.sessions.compactMap(SessionSummary.init) { sessions[s.id] = s }
         running = Set(sessions.values.filter(\.running).map(\.id))
@@ -258,7 +263,7 @@ final class HarnessStore {
             UserDefaults.standard.removeObject(forKey: key)
         }
         if Demo.screen == "gitpr" { open("s3") }  // an idle session on a branch with commits (git-pr-status)
-        else if !["drawer", "new", "workspaces", "archived", "settings", "plugins", "connectors", "automation", "sparks", "studio", "voice", "train", "tab-chat", "tab-projects", "tab-project", "tab-code", "tab-code-new", "tab-artifacts", "project-code", "project-threads", "project-artifacts"].contains(Demo.screen ?? "chat") { open(Demo.chatId) }
+        else if !["drawer", "new", "workspaces", "archived", "settings", "plugins", "connectors", "automation", "sparks", "studio", "voice", "train", "tab-chat", "tab-projects", "tab-project", "tab-code", "tab-code-new", "tab-artifacts", "project-code", "project-threads", "project-artifacts", "project-thread"].contains(Demo.screen ?? "chat") { open(Demo.chatId) }
     }
     #endif
 

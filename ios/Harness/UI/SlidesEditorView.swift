@@ -108,7 +108,7 @@ struct SlidesEditorView: View {
 
     @ViewBuilder private var content: some View {
         if !loaded, let error {
-            ContentUnavailableView("Could not open it", systemImage: "exclamationmark.triangle", description: Text(error))
+            EmptyState("Could not open it", systemImage: "exclamationmark.triangle", description: Text(error))
         } else if !loaded {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {

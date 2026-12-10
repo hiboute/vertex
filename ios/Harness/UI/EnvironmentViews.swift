@@ -10,7 +10,9 @@ enum EnvUI {
     #endif
 
     static func font(_ size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
-        .system(size: isMac ? size : size + 3, weight: weight, design: design)
+        let size = isMac ? size : size + 3
+        // The server theme's face (Font.ui) unless monospaced or another design is asked for.
+        return design == .default ? .ui(size: size, weight: weight) : .system(size: size, weight: weight, design: design)
     }
     static var rowV: CGFloat { isMac ? 6 : 10 }
     /// A fixed width on the Mac; the sheet's width on the phone.

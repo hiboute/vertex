@@ -865,7 +865,7 @@ struct ArtifactWorkspaceView: View {
                 Divider()
                 Spacer(minLength: 0)
                 if let chatError {
-                    ContentUnavailableView {
+                    EmptyState {
                         Label("The chat did not open", systemImage: "exclamationmark.bubble")
                     } description: {
                         Text(chatError)
