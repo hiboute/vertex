@@ -65,7 +65,7 @@ struct MacSheet<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.ink)
+            Text(title).font(.ui(size: 17, weight: .semibold)).foregroundStyle(Theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 4)
                 .frame(height: 56, alignment: .bottom)
@@ -103,7 +103,7 @@ struct MacSheet<Content: View>: View {
         }
         .frame(width: width, height: fittedHeight)
         .background(Theme.bg)
-        .font(.system(size: 13))
+        .font(.ui(size: 13))
         #if DEBUG
         .onChange(of: fittedHeight) { _, h in MacSnapshot.note("sheet \(title): \(Int(h)) pt") }
         #endif
@@ -122,9 +122,9 @@ struct MacEmptyState<Action: View>: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: icon).font(.system(size: 28)).foregroundStyle(Theme.tertiary).padding(.bottom, 4)
-            Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
-            Text(message).font(.system(size: 13)).foregroundStyle(Theme.secondary)
+            Image(systemName: icon).font(.ui(size: 28)).foregroundStyle(Theme.tertiary).padding(.bottom, 4)
+            Text(title).font(.ui(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+            Text(message).font(.ui(size: 13)).foregroundStyle(Theme.secondary)
                 .multilineTextAlignment(.center).frame(maxWidth: 380)
             action.padding(.top, 8)
         }
@@ -141,7 +141,7 @@ struct MacViewerSheet<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+            Text(title).font(.ui(size: 17, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
             ScrollView {
                 content
                     .font(.system(size: 12, design: .monospaced))

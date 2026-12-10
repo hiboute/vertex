@@ -176,7 +176,7 @@ struct Composer: View {
             if !attachments.isEmpty { attachmentStrip }
             TextField(placeholder, text: $text, axis: .vertical)
                 .textFieldStyle(.plain)
-                .font(.system(size: 15))
+                .font(.ui(size: 15))
                 .lineLimit(1...10)
                 .focused($focused)
                 .padding(.horizontal, 6).padding(.top, 6).padding(.bottom, 4)
@@ -202,7 +202,7 @@ struct Composer: View {
                 .accessibilityIdentifier("composer.field")
             HStack(spacing: 6) {
                 Button { showMenu = true } label: {
-                    Image(systemName: "plus").font(.system(size: 13, weight: .medium))
+                    Image(systemName: "plus").font(.ui(size: 13, weight: .medium))
                         .frame(width: 28, height: 28)
                         .overlay(Circle().stroke(Theme.hairline, lineWidth: 1))
                         .contentShape(Circle())
@@ -265,9 +265,9 @@ struct Composer: View {
     private func chip(_ title: String, icon: String?, tone: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                if let icon { Image(systemName: icon).font(.system(size: 11)) }
-                Text(title).font(.system(size: 12)).lineLimit(1)
-                Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
+                if let icon { Image(systemName: icon).font(.ui(size: 11)) }
+                Text(title).font(.ui(size: 12)).lineLimit(1)
+                Image(systemName: "chevron.down").font(.ui(size: 8, weight: .semibold))
             }
             .foregroundStyle(tone)
             .padding(.horizontal, 8).frame(height: 28)
@@ -289,7 +289,7 @@ struct Composer: View {
                         .animation(.easeOut(duration: 0.12), value: dictation.level)
                 }
                 Image(systemName: dictation.isListening ? "stop.fill" : "mic")
-                    .font(.system(size: dictation.isListening ? 11 : 13, weight: .medium))
+                    .font(.ui(size: dictation.isListening ? 11 : 13, weight: .medium))
                     .foregroundStyle(dictation.isListening ? Color.white : Theme.secondary)
                     .frame(width: 28, height: 28)
                     .background(dictation.isListening ? Theme.brand : Color.clear, in: Circle())
@@ -324,7 +324,7 @@ struct Composer: View {
             // ⌘↩ does the other one, as on the web.
             Button { stopTalking(); onSend(running && AppPrefs.steerWhileBusy) } label: {
                 // The web's send: a DeepSeek-blue circle, paler until there is something to send.
-                Image(systemName: "arrow.up").font(.system(size: 13, weight: .semibold))
+                Image(systemName: "arrow.up").font(.ui(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 30, height: 30)
                     .background(Theme.brand.opacity(canSend ? 1 : 0.4), in: Circle())
@@ -393,17 +393,17 @@ struct Composer: View {
         let rows = matchingMentions
         return VStack(alignment: .leading, spacing: 0) {
             if rows.isEmpty {
-                Text("Listing the workspace files…").font(.system(size: 12)).foregroundStyle(Theme.tertiary)
+                Text("Listing the workspace files…").font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
                     .padding(.horizontal, 6).frame(minHeight: 28)
             }
             ForEach(Array(rows.enumerated()), id: \.element) { i, path in
                 Button { pickMention(path) } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: "doc").font(.system(size: 12)).foregroundStyle(Theme.tertiary)
-                        Text((path as NSString).lastPathComponent).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                        Image(systemName: "doc").font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
+                        Text((path as NSString).lastPathComponent).font(.ui(size: 13, weight: .medium)).lineLimit(1)
                         let folder = (path as NSString).deletingLastPathComponent
                         if !folder.isEmpty {
-                            Text(folder).font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+                            Text(folder).font(.ui(size: 11)).foregroundStyle(Theme.tertiary)
                                 .lineLimit(1).truncationMode(.head)
                         }
                         Spacer(minLength: 0)
@@ -678,10 +678,10 @@ struct MacCommandMenu: View {
             Group {
                 if let icon = r.icon { Image(systemName: icon) } else { Text("/").font(.system(size: 13, weight: .semibold, design: .monospaced)) }
             }
-            .font(.system(size: 13)).foregroundStyle(Theme.secondary).frame(width: 18)
+            .font(.ui(size: 13)).foregroundStyle(Theme.secondary).frame(width: 18)
             VStack(alignment: .leading, spacing: 1) {
-                Text(r.title).font(.system(size: 13)).lineLimit(1)
-                if let why = r.disabledReason { Text(why).font(.system(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                Text(r.title).font(.ui(size: 13)).lineLimit(1)
+                if let why = r.disabledReason { Text(why).font(.ui(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1) }
             }
             Spacer(minLength: 0)
         }
@@ -714,13 +714,13 @@ struct PermissionMenu: View {
                 PopoverRow(action: { pick(p.id) }) {
                     HStack(spacing: 9) {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(p.name).font(.system(size: 13))
+                            Text(p.name).font(.ui(size: 13))
                                 .foregroundStyle(p.id == "danger-full-access" ? Theme.warnText : Theme.ink)
                             let line = p.description.flatMap { $0.isEmpty ? nil : $0 } ?? Self.summary(p.id)
-                            if !line.isEmpty { Text(line).font(.system(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                            if !line.isEmpty { Text(line).font(.ui(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1) }
                         }
                         Spacer(minLength: 8)
-                        if p.id == current { Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.brand) }
+                        if p.id == current { Image(systemName: "checkmark").font(.ui(size: 12, weight: .semibold)).foregroundStyle(Theme.brand) }
                     }
                 }
             }
@@ -750,11 +750,11 @@ struct ModelMenu: View {
                     }) {
                         HStack(spacing: 9) {
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(m.name).font(.system(size: 13)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                                Text(m.groupName).font(.system(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                                Text(m.name).font(.ui(size: 13)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                                Text(m.groupName).font(.ui(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1)
                             }
                             Spacer(minLength: 8)
-                            if m.id == current?.id { Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.brand) }
+                            if m.id == current?.id { Image(systemName: "checkmark").font(.ui(size: 12, weight: .semibold)).foregroundStyle(Theme.brand) }
                         }
                     }
                 }
@@ -764,10 +764,10 @@ struct ModelMenu: View {
                     ForEach(current.efforts) { e in
                         PopoverRow(action: { pick(current, e.id) }) {
                             HStack {
-                                Text(ModelSheet.titled(e.name)).font(.system(size: 13))
+                                Text(ModelSheet.titled(e.name)).font(.ui(size: 13))
                                 Spacer(minLength: 8)
                                 if e.id == (effort ?? current.fallbackEffort) {
-                                    Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.brand)
+                                    Image(systemName: "checkmark").font(.ui(size: 12, weight: .semibold)).foregroundStyle(Theme.brand)
                                 }
                             }
                         }

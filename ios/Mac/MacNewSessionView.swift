@@ -91,7 +91,7 @@ struct MacNewSessionView: View {
                         workspaceChip
                     }
                     if let environmentNote {
-                        Text(environmentNote).font(.system(size: 11)).foregroundStyle(Theme.secondary).lineLimit(1)
+                        Text(environmentNote).font(.ui(size: 11)).foregroundStyle(Theme.secondary).lineLimit(1)
                             .padding(.leading, 6)
                     }
                     Spacer(minLength: 0)
@@ -142,11 +142,11 @@ struct MacNewSessionView: View {
             ForEach(cardPlaces, id: \.key) { p in
                 Button { pick(p) } label: {
                     HStack(spacing: 9) {
-                        Image(systemName: icon(p)).font(.system(size: 12)).foregroundStyle(Theme.secondary).frame(width: 16)
-                        Text(title(p)).font(.system(size: 13)).lineLimit(1)
+                        Image(systemName: icon(p)).font(.ui(size: 12)).foregroundStyle(Theme.secondary).frame(width: 16)
+                        Text(title(p)).font(.ui(size: 13)).lineLimit(1)
                         Spacer(minLength: 8)
                         if p == place {
-                            Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink)
+                            Image(systemName: "checkmark").font(.ui(size: 12, weight: .semibold)).foregroundStyle(Theme.ink)
                         }
                     }
                     .padding(.horizontal, 10).frame(height: 30)
@@ -160,8 +160,8 @@ struct MacNewSessionView: View {
             Rectangle().fill(Theme.hairline).frame(height: 1).padding(.horizontal, 8).padding(.vertical, 5)
             Button { cardMenuOpen.toggle() } label: {
                 HStack(spacing: 5) {
-                    Text("Choose environment").font(.system(size: 13))
-                    Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)).foregroundStyle(Theme.tertiary)
+                    Text("Choose environment").font(.ui(size: 13))
+                    Image(systemName: "chevron.down").font(.ui(size: 8, weight: .semibold)).foregroundStyle(Theme.tertiary)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 10).frame(height: 30)

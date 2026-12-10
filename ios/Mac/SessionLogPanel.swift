@@ -50,7 +50,7 @@ struct SessionLogPanel: View {
             Text("Time (UTC)").frame(width: Col.time, alignment: .leading)
             Text("Data").frame(maxWidth: .infinity, alignment: .leading)
         }
-        .font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
+        .font(.ui(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
         .padding(.horizontal, Space.m).frame(height: 26)
     }
 

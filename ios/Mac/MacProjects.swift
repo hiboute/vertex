@@ -122,7 +122,7 @@ struct MacProjectsView: View {
                     .buttonStyle(.ds(.primary))
             }
         } else if shown.isEmpty {
-            Text("No project matches \u{201C}\(query)\u{201D}").font(.system(size: 13)).foregroundStyle(Theme.secondary)
+            Text("No project matches \u{201C}\(query)\u{201D}").font(.ui(size: 13)).foregroundStyle(Theme.secondary)
         }
     }
 
@@ -167,16 +167,16 @@ private struct MacProjectCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 ProjectTile(project: project, size: 36)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(project.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(project.name).font(.ui(size: 14, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
                     // No placeholder when there is no description (the Claude app's cards); the two lines stay reserved.
                     Text(project.description)
-                        .font(.system(size: 12))
+                        .font(.ui(size: 12))
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(2, reservesSpace: true)
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                Text(footer).font(.system(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                Text(footer).font(.ui(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1)
             }
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
@@ -372,7 +372,7 @@ struct MacProjectDetail: View {
         VStack(alignment: .leading, spacing: 0) {
             newChatBox.padding(.top, 6)
             if let error {
-                Text(error).font(.system(size: 12)).foregroundStyle(Theme.danger).padding(.top, 6)
+                Text(error).font(.ui(size: 12)).foregroundStyle(Theme.danger).padding(.top, 6)
             }
             Text("Code").macSectionTitle()
             MacProjectCode(project: $project, newCode: newCode).padding(.top, 6)
@@ -389,9 +389,9 @@ struct MacProjectDetail: View {
                         Spacer(minLength: 0)
                         let working = started.filter { $0.state == .working }.count
                         if working > 0 { RingSpinner(size: 11, color: Theme.brand); Text("\(working) working").foregroundStyle(Theme.secondary) }
-                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.tertiary)
+                        Image(systemName: "chevron.right").font(.ui(size: 10, weight: .semibold)).foregroundStyle(Theme.tertiary)
                     }
-                    .font(.system(size: 13))
+                    .font(.ui(size: 13))
                     .padding(.horizontal, 12).padding(.vertical, 10)
                     .contentShape(Rectangle())
                 }
@@ -437,7 +437,7 @@ struct MacProjectDetail: View {
         HStack(spacing: 6) {
             Button(action: back) {
                 HStack(spacing: 4) {
-                    Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
+                    Image(systemName: "chevron.left").font(.ui(size: 11, weight: .semibold))
                     Text("Projects")
                 }
                 .contentShape(Rectangle())
@@ -447,7 +447,7 @@ struct MacProjectDetail: View {
             .keyboardShortcut("[", modifiers: .command)
             .help("All projects (⌘[)")
             .accessibilityIdentifier("project.back")
-            Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.tertiary)
+            Image(systemName: "chevron.right").font(.ui(size: 9, weight: .semibold)).foregroundStyle(Theme.tertiary)
             Text(project.name).foregroundStyle(Theme.ink).lineLimit(1)
             Spacer(minLength: 0)
             if threads.counts.working > 0 || threads.counts.blocked > 0 {
@@ -482,7 +482,7 @@ struct MacProjectDetail: View {
             .help("Project options")
             .accessibilityIdentifier("project.menu")
         }
-        .font(.system(size: 13))
+        .font(.ui(size: 13))
         .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.bg)
@@ -493,9 +493,9 @@ struct MacProjectDetail: View {
     private var newChatBox: some View {
         Button(action: newChat) {
             HStack(spacing: 10) {
-                Text("New chat in \(project.name)").font(.system(size: 14)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                Text("New chat in \(project.name)").font(.ui(size: 14)).foregroundStyle(Theme.tertiary).lineLimit(1)
                 Spacer(minLength: 0)
-                Image(systemName: "arrow.up").font(.system(size: 12, weight: .semibold))
+                Image(systemName: "arrow.up").font(.ui(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.onAccent)
                     .frame(width: 28, height: 28)
                     .background(Theme.accent, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -560,11 +560,11 @@ private struct MacProjectCode: View {
                 Image(systemName: project.isRepository ? "folder" : "book.closed").foregroundStyle(Theme.secondary).frame(width: 16)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(project.isRepository ? "A repository's folder" : (project.repo.isEmpty ? "No repository linked" : project.repo))
-                        .font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
+                        .font(.ui(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
                     Text(project.isRepository ? "Its code sessions start in that folder."
                          : project.repo.isEmpty ? "Link a GitHub repository to start code sessions from it, each in a Coder workspace named after it."
                          : "Code sessions start from it in a Coder workspace of their own, named after it.")
-                        .font(.system(size: 12)).foregroundStyle(Theme.tertiary)
+                        .font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
@@ -584,7 +584,7 @@ private struct MacProjectCode: View {
                 }
             }
             .padding(.leading, 26)
-            if let error { Text(error).font(.system(size: 12)).foregroundStyle(Theme.danger) }
+            if let error { Text(error).font(.ui(size: 12)).foregroundStyle(Theme.danger) }
         }
         .padding(14)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -621,11 +621,11 @@ private struct MacProjectSessionRow: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: chat ? "bubble.left" : "chevron.left.forwardslash.chevron.right")
-                    .font(.system(size: 12)).foregroundStyle(Theme.secondary).frame(width: 18)
-                Text(session.displayTitle).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
+                    .font(.ui(size: 12)).foregroundStyle(Theme.secondary).frame(width: 18)
+                Text(session.displayTitle).font(.ui(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
                 Spacer(minLength: 8)
                 if running { ProgressView().controlSize(.mini) }
-                Text(Ago.text(session.updatedAt)).font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+                Text(Ago.text(session.updatedAt)).font(.ui(size: 11)).foregroundStyle(Theme.tertiary)
             }
             .padding(.horizontal, 12).frame(height: 36)
             .background(hovered ? Theme.selected.opacity(0.55) : Color.clear, in: Rectangle())
@@ -798,8 +798,8 @@ struct MacArtifactTile: View {
                     }
                 Rectangle().fill(Theme.hairline).frame(height: 1)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(file.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
-                    Text(meta).font(.system(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                    Text(file.title).font(.ui(size: 13, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(meta).font(.ui(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)

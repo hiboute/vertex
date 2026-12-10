@@ -216,13 +216,13 @@ struct StudioView: View {
             // The web's card: the prompt on top, then the tabs and the models as cards.
             TextField(p.tab == .edit ? "Describe what to change in the image" : "Describe an image or a video",
                       text: d.prompt, axis: .vertical)
-                .textFieldStyle(.plain).font(.system(size: 14))
+                .textFieldStyle(.plain).font(.ui(size: 14))
                 .lineLimit(3...10)
                 .focused($promptFocused)
                 .accessibilityIdentifier("studio.prompt")
             Segmented(options: c.tabs.map { ($0.rawValue, $0.short) }, selection: $tab)
                 .accessibilityIdentifier("studio.tabs")
-            Text("MODEL").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.tertiary)
+            Text("MODEL").font(.ui(size: 11, weight: .medium)).foregroundStyle(Theme.tertiary)
             modelCards(c, current: p)
             if p.image { startImage(p) }
             promptHelp(c, preset: p)
@@ -280,8 +280,8 @@ struct StudioView: View {
                     let on = m.id == p.id
                     Button { draft = draft?.switched(to: m) } label: {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(m.label).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(2)
-                            Text(m.meta).font(.system(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(2)
+                            Text(m.label).font(.ui(size: 12, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(2)
+                            Text(m.meta).font(.ui(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(2)
                             if m.uncensored { Tag(text: "uncensored") }
                         }
                         .padding(10).frame(width: 170, height: 76, alignment: .topLeading)
@@ -596,7 +596,7 @@ struct StudioView: View {
                     Theme.sunken.overlay {
                         if j.isActive { ProgressView() } else {
                             Image(systemName: j.state == "failed" ? "exclamationmark.triangle" : j.kind == "video" ? "film" : "photo")
-                                .font(.system(size: 20)).foregroundStyle(Theme.tertiary)
+                                .font(.ui(size: 20)).foregroundStyle(Theme.tertiary)
                         }
                     }
                 }
@@ -604,17 +604,17 @@ struct StudioView: View {
             .frame(maxWidth: .infinity).aspectRatio(4 / 3, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(alignment: .center) {
-                if j.cover?.kind == "video" { Image(systemName: "play.circle.fill").font(.system(size: 28)).foregroundStyle(.white).shadow(radius: 3) }
+                if j.cover?.kind == "video" { Image(systemName: "play.circle.fill").font(.ui(size: 28)).foregroundStyle(.white).shadow(radius: 3) }
             }
             .overlay(alignment: .bottom) {
                 if j.state == "running", let p = j.progress {
                     ProgressView(value: min(max(p, 0), 1)).tint(Theme.brand).padding(8)
                 }
             }
-            Text(j.prompt.isEmpty ? j.label : j.prompt).font(.system(size: 12)).foregroundStyle(Theme.ink).lineLimit(2)
+            Text(j.prompt.isEmpty ? j.label : j.prompt).font(.ui(size: 12)).foregroundStyle(Theme.ink).lineLimit(2)
             HStack(spacing: 4) {
                 if j.isActive { StatusDot(color: Theme.warn, pulsing: true) }
-                Text([j.label, j.status].joined(separator: " · ")).font(.system(size: 11))
+                Text([j.label, j.status].joined(separator: " · ")).font(.ui(size: 11))
                     .foregroundStyle(j.state == "failed" ? Theme.danger : j.isActive ? Theme.warnText : Theme.tertiary).lineLimit(1)
             }
         }

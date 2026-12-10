@@ -483,7 +483,7 @@ private struct MemoryAskBar: View {
                     .accessibilityIdentifier("projectSettings.memoryAsk")
                 Button { Task { await send() } } label: {
                     Image(systemName: "arrow.up")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.ui(size: 14, weight: .semibold))
                         .foregroundStyle(Theme.onAccent)
                         .frame(width: 30, height: 30)
                         .background(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Theme.caption : Theme.accent, in: Circle())

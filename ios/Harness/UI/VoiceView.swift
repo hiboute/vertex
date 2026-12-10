@@ -200,24 +200,24 @@ struct VoiceView: View {
     /// The voices as cards, "VOICES · n" over them, as the web's left column.
     @ViewBuilder private func voiceList(_ s: VoiceStudio.State, current: VoiceStudio.Voice) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("VOICES · \(s.voices.count)").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.tertiary)
+            Text("VOICES · \(s.voices.count)").font(.ui(size: 11, weight: .medium)).foregroundStyle(Theme.tertiary)
             ForEach(s.voices) { voiceCard($0, on: $0.id == current.id) }
-            if s.voices.isEmpty { Text("No voice yet.").font(.system(size: 12)).foregroundStyle(Theme.tertiary) }
+            if s.voices.isEmpty { Text("No voice yet.").font(.ui(size: 12)).foregroundStyle(Theme.tertiary) }
         }
     }
 
     private func voiceCard(_ v: VoiceStudio.Voice, on: Bool) -> some View {
         Button { voiceId = v.id } label: {
             HStack(spacing: 8) {
-                Text(String(v.name.prefix(1)).uppercased()).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+                Text(String(v.name.prefix(1)).uppercased()).font(.ui(size: 11, weight: .semibold)).foregroundStyle(.white)
                     .frame(width: 22, height: 22).background(Theme.brand, in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(v.name).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(v.name).font(.ui(size: 13, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
                     Text([v.language, v.engine.flatMap { VoiceStudio.engineNames[$0] ?? $0 }].compactMap { $0 }.joined(separator: " · "))
-                        .font(.system(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                        .font(.ui(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1)
                     if let l = v.license {
                         Text("License: \(VoiceStudio.licenseName(l))")
-                            .font(.system(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                            .font(.ui(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1)
                             .help(v.licenseReference ?? "")
                     }
                 }

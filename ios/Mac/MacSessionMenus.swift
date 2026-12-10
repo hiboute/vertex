@@ -17,22 +17,22 @@ struct MacMenuLine: View {
         PopoverRow(action: action) {
             HStack(spacing: 9) {
                 if let icon {
-                    Image(systemName: icon).font(.system(size: 12)).foregroundStyle(Theme.secondary).frame(width: 16)
+                    Image(systemName: icon).font(.ui(size: 12)).foregroundStyle(Theme.secondary).frame(width: 16)
                 }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
+                    Text(title).font(.ui(size: 13)).lineLimit(1).truncationMode(.middle)
                     if let subtitle {
-                        Text(subtitle).font(.system(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1).truncationMode(.middle)
+                        Text(subtitle).font(.ui(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1).truncationMode(.middle)
                     }
                 }
                 Spacer(minLength: 8)
                 if let tag, !tag.isEmpty {
-                    Text(tag).font(.system(size: 10)).foregroundStyle(Theme.tertiary)
+                    Text(tag).font(.ui(size: 10)).foregroundStyle(Theme.tertiary)
                         .padding(.horizontal, 5).padding(.vertical, 1)
                         .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                 }
                 if checked {
-                    Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.brand)
+                    Image(systemName: "checkmark").font(.ui(size: 12, weight: .semibold)).foregroundStyle(Theme.brand)
                 }
             }
         }
@@ -56,8 +56,8 @@ struct MacMenuFrame<Header: View, Content: View, Footer: View>: View {
         VStack(spacing: 0) {
             header
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Theme.tertiary)
-                TextField(prompt, text: $search).textFieldStyle(.plain).font(.system(size: 13)).focused($focused)
+                Image(systemName: "magnifyingglass").font(.ui(size: 11)).foregroundStyle(Theme.tertiary)
+                TextField(prompt, text: $search).textFieldStyle(.plain).font(.ui(size: 13)).focused($focused)
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
             Rectangle().fill(Theme.hairline).frame(height: 1)
@@ -210,7 +210,7 @@ struct MacSourceMenu: View {
     private func segment(_ m: SessionSourceMode, _ title: String, _ icon: String, allowed: Bool) -> some View {
         Button { setMode(m) } label: {
             HStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 11))
+                Image(systemName: icon).font(.ui(size: 11))
                 Text(title).font(.system(size: 13, weight: mode == m ? .medium : .regular))
             }
             .foregroundStyle(mode == m ? Theme.ink : Theme.secondary)
@@ -254,7 +254,7 @@ struct MacSourceMenu: View {
                     .onAppear { if (showAll || !query.isEmpty), r == others.last { Task { await more() } } }
             }
             if limit < others.count || (!showAll && hasMore && query.isEmpty) {
-                PopoverRow(action: { showAll = true; Task { await more() } }) { Text("More").font(.system(size: 13)) }
+                PopoverRow(action: { showAll = true; Task { await more() } }) { Text("More").font(.ui(size: 13)) }
             }
         }
         if loading { ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(8) }
@@ -340,9 +340,9 @@ struct MacBranchMenu: View {
         } footer: {
             Toggle(isOn: $newBranch) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Work on a new branch").font(.system(size: 13))
+                    Text("Work on a new branch").font(.ui(size: 13))
                     Text(MacSourceText.newBranchHint(base: current ?? "the default branch"))
-                        .font(.system(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1).truncationMode(.middle)
+                        .font(.ui(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1).truncationMode(.middle)
                 }
             }
             .toggleStyle(.checkbox)

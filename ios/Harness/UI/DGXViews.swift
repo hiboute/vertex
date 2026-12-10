@@ -14,7 +14,7 @@ struct DGXSignInSheet: View {
         #if os(macOS)
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Sign in to DGX").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.ink)
+                Text("Sign in to DGX").font(.ui(size: 17, weight: .semibold)).foregroundStyle(Theme.ink)
                 if loading { ProgressView().controlSize(.small) }
             }
             DGXSignInWeb(loading: $loading) { onDone(); dismiss() }
@@ -173,7 +173,7 @@ struct DGXRecipeRow: View {
                         Label(p.removal.verb, systemImage: p.origin == "page" ? "trash" : p.origin == "edited" ? "arrow.uturn.backward" : "eye.slash")
                     }
                 } label: {
-                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.secondary)
+                    Image(systemName: "ellipsis").font(.ui(size: 17, weight: .semibold)).foregroundStyle(Theme.secondary)
                         .frame(width: 36, height: 28).contentShape(Rectangle())
                 }
                 .menuStyle(.button).buttonStyle(.borderless)

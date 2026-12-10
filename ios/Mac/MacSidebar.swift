@@ -103,7 +103,7 @@ struct MacSidebar: View {
                             }
                             if !all {
                                 Button { withAnimation(Motion.standard) { _ = expanded.insert("pinned") } } label: {
-                                    Text("Show more").font(.system(size: 12)).foregroundStyle(Theme.tertiary)
+                                    Text("Show more").font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
                                         .padding(.leading, 34).frame(height: 26).frame(maxWidth: .infinity, alignment: .leading)
                                         .contentShape(Rectangle())
                                 }
@@ -119,7 +119,7 @@ struct MacSidebar: View {
                         if !chats.isEmpty || query.isEmpty { listHeader("Chats") }
                         if !chats.isEmpty { limited("chats", chats) }
                         else if query.isEmpty && pinned.isEmpty {
-                            Text("No chats yet").font(.system(size: 12)).foregroundStyle(Theme.tertiary)
+                            Text("No chats yet").font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
                                 .padding(.horizontal, 4).padding(.top, 12)
                         }
                     } else {
@@ -175,8 +175,8 @@ struct MacSidebar: View {
 
     private var searchField: some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(Theme.tertiary)
-            TextField("Search sessions", text: $query).textFieldStyle(.plain).font(.system(size: 13))
+            Image(systemName: "magnifyingglass").font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
+            TextField("Search sessions", text: $query).textFieldStyle(.plain).font(.ui(size: 13))
                 .focused($searchFocused)
                 .onExitCommand { query = ""; searching = false }
         }
@@ -204,7 +204,7 @@ struct MacSidebar: View {
     }
 
     private func header(_ t: String) -> some View {
-        Text(t).font(.system(size: 12)).foregroundStyle(Theme.tertiary)
+        Text(t).font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
             .padding(.horizontal, 6).padding(.top, 14).padding(.bottom, 4)
             .accessibilityAddTraits(.isHeader)
     }
@@ -235,7 +235,7 @@ struct MacSidebar: View {
         }
         if !all {
             Button { withAnimation(Motion.standard) { _ = expanded.insert(key) } } label: {
-                Text("Show \(list.count - Self.shown) more sessions").font(.system(size: 12)).foregroundStyle(Theme.tertiary)
+                Text("Show \(list.count - Self.shown) more sessions").font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
                     .padding(.leading, 34).frame(height: 26).frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
             }
@@ -281,7 +281,7 @@ struct MacSidebar: View {
             if !all || nestUnfolded.contains(key) && list.count > Self.shown + 2 {
                 Button { withAnimation(Motion.standard) { if nestUnfolded.contains(key) { nestUnfolded.remove(key) } else { nestUnfolded.insert(key) } } } label: {
                     Text(nestUnfolded.contains(key) ? "Show fewer threads" : "Show \(list.count - Self.shown - 1) more threads")
-                        .font(.system(size: 12)).foregroundStyle(Theme.tertiary)
+                        .font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
                         .padding(.leading, 64).frame(height: 24).frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                 }
@@ -298,7 +298,7 @@ struct MacSidebar: View {
     /// "Chats" or "Workspaces" with the web's tools at the right: search, and a new folder.
     private func listHeader(_ t: String) -> some View {
         HStack(spacing: 2) {
-            Text(t).font(.system(size: 12)).foregroundStyle(Theme.tertiary)
+            Text(t).font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
             Spacer(minLength: 0)
             SidebarHeaderButton("magnifyingglass", help: "Search sessions") {
                 searching.toggle(); searchFocused = searching
@@ -383,7 +383,7 @@ struct MacSidebar: View {
         } label: {
             HStack(spacing: 10) {
                 ProjectTile(project: p, size: 18)
-                Text(p.name).font(.system(size: 13)).lineLimit(1)
+                Text(p.name).font(.ui(size: 13)).lineLimit(1)
                 Spacer(minLength: 0)
                 if let n = index.waiting[p.id], n > 0 { WaitBadge(count: n) }
                 else if running { RingSpinner(size: 10, color: Theme.brand) }
@@ -491,7 +491,7 @@ struct MacSidebar: View {
                 SidebarSessionRow(title: s.displayTitle, subtitle: h.snippet, selected: false, running: false, needsYou: false) { store.open(h.id) }
             }
         } else if query.count >= 2 && shown.isEmpty {
-            Text("No sessions match \u{201C}\(query)\u{201D}").font(.system(size: 12)).foregroundStyle(Theme.tertiary)
+            Text("No sessions match \u{201C}\(query)\u{201D}").font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
                 .padding(.horizontal, 4).padding(.top, 12)
         }
     }
@@ -543,7 +543,7 @@ struct MacIconButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemName).font(.system(size: 14))
+            Image(systemName: systemName).font(.ui(size: 14))
                 .foregroundStyle(Theme.secondary)
                 .frame(width: 28, height: 28)
                 .background(hovered ? Theme.selected.opacity(0.7) : .clear, in: RoundedRectangle(cornerRadius: 6))
@@ -568,10 +568,10 @@ struct SidebarRowLabel: View {
         HStack(spacing: 10) {
             Group {
                 if let entry { NavIcon(entry: entry, size: 13) }
-                else if let icon { Image(systemName: icon).font(.system(size: 13)) }
+                else if let icon { Image(systemName: icon).font(.ui(size: 13)) }
             }
             .frame(width: 18).foregroundStyle(Theme.secondary)
-            Text(title).font(.system(size: 13)).lineLimit(1)
+            Text(title).font(.ui(size: 13)).lineLimit(1)
             Spacer(minLength: 0)
         }
         .foregroundStyle(Theme.ink)
@@ -633,19 +633,19 @@ struct SidebarSessionRow: View {
             HStack(spacing: 6) {
                 if let leading { leading }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.system(size: 13)).lineLimit(1).truncationMode(.tail)
-                    if let subtitle { Text(subtitle).font(.system(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                    Text(title).font(.ui(size: 13)).lineLimit(1).truncationMode(.tail)
+                    if let subtitle { Text(subtitle).font(.ui(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1) }
                 }
                 Spacer(minLength: 0)
                 if let badge {
-                    Text(badge).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.warnText)
+                    Text(badge).font(.ui(size: 11, weight: .medium)).foregroundStyle(Theme.warnText)
                         .padding(.horizontal, 6).frame(height: 18)
                         .background(Theme.warn.opacity(0.16), in: Capsule())
                 } else if needsYou { Circle().fill(Theme.warn).frame(width: 7, height: 7) }
                 else if running { ProgressView().controlSize(.mini) }
                 else if unread { Circle().fill(Theme.brand).frame(width: 7, height: 7) }
                 else if let updated, !hovered && !selected {
-                    Text(SidebarAge.short(updated)).font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.caption)
+                    Text(SidebarAge.short(updated)).font(.ui(size: 11)).monospacedDigit().foregroundStyle(Theme.caption)
                 }
             }
             .foregroundStyle(Theme.ink)
@@ -678,18 +678,18 @@ private struct GroupHeader: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if !plain {
-                    Image(systemName: open ? "folder" : "folder.fill").font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                    Image(systemName: open ? "folder" : "folder.fill").font(.ui(size: 12)).foregroundStyle(Theme.secondary)
                         .frame(width: 18)
                 }
-                Text(title).font(.system(size: plain ? 12 : 13)).foregroundStyle(plain ? Theme.tertiary : Theme.ink).lineLimit(1)
+                Text(title).font(.ui(size: plain ? 12 : 13)).foregroundStyle(plain ? Theme.tertiary : Theme.ink).lineLimit(1)
                     .layoutPriority(1)
                 if let detail {
-                    Text("· " + detail).font(.system(size: 11)).foregroundStyle(Theme.caption).lineLimit(1).truncationMode(.head)
+                    Text("· " + detail).font(.ui(size: 11)).foregroundStyle(Theme.caption).lineLimit(1).truncationMode(.head)
                 }
-                if let icon { Image(systemName: icon).font(.system(size: 10)).foregroundStyle(Theme.tertiary) }
+                if let icon { Image(systemName: icon).font(.ui(size: 10)).foregroundStyle(Theme.tertiary) }
                 // Always shown, as Claude's sidebar: down when open.
                 Image(systemName: open ? "chevron.down" : "chevron.right")
-                    .font(.system(size: 8, weight: .semibold)).foregroundStyle(Theme.tertiary)
+                    .font(.ui(size: 8, weight: .semibold)).foregroundStyle(Theme.tertiary)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 6).frame(height: 32).padding(.top, 4)
@@ -715,18 +715,18 @@ struct MacAccountRow: View {
             HStack(spacing: 10) {
                 AccountAvatar(account: store.account, fallback: initials, size: 28)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(store.account?.name ?? displayName).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                    Text(store.account?.name ?? displayName).font(.ui(size: 13, weight: .medium)).lineLimit(1)
                     HStack(spacing: 5) {
                         Circle().fill(statusColor).frame(width: 6, height: 6)
-                        Text(where_).font(.system(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                        Text(where_).font(.ui(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1)
                         if connection.runner.status == .connected {
-                            Image(systemName: "terminal").font(.system(size: 9)).foregroundStyle(Theme.success)
+                            Image(systemName: "terminal").font(.ui(size: 9)).foregroundStyle(Theme.success)
                                 .help("This Mac runs sessions' commands (Settings > Runner)")
                         }
                     }
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.tertiary)
+                Image(systemName: "chevron.up.chevron.down").font(.ui(size: 10, weight: .medium)).foregroundStyle(Theme.tertiary)
             }
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 10).padding(.vertical, 8)
@@ -771,8 +771,8 @@ struct NewSessionButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Image(systemName: "plus.circle").font(.system(size: 13))
-                Text(title).font(.system(size: 13, weight: .medium))
+                Image(systemName: "plus.circle").font(.ui(size: 13))
+                Text(title).font(.ui(size: 13, weight: .medium))
             }
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity).frame(height: 34)
@@ -816,7 +816,7 @@ struct SidebarHeaderButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemName).font(.system(size: 11))
+            Image(systemName: systemName).font(.ui(size: 11))
                 .foregroundStyle(hovered ? Theme.ink : Theme.tertiary)
                 .frame(width: 22, height: 22)
                 .background(hovered ? Theme.selected.opacity(0.7) : .clear, in: RoundedRectangle(cornerRadius: 5))

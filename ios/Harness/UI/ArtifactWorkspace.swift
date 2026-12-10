@@ -164,7 +164,7 @@ struct ArtifactAskBar: View {
                         if attaching {
                             ProgressView().controlSize(.small)
                         } else {
-                            Image(systemName: "plus").font(.system(size: 15, weight: .semibold))
+                            Image(systemName: "plus").font(.ui(size: 15, weight: .semibold))
                         }
                     }
                     .buttonStyle(.plain)
@@ -175,7 +175,7 @@ struct ArtifactAskBar: View {
                     .accessibilityIdentifier("artifact.ask.attach")
                     Spacer(minLength: 0)
                     Button(action: onClose) {
-                        Image(systemName: "xmark").font(.system(size: 13, weight: .semibold))
+                        Image(systemName: "xmark").font(.ui(size: 13, weight: .semibold))
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Theme.tertiary)
@@ -185,7 +185,7 @@ struct ArtifactAskBar: View {
                     if working && trimmed.isEmpty {
                         Button { Task { await stop() } } label: {
                             Image(systemName: "stop.fill")
-                                .font(.system(size: 12, weight: .bold))
+                                .font(.ui(size: 12, weight: .bold))
                                 .frame(width: 30, height: 30)
                                 .background(Theme.accent, in: Circle())
                                 .foregroundStyle(Theme.onAccent)
@@ -199,7 +199,7 @@ struct ArtifactAskBar: View {
                                 if sending {
                                     ProgressView().controlSize(.small).tint(Theme.onAccent)
                                 } else {
-                                    Image(systemName: "arrow.up").font(.system(size: 14, weight: .bold))
+                                    Image(systemName: "arrow.up").font(.ui(size: 14, weight: .bold))
                                 }
                             }
                             .frame(width: 30, height: 30)
@@ -669,17 +669,17 @@ struct ArtifactStartPanel: View {
                 .frame(width: 76, height: 76)
                 .rotationEffect(.degrees(-6))
             Image(systemName: ArtifactKinds.symbol(type) ?? "doc")
-                .font(.system(size: 34, weight: .medium))
+                .font(.ui(size: 34, weight: .medium))
                 .foregroundStyle(tint)
             Image(systemName: companions.0)
-                .font(.system(size: 17, weight: .medium))
+                .font(.ui(size: 17, weight: .medium))
                 .foregroundStyle(tint.opacity(0.85))
                 .frame(width: 34, height: 34)
                 .background(Theme.surface, in: Circle())
                 .overlay(Circle().stroke(Theme.hairline, lineWidth: 1))
                 .offset(x: -50, y: 30)
             Image(systemName: companions.1)
-                .font(.system(size: 15, weight: .medium))
+                .font(.ui(size: 15, weight: .medium))
                 .foregroundStyle(Theme.brand)
                 .frame(width: 30, height: 30)
                 .background(Theme.surface, in: Circle())
@@ -812,7 +812,7 @@ struct ArtifactWorkspaceView: View {
         VStack(spacing: Space.m) {
             Button { chatShown = true } label: {
                 Image(systemName: "sidebar.left")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.ui(size: 15, weight: .medium))
                     .frame(width: 32, height: 32)
                     .contentShape(Rectangle())
             }

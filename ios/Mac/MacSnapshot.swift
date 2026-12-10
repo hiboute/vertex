@@ -7,6 +7,7 @@ import SwiftUI
 /// tree draws itself into a bitmap (web content stays blank).
 ///   -VertexSnapshot /path/out.png [-VertexSnapshotSize 1280x800]
 ///   [-VertexSnapshotSettings YES] [-VertexSnapshotDelay 4]
+///   [-VertexSnapshotTheme /folder]  a server theme (theme.json + its assets, ServerTheme.localName)
 /// Without -HarnessDemo the window stays signed out (the welcome window) and
 /// never reads saved cookies.
 enum MacSnapshot {
@@ -16,6 +17,9 @@ enum MacSnapshot {
 
     @MainActor static func run(connection: Connection) {
         guard let path else { return }
+        if let folder = d.string(forKey: "VertexSnapshotTheme"), !ServerTheme.shared.adoptForTesting(folder: URL(fileURLWithPath: folder)) {
+            note("no theme in \(folder)")
+        }
         if d.bool(forKey: "VertexSnapshotEnvironmentPicker") {
             // The environment picker's content, with an environment of each kind.
             func env(_ v: JSONValue) -> HarnessEnvironment { HarnessEnvironment(v)! }

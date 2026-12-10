@@ -79,7 +79,7 @@ struct MacSettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 1) {
                     ForEach(Pane.harness.filter { $0.isOffered(FeatureAvailability.shared) }) { row($0) }
-                    Text("Vertex for Mac").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.tertiary)
+                    Text("Vertex for Mac").font(.ui(size: 11, weight: .medium)).foregroundStyle(Theme.tertiary)
                         .padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 4)
                     ForEach(Pane.vertex.filter { $0.isOffered(FeatureAvailability.shared) }) { row($0) }
                 }
@@ -90,7 +90,7 @@ struct MacSettingsView: View {
             NavigationStack {
                 VStack(alignment: .leading, spacing: 0) {
                     // The pane's 20 pt title in the content, as Claude's Settings.
-                    Text(pane.title).font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.ink)
+                    Text(pane.title).font(.ui(size: 20, weight: .semibold)).foregroundStyle(Theme.ink)
                         .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 2)
                     detail
                 }
@@ -206,7 +206,7 @@ private struct RunnerPane: View {
                         loginItem = RunnerSystem.LoginItem.status
                     })).toggleStyle(.switch)
                 Text(loginError ?? RunnerSystem.LoginItem.label(loginItem))
-                    .font(.system(size: 11)).foregroundStyle(loginError == nil ? Theme.secondary : Theme.danger)
+                    .font(.ui(size: 11)).foregroundStyle(loginError == nil ? Theme.secondary : Theme.danger)
             } footer: {
                 Text("While it serves, Vertex keeps this Mac from idle sleep when a command runs, a terminal is open, or work arrived in the last 10 minutes. Closing the lid still puts the Mac to sleep, and it serves again when it wakes.")
             }

@@ -63,7 +63,7 @@ struct EnvironmentSetupCard: View {
                     Button { open.toggle() } label: {
                         HStack(spacing: Space.xxs) {
                             Text(done ? "Initialized session" : "Setting up environment")
-                            Image(systemName: open ? "chevron.down" : "chevron.right").font(.system(size: 9, weight: .semibold))
+                            Image(systemName: open ? "chevron.down" : "chevron.right").font(.ui(size: 9, weight: .semibold))
                         }
                         .font(Typo.callout).foregroundStyle(Theme.secondary)
                     }
@@ -99,9 +99,9 @@ struct EnvironmentSetupCard: View {
 
     @ViewBuilder private func mark(_ state: EnvironmentSetup.State) -> some View {
         switch state {
-        case .done: Image(systemName: "checkmark.circle").font(.system(size: 12)).foregroundStyle(Theme.success)
+        case .done: Image(systemName: "checkmark.circle").font(.ui(size: 12)).foregroundStyle(Theme.success)
         case .running: ProgressView().controlSize(.mini)
-        case .failed: Image(systemName: "exclamationmark.circle").font(.system(size: 12)).foregroundStyle(Theme.danger)
+        case .failed: Image(systemName: "exclamationmark.circle").font(.ui(size: 12)).foregroundStyle(Theme.danger)
         case .waiting: Circle().stroke(Theme.hairline, lineWidth: 1.5).frame(width: 10, height: 10)
         }
     }

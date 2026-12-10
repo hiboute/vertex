@@ -773,7 +773,7 @@ extension AutomationForm {
                 if draft.api {
                     triggerHeader("API call", icon: "chevron.left.forwardslash.chevron.right") { draft.api = false }
                     Text("Called with a secret token. The URL and token appear on the task once it is saved.")
-                        .font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                        .font(.ui(size: 12)).foregroundStyle(Theme.secondary)
                 }
                 HStack(spacing: 8) {
                     if draft.schedule == nil {
@@ -831,10 +831,10 @@ extension AutomationForm {
 
     private func triggerHeader(_ title: String, icon: String, remove: @escaping () -> Void) -> some View {
         HStack {
-            Label(title, systemImage: icon).font(.system(size: 13, weight: .medium))
+            Label(title, systemImage: icon).font(.ui(size: 13, weight: .medium))
             Spacer()
             Button("Remove", role: .destructive, action: remove)
-                .buttonStyle(.borderless).font(.system(size: 12))
+                .buttonStyle(.borderless).font(.ui(size: 12))
                 .accessibilityLabel("Remove this trigger")
         }
     }
