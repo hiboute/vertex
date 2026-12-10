@@ -62,7 +62,7 @@ gate.mjs, gate/              the gate: GitHub sign-in, one dsh per person, Plugi
 gate-auth/, lib/, kit/       shared code of the gate and the bundles (kit is @local/vertex-kit)
 <bundle>/                    core dsh plugins of the server, one folder each: compute-queue/,
                              git-workspace/, harness-account/, vertex-brand/, vertex-defaults/,
-                             vertex-look/, vertex-onboarding/, gate-auth/
+                             vertex-look/, vertex-onboarding/, vertex-updates/, gate-auth/
 shell/                       BASH_ENV and the ~/.local install paths of every agent shell and terminal
 plugins/                     where a deployment's own plugins go (empty in the image); every optional
                              feature is a native dsh plugin of hiboute/vertex-plugins

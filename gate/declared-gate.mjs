@@ -190,7 +190,7 @@ const DSH_PATH = /^\/api(?:\/[A-Za-z0-9][A-Za-z0-9._-]*)+$/
 export const CORE_API = new Set([
   'artifacts', 'automations', 'capability-profiles', 'compute-queue', 'environments', 'gate-auth', 'git-pr-status', 'git-workspace', 'harness-account',
   'lean-preset', 'llm-stream-retry', 'mcp-connectors', 'project-memory', 'project-settings', 'project-threads', 'runtime-tools', 'sidebar-more', 'sidebar-tools',
-  'subagent-models', 'today', 'vertex-brand', 'vertex-defaults', 'vertex-kit', 'vertex-look', 'vertex-onboarding', 'voice', 'workbench',
+  'subagent-models', 'today', 'vertex-brand', 'vertex-defaults', 'vertex-kit', 'vertex-look', 'vertex-onboarding', 'vertex-updates', 'voice', 'workbench',
   'rooms', 'shares', 'compute', 'compute-admin', 'compute-lab', 'harness',
 ])
 /** The most a write to a plugin's program may carry, in bytes. */

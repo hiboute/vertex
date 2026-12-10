@@ -169,8 +169,10 @@ COPY compute-queue /opt/harness/compute-queue
 COPY vertex-onboarding /opt/harness/vertex-onboarding
 # The Vertex look of the Web UI (vertex-look/README.md), linked the same way.
 COPY vertex-look /opt/harness/vertex-look
+# The Updates tab of the Plugins page, with Update all (vertex-updates/README.md), linked the same way.
+COPY vertex-updates /opt/harness/vertex-updates
 COPY roadmap-bundles.json install-roadmap.mjs /opt/harness/
-RUN chmod -R a+rX /opt/harness/dsh-compat /opt/harness/lib /opt/harness/compute-queue /opt/harness/vertex-onboarding /opt/harness/vertex-look \
+RUN chmod -R a+rX /opt/harness/dsh-compat /opt/harness/lib /opt/harness/compute-queue /opt/harness/vertex-onboarding /opt/harness/vertex-look /opt/harness/vertex-updates \
     /opt/harness/roadmap-bundles.json /opt/harness/install-roadmap.mjs
 
 COPY gate.mjs changes.json context-sync.mjs fetch-timeouts.mjs entrypoint.sh profile-setup.sh profile.patch.yml /opt/harness/

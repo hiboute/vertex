@@ -15,6 +15,7 @@ Each person adds other indexes in Discover:
 1. Open dsh's own **Plugins** page; **Custom plugin indexes** is on (turn it on if the person turned it off; it adds the **Discover** tab).
 2. In **Discover**, add an index: an `https://…/index.json` address or a git address in dsh's own form, `git+https://<repository>.git?path=<file>&ref=<branch>`.
 3. **Install** the plugins you want. dsh clones each at the exact commit the index pins, checks that it fits this dsh version, and enables it. Updates show in Discover and in Installed.
+4. **Updates**, the tab after Discover, lists every installed plugin that has a newer version in any of your indexes. **Update all** updates them one after another, dependencies first, with each plugin's progress and result ([`vertex-updates`](../../vertex-updates/README.md)).
 
 **A private repository.** Each person's dsh reads a git index, and clones the plugins it lists, with that person's own GitHub sign-in (the git credential helper the server configures in each profile). Someone whose GitHub account cannot read the repository sees Discover say so.
 

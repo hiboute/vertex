@@ -1,0 +1,5 @@
+# vertex-updates: the Updates tab of the Plugins page and its Update all. See README.md.
+# Turning the row off (`disabled: true` in the profile patch) takes the tab away.
+- insert:
+    - id: vertex-updates
+      name: '@local/vertex-updates'
