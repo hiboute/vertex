@@ -452,7 +452,53 @@ window.__ModuleLoader__.load({
 			themeWorking: '正在应用到每个配置…',
 		};
 		const BRAND_NS = 'harness-brand';
-		const DICTIONARIES = [['en', en, NS], ['zh', zh, NS], ['en', enUsers, USERS_NS], ['zh', zhUsers, USERS_NS], ['en', enBrand, BRAND_NS], ['zh', zhBrand, BRAND_NS]];
+		// Plugins for everyone (gate/plugin-versions.mjs), admins only.
+		const VERSIONS_NS = 'harness-plugin-versions';
+		const enVersions = {
+			nav: 'Plugins for everyone',
+			intro: 'Keep everyone on the plugin versions you have installed. Pick, for each of your plugins, whether people choose for themselves, whether people who installed it get your version, or whether everyone gets it. Install or update a plugin in your own Plugins page first, then apply it here. Admins keep their own versions, so you can try a new one before everyone gets it. Only admins see this.',
+			loading: 'Loading…',
+			none: 'You have no plugins installed from Discover yet. Install one from Plugins, Discover.',
+			mode_off: 'Each person chooses',
+			mode_same: 'Your version, for people who have it',
+			mode_everyone: 'Installed for everyone, your version',
+			yours: 'Your version {version}',
+			everyoneOn: 'Everyone is on {version}',
+			newer: 'Everyone is on {managed}; you have {version}. Apply to update everyone.',
+			gone: 'Managed at {version}, but no longer installed in your profile.',
+			stop: 'Stop managing',
+			apply: 'Apply to everyone',
+			working: 'Bringing every person\'s plugins in line… This can take a minute.',
+			applied: 'Applied.',
+			changedFor: 'Changed for {who}.',
+			nobody: 'Nobody needed a change.',
+			failedFor: 'Not done for {who}: {why}. They keep their own version until the next try.',
+			by: 'Last applied by @{by}.',
+			pick: 'Setting for {name}',
+		};
+		const zhVersions = {
+			nav: '所有人的插件',
+			intro: '让所有人使用你已安装的插件版本。为你的每个插件选择：由每个人自己决定、已安装的人使用你的版本，或为所有人安装。请先在你自己的插件页面安装或更新插件，然后在此应用。管理员保留自己的版本，因此你可以先试用新版本再推给所有人。只有管理员能看到此项。',
+			loading: '加载中…',
+			none: '你还没有从"发现"安装任何插件。请从"插件 > 发现"安装一个。',
+			mode_off: '由每个人决定',
+			mode_same: '你的版本，仅限已安装的人',
+			mode_everyone: '为所有人安装，你的版本',
+			yours: '你的版本 {version}',
+			everyoneOn: '所有人使用 {version}',
+			newer: '所有人使用 {managed}；你使用 {version}。应用即可更新所有人。',
+			gone: '管理版本为 {version}，但你的配置中已不再安装。',
+			stop: '停止管理',
+			apply: '应用到所有人',
+			working: '正在同步每个人的插件… 可能需要一分钟。',
+			applied: '已应用。',
+			changedFor: '已为 {who} 更改。',
+			nobody: '没有人需要更改。',
+			failedFor: '未能为 {who} 完成：{why}。在下次尝试前他们保留自己的版本。',
+			by: '上次由 @{by} 应用。',
+			pick: '{name} 的设置',
+		};
+		const DICTIONARIES = [['en', en, NS], ['zh', zh, NS], ['en', enUsers, USERS_NS], ['zh', zhUsers, USERS_NS], ['en', enBrand, BRAND_NS], ['zh', zhBrand, BRAND_NS], ['en', enVersions, VERSIONS_NS], ['zh', zhVersions, VERSIONS_NS]];
 
 		const css = {
 			row: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '16px 0', borderTop: '1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.2))' },
@@ -1009,6 +1055,63 @@ window.__ModuleLoader__.load({
 				picked && picked.description && h('div', { style: { ...css.hint, marginTop: 6 } }, picked.description),
 				h('div', { role: note && note.bad ? 'alert' : 'status', 'data-theme-note': '', style: { ...css.hint, minHeight: 18, marginTop: 6, ...(note && note.bad ? usersCss.danger : {}) } }, note ? note.text : ''));
 		}
+		// Plugins for everyone (gate/plugin-versions.mjs): which of the admin's plugins everyone is kept on, at the admin's version.
+		const VERSIONS = '/__harness/api/plugin-versions';
+		// A plugin's name as people read it: `@local/sidebar-more` -> `Sidebar more`.
+		const pluginTitle = (name) => { const words = String(name).replace(/^@[^/]+\//, '').split(/[-_.]+/).filter(Boolean).join(' '); return words ? words[0].toUpperCase() + words.slice(1) : String(name); };
+		function PluginVersionsSection({ t }) {
+			const [data, setData] = React.useState(null);
+			const [draft, setDraft] = React.useState({});
+			const [busy, setBusy] = React.useState(false);
+			const [note, setNote] = React.useState(null);
+			const alive = React.useRef(true);
+			React.useEffect(() => { alive.current = true; gateApi('GET', VERSIONS).then((j) => { if (alive.current) setData(j); }, (error) => { if (alive.current) setNote({ text: error.message, bad: true }); }); return () => { alive.current = false; }; }, []);
+			if (!data) return h('div', { style: css.hint, role: note ? 'alert' : 'status' }, note ? note.text : t('loading'));
+			const managed = Object.fromEntries((data.managed || []).map((p) => [p.name, p]));
+			const installed = data.installed || [];
+			const modeOf = (p) => (Object.hasOwn(draft, p.name) ? draft[p.name] : p.mode || 'off');
+			const run = (choices) => {
+				setBusy(true);
+				setNote({ text: t('working') });
+				gateApi('POST', VERSIONS, { plugins: choices }).then((out) => {
+					if (!alive.current) return;
+					setData(out);
+					setDraft({});
+					const people = out.people || { done: [], failed: [] };
+					const parts = [t('applied')];
+					parts.push(people.done.length ? fill(t('changedFor'), { who: people.done.map((d) => '@' + d.login + ' (' + d.plugins.map((p) => p.name + ' ' + p.version).join(', ') + ')').join(', ') }) : t('nobody'));
+					const failed = people.failed || [];
+					for (const f of failed) parts.push(fill(t('failedFor'), { who: '@' + f.login + (f.name ? ' (' + f.name + ')' : ''), why: f.why }));
+					setNote({ text: parts.join(' '), bad: failed.length > 0 });
+				}, (error) => { if (alive.current) setNote({ text: error.message, bad: true }); }).then(() => { if (alive.current) setBusy(false); });
+			};
+			const choices = Object.fromEntries(installed.map((p) => [p.name, modeOf(p) === 'off' ? null : modeOf(p)]));
+			const gone = (data.managed || []).filter((p) => !installed.some((i) => i.name === p.name));
+			return h('div', { 'data-plugin-versions': '' },
+				h('div', { style: { fontSize: 13, color: 'var(--dsw-alias-label-secondary, #6b7280)', lineHeight: 1.5, marginBottom: 12 } }, t('intro')),
+				installed.length === 0 && h('div', { style: css.hint }, t('none')),
+				installed.length > 0 && h('ul', { style: usersCss.list }, installed.map((p) => {
+					const m = managed[p.name];
+					const state = m ? (m.version !== p.version ? fill(t('newer'), { managed: m.version, version: p.version }) : fill(t('everyoneOn'), { version: m.version })) : fill(t('yours'), { version: p.version });
+					return h('li', { key: p.name, 'data-plugin': p.name, style: usersCss.item },
+						h('div', { style: usersCss.line },
+							h('div', { style: { flex: '1 1 220px', minWidth: 0 } },
+								h('div', { style: { fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: p.name }, pluginTitle(p.name)),
+								h('div', { style: css.hint, 'data-plugin-state': m ? (m.version !== p.version ? 'behind' : 'on') : 'off' }, state)),
+							h('select', { value: modeOf(p), disabled: busy, 'aria-label': fill(t('pick'), { name: pluginTitle(p.name) }), 'data-plugin-mode': '', onChange: (event) => { const value = event.target.value; setDraft((d) => ({ ...d, [p.name]: value })); }, style: { ...usersCss.input, flex: '0 1 300px' } },
+								['off', 'same', 'everyone'].map((mode) => h('option', { key: mode, value: mode }, t('mode_' + mode))))),
+						p.description && h('div', { style: { ...css.hint, marginTop: 6 } }, p.description));
+				})),
+				gone.length > 0 && h('ul', { style: usersCss.list }, gone.map((p) => h('li', { key: p.name, 'data-plugin': p.name, style: usersCss.item },
+					h('div', { style: usersCss.line },
+						h('div', { style: { flex: '1 1 220px', minWidth: 0 } },
+							h('div', { style: { fontWeight: 500 }, title: p.name }, pluginTitle(p.name)),
+							h('div', { style: css.hint }, fill(t('gone'), { version: p.version }))),
+						h('button', { type: 'button', style: usersCss.small, disabled: busy, onClick: () => run({ [p.name]: null }) }, t('stop')))))),
+				installed.length > 0 && h('button', { type: 'button', style: { ...css.btn, marginTop: 12 }, 'data-plugin-versions-apply': '', disabled: busy, onClick: () => run(choices) }, t('apply')),
+				data.by && h('div', { style: { ...css.hint, marginTop: 8 } }, fill(t('by'), { by: data.by })),
+				h('div', { role: note && note.bad ? 'alert' : 'status', 'data-plugin-versions-note': '', style: { ...css.hint, minHeight: 18, marginTop: 8, lineHeight: 1.5, ...(note && note.bad ? usersCss.danger : {}) } }, note ? note.text : ''));
+		}
 		function BrandSection({ t }) {
 			const [data, setData] = React.useState(null);
 			const [failed, setFailed] = React.useState(false);
@@ -1178,6 +1281,22 @@ window.__ModuleLoader__.load({
 						label: () => tBrand('nav'),
 						locale: BRAND_NS,
 					}, () => h(BrandSection, { t: tBrand }));
+				});
+				return () => { live = false; if (typeof unregister === 'function') unregister(); };
+			});
+			// Plugins for everyone: registered only for an admin, once /api/me says so.
+			const tVersions = ctx.locale.bind(VERSIONS_NS);
+			ctx.slots.inject('settings.section', () => {
+				let live = true, unregister = null;
+				loadMe().then((me) => {
+					if (!live || !me || me.role !== 'admin') return;
+					unregister = ctx.slots.register({
+						name: 'settings.section',
+						id: VERSIONS_NS,
+						order: 4,
+						label: () => tVersions('nav'),
+						locale: VERSIONS_NS,
+					}, () => h(PluginVersionsSection, { t: tVersions }));
 				});
 				return () => { live = false; if (typeof unregister === 'function') unregister(); };
 			});
