@@ -63,6 +63,18 @@ export function planFor(profileDir, pending = {}) {
   return out
 }
 
+/**
+ * The records of `pending` that are done: the bundle is installed, or every recorded part is in the profile
+ * again. The caller clears them, so a bundle the person removes later is not brought back.
+ * @param {string} profileDir the person's web profile.
+ * @param {Record<string, Array<{name}>>} pending
+ * @returns {string[]} the bundle names whose record can go.
+ */
+export function settledPending(profileDir, pending) {
+  const deps = dependenciesOf(profileDir)
+  return Object.entries(pending).filter(([into, parts]) => Object.hasOwn(deps, into) || (parts ?? []).every((p) => Object.hasOwn(deps, p.name))).map(([into]) => into)
+}
+
 /** The origin (`github.com/<owner>/<repo>`) of a Git spec, without its folder, or null. */
 const repoOf = (spec) => specOrigin(spec)?.origin.split('|')[0] ?? null
 

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { MERGES, REPLACED, planFor, findTarget, carryOut, createPendingMerges } from './plugin-merges.mjs'
+import { MERGES, REPLACED, planFor, findTarget, carryOut, createPendingMerges, settledPending } from './plugin-merges.mjs'
 import { createPluginVersions } from './plugin-versions.mjs'
 
 const tmp = (t) => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugin-merges-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir }
@@ -206,4 +206,10 @@ test('Plugins for everyone: a choice for the parts waits, then becomes one choic
   assert.equal(by, 'alice')
   // Now everyone gets the bundle, and nobody the parts.
   assert.deepEqual(versions.planFor(profile(path.join(root, 'carol'), {})), [{ name: '@local/projects', action: 'install', mode: 'everyone', spec: whole('projects'), version: '2.0.0', from: null }])
+})
+
+test('settledPending: a record whose bundle or parts are back can go', (t) => {
+  const pending = { '@local/chat': [{ name: '@local/chat-mode' }], '@local/projects': [{ name: '@local/project-memory' }, { name: '@local/lean-preset' }], '@local/runners': [{ name: '@local/environments' }] }
+  const dir = profile(tmp(t), { '@local/chat': whole('chat'), '@local/project-memory': part('projects', 'project-memory'), '@local/environments': part('runners', 'environments') })
+  assert.deepEqual(settledPending(dir, pending), ['@local/chat', '@local/runners'])
 })
