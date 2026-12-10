@@ -110,7 +110,7 @@ import { createAppUpdates, PREFIX as APP_UPDATES_PATH } from './gate/app-updates
 import { createRpcOnce } from './gate/rpc-once.mjs'
 import { createPluginVersions } from './gate/plugin-versions.mjs'
 import { createPluginAutoUpdate, findUpdates, installUpdates, loadUpdateRules } from './gate/plugin-auto-update.mjs'
-import { REPLACED, planFor as mergePlanFor, carryOut as mergeCarryOut } from './gate/plugin-merges.mjs'
+import { REPLACED, planFor as mergePlanFor, carryOut as mergeCarryOut, createPendingMerges } from './gate/plugin-merges.mjs'
 import { modelIdentity } from './compute-queue/identity.js'
 import { CORE_CHECK_ID, createCoreConsole } from './gate/spark-console.mjs'
 import { createRuntimeGate } from './gate/preview.mjs'
@@ -747,9 +747,10 @@ function followMerges(u, dsh) {
   const full = users.getUser(u.login)
   if (!full) return Promise.resolve()
   const profile = path.join(full.dshHome, 'profiles', 'web')
-  const plan = mergePlanFor(profile)
+  const plan = mergePlanFor(profile, pendingMerges.of(u.login))
   if (!plan.length) { mergesSettled.set(u.login, { ok: true, at: Date.now() }); return Promise.resolve() }
   const run = versionsChange.then(() => mergeCarryOut(plan, {
+    keep: pendingMerges.keeper(u.login),
     manager: (method, args) => dshCall(dsh, 'pluginManager', method, args),
     market: (method, args) => dshCall(dsh, 'pluginMarket', method, args),
   })).then((out) => {
@@ -1874,6 +1875,7 @@ const brand = createBrand({ log })
 // The theme an admin applies to everyone (Settings > Brand), linked into each profile by install-roadmap.mjs.
 const platformTheme = createPlatformTheme({ log })
 const pluginVersions = createPluginVersions({ file: path.join(store.AUTH_DIR, 'plugin-versions.json'), log, replaced: REPLACED })
+const pendingMerges = createPendingMerges(path.join(store.AUTH_DIR, 'plugin-merges-pending.json'))
 // Automatic plugin updates on the admin's schedule (gate/plugin-auto-update.mjs), looked at every 5 minutes.
 const pluginAutoUpdate = createPluginAutoUpdate({ file: path.join(store.AUTH_DIR, 'plugin-auto-update.json'), log })
 setInterval(() => {
