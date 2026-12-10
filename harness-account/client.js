@@ -471,8 +471,9 @@ window.__ModuleLoader__.load({
 			working: 'Bringing every person\'s plugins in line… This can take a minute.',
 			applied: 'Applied.',
 			changedFor: 'Changed for {who}.',
+			failedAfter: 'They keep what they had until the next try.',
 			nobody: 'Nobody needed a change.',
-			failedFor: 'Not done for {who}: {why}. They keep their own version until the next try.',
+			failedFor: 'Not done for {who}: {why}.',
 			by: 'Last applied by @{by}.',
 			pick: 'Setting for {name}',
 			autoTitle: 'Automatic updates',
@@ -490,6 +491,7 @@ window.__ModuleLoader__.load({
 			autoRunning: 'Looking for updates and installing them… This can take a few minutes.',
 			autoLed: 'Updates follow the plugins of @{by}.',
 			autoNever: 'No check yet.',
+			autoChecking: 'A check is running.',
 			autoLast: 'Last check {when}: {result}',
 			autoNothing: 'everything was up to date',
 			autoDone: '{count} updated ({list})',
@@ -512,8 +514,9 @@ window.__ModuleLoader__.load({
 			working: '正在同步每个人的插件… 可能需要一分钟。',
 			applied: '已应用。',
 			changedFor: '已为 {who} 更改。',
+			failedAfter: '在下次尝试前他们保留原有的版本。',
 			nobody: '没有人需要更改。',
-			failedFor: '未能为 {who} 完成：{why}。在下次尝试前他们保留自己的版本。',
+			failedFor: '未能为 {who} 完成：{why}。',
 			by: '上次由 @{by} 应用。',
 			pick: '{name} 的设置',
 			autoTitle: '自动更新',
@@ -531,6 +534,7 @@ window.__ModuleLoader__.load({
 			autoRunning: '正在查找并安装更新… 可能需要几分钟。',
 			autoLed: '更新跟随 @{by} 的插件。',
 			autoNever: '尚未检查。',
+			autoChecking: '正在检查。',
 			autoLast: '上次检查 {when}：{result}',
 			autoNothing: '全部已是最新',
 			autoDone: '已更新 {count} 个（{list}）',
@@ -1097,6 +1101,16 @@ window.__ModuleLoader__.load({
 		const VERSIONS = '/__harness/api/plugin-versions';
 		// A plugin's name as people read it: `@local/sidebar-more` -> `Sidebar more`.
 		const pluginTitle = (name) => { const words = String(name).replace(/^@[^/]+\//, '').split(/[-_.]+/).filter(Boolean).join(' '); return words ? words[0].toUpperCase() + words.slice(1) : String(name); };
+		// Failures with the same person and reason said once: [{login, names, why}], in first-seen order.
+		const groupFailed = (failed) => {
+			const groups = new Map();
+			for (const f of failed || []) {
+				const key = (f.login || '') + '\n' + (f.why || '');
+				if (!groups.has(key)) groups.set(key, { login: f.login || '', names: [], why: f.why || '' });
+				if (f.name) groups.get(key).names.push(pluginTitle(f.name));
+			}
+			return [...groups.values()];
+		};
 		function PluginVersionsSection({ t }) {
 			const [data, setData] = React.useState(null);
 			const [draft, setDraft] = React.useState({});
@@ -1117,9 +1131,10 @@ window.__ModuleLoader__.load({
 					setDraft({});
 					const people = out.people || { done: [], failed: [] };
 					const parts = [t('applied')];
-					parts.push(people.done.length ? fill(t('changedFor'), { who: people.done.map((d) => '@' + d.login + ' (' + d.plugins.map((p) => p.name + ' ' + p.version).join(', ') + ')').join(', ') }) : t('nobody'));
+					parts.push(people.done.length ? fill(t('changedFor'), { who: people.done.map((d) => '@' + d.login + ' (' + d.plugins.map((p) => pluginTitle(p.name) + ' ' + p.version).join(', ') + ')').join(', ') }) : t('nobody'));
 					const failed = people.failed || [];
-					for (const f of failed) parts.push(fill(t('failedFor'), { who: '@' + f.login + (f.name ? ' (' + f.name + ')' : ''), why: f.why }));
+					for (const g of groupFailed(failed)) parts.push(fill(t('failedFor'), { who: '@' + g.login + (g.names.length ? ' (' + g.names.join(', ') + ')' : ''), why: g.why }));
+					if (failed.length) parts.push(t('failedAfter'));
 					setNote({ text: parts.join(' '), bad: failed.length > 0 });
 				}, (error) => { if (alive.current) setNote({ text: error.message, bad: true }); }).then(() => { if (alive.current) setBusy(false); });
 			};
@@ -1168,13 +1183,14 @@ window.__ModuleLoader__.load({
 				setNote(method === 'POST' ? { text: t('autoRunning') } : null);
 				gateApi(method, AUTO, body).then((out) => { if (!alive.current) return; setData(out); setDraft({}); setNote(done ? { text: done } : null); }, (error) => { if (alive.current) setNote({ text: error.message, bad: true }); }).then(() => { if (alive.current) setBusy(false); });
 			};
-			const list = (items) => items.slice(0, 8).map((d) => (d.login ? '@' + d.login + ' ' : '') + pluginTitle(d.name || '') + (d.to ? ' ' + d.to : '') + (d.why ? ': ' + d.why : '')).join(', ') + (items.length > 8 ? ', …' : '');
+			const list = (items) => items.slice(0, 8).map((d) => (d.login ? '@' + d.login + ' ' : '') + pluginTitle(d.name || '') + (d.to ? ' ' + d.to : '')).join(', ') + (items.length > 8 ? ', …' : '');
+			const failedList = (items) => { const groups = groupFailed(items); return groups.slice(0, 6).map((g) => (g.login ? '@' + g.login + ' ' : '') + g.names.join(', ') + (g.why ? ': ' + g.why : '')).join('; ') + (groups.length > 6 ? '; …' : ''); };
 			const last = data.last;
 			let result = '';
 			if (last) {
 				const parts = [];
 				if (last.done.length) parts.push(fill(t('autoDone'), { count: String(last.done.length), list: list(last.done) }));
-				if (last.failed.length) parts.push(fill(t('autoFailed'), { count: String(last.failed.length), list: list(last.failed) }));
+				if (last.failed.length) parts.push(fill(t('autoFailed'), { count: String(last.failed.length), list: failedList(last.failed) }));
 				result = parts.length ? parts.join('; ') : t('autoNothing');
 			}
 			const row = { display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' };
@@ -1196,7 +1212,7 @@ window.__ModuleLoader__.load({
 					h('button', { type: 'button', style: css.btn, 'data-auto-save': '', disabled: busy || !dirty, onClick: () => send('PUT', value, t('autoSaved')) }, t('autoSave')),
 					h('button', { type: 'button', style: usersCss.small, 'data-auto-now': '', disabled: busy || dirty || data.running, onClick: () => send('POST', {}, null) }, t('autoNow'))),
 				data.on && data.by && h('div', { style: { ...css.hint, marginTop: 8 } }, fill(t('autoLed'), { by: data.by })),
-				h('div', { 'data-auto-last': '', style: { ...css.hint, marginTop: 4, lineHeight: 1.5, ...(last && last.failed.length ? usersCss.danger : {}) } }, last ? fill(t('autoLast'), { when: new Date(last.at).toLocaleString(), result }) : t('autoNever')),
+				h('div', { 'data-auto-last': '', style: { ...css.hint, marginTop: 4, lineHeight: 1.5, ...(last && last.failed.length ? usersCss.danger : {}) } }, last ? fill(t('autoLast'), { when: new Date(last.at).toLocaleString(), result }) : ((data.running || (busy && note && note.text === t('autoRunning'))) ? t('autoChecking') : t('autoNever'))),
 				h('div', { role: note && note.bad ? 'alert' : 'status', 'data-auto-note': '', style: { ...css.hint, minHeight: 18, marginTop: 6, ...(note && note.bad ? usersCss.danger : {}) } }, note ? note.text : ''));
 		}
 		function BrandSection({ t }) {

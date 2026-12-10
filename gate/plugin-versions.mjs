@@ -19,6 +19,10 @@
 // turns a person's install of another commit of it into the admin's, and refuses the removal of an
 // `everyone` plugin.
 //
+// A plugin from a private repository cannot be fetched with the GitHub access of people who cannot read that
+// repository, so for those the gate installs its own copy of the admin's version instead (gate/plugin-copies.mjs):
+// a person's profile then holds a `file:` spec, which counts as the admin's version.
+//
 // Admins are left out: they keep their own versions, so an admin can try a newer version first and then
 // press "Update everyone".
 //
@@ -102,19 +106,37 @@ export function installedIn(profileDir) {
 /** Whether a dsh change result says the change happened. */
 export const changed = (result) => Boolean(result) && result.application !== 'failed' && result.application !== 'cancelled'
 
+/**
+ * A failure as people read it: Git's and pnpm's usual answers become one plain sentence, anything else is its
+ * last line.
+ * @param {string} text a failure's output.
+ */
+export function plainWhy(text) {
+  const raw = String(text || '').trim()
+  const repoOf = (url) => { const m = /github\.com[/:]([^/\s'"]+\/[^/\s'"]+?)(?:\.git)?\/?(?:['"\s]|$)/i.exec(url); return m ? m[1] : 'the plugin\'s repository' }
+  if (/repository '[^']*' not found|Authentication failed for|could not read (?:Username|Password)|terminal prompts disabled|Permission denied \(publickey\)/i.test(raw)) {
+    return `their GitHub account cannot read ${repoOf(raw)}`
+  }
+  if (/Could not resolve host|Connection timed out|Failed to connect|ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN/i.test(raw)) return 'the server could not reach GitHub'
+  if (/No space left on device|ENOSPC/i.test(raw)) return 'the server\'s disk is full'
+  const last = raw.split('\n').map((l) => l.trim()).filter(Boolean).slice(-1)[0] || 'it did not go through'
+  return last.replace(/^(?:fatal|error|ERR_PNPM_[A-Z0-9_]+):\s*/i, '').slice(0, 200)
+}
+
 /** Why a dsh change result failed, in one line. */
 export function whyFailed(result) {
   const error = result?.error
-  const text = String(error?.diagnostic || result?.packageResult?.output || error?.code || 'it did not go through').trim()
-  return text.split('\n').filter(Boolean).slice(-1)[0].slice(0, 300)
+  return plainWhy(error?.diagnostic || result?.packageResult?.output || error?.code || 'it did not go through')
 }
 
 /**
  * The plugin versions store.
- * @param {{file: string, log?: (...a: unknown[]) => void, replaced?: Map<string, string>}} options file:
- *   plugin-versions.json; replaced: bundle name -> the bundle that replaced it (gate/plugin-merges.mjs REPLACED).
+ * @param {{file: string, log?: (...a: unknown[]) => void, replaced?: Map<string, string>, copies?: object}} options file:
+ *   plugin-versions.json; replaced: bundle name -> the bundle that replaced it (gate/plugin-merges.mjs REPLACED);
+ *   copies: the server copies of plugins from private repositories (gate/plugin-copies.mjs), which stand for the
+ *   admin's version in a person's profile.
  */
-export function createPluginVersions({ file, log = () => {}, replaced = new Map() }) {
+export function createPluginVersions({ file, log = () => {}, replaced = new Map(), copies = null }) {
   let cache = null
 
   function read() {
@@ -207,6 +229,7 @@ export function createPluginVersions({ file, log = () => {}, replaced = new Map(
       }
       // A link is the server's own copy (an image bundle of the same name): never replaced.
       if (typeof has !== 'string' || has.startsWith('link:') || sameCopy(has, want.spec, name)) continue
+      if (copies?.isCopyOf(has, want.spec, name, profileDir)) continue
       out.push({ name, action: 'change', mode: want.mode, spec: want.spec, version: want.version, from: has })
     }
     return out
@@ -214,7 +237,8 @@ export function createPluginVersions({ file, log = () => {}, replaced = new Map(
 
   /**
    * Carry a plan out through a person's dsh.
-   * @param {Array} plan from planFor.
+   * @param {Array} plan from planFor; a step may carry `install` (the spec to install in place of `spec`, a server
+   *   copy) or `error` (why it cannot be done, said as it is).
    * @param {(method: string, args: object) => Promise<any>} call one plugin manager call, resolving with its value.
    * @returns {Promise<{done: Array<{name, version}>, failed: Array<{name, why}>}>}
    */
@@ -225,9 +249,11 @@ export function createPluginVersions({ file, log = () => {}, replaced = new Map(
     try { listed = (await call('listBundles', {})) || [] } catch (e) { log(`plugin versions: listBundles: ${e.message}`) }
     const enabledOf = (name) => { const b = Array.isArray(listed) ? listed.find((x) => x?.name === name) : null; return b ? b.enabled !== false : true }
     for (const step of plan) {
+      if (step.error) { failed.push({ name: step.name, why: step.error }); continue }
+      const spec = step.install || step.spec
       try {
         if (step.action === 'install') {
-          const result = await call('installBundle', { spec: step.spec, options: { enabled: true } })
+          const result = await call('installBundle', { spec, options: { enabled: true } })
           if (changed(result)) done.push({ name: step.name, version: step.version })
           else failed.push({ name: step.name, why: whyFailed(result) })
           continue
@@ -235,13 +261,13 @@ export function createPluginVersions({ file, log = () => {}, replaced = new Map(
         const enabled = enabledOf(step.name)
         const removed = await call('removeBundle', { name: step.name })
         if (!changed(removed)) { failed.push({ name: step.name, why: whyFailed(removed) }); continue }
-        const result = await call('installBundle', { spec: step.spec, options: { enabled } })
+        const result = await call('installBundle', { spec, options: { enabled } })
         if (changed(result)) { done.push({ name: step.name, version: step.version }); continue }
         // The person's version goes back, so they are never left without the plugin.
         const restored = await call('installBundle', { spec: step.from, options: { enabled } }).catch((e) => ({ application: 'failed', error: { diagnostic: e.message } }))
         failed.push({ name: step.name, why: whyFailed(result) + (changed(restored) ? '' : ` (and their own version could not be put back: ${whyFailed(restored)})`) })
       } catch (e) {
-        failed.push({ name: step.name, why: e.message })
+        failed.push({ name: step.name, why: plainWhy(e.message) })
       }
     }
     return { done, failed }
@@ -279,10 +305,13 @@ export function createPluginVersions({ file, log = () => {}, replaced = new Map(
       for (const [name, want] of Object.entries(plugins)) {
         if (replaced.has(name)) continue
         const mine = specOrigin(want.spec, name)
-        if (!mine || mine.origin !== asked.origin || mine.pin === asked.pin) continue
+        if (!mine || mine.origin !== asked.origin) continue
+        // The server's copy when the plugin comes from a private repository, else the admin's Git address.
+        const copy = copies?.existing(want.spec, name) ?? null
+        if (mine.pin === asked.pin && !copy) continue
         // The admin's version of the same plugin is installed instead.
-        log(`plugin versions: an install of ${name} turned into the admin's version ${want.version}`)
-        return { body: Buffer.from(JSON.stringify({ ...message, payload: { ...message.payload, args: { ...args, spec: want.spec, options: { ...(args.options ?? {}), expected: undefined } } } })) }
+        log(`plugin versions: an install of ${name} turned into the admin's version ${want.version}${copy ? ' (server copy)' : ''}`)
+        return { body: Buffer.from(JSON.stringify({ ...message, payload: { ...message.payload, args: { ...args, spec: copy ?? want.spec, options: { ...(args.options ?? {}), expected: undefined } } } })) }
       }
     }
     return null
