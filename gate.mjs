@@ -108,7 +108,8 @@ import { createAlerts } from './gate/alerts.mjs'
 import { createVoiceGate, PATH as VOICE_PATH } from './gate/voice.mjs'
 import { createAppUpdates, PREFIX as APP_UPDATES_PATH } from './gate/app-updates.mjs'
 import { createRpcOnce } from './gate/rpc-once.mjs'
-import { createPluginVersions } from './gate/plugin-versions.mjs'
+import { createPluginVersions, plainWhy } from './gate/plugin-versions.mjs'
+import { createPluginCopies, gitSource } from './gate/plugin-copies.mjs'
 import { createPluginAutoUpdate, findUpdates, installUpdates, loadUpdateRules } from './gate/plugin-auto-update.mjs'
 import { REPLACED, planFor as mergePlanFor, carryOut as mergeCarryOut, createPendingMerges, settledPending } from './gate/plugin-merges.mjs'
 import { modelIdentity } from './compute-queue/identity.js'
@@ -559,6 +560,37 @@ async function dshCall(dsh, service, method, args) {
 /** One plugin manager call to a person's dsh. */
 const pluginCall = (dsh, method, args) => dshCall(dsh, 'pluginManager', method, args)
 
+/** The admin whose GitHub access fetches plugins from private repositories: who last applied, else any admin. */
+function copyAccess() {
+  const tokenOf = (u) => { try { return JSON.parse(fs.readFileSync(path.join(u.dshHome, 'git-workspace', 'github.json'), 'utf8')).token || '' } catch { return '' } }
+  const by = users.getUser(pluginVersions.current().by)
+  const admins = [by, ...users.listUsers().map((p) => users.getUser(p.login))].filter((u) => u?.role === 'admin')
+  for (const u of admins) { const token = tokenOf(u); if (token) return { login: u.login, token } }
+  return { login: '', token: '' }
+}
+
+/**
+ * Steps of a plan whose plugin comes from a private repository install the server's copy of the admin's version
+ * (gate/plugin-copies.mjs), which people fetch without needing access to that repository.
+ */
+async function withCopies(plan) {
+  for (const step of plan) {
+    if (!(await pluginCopies.isPrivate(step.spec))) continue
+    const { login, token } = copyAccess()
+    try {
+      step.install = await pluginCopies.ensure(step.spec, step.name, token)
+    } catch (e) {
+      const repo = gitSource(step.spec)?.repo || 'its repository'
+      const why = plainWhy(e.stderr || e.message)
+      log(`plugin copies: ${step.name}: ${e.stderr || e.message}`)
+      step.error = why.startsWith('their GitHub account cannot read')
+        ? `${login ? `@${login}'s` : 'the admins\''} GitHub access cannot read ${repo} either, so the server could not fetch it`
+        : `the server could not fetch it from ${repo}: ${why}`
+    }
+  }
+  return plan
+}
+
 /** Bring one person's profile in line with what is managed. Admins keep their own versions. */
 async function alignPerson(u, { start = false } = {}) {
   const full = users.getUser(u.login)
@@ -568,7 +600,7 @@ async function alignPerson(u, { start = false } = {}) {
   if (!plan.length) { versionsFollowed.set(u.login, revision); return { done: [], failed: [] } }
   const dsh = start ? await users.ensureDsh(full, PUBLIC_HOST) : users.runningDsh(full)
   if (!dsh) return { done: [], failed: [], later: true }
-  const out = await pluginVersions.carryOut(plan, (method, args) => pluginCall(dsh, method, args))
+  const out = await pluginVersions.carryOut(await withCopies(plan), (method, args) => pluginCall(dsh, method, args))
   if (!out.failed.length) versionsFollowed.set(u.login, revision)
   for (const f of out.failed) log(`plugin versions: @${u.login} ${f.name}: ${f.why}`)
   if (out.done.length) audit.record({ who: u.login, kind: 'admin', detail: `Plugins set to the admin's versions: ${out.done.map((d) => `${d.name} ${d.version}`).join(', ')}` })
@@ -1876,7 +1908,8 @@ pushGate.start()
 const brand = createBrand({ log })
 // The theme an admin applies to everyone (Settings > Brand), linked into each profile by install-roadmap.mjs.
 const platformTheme = createPlatformTheme({ log })
-const pluginVersions = createPluginVersions({ file: path.join(store.AUTH_DIR, 'plugin-versions.json'), log, replaced: REPLACED })
+const pluginCopies = createPluginCopies({ dir: process.env.VERTEX_PLUGIN_COPIES_DIR || '/data/plugin-copies', sourcesDir: path.join(store.AUTH_DIR, 'plugin-sources'), log })
+const pluginVersions = createPluginVersions({ file: path.join(store.AUTH_DIR, 'plugin-versions.json'), log, replaced: REPLACED, copies: pluginCopies })
 const pendingMerges = createPendingMerges(path.join(store.AUTH_DIR, 'plugin-merges-pending.json'))
 // Automatic plugin updates on the admin's schedule (gate/plugin-auto-update.mjs), looked at every 5 minutes.
 const pluginAutoUpdate = createPluginAutoUpdate({ file: path.join(store.AUTH_DIR, 'plugin-auto-update.json'), log })

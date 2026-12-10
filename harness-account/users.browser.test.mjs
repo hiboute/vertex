@@ -95,7 +95,7 @@ const server = createServer(async (req, res) => {
     }
     if (url.pathname === '/__harness/api/plugin-auto-update') {
       if (req.method === 'PUT') { const asked = await body(req); world.autoAsked.push(asked); Object.assign(world.auto, asked, {by: 'ada'}); }
-      if (req.method === 'POST') { world.autoAsked.push('now'); world.auto.last = {at: '2026-12-10T03:00:00Z', how: 'now', id: 'x', done: [{login: 'ada', name: '@local/sidebar-more', from: '1.0.0', to: '1.0.1'}, {login: 'bob', name: '@local/subagent-models', from: '1.0.0', to: '1.0.1'}], failed: [{login: 'dave', name: '@local/coder', why: 'repository not found'}]}; }
+      if (req.method === 'POST') { world.autoAsked.push('now'); await new Promise((r) => setTimeout(r, 400)); world.auto.last = {at: '2026-12-10T03:00:00Z', how: 'now', id: 'x', done: [{login: 'ada', name: '@local/sidebar-more', from: '1.0.0', to: '1.0.1'}, {login: 'bob', name: '@local/subagent-models', from: '1.0.0', to: '1.0.1'}], failed: [{login: 'dave', name: '@local/coder', why: 'repository not found'}, {login: 'dave', name: '@local/voice', why: 'repository not found'}]}; }
       return json(200, {...world.auto, running: false});
     }
     if (url.pathname === '/__harness/api/plugin-versions') {
@@ -104,7 +104,7 @@ const server = createServer(async (req, res) => {
         world.versionsAsked.push(asked);
         world.versions.managed = Object.entries(asked).filter(([, mode]) => mode).map(([name, mode]) => ({name, mode, version: world.versions.installed.find((p) => p.name === name).version, spec: 'github:o/r#x', description: ''}));
         world.versions.installed = world.versions.installed.map((p) => ({...p, mode: asked[p.name] ?? null}));
-        return json(200, {...world.versions, by: 'ada', people: {done: [{login: 'bob', plugins: [{name: '@local/sidebar-more', version: '1.0.1'}]}], failed: [{login: 'dave', name: '@local/coder', why: 'repository not found'}]}});
+        return json(200, {...world.versions, by: 'ada', people: {done: [{login: 'bob', plugins: [{name: '@local/sidebar-more', version: '1.0.1'}]}], failed: [{login: 'dave', name: '@local/coder', why: 'their GitHub account cannot read hiboute/vertex-plugins'}, {login: 'dave', name: '@local/voice-studio', why: 'their GitHub account cannot read hiboute/vertex-plugins'}, {login: 'eve', name: '@local/coder', why: 'the server could not reach GitHub'}]}});
       }
       return json(200, world.versions);
     }
@@ -340,7 +340,7 @@ test('Plugins for everyone: each plugin with its setting and versions, applied f
   await section.locator('[data-plugin-versions-apply]').click();
   await section.locator('[data-plugin-versions-note]').filter({hasText: 'Applied.'}).waitFor();
   assert.deepEqual(world.versionsAsked.at(-1), {'@local/coder': 'everyone', '@local/sidebar-more': 'same'});
-  assert.equal(await section.locator('[data-plugin-versions-note]').textContent(), 'Applied. Changed for @bob (@local/sidebar-more 1.0.1). Not done for @dave (@local/coder): repository not found. They keep their own version until the next try.');
+  assert.equal(await section.locator('[data-plugin-versions-note]').textContent(), 'Applied. Changed for @bob (Sidebar more 1.0.1). Not done for @dave (Coder, Voice studio): their GitHub account cannot read hiboute/vertex-plugins. Not done for @eve (Coder): the server could not reach GitHub. They keep what they had until the next try.');
   assert.equal(await section.locator('[data-plugin-versions-note]').getAttribute('role'), 'alert');
   assert.equal(await row('@local/sidebar-more').locator('[data-plugin-state]').textContent(), 'Everyone is on 1.0.1');
   assert.deepEqual(errors, []);
@@ -364,8 +364,9 @@ test('Plugins for everyone: automatic updates are switched on with a schedule, a
   assert.deepEqual(world.autoAsked.at(-1), {on: true, everyHours: 6, people: true});
   assert.match(await block.textContent(), /Updates follow the plugins of @ada\./);
   await block.locator('[data-auto-now]').click();
+  await block.locator('[data-auto-last]').filter({hasText: 'A check is running.'}).waitFor();
   await block.locator('[data-auto-last]').filter({hasText: 'Last check'}).waitFor();
   assert.equal(world.autoAsked.at(-1), 'now');
-  assert.match(await block.locator('[data-auto-last]').textContent(), /: 2 updated \(@ada Sidebar more 1\.0\.1, @bob Subagent models 1\.0\.1\); 1 not updated \(@dave Coder: repository not found\)$/);
+  assert.match(await block.locator('[data-auto-last]').textContent(), /: 2 updated \(@ada Sidebar more 1\.0\.1, @bob Subagent models 1\.0\.1\); 2 not updated \(@dave Coder, Voice: repository not found\)$/);
   assert.deepEqual(errors, []);
 });
