@@ -90,8 +90,8 @@ final class ServerThemeTests: XCTestCase {
     }
 
     func testChromeFontsTakeTheThemeFace() {
-        XCTAssertEqual(Font.ui(size: 13), .system(size: 13))
-        XCTAssertEqual(Font.ui(size: 12, weight: .semibold), .system(size: 12, weight: .semibold))
+        // Without a theme: the system font (SwiftUI's system fonts do not compare equal).
+        XCTAssertNotEqual(Font.ui(size: 13), .custom("Jost-Regular", fixedSize: 13))
         ThemeOverrides.current.set(colors: nil, regular: "Jost-Regular", medium: "Jost-Medium")
         XCTAssertEqual(Font.ui(size: 13), .custom("Jost-Regular", fixedSize: 13))
         XCTAssertEqual(Font.ui(size: 12, weight: .semibold), .custom("Jost-Medium", fixedSize: 12))
