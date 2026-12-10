@@ -475,6 +475,25 @@ window.__ModuleLoader__.load({
 			failedFor: 'Not done for {who}: {why}. They keep their own version until the next try.',
 			by: 'Last applied by @{by}.',
 			pick: 'Setting for {name}',
+			autoTitle: 'Automatic updates',
+			autoIntro: 'Install new plugin versions by themselves, with no one pressing Update. Your plugins are updated from the indexes your Discover lists, then the plugins above that you manage for everyone move to your new versions.',
+			autoOn: 'Update plugins automatically',
+			autoEvery: 'How often to check',
+			every1: 'Every hour',
+			every6: 'Every 6 hours',
+			every24: 'Once a day',
+			autoPeople: 'Also update the plugins each person installed themselves',
+			autoPeopleHint: 'People whose Vertex is not running get their updates when it next starts.',
+			autoSave: 'Save',
+			autoSaved: 'Saved.',
+			autoNow: 'Check now',
+			autoRunning: 'Looking for updates and installing them… This can take a few minutes.',
+			autoLed: 'Updates follow the plugins of @{by}.',
+			autoNever: 'No check yet.',
+			autoLast: 'Last check {when}: {result}',
+			autoNothing: 'everything was up to date',
+			autoDone: '{count} updated ({list})',
+			autoFailed: '{count} not updated ({list})',
 		};
 		const zhVersions = {
 			nav: '所有人的插件',
@@ -497,6 +516,25 @@ window.__ModuleLoader__.load({
 			failedFor: '未能为 {who} 完成：{why}。在下次尝试前他们保留自己的版本。',
 			by: '上次由 @{by} 应用。',
 			pick: '{name} 的设置',
+			autoTitle: '自动更新',
+			autoIntro: '自动安装插件的新版本，无需任何人点击"更新"。先从你的"发现"列出的索引更新你的插件，然后你为所有人管理的插件会跟随你的新版本。',
+			autoOn: '自动更新插件',
+			autoEvery: '检查频率',
+			every1: '每小时',
+			every6: '每 6 小时',
+			every24: '每天一次',
+			autoPeople: '同时更新每个人自己安装的插件',
+			autoPeopleHint: 'Vertex 未运行的人会在下次启动时获得更新。',
+			autoSave: '保存',
+			autoSaved: '已保存。',
+			autoNow: '立即检查',
+			autoRunning: '正在查找并安装更新… 可能需要几分钟。',
+			autoLed: '更新跟随 @{by} 的插件。',
+			autoNever: '尚未检查。',
+			autoLast: '上次检查 {when}：{result}',
+			autoNothing: '全部已是最新',
+			autoDone: '已更新 {count} 个（{list}）',
+			autoFailed: '{count} 个未更新（{list}）',
 		};
 		const DICTIONARIES = [['en', en, NS], ['zh', zh, NS], ['en', enUsers, USERS_NS], ['zh', zhUsers, USERS_NS], ['en', enBrand, BRAND_NS], ['zh', zhBrand, BRAND_NS], ['en', enVersions, VERSIONS_NS], ['zh', zhVersions, VERSIONS_NS]];
 
@@ -1110,7 +1148,56 @@ window.__ModuleLoader__.load({
 						h('button', { type: 'button', style: usersCss.small, disabled: busy, onClick: () => run({ [p.name]: null }) }, t('stop')))))),
 				installed.length > 0 && h('button', { type: 'button', style: { ...css.btn, marginTop: 12 }, 'data-plugin-versions-apply': '', disabled: busy, onClick: () => run(choices) }, t('apply')),
 				data.by && h('div', { style: { ...css.hint, marginTop: 8 } }, fill(t('by'), { by: data.by })),
-				h('div', { role: note && note.bad ? 'alert' : 'status', 'data-plugin-versions-note': '', style: { ...css.hint, minHeight: 18, marginTop: 8, lineHeight: 1.5, ...(note && note.bad ? usersCss.danger : {}) } }, note ? note.text : ''));
+				h('div', { role: note && note.bad ? 'alert' : 'status', 'data-plugin-versions-note': '', style: { ...css.hint, minHeight: 18, marginTop: 8, lineHeight: 1.5, ...(note && note.bad ? usersCss.danger : {}) } }, note ? note.text : ''),
+				h(AutoUpdateBlock, { t }));
+		}
+		// Automatic plugin updates (gate/plugin-auto-update.mjs), in the same section.
+		const AUTO = '/__harness/api/plugin-auto-update';
+		function AutoUpdateBlock({ t }) {
+			const [data, setData] = React.useState(null);
+			const [draft, setDraft] = React.useState({});
+			const [busy, setBusy] = React.useState(false);
+			const [note, setNote] = React.useState(null);
+			const alive = React.useRef(true);
+			React.useEffect(() => { alive.current = true; gateApi('GET', AUTO).then((j) => { if (alive.current) setData(j); }, (error) => { if (alive.current) setNote({ text: error.message, bad: true }); }); return () => { alive.current = false; }; }, []);
+			if (!data) return h('div', { style: css.hint, role: note ? 'alert' : 'status' }, note ? note.text : t('loading'));
+			const value = { on: data.on, everyHours: data.everyHours, people: data.people, ...draft };
+			const dirty = Object.keys(draft).some((k) => draft[k] !== data[k]);
+			const send = (method, body, done) => {
+				setBusy(true);
+				setNote(method === 'POST' ? { text: t('autoRunning') } : null);
+				gateApi(method, AUTO, body).then((out) => { if (!alive.current) return; setData(out); setDraft({}); setNote(done ? { text: done } : null); }, (error) => { if (alive.current) setNote({ text: error.message, bad: true }); }).then(() => { if (alive.current) setBusy(false); });
+			};
+			const list = (items) => items.slice(0, 8).map((d) => (d.login ? '@' + d.login + ' ' : '') + pluginTitle(d.name || '') + (d.to ? ' ' + d.to : '') + (d.why ? ': ' + d.why : '')).join(', ') + (items.length > 8 ? ', …' : '');
+			const last = data.last;
+			let result = '';
+			if (last) {
+				const parts = [];
+				if (last.done.length) parts.push(fill(t('autoDone'), { count: String(last.done.length), list: list(last.done) }));
+				if (last.failed.length) parts.push(fill(t('autoFailed'), { count: String(last.failed.length), list: list(last.failed) }));
+				result = parts.length ? parts.join('; ') : t('autoNothing');
+			}
+			const row = { display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' };
+			return h('div', { 'data-plugin-auto-update': '', style: { marginTop: 24, paddingTop: 16, borderTop: '1px solid var(--dsw-alias-separator-primary, rgba(0,0,0,0.1))' } },
+				h('div', { style: { fontWeight: 600, marginBottom: 6 } }, t('autoTitle')),
+				h('div', { style: { fontSize: 13, color: 'var(--dsw-alias-label-secondary, #6b7280)', lineHeight: 1.5 } }, t('autoIntro')),
+				h('label', { style: row },
+					h('input', { type: 'checkbox', checked: value.on, disabled: busy, 'data-auto-on': '', onChange: (event) => { const on = event.target.checked; setDraft((d) => ({ ...d, on })); } }),
+					t('autoOn')),
+				h('div', { style: row },
+					h('span', { style: css.hint }, t('autoEvery')),
+					h('select', { value: String(value.everyHours), disabled: busy || !value.on, 'aria-label': t('autoEvery'), 'data-auto-every': '', onChange: (event) => { const everyHours = Number(event.target.value); setDraft((d) => ({ ...d, everyHours })); }, style: { ...usersCss.input, flex: '0 1 200px' } },
+						[1, 6, 24].map((hours) => h('option', { key: hours, value: String(hours) }, t('every' + hours))))),
+				h('label', { style: row },
+					h('input', { type: 'checkbox', checked: value.people, disabled: busy || !value.on, 'data-auto-people': '', onChange: (event) => { const people = event.target.checked; setDraft((d) => ({ ...d, people })); } }),
+					t('autoPeople')),
+				value.people && value.on && h('div', { style: { ...css.hint, marginTop: 4 } }, t('autoPeopleHint')),
+				h('div', { style: row },
+					h('button', { type: 'button', style: css.btn, 'data-auto-save': '', disabled: busy || !dirty, onClick: () => send('PUT', value, t('autoSaved')) }, t('autoSave')),
+					h('button', { type: 'button', style: usersCss.small, 'data-auto-now': '', disabled: busy || dirty || data.running, onClick: () => send('POST', {}, null) }, t('autoNow'))),
+				data.on && data.by && h('div', { style: { ...css.hint, marginTop: 8 } }, fill(t('autoLed'), { by: data.by })),
+				h('div', { 'data-auto-last': '', style: { ...css.hint, marginTop: 4, lineHeight: 1.5, ...(last && last.failed.length ? usersCss.danger : {}) } }, last ? fill(t('autoLast'), { when: new Date(last.at).toLocaleString(), result }) : t('autoNever')),
+				h('div', { role: note && note.bad ? 'alert' : 'status', 'data-auto-note': '', style: { ...css.hint, minHeight: 18, marginTop: 6, ...(note && note.bad ? usersCss.danger : {}) } }, note ? note.text : ''));
 		}
 		function BrandSection({ t }) {
 			const [data, setData] = React.useState(null);

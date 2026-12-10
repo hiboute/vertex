@@ -91,6 +91,7 @@ See [Models](models.md) for endpoint examples.
 | `STREAM_IDLE_TIMEOUT_MS` | no | `1800000` | dsh's stream idle and request limits, in ms, for the standard provider. `0` is no limit. |
 | `AUTOMATIONS_DRAFT_MODEL` | no | `LITELLM_MODEL` | The model that drafts an automation from a sentence. |
 | `TESTSET_MODEL` | no | `spark` | The model the Test set page asks. |
+| `VERTEX_PLUGIN_AUTO_UPDATE_TICK_MS` | no | `300000` | How often the gate looks whether automatic plugin updates (Settings > Plugins for everyone) are due, in ms. The schedule itself (every hour, 6 hours or day) is set on that page. |
 | `TESTSET_EVERY_MS` | no | `600000` | How often the background test set runs, in ms. `0` turns it off. |
 | `TESTSET_ROLLBACK` | no | on | `0` stops the test set from switching a model server back after a failed model update (only with a model-server plugin). |
 | `SECOND_MODEL` | no | unset (feature off) | The optional second model: a model id on the same endpoint that people may pick for one chat. On only with `SECOND_MODEL_API_KEY`. Acts on profiles that have a provider with id `second`. |
