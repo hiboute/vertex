@@ -36,6 +36,16 @@ The server records the exact commit (or registry version) you have, and each oth
 
 While a plugin is managed, a person's own **Update** of it is refused with "Your admin keeps … on version … for everyone", an install of another commit of it installs yours, and a plugin installed for everyone cannot be removed. Admins keep their own versions, so you can try a new version first; the page then says "Everyone is on 1.0.0; you have 1.0.1", and **Apply to everyone** moves everyone to it. Picking **Each person chooses** again stops managing a plugin: nobody's copy changes, and people update it themselves again. How it works: `gate/plugin-versions.mjs`.
 
+### Automatic updates
+
+Under the plugins on the same page, **Automatic updates** (admins only) installs new plugin versions with no one pressing **Update**. Tick **Update plugins automatically**, pick **How often to check** (every hour, every 6 hours or once a day) and press **Save**; **Check now** runs a check at once. Each check:
+
+1. updates your plugins, the ones your Updates tab would offer, from the indexes your Discover lists, in the same order and with the same rollback when one fails;
+2. moves the plugins you manage for everyone to your new versions and brings every person in line, as **Apply to everyone** does;
+3. with **Also update the plugins each person installed themselves**, updates every other person's own plugins (the ones nobody manages) from their own Discover indexes: at once for a person whose Vertex is running, else when it next starts.
+
+The checks follow the plugins of the admin who last saved the setting or pressed Check now. The page shows the last check and what each person got or why not; every update goes to the audit trail. How it works: `gate/plugin-auto-update.mjs`.
+
 ## What a plugin needs
 
 Many plugins only make sense with infrastructure of your own (a browser server, a voice server, GPU machines...). Each plugin's README says what it needs. The addresses and keys of the deployment's own services go in `.env` ([Configuration](configuration.md#plugin-variables)) and reach admins' agents only; a key a plugin asks each person for (Steel's API key) goes in that plugin's settings.

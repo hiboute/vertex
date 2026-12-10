@@ -49,7 +49,7 @@ window.__ModuleLoader__={load(def){def.factory((name)=>{if(name==='react')return
   return()=>{}}}})}};
 ${client}`, resolveDir: tmpdir()}, bundle: true, write: false, format: 'iife', nodePaths: [modules], define: {'process.env.NODE_ENV': '"production"'}})).outputFiles[0].text;
 
-const world = {role: 'admin', asked: [], removed: [], signedOut: [], versionsAsked: [], versions: {
+const world = {role: 'admin', asked: [], removed: [], signedOut: [], versionsAsked: [], autoAsked: [], auto: {on: false, everyHours: 24, people: false, by: '', at: '', last: null}, versions: {
   managed: [{name: '@local/coder', mode: 'everyone', version: '2.0.0', spec: 'github:o/r#y', description: ''}, {name: '@local/old', mode: 'same', version: '0.1.0', spec: 'github:o/r#z', description: ''}],
   installed: [{name: '@local/coder', version: '2.1.0', description: 'Coder dev boxes', mode: 'everyone'}, {name: '@local/sidebar-more', version: '1.0.1', description: '', mode: null}],
   by: 'carol', at: '2026-12-09T12:00:00Z'}};
@@ -92,6 +92,11 @@ const server = createServer(async (req, res) => {
       if (parts.length === 2 && req.method === 'DELETE') return json(200, {deleted: users.deleteTeam(parts[1]).id});
       if (parts[2] === 'members' && req.method === 'POST') return json(200, users.addToTeam(parts[1], (await body(req)).login));
       if (parts[2] === 'members' && req.method === 'DELETE') return json(200, users.removeFromTeam(parts[1], parts[3]));
+    }
+    if (url.pathname === '/__harness/api/plugin-auto-update') {
+      if (req.method === 'PUT') { const asked = await body(req); world.autoAsked.push(asked); Object.assign(world.auto, asked, {by: 'ada'}); }
+      if (req.method === 'POST') { world.autoAsked.push('now'); world.auto.last = {at: '2026-12-10T03:00:00Z', how: 'now', id: 'x', done: [{login: 'ada', name: '@local/sidebar-more', from: '1.0.0', to: '1.0.1'}, {login: 'bob', name: '@local/subagent-models', from: '1.0.0', to: '1.0.1'}], failed: [{login: 'dave', name: '@local/coder', why: 'repository not found'}]}; }
+      return json(200, {...world.auto, running: false});
     }
     if (url.pathname === '/__harness/api/plugin-versions') {
       if (req.method === 'POST') {
@@ -338,5 +343,29 @@ test('Plugins for everyone: each plugin with its setting and versions, applied f
   assert.equal(await section.locator('[data-plugin-versions-note]').textContent(), 'Applied. Changed for @bob (@local/sidebar-more 1.0.1). Not done for @dave (@local/coder): repository not found. They keep their own version until the next try.');
   assert.equal(await section.locator('[data-plugin-versions-note]').getAttribute('role'), 'alert');
   assert.equal(await row('@local/sidebar-more').locator('[data-plugin-state]').textContent(), 'Everyone is on 1.0.1');
+  assert.deepEqual(errors, []);
+});
+
+test('Plugins for everyone: automatic updates are switched on with a schedule, and Check now shows what each person got', async () => {
+  const {page, errors} = await open();
+  const block = page.locator('#versions [data-plugin-auto-update]');
+  await block.waitFor();
+  assert.equal(await block.locator('[data-auto-last]').textContent(), 'No check yet.');
+  assert.equal(await block.locator('[data-auto-every]').isDisabled(), true);
+  assert.equal(await block.locator('[data-auto-save]').isDisabled(), true);
+  await block.locator('[data-auto-on]').check();
+  assert.deepEqual(await block.locator('[data-auto-every] option').allTextContents(), ['Every hour', 'Every 6 hours', 'Once a day']);
+  await block.locator('[data-auto-every]').selectOption('6');
+  await block.locator('[data-auto-people]').check();
+  assert.match(await block.textContent(), /get their updates when it next starts/);
+  assert.equal(await block.locator('[data-auto-now]').isDisabled(), true);
+  await block.locator('[data-auto-save]').click();
+  await block.locator('[data-auto-note]').filter({hasText: 'Saved.'}).waitFor();
+  assert.deepEqual(world.autoAsked.at(-1), {on: true, everyHours: 6, people: true});
+  assert.match(await block.textContent(), /Updates follow the plugins of @ada\./);
+  await block.locator('[data-auto-now]').click();
+  await block.locator('[data-auto-last]').filter({hasText: 'Last check'}).waitFor();
+  assert.equal(world.autoAsked.at(-1), 'now');
+  assert.match(await block.locator('[data-auto-last]').textContent(), /: 2 updated \(@ada Sidebar more 1\.0\.1, @bob Subagent models 1\.0\.1\); 1 not updated \(@dave Coder: repository not found\)$/);
   assert.deepEqual(errors, []);
 });

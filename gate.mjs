@@ -109,6 +109,7 @@ import { createVoiceGate, PATH as VOICE_PATH } from './gate/voice.mjs'
 import { createAppUpdates, PREFIX as APP_UPDATES_PATH } from './gate/app-updates.mjs'
 import { createRpcOnce } from './gate/rpc-once.mjs'
 import { createPluginVersions } from './gate/plugin-versions.mjs'
+import { createPluginAutoUpdate, findUpdates, installUpdates, loadUpdateRules } from './gate/plugin-auto-update.mjs'
 import { modelIdentity } from './compute-queue/identity.js'
 import { CORE_CHECK_ID, createCoreConsole } from './gate/spark-console.mjs'
 import { createRuntimeGate } from './gate/preview.mjs'
@@ -545,15 +546,17 @@ let versionsChange = Promise.resolve()
 const versionsFollowed = new Map() // login -> revision their profile was last brought in line with
 const versionsRunning = new Set()
 
-/** One plugin manager call to a person's dsh, as the gate: resolves with its value, rejects on a refusal. */
-async function pluginCall(dsh, method, args) {
-  const out = await hooks.dshRequest(dsh, PUBLIC_HOST, { method: 'POST', path: `/api/pluginManager/${method}`, headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify({ type: 'client-request', rpcId: crypto.randomUUID(), method: `pluginManager/${method}`, payload: { args } })) })
+/** One dsh service call (pluginManager, pluginMarket) to a person's dsh, as the gate: resolves with its value, rejects on a refusal. */
+async function dshCall(dsh, service, method, args) {
+  const out = await hooks.dshRequest(dsh, PUBLIC_HOST, { method: 'POST', path: `/api/${service}/${method}`, headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify({ type: 'client-request', rpcId: crypto.randomUUID(), method: `${service}/${method}`, payload: { args } })) })
   let answer = null
   try { answer = JSON.parse(out.body.toString('utf8')) } catch { /* not JSON: said below */ }
   if (out.status !== 200 || !answer?.result) throw new Error(`dsh answered ${out.status} to ${method}`)
   if (!answer.result.ok) throw new Error(answer.result.error?.message || `dsh refused ${method}`)
   return answer.result.value
 }
+/** One plugin manager call to a person's dsh. */
+const pluginCall = (dsh, method, args) => dshCall(dsh, 'pluginManager', method, args)
 
 /** Bring one person's profile in line with what is managed. Admins keep their own versions. */
 async function alignPerson(u, { start = false } = {}) {
@@ -584,6 +587,150 @@ function followVersions(u) {
     .finally(() => versionsRunning.delete(u.login))
 }
 
+/** Every person's profile brought in line with what is managed (their dsh started if needed). */
+async function alignEveryone() {
+  const people = { done: [], failed: [] }
+  for (const person of users.listUsers()) {
+    if (person.role === 'admin') continue
+    try {
+      const out = await alignPerson(person, { start: true })
+      if (out.done.length) people.done.push({ login: person.login, plugins: out.done })
+      for (const f of out.failed) people.failed.push({ login: person.login, ...f })
+    } catch (e) {
+      log(`plugin versions: @${person.login}: ${e.message}`)
+      people.failed.push({ login: person.login, name: '', why: e.message })
+    }
+  }
+  return people
+}
+
+// Automatic plugin updates (gate/plugin-auto-update.mjs), admins only: GET the setting and the last run;
+// PUT {on, everyHours, people} changes it; POST runs it now. Runs take turns with "Apply to everyone".
+let updateRules = null
+const autoFollowed = new Map() // login -> id of the last run their own plugins were updated for
+const autoRunning = new Set()
+let autoRun = null
+
+/** Update a person's own plugins (not the managed ones) from their own Discover indexes. */
+async function updatePersonPlugins(dsh, { skip = new Set() } = {}) {
+  updateRules ??= loadUpdateRules()
+  const call = (service, method, args) => dshCall(dsh, service, method, args)
+  const updates = (await findUpdates(call, updateRules)).filter((u) => !skip.has(u.name))
+  return installUpdates(updates, call, updateRules)
+}
+
+/** One run: the leading admin's plugins, the managed plugins moved to their versions, then people's own. */
+function runAutoUpdate(how) {
+  if (autoRun) return autoRun
+  const run = versionsChange.then(async () => {
+    const setting = pluginAutoUpdate.current()
+    const done = [], failed = []
+    const admin = setting.by ? users.getUser(setting.by) : null
+    if (!admin || admin.role !== 'admin') {
+      failed.push({ login: setting.by, name: '', why: 'the admin who turned automatic updates on is no longer an admin; turn it on again' })
+      return pluginAutoUpdate.finished({ how, done, failed })
+    }
+    try {
+      const dsh = await users.ensureDsh(admin, PUBLIC_HOST)
+      const out = await updatePersonPlugins(dsh)
+      for (const d of out.done) done.push({ login: admin.login, ...d })
+      for (const f of out.failed) failed.push({ login: admin.login, ...f })
+    } catch (e) {
+      failed.push({ login: admin.login, name: '', why: e.message })
+    }
+    // The plugins managed for everyone follow the admin's versions as they are now.
+    const profile = path.join(admin.dshHome, 'profiles', 'web')
+    const installed = new Map(pluginVersions.installedIn(profile).map((p) => [p.name, p]))
+    const moved = {}
+    for (const [name, p] of Object.entries(pluginVersions.current().plugins)) {
+      const mine = installed.get(name)
+      if (mine && mine.spec !== p.spec) moved[name] = p.mode
+    }
+    if (Object.keys(moved).length) {
+      const after = pluginVersions.set(profile, moved, admin.login).plugins
+      const said = Object.keys(moved).map((name) => `${name} ${after[name].version}`).join(', ')
+      log(`plugin auto-update: managed plugins moved to ${said}`)
+      audit.record({ who: admin.login, kind: 'admin', detail: `Automatic updates: plugins for everyone moved to ${said}` })
+    }
+    const people = await alignEveryone()
+    for (const d of people.done) for (const p of d.plugins) done.push({ login: d.login, name: p.name, from: '', to: p.version })
+    for (const f of people.failed) failed.push(f)
+    // People's own plugins: now for those whose Vertex runs, at their next start for the others.
+    if (setting.people) {
+      for (const person of users.listUsers()) {
+        if (person.login === admin.login) continue
+        const dsh = users.runningDsh(users.getUser(person.login))
+        if (!dsh) continue
+        const out = await updateOwn(person, dsh)
+        done.push(...out.done)
+        failed.push(...out.failed)
+      }
+    }
+    if (done.length) audit.record({ who: admin.login, kind: 'admin', detail: `Automatic updates: ${done.map((d) => `@${d.login} ${d.name} ${d.to}`).join(', ')}` })
+    for (const f of failed) log(`plugin auto-update: @${f.login} ${f.name}: ${f.why}`)
+    return pluginAutoUpdate.finished({ how, done, failed })
+  })
+  versionsChange = run.catch(() => {})
+  autoRun = run.finally(() => { autoRun = null; for (const u of users.listUsers()) if (users.runningDsh(users.getUser(u.login))) autoFollowed.set(u.login, pluginAutoUpdate.current().last?.id) })
+  return autoRun
+}
+
+/** A person's own plugins updated once for the last run; the managed ones are left to "Plugins for everyone". */
+async function updateOwn(person, dsh) {
+  const skip = new Set(Object.keys(pluginVersions.current().plugins))
+  try {
+    const out = await updatePersonPlugins(dsh, { skip })
+    return { done: out.done.map((d) => ({ login: person.login, ...d })), failed: out.failed.map((f) => ({ login: person.login, ...f })) }
+  } catch (e) {
+    return { done: [], failed: [{ login: person.login, name: '', why: e.message }] }
+  }
+}
+
+/** After a person's dsh is up: their own plugins follow a run made while it was not, once per run. */
+function followAutoUpdate(u) {
+  const { on, people, by, last } = pluginAutoUpdate.current()
+  if (!on || !people || !last || u.login === by || autoRun || autoRunning.has(u.login)) return
+  if (autoFollowed.get(u.login) === last.id) return
+  const dsh = users.runningDsh(users.getUser(u.login))
+  if (!dsh) return
+  autoRunning.add(u.login)
+  autoFollowed.set(u.login, last.id)
+  versionsChange.then(() => updateOwn(u, dsh))
+    .then((out) => {
+      for (const f of out.failed) log(`plugin auto-update: @${f.login} ${f.name}: ${f.why}`)
+      if (out.done.length) audit.record({ who: u.login, kind: 'admin', detail: `Automatic updates: ${out.done.map((d) => `${d.name} ${d.to}`).join(', ')}` })
+    })
+    .catch((e) => log(`plugin auto-update: @${u.login}: ${e.message}`))
+    .finally(() => autoRunning.delete(u.login))
+}
+
+async function pluginAutoUpdateRoute(req, res, me, access) {
+  if (!me || access.service) return json(res, 401, { error: 'signed out' })
+  if (me.role !== 'admin') return json(res, 403, { error: 'admins only' })
+  const view = () => ({ ...pluginAutoUpdate.current(), running: Boolean(autoRun) })
+  if (req.method === 'GET') return json(res, 200, view(), { 'cache-control': 'no-store' })
+  if (!sameOrigin(req, true)) return json(res, 403, { error: 'cross-site request refused' })
+  try {
+    if (req.method === 'PUT') {
+      const s = pluginAutoUpdate.set(await readBody(req), me.login)
+      const detail = s.on ? `Automatic plugin updates on, every ${s.everyHours} h${s.people ? ', people\'s own plugins too' : ''}` : 'Automatic plugin updates off'
+      log(`@${me.login}: ${detail}`)
+      audit.record({ who: me.login, kind: 'admin', detail })
+      return json(res, 200, view())
+    }
+    if (req.method === 'POST') {
+      // The admin who asks leads this run, and the ones after it.
+      if (pluginAutoUpdate.current().by !== me.login) pluginAutoUpdate.set({}, me.login)
+      await runAutoUpdate('now')
+      return json(res, 200, view())
+    }
+    return json(res, 405, { error: 'method not allowed' })
+  } catch (e) {
+    if (!e.status) log(`plugin auto-update: ${e.stack || e.message}`)
+    return json(res, e.status || 500, { error: e.status ? e.message : 'The change did not go through' })
+  }
+}
+
 async function pluginVersionsRoute(req, res, me, access) {
   if (!me || access.service) return json(res, 401, { error: 'signed out' })
   if (me.role !== 'admin') return json(res, 403, { error: 'admins only' })
@@ -608,19 +755,7 @@ async function pluginVersionsRoute(req, res, me, access) {
       for (const [name, p] of Object.entries(after)) if (JSON.stringify(before[name]) !== JSON.stringify(p)) said.push(`${name} ${p.version} ${p.mode === 'everyone' ? 'installed for everyone' : 'same version for everyone who has it'}`)
       for (const name of Object.keys(before)) if (!after[name]) said.push(`${name} no longer managed`)
       if (said.length) { log(`@${me.login}: plugin versions: ${said.join('; ')}`); audit.record({ who: me.login, kind: 'admin', detail: `Plugins for everyone: ${said.join('; ')}` }) }
-      const people = { done: [], failed: [] }
-      for (const person of users.listUsers()) {
-        if (person.role === 'admin') continue
-        try {
-          const out = await alignPerson(person, { start: true })
-          if (out.done.length) people.done.push({ login: person.login, plugins: out.done })
-          for (const f of out.failed) people.failed.push({ login: person.login, ...f })
-        } catch (e) {
-          log(`plugin versions: @${person.login}: ${e.message}`)
-          people.failed.push({ login: person.login, name: '', why: e.message })
-        }
-      }
-      return people
+      return alignEveryone()
     })
     versionsChange = run.catch(() => {})
     const people = await run
@@ -652,6 +787,7 @@ async function harnessRoute(req, res, access, url) {
   }
   if (p === '/__harness/api/brand/theme') return themeRoute(req, res, me, access)
   if (p === '/__harness/api/plugin-versions') return pluginVersionsRoute(req, res, me, access)
+  if (p === '/__harness/api/plugin-auto-update') return pluginAutoUpdateRoute(req, res, me, access)
   if (p === '/__harness/api/brand' || p.startsWith('/__harness/api/brand/')) return brandRoute(req, res, url, me, access)
 
   if (pages.FAVICONS[p.slice('/__harness/'.length)]) {
@@ -1698,6 +1834,12 @@ const brand = createBrand({ log })
 // The theme an admin applies to everyone (Settings > Brand), linked into each profile by install-roadmap.mjs.
 const platformTheme = createPlatformTheme({ log })
 const pluginVersions = createPluginVersions({ file: path.join(store.AUTH_DIR, 'plugin-versions.json'), log })
+// Automatic plugin updates on the admin's schedule (gate/plugin-auto-update.mjs), looked at every 5 minutes.
+const pluginAutoUpdate = createPluginAutoUpdate({ file: path.join(store.AUTH_DIR, 'plugin-auto-update.json'), log })
+setInterval(() => {
+  if (draining || autoRun || !pluginAutoUpdate.due()) return
+  runAutoUpdate('auto').catch((e) => log(`plugin auto-update: ${e.stack || e.message}`))
+}, Number(process.env.VERTEX_PLUGIN_AUTO_UPDATE_TICK_MS) || 5 * 60_000).unref()
 pages.useBrand(brand)
 let waitsGate
 const pwa = createPwa({
@@ -1874,6 +2016,7 @@ const server = http.createServer(async (req, res) => {
     // A person's own change to a plugin an admin manages for everyone (gate/plugin-versions.mjs) is refused or
     // turned into the admin's version; their profile follows a change made while their dsh was not running.
     if (u.role !== 'admin') followVersions(u)
+    followAutoUpdate(u)
     if (rpcOnce.applies(req, url)) return void rpcOnce.handle(req, res, u.login, (body) => {
       const checked = u.role === 'admin' ? null : pluginVersions.guard(body)
       if (checked?.answer) return Promise.resolve({ status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }, body: Buffer.from(JSON.stringify(checked.answer)) })
