@@ -4,6 +4,15 @@ import XCTest
 
 /// The web's pinnable sidebar and the sidebar's session ages.
 final class SidebarLookTests: XCTestCase {
+    func testPanelLinksUseWholeRowsAndKeepMoreVisible() {
+        XCTAssertEqual(MacChrome.panelCapacity(height: 0), 0)
+        XCTAssertEqual(MacChrome.panelCapacity(height: 88), 0)
+        XCTAssertEqual(MacChrome.panelCapacity(height: 153), 0)
+        XCTAssertEqual(MacChrome.panelCapacity(height: 154), 1)
+        XCTAssertEqual(MacChrome.panelCapacity(height: 320), 3)
+        XCTAssertEqual(MacChrome.panelCapacity(height: 600), 7)
+    }
+
     func testComposerMatchesWebColumnAsSidebarResizes() {
         XCTAssertEqual(MacLayout.columnWidth(for: 860), 712)
         XCTAssertEqual(MacLayout.columnWidth(for: 1200), 800)

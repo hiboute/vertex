@@ -70,6 +70,20 @@ final class LookSnapshotTests: XCTestCase {
         XCTAssertNotNil(index.content(project.id).threads.value)
     }
 
+    func testSidebarPanelLinks() async throws {
+        let connection = Connection()
+        connection.store.start()
+        UserDefaults.standard.set("code", forKey: MacMode.key)
+        for height in [540, 800] {
+            try await render("sidebar-\(height)", size: CGSize(width: 380, height: height), dark: true, settle: 1) {
+                MacSidebar(openPanel: { _ in }, show: { _ in }, toggleSidebar: {},
+                           webPage: "Shortcut Extensions", width: 380)
+                    .environment(connection)
+                    .environment(connection.store)
+            }
+        }
+    }
+
     func testCompactWindow() async throws {
         let connection = Connection()
         connection.store.start()
