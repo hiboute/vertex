@@ -49,6 +49,27 @@ final class LookSnapshotTests: XCTestCase {
             .toggleStyle(DSToggleStyle())
     }
 
+    func testCachedProjectsAndPinnedProject() async throws {
+        let connection = Connection()
+        let store = connection.store
+        store.start()
+        let index = store.projectIndex
+        await index.load(store)
+        let project = try XCTUnwrap(index.pinned.first)
+        let size = CGSize(width: 1160, height: 800)
+        for detail in [false, true] {
+            if detail { index.openRequest = project.id }
+            try await render(detail ? "project-pinned" : "projects-cached", size: size, dark: false) {
+                MacProjectsView(newChat: { _ in })
+                    .environment(connection)
+                    .environment(store)
+            }
+            XCTAssertNil(index.openRequest)
+        }
+        XCTAssertNotNil(index.content(project.id).files.value)
+        XCTAssertNotNil(index.content(project.id).threads.value)
+    }
+
     func testCompactWindow() async throws {
         let connection = Connection()
         connection.store.start()

@@ -15,9 +15,9 @@ struct MacSidebar: View {
 
     @Environment(HarnessStore.self) private var store
     @Environment(Connection.self) private var connection
-    @State private var index = ProjectIndex.shared
+    private var index: ProjectIndex { store.projectIndex }
     /// Each project chat with the threads it started, nested under it in the tree.
-    @State private var tree = ProjectThreadTree.shared
+    private var tree: ProjectThreadTree { index.tree }
     @AppStorage("mac.pinnedOpen") private var pinnedOpen = true
     @State private var query = ""
     @State private var searching = false
@@ -138,7 +138,11 @@ struct MacSidebar: View {
             // New device / SSH workspaces appear with new sessions: reload then.
             .task(id: "\(store.workspaces.count)|\(FeatureAvailability.shared.offers(.runners))") { await loadEnvironments() }
             // Pinned projects and which sessions are in one; again when sessions come and go.
-            .task(id: "\(store.sessions.count)|\(FeatureAvailability.shared.offers(.projects))") { await index.load(store) }
+            .task(id: "\(store.sessions.count)|\(FeatureAvailability.shared.offers(.projects))") {
+                await index.load(store)
+                index.warmRecent(store)
+                await index.loadWaiting(store)
+            }
             .task {
                 // A thread can start waiting on the person at any time: the dot follows.
                 while !Task.isCancelled {

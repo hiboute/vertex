@@ -536,10 +536,8 @@ struct TodayView: View {
     private func review(_ item: JSONValue, _ action: String) async {
         busy = true; defer { busy = false }
         do {
-            _ = try await store.rpc.http("POST", "api/project-memory/act",
-                                         json: .object(["action": .string(action), "projectId": item["projectId"] ?? .null,
-                                                        "id": item["targetId"] ?? .null, "revision": item["revision"] ?? .null]),
-                                         headers: ["x-harness": "1"])
+            try await Projects.act(store.rpc, ["action": .string(action), "projectId": item["projectId"] ?? .null,
+                                                "id": item["targetId"] ?? .null, "revision": item["revision"] ?? .null])
             await loadAll()
         } catch let e { error = e.localizedDescription }
     }

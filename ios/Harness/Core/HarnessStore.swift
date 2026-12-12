@@ -9,6 +9,7 @@ import Observation
 final class HarnessStore {
     let auth: AuthStore
     let rpc: RPCClient
+    var projectIndex: ProjectIndex { rpc.projectIndex }
     let mux: MuxSocket
     let notifier = Notifier()
     #if os(macOS)
@@ -124,12 +125,13 @@ final class HarnessStore {
     func stopStreams() {
         streams.forEach { $0.cancel() }
         streams = []
-        #if os(macOS)
         if auth.state != .signedIn {
-            pluginUpdates = MacPluginUpdates()
+            projectIndex.reset()
             account = nil
+            #if os(macOS)
+            pluginUpdates = MacPluginUpdates()
+            #endif
         }
-        #endif
     }
 
     /// A session event from the stream, applied to the list. A session is added
@@ -193,9 +195,16 @@ final class HarnessStore {
         // Who is signed in, then a theme plugin's colors, font and logo
         // (ServerTheme, keyed on the login): asked first, so a first launch does
         // not show the built-in look while the lists load.
+        let generation = projectIndex.generation
+        let server = Config.baseURL
         if account == nil, let me = try? await rpc.http("GET", "__harness/api/me") {
+            guard auth.state == .signedIn, server == Config.baseURL, generation == projectIndex.generation else { return }
             account = HarnessAccount(me)
             if let account { ServerLinks.save(account) }
+        }
+        if let account, !Demo.isOn, auth.state == .signedIn {
+            await projectIndex.identify(server: server, login: account.login)
+            projectIndex.warmRecent(self)
         }
         Task { await ServerTheme.shared.load(self) }
         do {

@@ -132,11 +132,15 @@ final class FeatureAvailability {
         defer { checking = false }
         let cookie = store.auth.cookieHeader
         let base = Config.baseURL
+        // The Projects probe is the full list endpoint. A successful recent
+        // list fetch already proves this route exists.
+        let listed = !force && store.projectIndex.hasFreshList
         let answers = await withTaskGroup(of: (ServerFeature, State?).self, returning: [ServerFeature: State].self) { group in
             for feature in ServerFeature.allCases {
+                if feature == .projects && listed { continue }
                 group.addTask { (feature, await Self.probe(feature, base: base, cookie: cookie)) }
             }
-            var out: [ServerFeature: State] = [:]
+            var out: [ServerFeature: State] = listed ? [.projects: .available] : [:]
             for await (feature, state) in group { if let state { out[feature] = state } }
             return out
         }

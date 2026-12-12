@@ -138,3 +138,39 @@ struct ArtifactCard: View {
         }
     }
 }
+
+/// The first launch without a snapshot should never look like an empty account.
+struct ProjectListPlaceholder: View {
+    let index: ProjectIndex
+    var retry: () async -> Void
+
+    var body: some View {
+        if let error = index.loadError {
+            VStack(spacing: Space.m) {
+                Text("Couldn't load projects").font(Typo.bodyStrong)
+                Text(error).font(Typo.callout).foregroundStyle(Theme.secondary)
+                Button("Try again") { Task { await retry() } }
+            }
+            .multilineTextAlignment(.center)
+            .padding()
+        } else {
+            VStack(alignment: .leading, spacing: Space.l) {
+                ForEach(0..<4, id: \.self) { i in
+                    HStack(spacing: Space.m) {
+                        RoundedRectangle(cornerRadius: Radius.md).frame(width: 44, height: 44)
+                        VStack(alignment: .leading, spacing: Space.s) {
+                            Capsule().frame(width: i.isMultiple(of: 2) ? 124 : 168, height: 14)
+                            Capsule().frame(width: 90, height: 10)
+                        }
+                    }
+                }
+            }
+            .foregroundStyle(Theme.tertiary.opacity(0.18))
+            .padding(Space.xl)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Loading projects")
+            .allowsHitTesting(false)
+        }
+    }
+}

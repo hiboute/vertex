@@ -163,7 +163,7 @@ struct RootView: View {
                 // A project's page: the first demo project, on the tab the screen names.
                 tab = .projects
                 #if DEBUG
-                ProjectIndex.shared.openRequest = Demo.projects.first?.id
+                store.projectIndex.openRequest = Demo.projects.first?.id
                 #endif
             #endif
             default: break
@@ -293,8 +293,8 @@ struct RootView: View {
 
     private func openInProject(_ place: ProjectRouting.Place) {
         store.closeCurrent()
-        ProjectIndex.shared.openThread = place.threadId
-        ProjectIndex.shared.openRequest = place.projectId
+        store.projectIndex.openThread = place.threadId
+        store.projectIndex.openRequest = place.projectId
         tab = .projects
     }
     #endif
@@ -314,8 +314,8 @@ struct RootView: View {
 
     /// A pinned project from the drawer: the Projects tab, on that project's page.
     private func openProject(_ id: String) {
-        ProjectIndex.shared.openThread = nil
-        ProjectIndex.shared.openRequest = id
+        store.projectIndex.openThread = nil
+        store.projectIndex.openRequest = id
         #if os(iOS)
         if store.current != nil { store.closeCurrent() }
         tab = .projects

@@ -16,9 +16,10 @@ struct MacProjectsView: View {
     var newCode: (ProjectCodeStart) -> Void = { _ in }
 
     @Environment(HarnessStore.self) private var store
-    @State private var projects: [HarnessProject] = []
-    @State private var loaded = false
-    @State private var unavailable: String?
+    private var index: ProjectIndex { store.projectIndex }
+    private var projects: [HarnessProject] { index.projects }
+    private var unavailable: String? { index.unavailable }
+    @State private var openingId: String?
     @State private var query = ""
     @State private var sort: HarnessProject.Sort = .recent
     @State private var naming = false
@@ -38,7 +39,7 @@ struct MacProjectsView: View {
     var body: some View {
         Group {
             if let p = opened {
-                MacProjectDetail(project: p, back: { opened = nil; Task { await load() } }, newChat: { newChat(p) }, newCode: newCode)
+                MacProjectDetail(project: p, content: index.content(p.id), back: { opened = nil; Task { await load() } }, newChat: { newChat(p) }, newCode: newCode)
                     .id(p.id)
             } else {
                 grid
@@ -46,10 +47,10 @@ struct MacProjectsView: View {
         }
         .task { await load() }
         .sheet(item: $deleting) { p in
-            DeleteProjectSheet(project: p) { _ in Task { await load() } }
+            DeleteProjectSheet(projectId: p.id) { _ in }
         }
         // A pinned project clicked in the sidebar: its page, as a click on its card here.
-        .task(id: ProjectIndex.shared.openRequest) { await openRequested() }
+        .task(id: index.openRequest) { await openRequested() }
         .alert("New project", isPresented: $naming) {
             TextField("Name", text: $newName)
             Button("Cancel", role: .cancel) {}
@@ -64,15 +65,15 @@ struct MacProjectsView: View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 230, maximum: 400), spacing: 12)], alignment: .leading, spacing: 12) {
                 ForEach(shown) { p in
-                    MacProjectCard(project: p) { opened = p }
+                    MacProjectCard(project: p) { Task { await open(p.id) } }
                         .accessibilityIdentifier("projects.card.\(p.name)")
                         .contextMenu {
-                            let pinned = ProjectIndex.shared.isPinned(p.id)
+                            let pinned = index.isPinned(p.id)
                             Button(pinned ? "Unpin from the sidebar" : "Pin to the sidebar") {
-                                Task { await ProjectIndex.shared.setPinned(p, !pinned, store: store); await load() }
+                                Task { await index.setPinned(p, !pinned, store: store) }
                             }
                             Button(p.archivedAt == nil ? "Archive" : "Unarchive") {
-                                Task { _ = try? await Projects.archive(store.rpc, projectId: p.id, archived: p.archivedAt == nil); await load(); await ProjectIndex.shared.load(store, force: true) }
+                                Task { await index.toggleArchive(p, store: store) }
                             }
                             Divider()
                             Button("Delete project…", role: .destructive) { deleting = p }
@@ -92,8 +93,12 @@ struct MacProjectsView: View {
         }
         .background(Theme.bg)
         .overlay { emptyState }
+        .overlay { if openingId != nil { ProgressView() } }
         .macPageHeader("Projects", subtitle: "Instructions, files and chats kept together.",
                        search: $query, prompt: "Search projects") {
+            Button { Task { await load(force: true) } } label: { Image(systemName: "arrow.clockwise") }
+                .help("Refresh projects")
+                .accessibilityLabel("Refresh projects")
             Menu {
                 Picker("Sort by", selection: $sort) {
                     ForEach(HarnessProject.Sort.allCases) { s in Text(s.rawValue).tag(s) }
@@ -113,8 +118,8 @@ struct MacProjectsView: View {
     @ViewBuilder private var emptyState: some View {
         if let unavailable {
             MacEmptyState(icon: "tray.full", title: "Projects are not on this server yet", message: unavailable) { EmptyView() }
-        } else if !loaded {
-            ProgressView()
+        } else if !index.hasList {
+            ProjectListPlaceholder(index: index) { await load(force: true) }
         } else if projects.isEmpty {
             MacEmptyState(icon: "tray.full", title: "No projects yet",
                           message: "A project keeps instructions, files and chats together. Chats started in it share its folder and knowledge.") {
@@ -127,22 +132,25 @@ struct MacProjectsView: View {
     }
 
     private func openRequested() async {
-        guard let id = ProjectIndex.shared.openRequest else { return }
-        ProjectIndex.shared.openRequest = nil
-        if !projects.contains(where: { $0.id == id }) { await load() }
-        if let p = projects.first(where: { $0.id == id }) ?? ProjectIndex.shared.projects.first(where: { $0.id == id }) { opened = p }
+        guard let id = index.openRequest else { return }
+        await open(id)
+        if index.openRequest == id {
+            index.openRequest = nil
+            index.openThread = nil
+        }
     }
 
-    private func load() async {
-        do { projects = try await Projects.list(store.rpc); unavailable = nil; ProjectIndex.shared.apply(projects) }
-        catch let e as HarnessError where FeatureAvailability.isRouteMissing(e) {
-            // No Projects plugin for this person (any more): the tab or page goes away.
-            FeatureAvailability.shared.noteMissing(.projects)
-            unavailable = "Install the Projects plugin to get projects."
-        }
-        catch HarnessError.remote(let code, _) where code == "http-404" { unavailable = "Update the server to get projects with knowledge." }
-        catch { store.report(error) }
-        loaded = true
+    private func open(_ id: String) async {
+        openingId = id
+        let p = await index.resolve(id, store: store)
+        guard openingId == id else { return }
+        openingId = nil
+        guard let p, !Task.isCancelled else { return }
+        opened = p
+    }
+
+    private func load(force: Bool = false) async {
+        await index.load(store, force: force)
     }
 
     private func create() async {
@@ -150,8 +158,8 @@ struct MacProjectsView: View {
         guard !name.isEmpty else { return }
         do {
             let p = try await Projects.create(store.rpc, name: name)
-            await load()
             if let p { opened = projects.first { $0.id == p.id } ?? p }
+            await load(force: true)
         } catch { store.report(error) }
     }
 }
@@ -221,19 +229,18 @@ struct MacProjectDetail: View {
     @State private var settingsOpen = false
     @AppStorage(AppPrefs.projectChatDetails) private var chatDetails = false
 
-    init(project: HarnessProject, back: @escaping () -> Void, newChat: @escaping () -> Void,
+    init(project: HarnessProject, content: ProjectContent, back: @escaping () -> Void, newChat: @escaping () -> Void,
          newCode: @escaping (ProjectCodeStart) -> Void = { _ in }) {
         _project = State(initialValue: project)
         self.back = back
         self.newChat = newChat
         self.newCode = newCode
-        _threads = State(initialValue: ProjectThreadsModel(projectId: project.id))
+        _threads = State(initialValue: ProjectThreadsModel(content: content))
     }
 
     @Environment(HarnessStore.self) private var store
     @Environment(\.macPageClose) private var pageClose
-    @State private var files: [ProjectFile] = []
-    @State private var filesLoaded = false
+    private var files: [ProjectFile] { threads.content.files.value ?? [] }
     @State private var opening: String?
     @State private var viewing: ArtifactTarget?
     @State private var editing: Editing?
@@ -245,7 +252,7 @@ struct MacProjectDetail: View {
     enum Editing: String, Identifiable { case details, instructions, knowledge; var id: String { rawValue } }
 
     /// Sessions started from the project in a sandbox of their own (linked to it on the harness).
-    @State private var linkedIds: [String] = []
+    private var linkedIds: [String] { threads.content.overview.value?.linkedIds ?? [] }
 
     /// The project's workspace's sessions and its linked ones, newest first (no blanks, subagents
     /// or archived ones).
@@ -272,7 +279,13 @@ struct MacProjectDetail: View {
         }
         .background(Theme.bg)
         .safeAreaInset(edge: .top, spacing: 0) { header }
-        .task { await loadFiles() }
+        .task(id: project.revision) {
+            store.projectIndex.visited(project.id)
+            await threads.content.load(store.rpc)
+        }
+        .onChange(of: store.projectIndex.project(project.id)) { _, current in
+            if let current, current.revision > project.revision { project = current }
+        }
         .artifactViewer($viewing)
         .sheet(item: $editing) { e in
             switch e {
@@ -286,7 +299,7 @@ struct MacProjectDetail: View {
             Task {
                 let failed = await ProjectFileActions.add(urls, projectId: project.id, rpc: store.rpc)
                 error = failed.isEmpty ? nil : failed
-                await loadFiles()
+                await threads.content.load(store.rpc, force: true)
             }
         }
         .sheet(isPresented: $confirmRemove) {
@@ -298,7 +311,6 @@ struct MacProjectDetail: View {
                 if let f = removingFile { Task { await fileAct { try await Projects.removeFile(store.rpc, file: f) } } }
             }
         }
-        .task { await loadLinked() }
         // The project chat and the threads (ProjectThreads), read every 5 s while the page shows.
         .task { await threads.openChat(store) }
         .task { await threads.poll(store) }
@@ -425,14 +437,6 @@ struct MacProjectDetail: View {
         withAnimation(Motion.standard) { threadId = nil }
     }
 
-    private func loadLinked() async {
-        #if DEBUG
-        if Demo.isOn { return }
-        #endif
-        guard let v = try? await store.rpc.http("GET", "api/project-memory/overview", query: ["projectId": project.id]) else { return }
-        linkedIds = (v["chats"]?.array ?? []).compactMap { $0["linked"]?.bool == true ? $0["id"]?.string : nil }
-    }
-
     private var header: some View {
         HStack(spacing: 6) {
             Button(action: back) {
@@ -468,9 +472,9 @@ struct MacProjectDetail: View {
                 Button("Edit instructions…") { editing = .instructions }
                 Button("Memories…") { editing = .knowledge }
                 Button("Add files…") { importing = true }
-                let pinned = ProjectIndex.shared.isPinned(project.id)
+                let pinned = store.projectIndex.isPinned(project.id)
                 Button(pinned ? "Unpin from the sidebar" : "Pin to the sidebar") {
-                    Task { await ProjectIndex.shared.setPinned(project, !pinned, store: store) }
+                    Task { await store.projectIndex.setPinned(project, !pinned, store: store) }
                 }
                 Divider()
                 Toggle("Show activity and stats", isOn: $chatDetails)
@@ -530,12 +534,7 @@ struct MacProjectDetail: View {
 
     private func fileAct(_ run: () async throws -> Void) async {
         do { try await run(); error = nil } catch { self.error = error.localizedDescription }
-        await loadFiles()
-    }
-
-    private func loadFiles() async {
-        files = (try? await Projects.files(store.rpc, projectId: project.id)) ?? []
-        filesLoaded = true
+        await threads.content.load(store.rpc, force: true)
     }
 
     /// Opens the file in the artifact viewer, as the Claude app does.
