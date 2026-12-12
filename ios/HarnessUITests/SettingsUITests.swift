@@ -87,7 +87,9 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["preset.default.redteam"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["preset.default.redteam"].isEnabled)
         let view = app.buttons["preset.view.standard"]
-        for _ in 0..<4 where !view.isHittable { app.swipeDown() }
+        let list = app.collectionViews.containing(.button, identifier: "preset.default.redteam").firstMatch
+        list.swipeDown()
+        for _ in 0..<2 where !view.isHittable || view.frame.minY < app.navigationBars.firstMatch.frame.maxY { list.swipeDown() }
         tap(view)
         XCTAssertTrue(app.navigationBars["View configuration · Standard mode"].waitForExistence(timeout: 5))
         shot("settings preset configuration")

@@ -86,14 +86,18 @@ struct RootView: View {
                 }
                 .offset(x: offset)
         }
-        .gesture(
+        // Lists on the Code screen also recognize drags. Let an edge swipe
+        // open the drawer there without taking over vertical scrolling.
+        .simultaneousGesture(
             DragGesture(minimumDistance: 18)
                 .onChanged { g in
+                    guard drag != 0 || abs(g.translation.width) > abs(g.translation.height) else { return }
                     // Open from the left edge, close from anywhere when open.
                     if !drawerOpen && g.startLocation.x < 32 && drag == 0 { dismissKeyboard() }
                     if drawerOpen || g.startLocation.x < 32 { drag = g.translation.width }
                 }
                 .onEnded { g in
+                    guard drag != 0 else { return }
                     let v = g.predictedEndTranslation.width
                     withAnimation(Motion.slow) {
                         if drawerOpen { drawerOpen = v > -width / 3 } else if g.startLocation.x < 32 { drawerOpen = v > width / 3 }
@@ -151,7 +155,7 @@ struct RootView: View {
             case "voice": sheet = .voice
             case "train": sheet = .train
             #if os(iOS)
-            case "tab-projects", "tab-project", "project-artifacts", "project-threads", "project-code", "project-thread": tab = .projects
+            case "tab-projects", "tab-project", "project-artifacts", "project-thread": tab = .projects
             case "tab-code": tab = .code
             case "tab-code-new": tab = .code; composingCode = true
             case "tab-artifacts": tab = .artifacts

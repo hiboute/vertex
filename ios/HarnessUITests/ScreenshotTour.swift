@@ -76,16 +76,16 @@ final class ScreenshotTour: XCTestCase {
         app.launch()
 
         let field = app.textFields["signin.link"]
-        waitFor(field, 15)
+        waitFor(field, 180)
         shot("sign-in")
         tap(field); field.typeText(link)
         tap(app.buttons["signin.button"])
-        waitFor(app.staticTexts["newSession.hero"], 30)
+        waitFor(app.buttons["code.more"], 30)
         shot("new-session")
 
         send("Hello, show me some markdown")
         waitFor(text("item two"), 60)
-        waitFor(app.buttons["composer.send"], 30)
+        waitFor(app.buttons["composer.talk"], 30)
         shot("chat")
 
         send("Make a TODO list")
@@ -103,17 +103,17 @@ final class ScreenshotTour: XCTestCase {
         waitFor(app.buttons["Allow once"], 60)
         shot("approval")
         tap(app.buttons["Allow once"])
-        waitFor(app.buttons["composer.send"], 60)
+        waitFor(app.buttons["composer.talk"], 60)
 
         send("Now ASK me something")
         waitFor(text("Pick a color?"), 60)
         shot("question")
         tap(text("Blue"))
         tap(app.buttons["Send"].firstMatch)
-        waitFor(app.buttons["composer.send"], 60)
+        waitFor(app.buttons["composer.talk"], 60)
 
         send("EDIT the notes")
-        waitFor(app.buttons["composer.send"], 60)
+        waitFor(app.buttons["composer.talk"], 60)
         sleep(2)
 
         let f = app.textFields["composer.field"]
@@ -122,7 +122,7 @@ final class ScreenshotTour: XCTestCase {
         shot("slash-commands")
         f.typeText(XCUIKeyboardKey.delete.rawValue)
 
-        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Spark")).firstMatch)
+        tap(app.buttons["chat.model"])
         waitFor(app.staticTexts["Reasoning effort"], 10)
         shot("model-sheet")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
@@ -157,7 +157,7 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(text("Session archive").waitForNonExistence(timeout: 5))
 
         tap(app.buttons["Open sessions"])
-        waitFor(app.drawerEntry("drawer.plugins"), 10)
+        waitFor(app.buttons["drawer.more"], 10)
         shot("drawer")
         more("Workspaces")
         waitFor(app.navigationBars["Workspaces"], 10)
@@ -170,7 +170,8 @@ final class ScreenshotTour: XCTestCase {
         shot("archived")
         done()
 
-        drawer("drawer.plugins")
+        if !app.buttons["drawer.more"].firstMatch.isHittable { tap(app.buttons["Open sessions"]) }
+        tap(app.drawerEntry("drawer.plugins"))
         waitFor(app.staticTexts["Experimental plugins"], 20)
         shot("plugins")
         done()

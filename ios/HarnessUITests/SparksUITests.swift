@@ -11,7 +11,7 @@ final class SparksUITests: XCTestCase {
     private func launch(signedIn: Bool = true, screen: String = "sparks") {
         app = XCUIApplication()
         app.launchArguments = ["-HarnessDemo", "YES", "-HarnessDemoScreen", screen, "-askedNotifications", "YES",
-                               "-HarnessDemoDGX", signedIn ? "YES" : "NO", "-sparks.tab", "discover"]
+                               "-HarnessDemoDGX", signedIn ? "YES" : "NO"]
         app.launch()
     }
 
@@ -40,6 +40,7 @@ final class SparksUITests: XCTestCase {
 
     func testDiscoverDownloadsOneQuant() {
         launch()
+        tap(app.buttons["Discover"])
         let row = app.buttons["hub.row.unsloth/Qwen4-35B-A3B-GGUF"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         XCTAssertTrue(app.otherElements["sparks.chip.gpu-1"].exists || app.staticTexts["gpu-1"].exists)
@@ -83,9 +84,12 @@ final class SparksUITests: XCTestCase {
         launch()
         openRecipes()
         XCTAssertTrue(app.staticTexts["Serving now on gpu-1"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Missing Qwen/Qwen3-235B-A22B-FP8 on gpu-2"].exists)
         XCTAssertTrue(app.otherElements["dgx.recipe.bench.jev-32b"].exists || app.staticTexts["41 tok/s, 1 at a time · 214 tok/s at 8 · 0.21 s first token"].exists)
         shot("sparks recipes full")
+        for _ in 0..<4 where !app.staticTexts["Missing Qwen/Qwen3-235B-A22B-FP8 on gpu-2"].exists { app.swipeUp() }
+        XCTAssertTrue(app.staticTexts["Missing Qwen/Qwen3-235B-A22B-FP8 on gpu-2"].exists)
+        for _ in 0..<4 where !app.buttons["dgx.recipe.menu.jev-32b"].exists { app.swipeDown() }
+        for _ in 0..<3 where !app.buttons["dgx.recipe.menu.jev-32b"].isHittable { app.swipeDown() }
 
         tap(app.buttons["dgx.recipe.menu.jev-32b"])
         tap(app.buttons["Edit…"])
@@ -93,13 +97,17 @@ final class SparksUITests: XCTestCase {
         XCTAssertEqual(app.textFields["dgx.editor.id"].value as? String, "jev-32b")
         shot("sparks recipe editor")
         tap(app.buttons["dgx.editor.save"])
+        for _ in 0..<4 where !app.staticTexts["Recipe saved."].exists { app.swipeDown() }
         XCTAssertTrue(app.staticTexts["Recipe saved."].waitForExistence(timeout: 5))
 
+        for _ in 0..<4 where !app.buttons["dgx.recipe.menu.jev-32b"].exists { app.swipeUp() }
+        for _ in 0..<3 where !app.buttons["dgx.recipe.menu.jev-32b"].isHittable { app.swipeUp() }
         tap(app.buttons["dgx.recipe.menu.jev-32b"])
         tap(app.buttons["Duplicate"])
         XCTAssertTrue(app.navigationBars["Duplicate recipe"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.textFields["dgx.editor.id"].value as? String, "jev-32b-copy")
-        app.buttons["Cancel"].tap()
+        app.navigationBars["Duplicate recipe"].buttons["Cancel"].tap()
+        XCTAssertTrue(app.navigationBars["Duplicate recipe"].waitForNonExistence(timeout: 5))
     }
 
     func testRemoveAsksFirst() {
@@ -112,6 +120,7 @@ final class SparksUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["It goes back to the version in presets.json."].exists)
         shot("sparks recipe remove")
         tap(app.buttons["Undo edits"].firstMatch)
+        for _ in 0..<4 where !app.staticTexts["Reverted JEV 32B (FP8)."].exists { app.swipeDown() }
         XCTAssertTrue(app.staticTexts["Reverted JEV 32B (FP8)."].waitForExistence(timeout: 5))
     }
 

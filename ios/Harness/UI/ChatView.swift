@@ -108,6 +108,7 @@ struct ChatView: View {
                 .foregroundStyle(Theme.ink)
                 .accessibilityLabel("\(controller.title), \(subtitle)")
                 .accessibilityHint("Model and permissions")
+                .accessibilityIdentifier("chat.model")
                 .contextMenu {
                     Button("Rename", systemImage: "pencil") { newTitle = controller.title; showRename = true }
                     if FeatureAvailability.shared.offers(.runners) {
@@ -586,107 +587,125 @@ struct ChatView: View {
         }
     }
 
+    private var transcriptRows: some View {
+        LazyVStack(alignment: .leading, spacing: Space.l) {
+            if controller.transcript.hasMore {
+                Button(controller.loadingOlder ? "Loading…" : "Load earlier messages") {
+                    Task { await controller.loadOlder() }
+                }
+                .font(Typo.footnote).foregroundStyle(Theme.accentText)
+                .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            if !controller.loaded {
+                ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+            } else if controller.transcript.items.isEmpty && controller.transcript.live == nil && !controller.isRunning {
+                if let emptyState {
+                    emptyState
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, Space.xl)
+                } else {
+                    EmptyState("Nothing here yet", systemImage: "text.bubble",
+                                           description: Text("Send a message to start this session."))
+                        .padding(.top, 60)
+                }
+            }
+            ForEach(controller.transcript.items) { item in
+                switch item {
+                case .user(let id, let t, let imgs):
+                    VStack(alignment: .trailing, spacing: 2) {
+                        UserBubble(text: t, images: imgs, controller: controller)
+                        if let emoji = reactions[ThreadReactions.key(t)] { ReactionChip(emoji: emoji) }
+                        if !t.isEmpty { userFooter(id: id, text: t) }
+                    }
+                case .activity(let id, let g):
+                    if quiet {
+                        EmptyView()
+                    } else if g.tools.contains(where: { ThreadStart.isStartThread($0.name) }) {
+                        // The coordinator's start_thread calls, each as a card that opens its thread.
+                        VStack(alignment: .leading, spacing: Space.m) {
+                            ActivityView(group: g, latest: id == lastActivityId)
+                            ForEach(ThreadStart.all(in: g)) { s in ThreadStartedCard(start: s, open: openThread) }
+                        }
+                    } else {
+                        ActivityView(group: g, latest: id == lastActivityId)
+                    }
+                case .text(let id, let md):
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        if projectRole?.role == .coordinator {
+                            CoordinatorMessage(text: md, marks: marks, react: { e in reactTo(md, e) },
+                                               reply: { replyText = ""; replyTarget = CoordinatorMessageTarget(text: md) })
+                        } else {
+                            MarkdownView(text: md)
+                        }
+                        if let m = controller.transcript.meta[id], m.turnTokens != nil || m.turnSeconds != nil {
+                            ReplyFooter(text: md, meta: m, onBranch: Self.seq(of: id).map { seq in
+                                { Task { await store.fork(controller.sessionId, atSeq: seq) } }
+                            }, rating: m.messageId.flatMap { controller.feedback(for: $0)?.rating },
+                            onRate: m.messageId.map { mid -> (String) -> Void in { r in Task { await controller.rate(mid, r) } } })
+                        }
+                        // The threads this turn started or named, under its last reply.
+                        if let n = controller.transcript.turnOfReply[id], let links = threadLinks[n] {
+                            VStack(alignment: .leading, spacing: Space.xs) {
+                                ForEach(links) { l in ThreadLinkRow(link: l, open: openThread) }
+                            }
+                        }
+                    }
+                case .notice(let id, let t, let err):
+                    if quiet && !err {
+                        EmptyView()
+                    } else if let report = controller.transcript.threadReports[id] {
+                        ThreadReportRow(report: report)
+                    } else {
+                        NoticeView(text: t, isError: err)
+                    }
+                }
+            }
+            if let live = controller.transcript.live { LiveReplyView(live: live, since: controller.transcript.turnStartedAt ?? live.startedAt) }
+            else if controller.isRunning && approval == nil {
+                ElapsedWorkingLabel(text: "Working", since: controller.transcript.turnStartedAt)
+            }
+            if approval != nil {
+                HStack(spacing: 8) {
+                    StatusDot(color: Theme.warn)
+                    Text("Paused, waiting for your approval")
+                }
+                .font(Typo.callout).foregroundStyle(Theme.warnText)
+            }
+            if let q = questions {
+                QuestionCard(request: q) { answers in
+                    Task { await store.answerQuestions(q, answers: answers) }
+                }
+            }
+            if let e = controller.sendError { NoticeView(text: e, isError: true) }
+            // A thread's steps, as Claude's: a quiet card at the end of its conversation.
+            if let role = projectRole, role.role == .thread, let p = role.progress {
+                ThreadStepsCard(progress: p)
+            }
+            #if os(macOS)
+            Color.clear.frame(height: 1).id("bottom")
+            #endif
+        }
+        .padding(.horizontal, Space.xl).padding(.top, Space.m).padding(.bottom, Space.m)
+        .macColumn()
+        .foregroundStyle(Theme.ink)
+    }
+
+    #if os(iOS)
+    @State private var followsReplies = true
+
+    private var transcript: some View {
+        TranscriptViewport(following: $followsReplies) { transcriptRows }
+            .id(controller.sessionId)
+            .onChange(of: controller.sessionId) { followsReplies = true }
+            .onChange(of: pending.count) { old, new in
+                if new > old { UIApplication.dismissKeyboard() }
+            }
+    }
+    #else
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Space.l) {
-                    if controller.transcript.hasMore {
-                        Button(controller.loadingOlder ? "Loading…" : "Load earlier messages") {
-                            Task { await controller.loadOlder() }
-                        }
-                        .font(Typo.footnote).foregroundStyle(Theme.accentText)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    if !controller.loaded {
-                        ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
-                    } else if controller.transcript.items.isEmpty && controller.transcript.live == nil && !controller.isRunning {
-                        if let emptyState {
-                            emptyState
-                                .frame(maxWidth: .infinity)
-                                .padding(.top, Space.xl)
-                        } else {
-                            EmptyState("Nothing here yet", systemImage: "text.bubble",
-                                                   description: Text("Send a message to start this session."))
-                                .padding(.top, 60)
-                        }
-                    }
-                    ForEach(controller.transcript.items) { item in
-                        switch item {
-                        case .user(let id, let t, let imgs):
-                            VStack(alignment: .trailing, spacing: 2) {
-                                UserBubble(text: t, images: imgs, controller: controller)
-                                if let emoji = reactions[ThreadReactions.key(t)] { ReactionChip(emoji: emoji) }
-                                if !t.isEmpty { userFooter(id: id, text: t) }
-                            }
-                        case .activity(let id, let g):
-                            if quiet {
-                                EmptyView()
-                            } else if g.tools.contains(where: { ThreadStart.isStartThread($0.name) }) {
-                                // The coordinator's start_thread calls, each as a card that opens its thread.
-                                VStack(alignment: .leading, spacing: Space.m) {
-                                    ActivityView(group: g, latest: id == lastActivityId)
-                                    ForEach(ThreadStart.all(in: g)) { s in ThreadStartedCard(start: s, open: openThread) }
-                                }
-                            } else {
-                                ActivityView(group: g, latest: id == lastActivityId)
-                            }
-                        case .text(let id, let md):
-                            VStack(alignment: .leading, spacing: Space.s) {
-                                if projectRole?.role == .coordinator {
-                                    CoordinatorMessage(text: md, marks: marks, react: { e in reactTo(md, e) },
-                                                       reply: { replyText = ""; replyTarget = CoordinatorMessageTarget(text: md) })
-                                } else {
-                                    MarkdownView(text: md)
-                                }
-                                if let m = controller.transcript.meta[id], m.turnTokens != nil || m.turnSeconds != nil {
-                                    ReplyFooter(text: md, meta: m, onBranch: Self.seq(of: id).map { seq in
-                                        { Task { await store.fork(controller.sessionId, atSeq: seq) } }
-                                    }, rating: m.messageId.flatMap { controller.feedback(for: $0)?.rating },
-                                    onRate: m.messageId.map { mid -> (String) -> Void in { r in Task { await controller.rate(mid, r) } } })
-                                }
-                                // The threads this turn started or named, under its last reply.
-                                if let n = controller.transcript.turnOfReply[id], let links = threadLinks[n] {
-                                    VStack(alignment: .leading, spacing: Space.xs) {
-                                        ForEach(links) { l in ThreadLinkRow(link: l, open: openThread) }
-                                    }
-                                }
-                            }
-                        case .notice(let id, let t, let err):
-                            if quiet && !err {
-                                EmptyView()
-                            } else if let report = controller.transcript.threadReports[id] {
-                                ThreadReportRow(report: report)
-                            } else {
-                                NoticeView(text: t, isError: err)
-                            }
-                        }
-                    }
-                    if let live = controller.transcript.live { LiveReplyView(live: live, since: controller.transcript.turnStartedAt ?? live.startedAt) }
-                    else if controller.isRunning && approval == nil {
-                        ElapsedWorkingLabel(text: "Working", since: controller.transcript.turnStartedAt)
-                    }
-                    if approval != nil {
-                        HStack(spacing: 8) {
-                            StatusDot(color: Theme.warn)
-                            Text("Paused, waiting for your approval")
-                        }
-                        .font(Typo.callout).foregroundStyle(Theme.warnText)
-                    }
-                    if let q = questions {
-                        QuestionCard(request: q) { answers in
-                            Task { await store.answerQuestions(q, answers: answers) }
-                        }
-                    }
-                    if let e = controller.sendError { NoticeView(text: e, isError: true) }
-                    // A thread's steps, as Claude's: a quiet card at the end of its conversation.
-                    if let role = projectRole, role.role == .thread, let p = role.progress {
-                        ThreadStepsCard(progress: p)
-                    }
-                    Color.clear.frame(height: 1).id("bottom")
-                }
-                .padding(.horizontal, Space.xl).padding(.top, Space.m).padding(.bottom, Space.m)
-                .macColumn()
-                .foregroundStyle(Theme.ink)
+                transcriptRows
             }
             .scrollDismissesKeyboard(.interactively)
             .defaultScrollAnchor(.bottom)
@@ -712,6 +731,7 @@ struct ChatView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { proxy.scrollTo("bottom", anchor: .bottom) }
         }
     }
+    #endif
 
     private func toolArgs(for p: PendingRequest) -> JSONValue? {
         guard case .approval(_, let callId?, _) = p.kind else { return nil }
@@ -733,6 +753,9 @@ struct ChatView: View {
     }
 
     private func send(steer: Bool) {
+        #if os(iOS)
+        followsReplies = true
+        #endif
         let t = text, a = attachments
         text = ""; attachments = []
         Task {
@@ -811,6 +834,70 @@ struct ShareSheet: View {
 }
 #endif
 
+#if os(iOS)
+/// Follow the measured end of the rendered conversation. The streaming row,
+/// final Markdown, footer and keyboard can all change height independently.
+private struct TranscriptViewport<Rows: View>: View {
+    @Binding var following: Bool
+    @ViewBuilder var rows: () -> Rows
+    @State private var nearEnd = true
+
+    var body: some View {
+        GeometryReader { viewport in
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        rows()
+                        // Keep the scroll target outside LazyVStack so it is always present.
+                        Color.clear.frame(height: 1).id("end")
+                    }
+                    .frame(minHeight: viewport.size.height, alignment: .bottom)
+                    .onGeometryChange(for: Bool.self, of: {
+                        $0.frame(in: .scrollView).maxY <= viewport.size.height + 24
+                    }) { near in
+                        nearEnd = near
+                        if #unavailable(iOS 18), near { following = true }
+                    }
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { _ in
+                        if following { proxy.scrollTo("end", anchor: .bottom) }
+                    }
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .modifier(ReadingPosition(following: $following, nearEnd: nearEnd))
+                .onChange(of: viewport.size.height) { _, _ in
+                    if following { proxy.scrollTo("end", anchor: .bottom) }
+                }
+                .onChange(of: following) { _, follow in
+                    if follow { proxy.scrollTo("end", anchor: .bottom) }
+                }
+            }
+        }
+    }
+}
+
+/// Pause while reading older messages and resume on returning to the end.
+private struct ReadingPosition: ViewModifier {
+    @Binding var following: Bool
+    let nearEnd: Bool
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18, *) {
+            content.onScrollPhaseChange { old, phase, context in
+                if phase == .interacting {
+                    following = false
+                } else if phase == .idle && (old == .interacting || old == .decelerating) {
+                    let g = context.geometry
+                    following = g.contentSize.height - g.visibleRect.maxY <= 24
+                }
+            }
+        } else {
+            content.simultaneousGesture(DragGesture().onChanged { value in
+                if !nearEnd && value.translation.height > 0 { following = false }
+            })
+        }
+    }
+}
+#else
 /// Keeps the transcript on its newest message when the window or the docks
 /// under it change size (the web stays pinned to the bottom the same way).
 private struct StickToBottom: ViewModifier {
@@ -829,3 +916,4 @@ private struct StickToBottom: ViewModifier {
         }
     }
 }
+#endif

@@ -43,6 +43,31 @@ struct ReplyFooter: View {
     var onRate: ((String) -> Void)? = nil
 
     var body: some View {
+        layout
+            .labelStyle(.titleAndIcon)
+            .font(Typo.caption)
+            .foregroundStyle(Theme.tertiary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var layout: some View {
+        #if os(iOS)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.l) { actions; details }
+            VStack(alignment: .leading, spacing: Space.s) {
+                actions
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Space.m) { details }
+                    VStack(alignment: .leading, spacing: Space.xs) { details }
+                }
+            }
+        }
+        #else
+        HStack(spacing: Space.l) { actions; details }
+        #endif
+    }
+
+    private var actions: some View {
         HStack(spacing: Space.l) {
             CopyIconButton(text: text)
             if let onRate {
@@ -58,18 +83,20 @@ struct ReplyFooter: View {
                 .help("Branch into a new conversation")
                 .accessibilityLabel("Branch into a new conversation")
             }
-            if let s = meta.turnSeconds {
-                Label("Completed in \(Self.duration(s))", systemImage: "checkmark.circle")
-            }
-            if let t = meta.turnTokens {
-                Label("Usage \(Self.tokens(t)) tok", systemImage: "cylinder.split.1x2")
-            }
-            if let time = meta.time { Text(time, format: .dateTime.hour().minute()).monospacedDigit() }
         }
-        .labelStyle(.titleAndIcon)
-        .font(Typo.caption)
-        .foregroundStyle(Theme.tertiary)
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var details: some View {
+        if let s = meta.turnSeconds {
+            Label("Completed in \(Self.duration(s))", systemImage: "checkmark.circle")
+        }
+        if let t = meta.turnTokens {
+            Label("Usage \(Self.tokens(t)) tok", systemImage: "cylinder.split.1x2")
+        }
+        if let time = meta.time {
+            Text(time, format: .dateTime.hour().minute()).monospacedDigit()
+                .accessibilityIdentifier("reply.time")
+        }
     }
 
     private func thumb(_ value: String, _ icon: String, _ label: String, _ act: @escaping (String) -> Void) -> some View {

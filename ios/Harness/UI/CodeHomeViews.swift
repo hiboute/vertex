@@ -162,6 +162,7 @@ struct CodeStartBar: View {
                  },
                  onSend: { _ in start(true) }, onStop: {})
             .disabled(!enabled)
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("code.startBar")
     }
 }
