@@ -11,7 +11,11 @@ DEST=${DEST:-platform=iOS Simulator,name=iPhone 16 Pro Max}
 [[ -x "$DSH_BIN" ]] || { echo "Set DSH_BIN to the installed dsh executable." >&2; exit 1; }
 DEFAULT="$WORK/deepseek-harness/default-workspace"
 mkdir -p "$WORK/home/profiles/web" "$DEFAULT" "$WORK/workspace"
-echo '# E2E workspace' > "$DEFAULT/README.md"
+# The Add Workspace test selects its folder before the screenshot tours.
+# Both starting points must support the same Files and Changes checks.
+for folder in "$DEFAULT" "$WORK/workspace"; do
+  echo '# E2E workspace' > "$folder/README.md"
+done
 
 MOCK_PORT=0 MOCK_LOG="$WORK/mockllm.log" node "$HERE/mockllm.mjs" > "$WORK/mock.out" 2>&1 &
 MOCK=$!
