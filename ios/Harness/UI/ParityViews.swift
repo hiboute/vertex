@@ -457,12 +457,23 @@ struct PluginsView: View {
     @State private var settings = HarnessSettings()
     @State private var manageable = true
     @State private var tab = "installed"
+    #if os(macOS)
+    @State private var setupOpen = false
+    #endif
     @State private var error: String?
     @State private var notice: String?
     @State private var busy: Set<String> = []
 
     /// Pushed from Settings: no stack or Done of its own.
     var embedded = false
+
+    private var tabs: [(String, String)] {
+        var options = [("installed", "Installed"), ("discover", "Discover")]
+        #if os(macOS)
+        options.append(("updates", "Updates"))
+        #endif
+        return options
+    }
 
     var body: some View {
         MaybeNavigationStack(embedded: embedded) {
@@ -474,7 +485,16 @@ struct PluginsView: View {
                         Text("This deployment runs without a manageable profile, so plugins cannot be installed or switched here.")
                             .font(Typo.footnote).foregroundStyle(Theme.secondary)
                     }
-                    if tab == "discover" { discover } else if let page { installed(page) }
+                    if let page {
+                        switch tab {
+                        case "discover" where page.discoverAvailable: discover
+                        #if os(macOS)
+                        case "updates" where page.discoverAvailable:
+                            MacPluginUpdateSections(model: store.pluginUpdates, installed: { tab = "installed" }, changed: { await load() })
+                        #endif
+                        default: installed(page)
+                        }
+                    }
                     Section {
                         NavigationLink("Plugin inventory") { PluginInventoryView().macBackHeader("Plugins", "Plugin inventory") }
                     } footer: {
@@ -486,7 +506,7 @@ struct PluginsView: View {
             .dsGroupedList()
             .safeAreaInset(edge: .top) {
                 if page?.discoverAvailable == true {
-                    Segmented(options: [("installed", "Installed"), ("discover", "Discover")], selection: $tab)
+                    Segmented(options: tabs, selection: $tab)
                         .padding(.horizontal, Space.l).padding(.vertical, Space.s).background(Theme.groupedBg)
                 }
             }
@@ -494,11 +514,31 @@ struct PluginsView: View {
             .refreshable { await load() }
             .navigationTitle(embedded ? "Built-in plugins" : "Plugins").navigationBarTitleDisplayMode(.inline)
             .toolbar { if !embedded { DoneToolbarItem() } }
+            #if os(macOS)
+            .sheet(isPresented: $setupOpen, onDismiss: { Task { await load() } }) {
+                MacServerSheet(section: .setup)
+            }
+            .task(id: store.pluginUpdates.revision) { await load() }
+            #else
             .task { await load() }
+            #endif
         }
     }
 
     @ViewBuilder private func installed(_ page: PluginsPage) -> some View {
+        #if os(macOS)
+        if page.discoverAvailable && store.offersPluginSetup {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Plugins setup").font(Typo.bodyStrong)
+                    Text("Choose a set of plugins to install together.").font(Typo.footnote).foregroundStyle(Theme.secondary)
+                }
+                Spacer()
+                Button("Choose plugins…") { setupOpen = true }
+                    .accessibilityIdentifier("plugins.setup")
+            }.macCard()
+        }
+        #endif
         if !page.builtIn.isEmpty {
             Section("Built-in plugin settings") {
                 ForEach(page.builtIn) { card in
@@ -538,7 +578,7 @@ struct PluginsView: View {
     }
 
     private var discover: some View {
-        MarketDiscoverSections(installed: { await load(); await store.loadNav() })
+        MarketDiscoverSections(installed: { await load(); await store.loadNav() }, showUpdates: { tab = "updates" })
     }
 
     /// A card's settings: its one served namespace as a form, or the list when several are served.
@@ -583,6 +623,7 @@ struct PluginsView: View {
             if let s = try? await store.rpc.call("settings/describe") { settings = HarnessSettings(s) }
             page = PluginsPage(bundles: (bundles.array ?? []).compactMap(PluginBundle.init),
                                servedNamespaces: Set(settings.namespaces.map(\.ns)))
+            if page?.discoverAvailable != true { tab = "installed" }
             error = nil
         } catch let e { error = e.localizedDescription }
     }

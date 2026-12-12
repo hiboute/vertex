@@ -11,6 +11,9 @@ final class HarnessStore {
     let rpc: RPCClient
     let mux: MuxSocket
     let notifier = Notifier()
+    #if os(macOS)
+    private(set) var pluginUpdates = MacPluginUpdates()
+    #endif
 
     private(set) var clientId: String?
     private(set) var home: String?
@@ -121,6 +124,12 @@ final class HarnessStore {
     func stopStreams() {
         streams.forEach { $0.cancel() }
         streams = []
+        #if os(macOS)
+        if auth.state != .signedIn {
+            pluginUpdates = MacPluginUpdates()
+            account = nil
+        }
+        #endif
     }
 
     /// A session event from the stream, applied to the list. A session is added
@@ -279,6 +288,9 @@ final class HarnessStore {
         case "emit":
             let args = v["args"]?.array ?? []
             let event = v["event"]?.string ?? ""
+            #if os(macOS)
+            if event.hasPrefix("plugin-") { pluginUpdates.event(event, args.first) }
+            #endif
             if event == "api-session/status", let sid = args.first?.string {
                 let was = running.contains(sid)
                 if args.dropFirst().first?.bool == true { running.insert(sid) } else { running.remove(sid) }

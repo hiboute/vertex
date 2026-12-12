@@ -94,7 +94,8 @@ The full protocol notes live in `docs/dsh-api-map.md`. In short:
 - **Chat**: streaming replies, tool activity, approvals and questions, a status panel (goal, plan mode, todos), a context and token indicator, and queued prompts you can edit, remove or send now.
 - **Files**: browse the workspace, read text with line numbers, zoom images, and review this session's edits as unified diffs. File paths in tool rows open the file.
 - **Jobs**: live output of background jobs (`job/follow`) with Stop; bash rows link to their job.
-- **Plugins and skills**: toggles when the host allows plugin management, read-only otherwise.
+- **Plugins and skills** support toggles on managed profiles. Discover searches configured markets and can show additional pages of results.
+- **Plugins on Mac** includes an Updates tab when Custom plugin markets is enabled. Review versions and sources, then update one plugin or all of them. Dependencies go first. Settings → Plugins setup opens the server's guided installer. Admins can open User access, Brand and Plugins for everyone here, including automatic plugin updates. Settings → Updates still controls updates to Vertex for Mac itself.
 - **Settings**: the server configuration as a native form generated from its schema, plus the app's own settings.
 - **Media and export**: full-screen images, camera capture, and session export (the host's ZIP archive or a Markdown transcript).
 - **Notifications**: approvals, questions and finished turns while the app is in the background, an app badge for what waits, and background refresh.

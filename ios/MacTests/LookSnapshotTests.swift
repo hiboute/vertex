@@ -49,6 +49,29 @@ final class LookSnapshotTests: XCTestCase {
             .toggleStyle(DSToggleStyle())
     }
 
+    func testPluginUpdates() async throws {
+        let store = HarnessStore()
+        let model = store.pluginUpdates
+        await model.load { method, _ in
+            if method == "pluginMarket/listIndexes" { return [["url": "example", "title": "Vertex"]] }
+            let entries: [JSONValue] = ["Projects", "Artifacts", "Runners & environments"].map { name in
+                ["name": .string(name), "installation": ["installedVersion": "2.0.0"],
+                 "versions": [["version": "2.0.1", "update": true, "compatibility": ["compatible": true],
+                               "install": ["spec": "example"]]]]
+            }
+            return ["entries": .array(entries)]
+        }
+        for dark in [false, true] {
+            let width: CGFloat = dark ? 480 : 760
+            try await render("plugin-updates", size: CGSize(width: width, height: 560), dark: dark, settle: 0.4) {
+                VStack {
+                    MacPluginUpdateSections(model: model, installed: {}, changed: {})
+                    Spacer()
+                }.padding(24).background(Theme.bg).environment(store).tint(Theme.accent)
+            }
+        }
+    }
+
     func testRenderLook() async throws {
         let connection = Connection()
         let store = connection.store

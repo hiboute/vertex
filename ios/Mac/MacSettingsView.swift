@@ -8,6 +8,7 @@ import SwiftUI
 struct MacSettingsView: View {
     @Environment(HarnessStore.self) private var store
     @AppStorage("mac.settingsPane") private var selected = Pane.account.rawValue
+    @State private var serverSection: MacServerSection?
 
     enum Pane: String, CaseIterable, Identifiable {
         case account, general, models, plugins, connectors, presets, notify, messageEdit, advanced
@@ -18,7 +19,7 @@ struct MacSettingsView: View {
             case .account: "Account"
             case .general: "General"
             case .models: "Models"
-            case .plugins: "Built-in plugins"
+            case .plugins: "Plugins"
             case .connectors: "MCP connectors"
             case .presets: "Agent presets"
             case .notify: "Notifications"
@@ -78,7 +79,17 @@ struct MacSettingsView: View {
         HStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 1) {
-                    ForEach(Pane.harness.filter { $0.isOffered(FeatureAvailability.shared) }) { row($0) }
+                    ForEach(Pane.harness.filter { $0.isOffered(FeatureAvailability.shared) }) { p in
+                        row(p)
+                        if p == .plugins && store.offersPluginSetup { serverRow(.setup) }
+                    }
+                    if store.account?.isAdmin == true {
+                        Text("Administration").font(.ui(size: 11, weight: .medium)).foregroundStyle(Theme.tertiary)
+                            .padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 4)
+                        serverRow(.users)
+                        serverRow(.brand)
+                        serverRow(.versions)
+                    }
                     Text("Vertex for Mac").font(.ui(size: 11, weight: .medium)).foregroundStyle(Theme.tertiary)
                         .padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 4)
                     ForEach(Pane.vertex.filter { $0.isOffered(FeatureAvailability.shared) }) { row($0) }
@@ -104,6 +115,14 @@ struct MacSettingsView: View {
         .frame(minWidth: 820, idealWidth: Self.size.width, minHeight: 560, idealHeight: Self.size.height)
         .tint(Theme.accent)
         .task { if store.settingsModel.settings == nil { await store.settingsModel.load() } }
+        .sheet(item: $serverSection) { section in MacServerSheet(section: section) }
+    }
+
+    private func serverRow(_ section: MacServerSection) -> some View {
+        SidebarRow(icon: section.icon, title: section.title, selected: serverSection == section) {
+            serverSection = section
+        }
+        .accessibilityIdentifier("settings.\(section.id)")
     }
 
     private func row(_ p: Pane) -> some View {
@@ -124,6 +143,69 @@ struct MacSettingsView: View {
         case .interface: InterfacePane()
         case .runner: RunnerPane()
         case .updates: UpdatesPane()
+        }
+    }
+}
+
+/// The server owns these settings, including first-run installation, private
+/// plugin distribution and automatic updates. Use the same session as User access.
+enum MacServerSection: String, Identifiable {
+    case setup = "vertex-onboarding"
+    case users = "harness-users"
+    case brand = "harness-brand"
+    case versions = "harness-plugin-versions"
+    var id: String { rawValue }
+    func isOffered(to account: HarnessAccount?, hasSetup: Bool) -> Bool {
+        guard let account else { return false }
+        return self == .setup ? hasSetup : account.isAdmin
+    }
+    var title: String {
+        switch self {
+        case .setup: "Plugins setup"
+        case .users: "User access"
+        case .brand: "Brand"
+        case .versions: "Plugins for everyone"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .setup: "checklist"
+        case .users: "person.2"
+        case .brand: "paintpalette"
+        case .versions: "shippingbox"
+        }
+    }
+}
+
+extension HarnessStore {
+    var offersPluginSetup: Bool {
+        account != nil && settingsModel.has(MacServerSection.setup.id)
+    }
+}
+
+struct MacServerSheet: View {
+    @Environment(HarnessStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let section: MacServerSection
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Label(section.title, systemImage: section.icon).font(Typo.bodyStrong)
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+            }.padding()
+            Divider()
+            if section.isOffered(to: store.account, hasSetup: store.offersPluginSetup) {
+                HarnessPageView(path: "", query: [URLQueryItem(name: "settings", value: section.id)])
+            }
+        }
+        .frame(width: min(960, MacSettingsView.size.width), height: min(740, MacSettingsView.size.height))
+        .background(Theme.bg)
+        .onDisappear {
+            if section == .setup || section == .versions {
+                Task { await store.refreshPluginNavigation() }
+            }
         }
     }
 }

@@ -28,6 +28,12 @@ To move to another server: Settings, Server, **Change server**.
 - **The same address the server knows itself by.** The app must use `PUBLIC_HOST`, not an IP address or another name for the machine: the sign-in, its cookies and GitHub's callback are tied to that name.
 - **Notifications**: the apps notify locally while they run (approvals, questions, finished answers); the installed web app uses web push from the server. Nothing to set up on the server.
 
+## Managing plugins on Mac
+
+Open **Settings → Plugins setup** to choose several plugins together. If your server enables Custom plugin markets, **Plugins → Discover** lists available plugins and **Plugins → Updates** shows newer compatible versions across your indexes. Choose **Update** beside one plugin or **Update all** to apply them in dependency order. Review the results before retrying a failed update.
+
+Admins can open **User access**, **Brand** and **Plugins for everyone** under **Administration** in Settings. Use **Plugins for everyone** to manage [shared versions and automatic plugin updates](plugins.md#plugins-for-everyone). **Settings → Updates** controls the Mac app itself.
+
 ## Admin-only views
 
 Some plugin views show in the apps for admins only, when the server is set up with them: the Steel browser panel (Steel browser plugin), the model servers' panel (Sparks plugin). Without those plugins the buttons are not shown.
