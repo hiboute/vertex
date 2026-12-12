@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "title": "Vertex plugins",
+  "description": "The Vertex example mod for DeepSeek Harness (dsh). Each version installs from one pinned commit of github.com/hiboute/vertex.",
+  "metadata": {
+    "categories": {
+      "examples": {
+        "title": "Examples"
+      }
+    },
+    "labels": {
+      "needs-server": {
+        "title": "Needs a server of your own"
+      }
+    }
+  },
+  "plugins": [
+    {
+      "name": "@vertex-harness/hello-mod",
+      "title": "Hello mod (example)",
+      "description": "The smallest Vertex-style mod for DeepSeek Harness: a route, a model tool and a page, through public seams only.",
+      "author": "Charles-Henri ROBICHE",
+      "homepage": "https://github.com/hiboute/vertex/tree/6ea90310cbcc814b04996d55a3d6b4bb40ef9ffd/examples/hello-mod#readme",
+      "repository": {
+        "url": "https://github.com/hiboute/vertex",
+        "directory": "examples/hello-mod"
+      },
+      "metadata": {
+        "category": "examples",
+        "labels": [],
+        "keywords": [
+          "dsh-plugin",
+          "deepseek-harness",
+          "example"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1797087862,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/hiboute/vertex",
+            "commit": "6ea90310cbcc814b04996d55a3d6b4bb40ef9ffd",
+            "path": "examples/hello-mod"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.5 <0.2.3-beta.0"
+          }
+        }
+      ]
+    }
+  ]
+}
