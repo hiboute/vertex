@@ -10,7 +10,7 @@ async function loadClient() {
   let loaded;
   const window = { __ModuleLoader__: { load: (module) => { loaded = module; } } };
   new Function('window', source)(window);
-  const react = { createElement: () => null, useState: () => [], useEffect: () => {}, useSyncExternalStore: () => undefined };
+  const react = { createElement: (_, props) => props, useState: () => [], useEffect: () => {}, useSyncExternalStore: () => undefined };
   return loaded.factory((name) => { if (name === 'react') return react; throw new Error(`unexpected require ${name}`); });
 }
 const { logic } = await loadClient();
@@ -131,4 +131,49 @@ test('the Coder step facts come from the coder-devbox row and CODER_URL', () => 
   const facts = coderFacts({ options: { config: { url: { __jsExpr: 'env.X' } } }, fiber: { config: { url: 'https://run.test', token: '' } } }, {});
   assert.equal(facts.url, 'https://run.test');
   assert.equal(facts.tokenSet, false);
+});
+
+async function setupDialog(t, search, installBundle) {
+  const slots = {};
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ indexes: ['example'] }));
+  const client = await loadClient();
+  client.apply({
+    effect: (start) => start(),
+    locale: { register() {}, bind: () => (key) => key, resolveText: (value) => value.en },
+    configForms: { get: () => ({ getSnapshot: () => ({ value: { done: true } }), subscribe() {} }) },
+    slots: { inject: (_, add) => add(), register: ({ name }, component) => { slots[name] = component; } },
+    remote: {
+      pluginMarket: { listIndexes: async () => ({ ok: true, value: [{ url: 'example' }] }), search },
+      pluginManager: { installBundle },
+    },
+  });
+  return slots['shell.overlay']();
+}
+
+test('Try again reloads a stalled catalog and ignores a second click while reading', async (t) => {
+  let attempts = 0;
+  const { store, actions } = await setupDialog(t, async () => ({
+    ok: true, value: { entries: [index[0]], nextOffset: ++attempts === 1 ? 0 : null },
+  }));
+  await actions.open();
+  assert.equal(store.get().phase, 'error');
+  await Promise.all([actions.reload(), actions.reload()]);
+  assert.equal(attempts, 2);
+  assert.equal(store.get().phase, 'choose');
+  assert.equal(store.get().groups.length, 1);
+});
+
+test('a failed dependency blocks its dependents while unrelated installs continue', async (t) => {
+  const calls = [];
+  const { store, actions } = await setupDialog(t, async () => ({ ok: true, value: { entries: index } }),
+    async (_, { expected }) => {
+      calls.push(expected.name);
+      return { ok: true, value: expected.name === '@v/runners' ? { application: 'applied' } : {} };
+    });
+  await actions.open();
+  for (const id of ['artifacts', 'projects', 'runners']) actions.toggle(id);
+  await Promise.all([actions.install(), actions.install()]);
+  assert.deepEqual(calls, ['@v/projects-host', '@v/runners']);
+  assert.equal(store.get().progress.artifacts.reason, 'dependencyFailed');
+  assert.equal(store.get().progress.runners.status, 'done');
 });

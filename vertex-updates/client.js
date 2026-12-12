@@ -152,16 +152,27 @@ window.__ModuleLoader__.load({
 			const r = answer.value ?? {};
 			if (r.step === "check") return { status: "failed", step: "check", reason: reasonOf(r.result) };
 			if (r.step === "remove") return { status: "failed", step: "remove", reason: reasonOf(r.result) };
-			if (!failedChange(r.result)) return { status: r.result?.application === "restart-required" ? "restart" : "done" };
+			const succeeded = (change) => ["applied", "overridden", "restart-required"].includes(change?.application);
+			if (r.step !== "install" || (!failedChange(r.result) && !succeeded(r.result))) return { status: "lost", reason: "Incomplete update result" };
+			if (succeeded(r.result)) return { status: r.result?.application === "restart-required" ? "restart" : "done" };
 			if (r.restore === undefined) return { status: "failed", step: "install", reason: reasonOf(r.result), restored: false };
-			if (failedChange(r.restore)) return { status: "broken", step: "install", reason: reasonOf(r.result) || reasonOf(r.restore) };
+			if (!succeeded(r.restore)) return { status: "broken", step: "install", reason: reasonOf(r.result) || reasonOf(r.restore) };
 			return { status: "failed", step: "install", reason: reasonOf(r.result), restored: true };
 		}
-		const logic = { pluginIdOf, updateTarget, compareVersions, collectUpdates, runOrder, skippedAfter, outcomeOf, DEPENDS };
+		// A non-advancing cursor or an unfinished scan must never yield a partial catalog.
+		function nextIndexOffset(page, offset, pageCount, message = "Incomplete plugin index") {
+			if (!Array.isArray(page?.entries)) throw new Error(message);
+			const next = page.nextOffset;
+			if (next == null) return null;
+			if (!Number.isSafeInteger(next) || next <= offset || pageCount >= 100) throw new Error(message);
+			return next;
+		}
+		const logic = { nextIndexOffset, pluginIdOf, updateTarget, compareVersions, collectUpdates, runOrder, skippedAfter, outcomeOf, DEPENDS };
 
 		// ------------------------------------------------------------ texts
 		const NS = "vertexUpdates";
 		const en = {
+			incompleteIndex: "The plugin index returned an incomplete list.",
 			title: "Updates",
 			checking: "Looking for updates…",
 			loadFailed: "The plugin indexes could not be read: {reason}",
@@ -200,6 +211,7 @@ window.__ModuleLoader__.load({
 			unknown: "unknown reason",
 		};
 		const fr = {
+			incompleteIndex: "L’index des plugins a renvoyé une liste incomplète.",
 			title: "Mises à jour",
 			checking: "Recherche des mises à jour…",
 			loadFailed: "Les index de plugins n'ont pas pu être lus : {reason}",
@@ -371,7 +383,7 @@ window.__ModuleLoader__.load({
 		function Tab({ store, actions, t, openPackage }) {
 			const s = useStore(store);
 			useEffect(() => { actions.ensure(); }, []);
-			const busy = s.running;
+			const busy = s.running || s.phase === "loading";
 			const runNames = s.run?.items.map((u) => u.name) ?? [];
 			const availableNames = new Set(s.updates.map((u) => u.name));
 			const rows = [
@@ -386,9 +398,9 @@ window.__ModuleLoader__.load({
 				const total = s.run.items.length;
 				const current = Math.min(total, s.run.items.findIndex((u) => s.run.progress[u.name]?.status === "running") + 1 || total);
 				head = t("running", { current: String(current), total: String(total) });
-			} else if (s.run?.summary) head = s.run.summary;
+			} else if (s.phase === "error") head = t("loadFailed", { reason: s.error });
+			else if (s.run?.summary) head = s.run.summary;
 			else if (s.phase === "loading" && !rows.length) head = t("checking");
-			else if (s.phase === "error") head = t("loadFailed", { reason: s.error });
 			else if (s.phase === "ready" && s.noIndex) head = t("noIndex");
 			else if (s.phase === "ready") head = count === 0 ? t("upToDate") : count === 1 ? t("count1") : t("countN", { count: String(count) });
 			const headTone = s.phase === "error" || s.run?.stoppedBy ? C.error : C.secondary;
@@ -397,7 +409,7 @@ window.__ModuleLoader__.load({
 					h("span", { role: "status", style: { flex: 1, minWidth: 0, fontSize: 13, lineHeight: "20px", color: headTone, display: "inline-flex", alignItems: "center", gap: 8 } },
 						(s.running || (s.phase === "loading" && !rows.length)) ? h(Dot, { state: "ongoing" }) : null, head),
 					s.phase === "error" ? h(Btn, { onClick: actions.refresh }, t("retry")) : null,
-					h(Btn, { variant: "ghost", disabled: busy || s.phase === "loading", onClick: actions.refresh, label: t("refresh"), title: t("refresh"),
+					h(Btn, { variant: "ghost", disabled: busy, onClick: actions.refresh, label: t("refresh"), title: t("refresh"),
 						icon: s.phase === "loading" && rows.length ? h(Dot, { state: "ongoing" }) : h(RefreshIcon) }),
 					h(Btn, { variant: "primary", disabled: busy || count === 0, onClick: () => actions.run(s.updates.map((u) => u.name)) },
 						count > 1 ? t("updateAllCount", { count: String(count) }) : t("updateAll")),
@@ -439,20 +451,21 @@ window.__ModuleLoader__.load({
 							const entries = [];
 							let offset = 0;
 							let title = index.title;
-							for (;;) {
+							for (let pageCount = 1; ; pageCount++) {
+								if (disposed) return;
 								const page = await ctx.remote.pluginMarket.search(index.url, { sort: { kind: "index" }, offset, limit: 100, ...(fresh && offset === 0 ? { refresh: true } : {}) });
 								if (!page.ok) throw new Error(failure(page));
+								offset = nextIndexOffset(page.value, offset, pageCount, t("incompleteIndex"));
 								title = page.value.title ?? title;
 								entries.push(...page.value.entries);
-								if (page.value.nextOffset === null || page.value.nextOffset === undefined) break;
-								offset = page.value.nextOffset;
+								if (offset === null) break;
 							}
 							pages.push({ url: index.url, title, entries });
 						}
 						if (disposed) return;
 						store.set({ phase: "ready", updates: collectUpdates(pages, text), noIndex: listed.value.length === 0, error: "" });
 					} catch (error) {
-						if (!disposed) store.set({ phase: "error", error: error?.message || String(error) });
+						if (!disposed) store.set({ phase: "error", updates: [], error: error?.message || String(error) });
 					}
 				})().finally(() => {
 					reading = null;
@@ -470,7 +483,7 @@ window.__ModuleLoader__.load({
 
 			async function run(names) {
 				const s = store.get();
-				if (s.running) return;
+				if (s.running || s.phase !== "ready") return;
 				const items = runOrder(s.updates.filter((u) => names.includes(u.name)));
 				if (!items.length) return;
 				store.set({ running: true, run: { items, progress: Object.fromEntries(items.map((u) => [u.name, { status: "waiting" }])), summary: "", stoppedBy: "" } });

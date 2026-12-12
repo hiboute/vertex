@@ -312,7 +312,8 @@ test('a real program: it listens on its socket, has only its env and its user, c
   await until('the socket', () => fs.existsSync(first.socketPath))
   const said = JSON.parse(await ask(first.socketPath))
   // The env is what was listed, and node adds nothing of the gate's.
-  assert.deepEqual(Object.keys(said.env).sort(), ['NODE_ENV', 'PATH', 'STEEL_API_URL', 'TZ', 'VERTEX_ATTEST_KEY', 'VERTEX_SERVICE_ID', 'VERTEX_SERVICE_SOCKET'])
+  // macOS adds its text encoding to the child environment at launch.
+  assert.deepEqual(Object.keys(said.env).sort(), ['NODE_ENV', 'PATH', 'STEEL_API_URL', 'TZ', 'VERTEX_ATTEST_KEY', 'VERTEX_SERVICE_ID', 'VERTEX_SERVICE_SOCKET', ...(process.platform === 'darwin' && process.env.__CF_USER_TEXT_ENCODING ? ['__CF_USER_TEXT_ENCODING'] : [])])
   assert.deepEqual([said.env.STEEL_API_URL, said.env.TZ, said.env.NODE_ENV, said.env.VERTEX_SERVICE_ID, said.env.VERTEX_SERVICE_SOCKET, said.env.VERTEX_ATTEST_KEY], ['http://steel:3000', 'UTC', 'test', 'steel', first.socketPath, first.key])
   assert.equal(fs.realpathSync(said.cwd), fs.realpathSync(plugin))
   assert.deepEqual(said.execArgv, ['--disable-sigusr1', '--max-old-space-size=256'])

@@ -1,6 +1,6 @@
 {
   "name": "@local/vertex-updates",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "An Updates tab on dsh's Plugins page: every installed plugin with a newer version in any connected plugin index, and Update all, which updates them one after another with each plugin's progress and result.",

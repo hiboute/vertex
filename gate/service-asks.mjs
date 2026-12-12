@@ -41,6 +41,8 @@
 // gate itself asks a dsh. That is how a gate module's calls behave today and it is kept as it is.
 // A program can ask whether its own switch is off (GET /v1/switches/<id>) and hold back itself.
 
+import { drain } from './http-drain.mjs'
+
 /** The most a call may carry or bring back, in bytes, and how long a call to a dsh may take, in ms. */
 export const LIMITS = { call: 16 * 1024, dshBody: 256 * 1024, dshAnswer: 4 * 1024 * 1024, dshTimeout: 60_000, dshTimeoutMax: 120_000 }
 /** What a block may list in "service".asks. */
@@ -117,7 +119,12 @@ export function createAsks({ id, name = id, asks = {}, switches = [], active = (
   async function bodyOf(req, res, limit) {
     const said = Number(req.headers['content-length'])
     const over = () => { send(res, 413, { error: `A call may carry at most ${limit} bytes.` }, { connection: 'close' }); return null }
-    if (Number.isFinite(said) && said > limit) return over()
+    if (Number.isFinite(said) && said > limit) {
+      // Let a local writer finish a small overrun so it receives the 413 instead of EPIPE.
+      // Never buffer or parse the refused payload, or wait for an unbounded upload.
+      if (said <= limit + 4096) await drain(req, { maxBytes: said, maxMs: 250 })
+      return over()
+    }
     const chunks = []
     let size = 0
     for await (const chunk of req) {

@@ -138,11 +138,20 @@ window.__ModuleLoader__.load({
 			const value = String(address ?? "").trim().replace(/\/+$/, "");
 			return /^https?:\/\/\S+$/.test(value) ? `${value}/settings/tokens` : null;
 		}
-		const logic = { pluginIdOf, groupEntries, missingDependencies, withDependencies, installOrder, installSteps, coderTokensUrl, DEPENDS };
+		// A non-advancing cursor or an unfinished scan must never yield a partial catalog.
+		function nextIndexOffset(page, offset, pageCount, message = "Incomplete plugin index") {
+			if (!Array.isArray(page?.entries)) throw new Error(message);
+			const next = page.nextOffset;
+			if (next == null) return null;
+			if (!Number.isSafeInteger(next) || next <= offset || pageCount >= 100) throw new Error(message);
+			return next;
+		}
+		const logic = { nextIndexOffset, pluginIdOf, groupEntries, missingDependencies, withDependencies, installOrder, installSteps, coderTokensUrl, DEPENDS };
 
 		// ------------------------------------------------------------ texts
 		const NS = "vertexOnboarding";
 		const en = {
+			incompleteIndex: "The plugin index returned an incomplete list.",
 			title: "Choose your plugins",
 			intro: "Vertex starts with the essentials. Plugins add more to it: tick the ones you want and Vertex installs them for you. Nothing is installed unless you pick it.",
 			loading: "Loading the plugins…",
@@ -153,6 +162,7 @@ window.__ModuleLoader__.load({
 			partlyTag: "Partly installed",
 			includes: "Includes:",
 			needs: "Needs {names}.",
+			dependencyFailed: "Could not install {name}, which this plugin needs.",
 			needsMissing: "Needs {names}, which is not ticked.",
 			add: "Add {name}",
 			selectedCount: "{count} selected",
@@ -195,6 +205,7 @@ window.__ModuleLoader__.load({
 			settingsDone: "You went through it already.",
 		};
 		const fr = {
+			incompleteIndex: "L’index des plugins a renvoyé une liste incomplète.",
 			title: "Choisissez vos plugins",
 			intro: "Vertex démarre avec l'essentiel. Les plugins y ajoutent davantage : cochez ceux que vous voulez et Vertex les installe pour vous. Rien n'est installé sans votre choix.",
 			loading: "Chargement des plugins…",
@@ -204,6 +215,7 @@ window.__ModuleLoader__.load({
 			installedTag: "Installé",
 			partlyTag: "Installé en partie",
 			includes: "Comprend :",
+			dependencyFailed: "L’installation de {name}, nécessaire à ce plugin, a échoué.",
 			needs: "Nécessite {names}.",
 			needsMissing: "Nécessite {names}, qui n'est pas coché.",
 			add: "Ajouter {name}",
@@ -691,40 +703,52 @@ window.__ModuleLoader__.load({
 				const seen = new Set();
 				for (const url of urls) {
 					let offset = 0;
-					for (;;) {
+					for (let pageCount = 1; ; pageCount++) {
+						if (disposed) return;
 						const page = await ctx.remote.pluginMarket.search(url, { sort: { kind: "index" }, offset, limit: 100 });
 						if (!page.ok) throw new Error(failure(page));
+						offset = nextIndexOffset(page.value, offset, pageCount, t("incompleteIndex"));
 						for (const [id, label] of Object.entries(page.value.metadata?.labels ?? {})) if (!labels[id]) labels[id] = label.title ?? id;
 						for (const entry of page.value.entries) if (!seen.has(entry.name)) { seen.add(entry.name); entries.push(entry); }
-						if (page.value.nextOffset === null || page.value.nextOffset === undefined) break;
-						offset = page.value.nextOffset;
+						if (offset === null) break;
 					}
 				}
 				return { entries, labels, coder: state.coder ?? null };
 			}
 
 			async function open(auto = false) {
-				if (store.get().open && store.get().phase !== "idle") return;
+				const state = store.get();
+				if (state.phase === "loading") {
+					if (!auto) store.set({ open: true });
+					return;
+				}
+				if (state.phase !== "idle" && state.phase !== "error") return;
 				store.set({ open: !auto, phase: "loading", selected: [], progress: {}, order: [], error: "", coderError: "", coderSaved: false });
 				try {
-					const { entries, labels, coder } = await loadEntries();
+					const catalog = await loadEntries();
 					if (disposed) return;
+					const { entries, labels, coder } = catalog;
 					const groups = groupEntries(entries, text, language());
-					if (auto && (!groups.length || groups.every((g) => g.installed === "all"))) {
+					if (!store.get().open && (!groups.length || groups.every((g) => g.installed === "all"))) {
 						store.set({ open: false, phase: "idle" });
 						return;
 					}
 					store.set({ open: true, phase: groups.length ? "choose" : "empty", groups, labels, coder });
 				} catch (error) {
 					if (disposed) return;
-					if (auto) store.set({ open: false, phase: "idle" });
+					if (!store.get().open) store.set({ open: false, phase: "idle" });
 					else store.set({ open: true, phase: "error", error: error.message });
 				}
 			}
 
 			async function installOne(group) {
-				const steps = installSteps(group);
 				const setRun = (run) => store.set((s) => ({ progress: { ...s.progress, [group.id]: run } }));
+				const failed = group.needs.find((id) => store.get().progress[id]?.status === "failed");
+				if (failed) {
+					const name = store.get().groups.find((g) => g.id === failed)?.title ?? failed;
+					return setRun({ status: "failed", reason: t("dependencyFailed", { name }) });
+				}
+				const steps = installSteps(group);
 				if (!steps.length) return setRun({ status: "already" });
 				let restart = false;
 				for (const [i, step] of steps.entries()) {
@@ -738,6 +762,7 @@ window.__ModuleLoader__.load({
 					}
 					if (!answer?.ok) return setRun({ status: "failed", reason: failure(answer) || t("unknownError") });
 					const result = answer.value;
+					if (!["applied", "restart-required", "overridden", "failed", "cancelled"].includes(result?.application)) return setRun({ status: "failed", reason: t("unknownError") });
 					if (result.application === "failed" || result.application === "cancelled") {
 						const reason = [result.error?.code, result.error?.diagnostic].filter(Boolean).join(": ") || result.application;
 						return setRun({ status: "failed", reason });
@@ -767,6 +792,7 @@ window.__ModuleLoader__.load({
 					store.set({ open: false, phase: "idle" });
 				},
 				async install() {
+					if (store.get().phase !== "choose") return;
 					const { selected, groups } = store.get();
 					const order = installOrder(selected, groups);
 					if (!order.length) return;

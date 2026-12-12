@@ -9,7 +9,7 @@ async function loadClient() {
   let loaded;
   const window = { __ModuleLoader__: { load: (module) => { loaded = module; } } };
   new Function('window', source)(window);
-  const react = { createElement: () => null, useState: () => [], useEffect: () => {}, useSyncExternalStore: () => undefined };
+  const react = { createElement: (_, props) => props, useState: () => [], useEffect: () => {}, useSyncExternalStore: () => undefined };
   return loaded.factory((name) => {
     if (name === 'react') return react;
     throw new Error(`unexpected require ${name}`);
@@ -120,4 +120,45 @@ test('outcomeOf reads dsh\'s update answer', () => {
   assert.deepEqual(logic.outcomeOf(ok({ step: 'install', result: change('cancelled'), restore: change('failed', { code: 'y' }) })),
     { status: 'broken', step: 'install', reason: 'y' });
   assert.deepEqual(logic.outcomeOf({ ok: false, error: { message: 'socket closed' } }), { status: 'lost', reason: 'socket closed' });
+});
+
+test('only confirmed changes count as installs or restorations', () => {
+  const outcome = (value) => logic.outcomeOf({ ok: true, value });
+  for (const result of [undefined, {}, { application: 'unknown' }]) {
+    assert.equal(outcome({ step: 'install', result }).status, 'lost');
+  }
+  assert.equal(outcome({ step: 'install', result: { application: 'failed' }, restore: {} }).status, 'broken');
+  assert.equal(logic.nextIndexOffset({ entries: [] }, 9900, 100), null);
+  assert.throws(() => logic.nextIndexOffset({}, 0, 1), /Incomplete/);
+});
+
+test('a refresh blocks stale updates while loading and after an error', async () => {
+  let tab, search, installs = 0;
+  const client = await loadClient();
+  client.apply({
+    effect: (start) => start(),
+    locale: { register() {}, bind: () => (key) => key, resolveText: (value) => value.en },
+    slots: { inject: (_, add) => add(), register: (_, component) => { tab = component; } },
+    remote: {
+      $on() {},
+      pluginManager: { updateBundle: async () => { installs++; } },
+      pluginMarket: {
+        listIndexes: async () => ({ ok: true, value: [{ url: 'example' }] }),
+        search: () => search(),
+      },
+    },
+  });
+  const { store, actions } = tab();
+  search = async () => ({ ok: true, value: { entries: [entry('a', null, '1.0.0', [version('1.1.0')])] } });
+  actions.ensure();
+  await new Promise(setImmediate);
+  assert.equal(store.get().updates.length, 1);
+  search = async () => ({ ok: true, value: { entries: [], nextOffset: 0 } });
+  actions.refresh();
+  actions.run(['a']);
+  await new Promise(setImmediate);
+  assert.equal(store.get().phase, 'error');
+  assert.deepEqual(store.get().updates, []);
+  actions.run(['a']);
+  assert.equal(installs, 0);
 });

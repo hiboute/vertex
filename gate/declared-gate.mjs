@@ -859,7 +859,7 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
       // A program that does not believe the gate's word has another key than this start's: not the browser's fault, nor its sign-in's.
       refused: (answer) => (answer.statusCode === 401 ? `${entry.name} refused the server's word for who asks.` : refused(answer)),
       // Its socket is not there yet, or nothing listens on it: the program is starting, or starting again.
-      down: (e) => (e.code === 'ENOENT' || e.code === 'ECONNREFUSED' ? away() : false),
+      down: (e) => (['ENOENT', 'ECONNREFUSED', 'ENOTSOCK'].includes(e.code) ? away() : false),
     })
     up.end(body ?? undefined)
     return true
@@ -990,7 +990,7 @@ export function createDeclaredGate({ manifest, spec, hash, env = process.env, ap
       // One limit for the whole answer, not for each byte of it.
       // The first reason is the one told: a request given up on also ends with an error of its own.
       // Its socket is not there yet, or nothing listens on it: the program is starting, or starting again.
-      const fail = (e) => { clearTimeout(late); if (e.code === 'ENOENT' || e.code === 'ECONNREFUSED') e.away = true; reject(e); up.destroy() }
+      const fail = (e) => { clearTimeout(late); if (['ENOENT', 'ECONNREFUSED', 'ENOTSOCK'].includes(e.code)) e.away = true; reject(e); up.destroy() }
       const late = setTimeout(() => fail(Object.assign(new Error(`no answer in ${limits.ms >= 1000 ? `${Math.round(limits.ms / 1000)} s` : `${limits.ms} ms`}`), { late: true })), limits.ms)
       up.on('error', fail)
       up.on('response', (answer) => {

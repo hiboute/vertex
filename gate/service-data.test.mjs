@@ -475,10 +475,13 @@ test('a real program with a folder of its own: 0700 and its user\'s, told where 
   const uid = ROOT ? serviceUid('keeper') : process.getuid()
   assert.equal(said.env.VERTEX_SERVICE_DATA, dir)
   assert.equal(said.env.VERTEX_PUBLIC_ORIGIN, 'https://harness.example')
-  assert.deepEqual(Object.keys(said.env).sort(), ['PATH', 'TZ', 'VERTEX_ATTEST_KEY', 'VERTEX_PUBLIC_ORIGIN', 'VERTEX_SERVICE_DATA', 'VERTEX_SERVICE_ID', 'VERTEX_SERVICE_SOCKET'])
+  // macOS adds its text encoding to the child environment at launch.
+  assert.deepEqual(Object.keys(said.env).sort(), ['PATH', 'TZ', 'VERTEX_ATTEST_KEY', 'VERTEX_PUBLIC_ORIGIN', 'VERTEX_SERVICE_DATA', 'VERTEX_SERVICE_ID', 'VERTEX_SERVICE_SOCKET', ...(process.platform === 'darwin' && process.env.__CF_USER_TEXT_ENCODING ? ['__CF_USER_TEXT_ENCODING'] : [])])
   assert.deepEqual(said.execArgv, ['--disable-sigusr1', '--max-old-space-size=512'])
   assert.equal(said.uid, uid)
-  assert.deepEqual(said.data, { mode: 0o700, uid, gid: ROOT ? uid : process.getgid() })
+  // On macOS new directories inherit the parent directory's group.
+  const gid = process.platform === 'darwin' ? fs.statSync(w.data).gid : process.getgid()
+  assert.deepEqual(said.data, { mode: 0o700, uid, gid: ROOT ? uid : gid })
   assert.equal(fs.statSync(w.data).mode & 0o011, 0o011)
   // It writes there and reads it back; the file is its own.
   assert.deepEqual(await ask(socket, '/write?name=state/app.json&text=mine'), { ok: true })

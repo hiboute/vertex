@@ -58,12 +58,12 @@ export async function findUpdates(call, rules) {
     const entries = []
     let offset = 0
     let title = index.title
-    for (let guard = 0; guard < 100; guard++) {
+    for (let pageCount = 1; ; pageCount++) {
       const page = await call('pluginMarket', 'search', { url: index.url, query: { sort: { kind: 'index' }, offset, limit: 100, ...(offset === 0 ? { refresh: true } : {}) } })
-      title = page?.title ?? title
-      entries.push(...(page?.entries ?? []))
-      if (page?.nextOffset === null || page?.nextOffset === undefined) break
-      offset = page.nextOffset
+      offset = rules.nextIndexOffset(page, offset, pageCount)
+      title = page.title ?? title
+      entries.push(...page.entries)
+      if (offset === null) break
     }
     pages.push({ url: index.url, title, entries })
   }

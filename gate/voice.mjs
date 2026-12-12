@@ -13,6 +13,7 @@
  */
 import { createStore, InputError } from '../lib/store.js';
 import { createSpeech, audioType, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, MAX_SPEAK_CHARS } from '../lib/speech.js';
+import { drain as drainRequest } from './http-drain.mjs';
 import { voiceFor } from '../lib/voice-text.js';
 
 export const PATH = '/__harness/api/voice';
@@ -79,22 +80,8 @@ function readBytes(req, limit) {
 
 // How much more of a refused upload is read and dropped, and for how long.
 const DRAIN_BYTES = 8 * 1024 * 1024, DRAIN_MS = 10_000;
-/**
- * Reads and drops what is left of a refused upload, up to `maxBytes` and
- * `maxMs`. A sender reads the answer only once its upload was taken, and a
- * connection closed on it shows as a reset, without the message. Past the
- * bounds the upload is left unread and the connection is closed as before.
- */
 export function drain(req, { maxBytes = DRAIN_BYTES, maxMs = DRAIN_MS } = {}) {
-  if (req.complete || req.destroyed) return Promise.resolve();
-  return new Promise((done) => {
-    let size = 0;
-    const finish = () => { clearTimeout(timer); req.off('data', onData); req.off('end', finish); req.off('close', finish); req.off('error', finish); req.pause(); done(); };
-    const onData = (part) => { size += part.length; if (size > maxBytes) finish(); };
-    const timer = setTimeout(finish, maxMs);
-    req.on('data', onData); req.once('end', finish); req.once('close', finish); req.once('error', finish);
-    req.resume();
-  });
+  return drainRequest(req, { maxBytes, maxMs });
 }
 
 export function createVoiceGate({ storagePath, env = process.env, fetchImpl = fetch, now = Date.now, log = () => {}, speech = createSpeech({ env, fetchImpl, now }), drainBytes = DRAIN_BYTES, drainMs = DRAIN_MS }) {
