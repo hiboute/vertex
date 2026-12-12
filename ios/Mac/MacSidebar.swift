@@ -1,10 +1,6 @@
 import SwiftUI
 
-/// The Mac sidebar, laid out like the Claude desktop app's on dsh colors:
-/// New session and a few nav rows on top, Needs you, Pinned, then quiet
-/// workspace groups of single-line titles, and the account row at the bottom
-/// (Settings, Cloud or Local, Sign out). Rows are plain; hover and selection
-/// are a soft rounded fill.
+/// The web sidebar keeps navigation and account links in view while sessions scroll.
 struct MacSidebar: View {
     var openPanel: (String) -> Void
     var show: (RootView.Sheet) -> Void
@@ -50,34 +46,27 @@ struct MacSidebar: View {
             .macTitlebar()
             .padding(.bottom, MacChrome.headerGap)
 
+            VStack(spacing: 1) {
+                brand
+                NewSessionButton(title: inChat ? MacMode.chat.newTitle : MacMode.code.newTitle) { leavePage(); store.closeCurrent() }
+                    .accessibilityIdentifier("drawer.newSession")
+                    .padding(.bottom, 6)
+                if inChat {
+                    if FeatureAvailability.shared.offers(.projects) {
+                        SidebarRow(icon: "tray.full", title: "Projects", selected: page == .projects) { show(.projects) }
+                            .accessibilityIdentifier("drawer.projects")
+                    }
+                    if FeatureAvailability.shared.offers(.artifacts) {
+                        SidebarRow(icon: "square.on.square", title: "Artifacts", selected: page == .artifacts) { show(.artifacts) }
+                            .accessibilityIdentifier("drawer.artifacts")
+                    }
+                }
+            }
+            .padding(.horizontal, 8).padding(.bottom, 4)
             if searching { searchField }
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 1) {
-                    if query.isEmpty {
-                        brand
-                        NewSessionButton(title: inChat ? MacMode.chat.newTitle : MacMode.code.newTitle) { leavePage(); store.closeCurrent() }
-                            .accessibilityIdentifier("drawer.newSession")
-                            .padding(.bottom, 6)
-                        if inChat {
-                            // Chat mode: the Claude app's Projects and Artifacts, as the iPhone's tabs.
-                            // Each only with its plugin (FeatureAvailability).
-                            if FeatureAvailability.shared.offers(.projects) {
-                                SidebarRow(icon: "tray.full", title: "Projects", selected: page == .projects) { show(.projects) }
-                                    .accessibilityIdentifier("drawer.projects")
-                            }
-                            if FeatureAvailability.shared.offers(.artifacts) {
-                                SidebarRow(icon: "square.on.square", title: "Artifacts", selected: page == .artifacts) { show(.artifacts) }
-                                    .accessibilityIdentifier("drawer.artifacts")
-                            }
-                        }
-                        ForEach(store.navEntries) { e in
-                            SidebarRow(entry: e, selected: isOpen(e)) { open(e) }
-                                .accessibilityIdentifier("drawer.\(e.identifier)")
-                        }
-                        moreMenu
-                    }
-
                     let needs = needsYou
                     if !needs.isEmpty {
                         header("Needs you")
@@ -142,9 +131,7 @@ struct MacSidebar: View {
                     if !query.isEmpty { searchResults }
                 }
                 .padding(.horizontal, 8).padding(.bottom, 8)
-                // An explicit width, not the scroll view's: on some macOS versions a long
-                // workspace title made the list wider than the sidebar, which pushed the
-                // New session label and the Code/Chat switch past the right edge.
+                // Long names truncate within the resized sidebar.
                 .frame(width: width, alignment: .leading)
             }
             .scrollIndicators(.never)
@@ -161,17 +148,39 @@ struct MacSidebar: View {
             }
             .task(id: "\(store.sessions.count)-\(store.running.count)|\(FeatureAvailability.shared.offers(.projects))") { await tree.load(store) }
 
-            Rectangle().fill(Theme.borderSoft).frame(height: 1).padding(.horizontal, 14)
+            panelLinks
             MacAccountRow(show: show)
         }
         .frame(maxHeight: .infinity)
         .background(Theme.drawerScrim)
+        .overlay(alignment: .trailing) { Rectangle().fill(Theme.hairline).frame(width: 1) }
         .task { store.loadWebSidebar() }
         .task { await ChatModeAvailability.shared.check(store) }
         .task(id: query) { await runSearch() }
     }
 
     // MARK: Pieces
+
+    private var panelLinks: some View {
+        let entries = store.navEntries.filter { !inChat || ($0.kind != .projects && $0.kind != .artifacts) }
+        return VStack(spacing: 1) {
+            if !entries.isEmpty {
+                ScrollView {
+                    VStack(spacing: 1) {
+                        ForEach(entries) { e in
+                            SidebarRow(entry: e, selected: isOpen(e)) { open(e) }
+                                .accessibilityIdentifier("drawer.\(e.identifier)")
+                        }
+                    }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(height: CGFloat(min(entries.count, 4)) * 33 - 1)
+            }
+            moreMenu
+        }
+        .padding(.horizontal, 8).padding(.top, 8).padding(.bottom, 4)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1) }
+    }
 
     private var searchField: some View {
         HStack(spacing: 6) {
@@ -576,7 +585,7 @@ struct SidebarRowLabel: View {
         }
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, 6).frame(height: 32)
-        .background(selected ? Theme.selected : hovered ? Theme.selected.opacity(0.55) : .clear,
+        .background(selected ? Theme.selected : hovered ? Theme.hover : .clear,
                     in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .contentShape(Rectangle())
     }
@@ -651,7 +660,7 @@ struct SidebarSessionRow: View {
             .foregroundStyle(Theme.ink)
             // Titles line up with the nav rows' labels, as on the web.
             .padding(.leading, indent).padding(.trailing, 8).frame(minHeight: 32)
-            .background(selected ? Theme.selected : hovered ? Theme.selected.opacity(0.55) : .clear,
+            .background(selected ? Theme.selected : hovered ? Theme.hover : .clear,
                         in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .contentShape(Rectangle())
         }
@@ -761,8 +770,7 @@ struct MacAccountRow: View {
     }
 }
 
-/// The sidebar's New session / New chat: an outlined button, as the web's
-/// "New Session" (surface fill, hairline, md radius), with its shortcut.
+/// The plain New session row at the top of the sidebar.
 struct NewSessionButton: View {
     var title: String
     var action: () -> Void
@@ -770,15 +778,14 @@ struct NewSessionButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: "plus.circle").font(.ui(size: 13))
-                Text(title).font(.ui(size: 13, weight: .medium))
+            HStack(spacing: 8) {
+                Image(systemName: "plus.circle").font(.ui(size: 15)).frame(width: 16)
+                Text(title).font(.ui(size: 14))
             }
             .foregroundStyle(Theme.ink)
-            .frame(maxWidth: .infinity).frame(height: 34)
-            .background(hovered ? Theme.sunken : Theme.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
-            .shadow(color: .black.opacity(0.04), radius: 2, y: 1)
+            .padding(.horizontal, 9)
+            .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+            .background(hovered ? Theme.hover : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

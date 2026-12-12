@@ -95,24 +95,27 @@ struct DSButtonStyle: ButtonStyle {
     var kind: Kind = .primary
     var height: CGFloat = Size.buttonHeight
     var fill = true
+    #if os(macOS)
+    @Environment(\.isEnabled) private var enabled
+    #endif
 
     func makeBody(configuration: Configuration) -> some View {
         #if os(macOS)
-        // Mac buttons hug their label at a native size: rounded 7, 13 pt, never full width.
+        // The Mac's page buttons use the web's 8 pt corners and outline.
         configuration.label
             .font(.ui(size: 13, weight: .medium))
             .lineLimit(1)
             .padding(.horizontal, 12)
             .frame(minHeight: 28)
             .foregroundStyle(foreground)
-            .background(kind == .outline ? Theme.surface : background, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .background(kind == .outline ? Theme.bg : background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay {
                 if kind == .outline || kind == .secondary {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Theme.hairline, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.hairline, lineWidth: 1)
                 }
             }
             .contentShape(Rectangle())
-            .opacity(configuration.isPressed ? 0.75 : 1)
+            .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.75 : 1)
         #else
         configuration.label
             .font(Typo.bodyStrong)
@@ -408,7 +411,7 @@ extension View {
         #if os(macOS)
         padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(Theme.bg, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
         #else
         self

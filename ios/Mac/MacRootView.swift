@@ -45,6 +45,7 @@ struct MacRootView: View {
     /// This view's window: the menu's ⌘K and New reach every window, only
     /// the frontmost one acts on them.
     @State private var host = HostWindow()
+    @State private var columnWidth = MacLayout.column
 
     var body: some View {
         HStack(spacing: 0) {
@@ -67,6 +68,8 @@ struct MacRootView: View {
             }
             main
                 .frame(minWidth: 480, maxWidth: .infinity, maxHeight: .infinity)
+                .onGeometryChange(for: CGFloat.self) { MacLayout.columnWidth(for: $0.size.width) } action: { columnWidth = $0 }
+                .environment(\.macColumnWidth, columnWidth)
                 .background(Theme.bg)
                 .environment(\.macHeader, MacHeaderInsets(leading: sidebarOpen ? 16 : MacChrome.trafficLights + 36,
                                                            trailing: 48))
@@ -179,7 +182,7 @@ struct MacRootView: View {
             NewSessionView(openDrawer: toggleSidebar, style: .chat, project: p, clearProject: { chatProject = nil })
                 .id("project:" + p.id)
         } else if newStyle == .code {
-            // Where it runs (the card in the middle), then Folder or Git (the chips under the composer).
+            // The environment and source menus sit below the composer.
             MacNewSessionView(openDrawer: toggleSidebar, start: codeStart)
                 .id(codeStart.map { "project-code:" + $0.id.uuidString } ?? "code")
         } else {
@@ -298,7 +301,7 @@ extension RootView.Sheet {
         switch self {
         case .workspaces: "Folders on the host where sessions run."
         case .jobs: "Background commands the agent started."
-        case .plugins: "Plugins installed on the server."
+        case .plugins: "Install, enable, and configure plugins."
         case .connectors: "MCP servers the agent can use."
         case .archived: "Sessions you archived. Unarchive to bring one back."
         default: nil

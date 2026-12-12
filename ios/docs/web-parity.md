@@ -170,7 +170,8 @@ Settings, Built-in plugins (`dsh-client-ui-settings-plugins` / `-plugin-inventor
 - Native screen. Call `pluginInventory/list`, then `pluginManager/listBundles` + `pluginManager/listPlugins`; subscribe to `plugin-manager/changed`.
 - Hardcode: `BUILTIN_PROFILE_BUNDLES`, `EXTENSION_BUNDLES`, `MORE_BUNDLES`, the experimental prefix rule, section titles, and the four built-in settings rows (id, order, title, description, artwork, namespaces).
 - Show a built-in settings row only if `settings/describe` serves one of its namespaces; open a native form over that namespace (or a web view of the item page).
-- Show the Discover segment only when the plugin-market bundle is enabled (check above). Native Discover (PluginMarketView): `pluginMarket/listIndexes`, `pluginMarket/search` (index order, or relevance when searching), Install = `pluginManager/installBundle(spec, {enabled: true, requestId, registry})` after a confirmation; updates and market sources stay in the web app.
+- Show Discover when the plugin-market bundle is enabled. Native Discover uses `pluginMarket/listIndexes` and paged `pluginMarket/search` results. Install calls `pluginManager/installBundle(spec, {enabled: true, requestId, registry})` after confirmation. Market sources are managed on the web.
+- Mac also shows Updates for these profiles. Keep `MacPluginUpdates.swift` in sync with `vertex-updates/client.js` for version selection, dependency order and rollback handling. Every `pluginManager/updateBundle` call pins the spec supplied by the selected index. Server settings use the same signed-in web view as User access for setup, branding and managed plugin versions.
 
 ---
 

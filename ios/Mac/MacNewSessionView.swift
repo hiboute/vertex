@@ -1,11 +1,38 @@
 import AppKit
 import SwiftUI
 
-/// The Mac's new session (Code), laid out as the Claude desktop app: in the
-/// middle, a card of recent places ("Cloud, Default" first, the picked one
-/// checked) and "Choose environment" opening the grouped menu below it; the
-/// composer at the bottom with the place, source (a repository in Git mode, a
-/// folder in Folder mode) and branch chips under it. A session = place + source.
+/// Shared by new chats and code sessions. Match the web title group and let
+/// a server theme replace it with the server's logo.
+struct MacSessionHeading: View {
+    static let codeTitle = "Into the Unknown"
+    let title: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            HarnessMark(size: 26, themedHeight: 44)
+            HStack(alignment: .top, spacing: 7) {
+                Text(title).font(.vertexHeading(32)).tracking(-0.32)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Preview").font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Theme.accentText).fixedSize()
+                    .padding(.horizontal, 7).frame(height: 19)
+                    .background(Theme.accentTint, in: Capsule())
+                    .overlay(Capsule().stroke(Theme.hover, lineWidth: 0.5))
+                    .padding(.top, 2)
+            }
+            .hiddenWithServerTheme()
+        }
+        .padding(.horizontal, Space.xl)
+        .foregroundStyle(Theme.ink)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("newSession.hero")
+    }
+}
+
+/// The web's centered composer, with the Mac's environment and source menus.
 struct MacNewSessionView: View {
     var openDrawer: () -> Void
     /// From a project's New code session: its repository in a sandbox, or its own folder.
@@ -61,28 +88,15 @@ struct MacNewSessionView: View {
         var id: String { env.id.isEmpty ? "new-" + env.kind : env.id }
     }
 
-    private static let hero = "What should the agent work on?"
-
     var body: some View {
         VStack(spacing: 0) {
             TopBar(openDrawer: openDrawer, newSession: nil) { EmptyView() }
             Spacer(minLength: Space.xl)
-            VStack(spacing: 18) {
-                HarnessMark(size: 26, color: Theme.brand, themedHeight: 44)
-                    // The UI tests find the new-session screen by this element.
-                    .overlay {
-                        Color.clear
-                            .accessibilityElement()
-                            .accessibilityLabel(Self.hero)
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier("newSession.hero")
-                    }
-                if runnersOn { placeCard }
-            }
-            Spacer(minLength: Space.xl)
-            VStack(alignment: .leading, spacing: 6) {
-                composer
-                HStack(spacing: 4) {
+            MacSessionHeading(title: MacSessionHeading.codeTitle)
+                .padding(.bottom, 12)
+            VStack(alignment: .leading, spacing: 12) {
+                composer.padding(.bottom, -Space.l)
+                WrapRow(spacing: 4, leading: true) {
                     if runnersOn {
                         placeChip
                         sourceChip
@@ -94,13 +108,19 @@ struct MacNewSessionView: View {
                         Text(environmentNote).font(.ui(size: 11)).foregroundStyle(Theme.secondary).lineLimit(1)
                             .padding(.leading, 6)
                     }
-                    Spacer(minLength: 0)
                 }
                 .padding(.horizontal, Space.xl + 2)
             }
-            .frame(maxWidth: MacLayout.column + 2 * Space.xl)
-            .frame(maxWidth: .infinity)
-            .padding(.bottom, Space.l)
+            .macColumn()
+            // The place chip always opens the full picker. Keep the quick
+            // choices when there is room below the composer.
+            if runnersOn && cardPlaces.count > 1 {
+                ViewThatFits(in: .vertical) {
+                    placeCard.fixedSize(horizontal: false, vertical: true).padding(.top, 18)
+                    Color.clear.frame(height: 0)
+                }
+            }
+            Spacer(minLength: Space.xl)
         }
         .foregroundStyle(Theme.ink)
         .buttonStyle(.plain)
@@ -135,7 +155,7 @@ struct MacNewSessionView: View {
         } message: { Text("The session's commands and files run in this folder on \(placeName).") }
     }
 
-    // MARK: - The card in the middle
+    // MARK: - Recent environments
 
     private var placeCard: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -173,9 +193,8 @@ struct MacNewSessionView: View {
         }
         .padding(6)
         .frame(width: 320)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Theme.bg, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
-        .shadow(color: .black.opacity(0.04), radius: 8, y: 2)
     }
 
     private func placeMenu(close: @escaping () -> Void) -> some View {

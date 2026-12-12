@@ -470,7 +470,7 @@ extension View {
     /// The centered content column of the Mac and the iPad; the phone keeps the full width.
     @ViewBuilder func macColumn() -> some View {
         #if os(macOS)
-        frame(maxWidth: MacLayout.column + 2 * Space.xl).frame(maxWidth: .infinity)
+        modifier(MacColumn())
         #else
         modifier(PadColumn())
         #endif
@@ -502,7 +502,7 @@ struct MacTopBar<Center: View>: View {
         HStack(spacing: Space.s) {
             center
             Spacer(minLength: 0)
-            if let trailing { trailing }
+            if let trailing { trailing.fixedSize().layoutPriority(1) }
         }
         .buttonStyle(.plain)
         .menuStyle(.button)
@@ -516,8 +516,7 @@ struct MacTopBar<Center: View>: View {
 #endif
 
 #if os(macOS)
-/// The Mac page header: a 22 pt title, a 13 pt subtitle, the page's actions and
-/// an optional search field on the right, as the Claude desktop app's pages.
+/// The web page heading with its actions and optional search field.
 struct MacPageHeader<Actions: View>: View {
     var title: String
     var subtitle: String?
@@ -528,15 +527,15 @@ struct MacPageHeader<Actions: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .center, spacing: Space.s) {
-                Text(title).font(.ui(size: 22, weight: .semibold)).foregroundStyle(Theme.ink)
+                Text(title).font(.vertexHeading()).tracking(-0.28).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: Space.l)
                 if let search {
                     HStack(spacing: 6) {
                         Image(systemName: "magnifyingglass").font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
                         TextField(searchPrompt, text: search).textFieldStyle(.plain).font(.ui(size: 13))
                     }
-                    .padding(.horizontal, 8).frame(width: 220, height: 28)
-                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8))
+                    .padding(.horizontal, 9).frame(minWidth: 116, maxWidth: 220, minHeight: 30)
+                    .background(Theme.bg, in: RoundedRectangle(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.hairline, lineWidth: 1))
                 }
                 actions
@@ -593,7 +592,7 @@ private struct MacPageHeaderModifier<A: View>: ViewModifier {
 }
 
 /// A screen pushed inside a Mac page: a back chevron and the breadcrumb
-/// ("Automation tasks › Daily briefing") above a 22 pt title. Only in pages;
+/// ("Automation tasks › Daily briefing") above a page title. Only in pages;
 /// in sheets and the Settings window the navigation bar keeps its back button.
 private struct MacBackHeader: ViewModifier {
     var parent: String
@@ -621,7 +620,7 @@ private struct MacBackHeader: ViewModifier {
                         Text(title).foregroundStyle(Theme.secondary).lineLimit(1)
                     }
                     .font(.ui(size: 13))
-                    Text(title).font(.ui(size: 22, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(title).font(.vertexHeading()).tracking(-0.28).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader).lineLimit(1)
                 }
                 .padding(.horizontal, 28).padding(.top, 8).padding(.bottom, 12)
                 .frame(maxWidth: MacLayout.page, alignment: .leading)

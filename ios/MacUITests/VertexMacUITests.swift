@@ -17,7 +17,7 @@ final class VertexMacUITests: XCTestCase {
     private let codeSession = "s5"
     private let pinnedCodeTitle = "Release checklist"
     private let chatTitle = "Regex for the gate's log lines"
-    private let codeHero = "What should the agent work on?"
+    private let codeHero = "Into the Unknown"
     /// The chat hero greets the demo account ("Evening, Alex").
     private let chatHeroName = "Alex"
 

@@ -106,8 +106,13 @@ jobs:
           udid="$(xcrun simctl list devices available -j | python3 -c '
           import json, re, sys
           d = json.load(sys.stdin)["devices"]
-          ios = sorted((k for k in d if "iOS" in k), key=lambda k: [int(x) for x in k.rsplit("iOS-", 1)[1].split("-")])
-          for k in reversed(ios):
+          # A device-specific runtime may append e.g. -iPhone19-1 to the OS version.
+          ios = []
+          for k in d:
+              match = re.search(r"(?:^|\.)iOS-([0-9]+(?:-[0-9]+)*)(?:-|$)", k)
+              if match:
+                  ios.append((tuple(map(int, match[1].split("-"))), k))
+          for _, k in sorted(ios, reverse=True):
               for dev in d[k]:
                   # Stock simulators only: a custom one such as
                   # "iPhone 17 (Vertex blank)" belongs to other work.

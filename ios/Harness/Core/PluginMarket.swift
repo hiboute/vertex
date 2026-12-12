@@ -64,14 +64,25 @@ enum PluginMarket {
     }
 
     /// `pluginMarket/search`: one page of `url`'s plugins, in the index's order or by relevance to `text`.
-    static func searchArgs(url: String, text: String, limit: Int = 100) -> JSONValue {
+    static func searchArgs(url: String, text: String, limit: Int = 100, offset: Int = 0, refresh: Bool = false) -> JSONValue {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         var query: [String: JSONValue] = [
             "sort": ["kind": .string(trimmed.isEmpty ? "index" : "relevance")],
-            "offset": .number(0), "limit": .number(Double(limit)),
+            "offset": .number(Double(offset)), "limit": .number(Double(limit)),
         ]
+        if refresh && offset == 0 { query["refresh"] = true }
         if !trimmed.isEmpty { query["text"] = .string(trimmed) }
         return ["url": .string(url), "query": .object(query)]
+    }
+
+    /// The web's nextIndexOffset. Never present a partial index as a complete result.
+    static func nextOffset(_ page: JSONValue, after offset: Int, pageCount: Int) throws -> Int? {
+        let incomplete = HarnessError.badResponse("The plugin index returned an incomplete list.")
+        guard page["entries"]?.array != nil else { throw incomplete }
+        guard let next = page["nextOffset"], !next.isNull else { return nil }
+        guard let number = next.double, let value = Int(exactly: number), value > offset,
+              value <= 9_007_199_254_740_991, pageCount < 100 else { throw incomplete }
+        return value
     }
 
     static func entries(_ v: JSONValue) -> [Entry] {
@@ -80,10 +91,17 @@ enum PluginMarket {
 
     /// `pluginManager/installBundle` for an entry's offered version, turned on once installed.
     static func installArgs(_ e: Entry, requestId: String = UUID().uuidString.lowercased()) -> JSONValue? {
-        guard let spec = e.spec else { return nil }
+        guard e.installable, !e.isInstalled, let spec = e.spec, !spec.isEmpty else { return nil }
         var options: [String: JSONValue] = ["enabled": .bool(true), "requestId": .string(requestId)]
         if let r = e.registry { options["registry"] = .string(r) }
         return ["spec": .string(spec), "options": .object(options)]
+    }
+
+    static func installResult(_ value: JSONValue) throws -> PluginChange {
+        switch value["application"]?.string {
+        case "applied", "overridden", "restart-required", "failed", "cancelled": return PluginChange(value)
+        default: throw HarnessError.badResponse("The server didn't confirm the plugin installation.")
+        }
     }
 
     /// A LocalizedText: a string, or `{en, <locale>...}` (the device's language when the index has it).

@@ -26,6 +26,15 @@ enum Theme {
     typealias P = Palette
 
     // MARK: Backgrounds (alias-bg-*)
+    #if os(macOS)
+    // vertex-look/client.js. Server-supplied colors still win through dynA.
+    static let bg = dyn("bg", P.n00, 0x1F1F1E)
+    static let surface = dyn("surface", P.n00, 0x262625)
+    static let sunken = dyn("sunken", 0xF5F5F5, 0x343432)
+    static let drawerScrim = dyn("drawerScrim", P.n00, 0x1F1F1E)
+    static let selected = dynA("selected", 0x1F1E1D0F, 0xFFFFFF12)
+    static let hover = dynA("hover", 0x1F1E1D0A, 0xFFFFFF0F)
+    #else
     /// The page: alias-bg-base.
     static let bg = dyn("bg", P.n00, P.n950)
     /// Cards and sheets: alias-bg-layer-1.
@@ -36,6 +45,7 @@ enum Theme {
     static let drawerScrim = dyn("drawerScrim", P.n50, P.n900)
     /// Active nav item in the sidebar: specific-sidebar-nav-item-active.
     static let selected = dyn("selected", P.n100, P.n750)
+    #endif
 
     // MARK: Labels (alias-label-*)
     static let ink = dyn("ink", P.n1000, P.n50)
@@ -46,7 +56,11 @@ enum Theme {
     static let caption = dyn("caption", P.n400, P.n600)
 
     // MARK: Borders (alias-border-l*)
+    #if os(macOS)
+    static let hairline = dynA("hairline", 0x1F1E1D1F, 0xFFFFFF1F)
+    #else
     static let hairline = dynA("hairline", 0x0000001A, 0xFFFFFF1F)
+    #endif
     static let borderSoft = dynA("borderSoft", 0x0000000A, 0xFFFFFF0F)
     static let borderStrong = dynA("borderStrong", 0x00000029, 0xFFFFFF33)
 
@@ -61,10 +75,17 @@ enum Theme {
     static let accentTint = dyn("accentTint", P.ds50, P.ds800)
 
     // MARK: Message surfaces
+    #if os(macOS)
+    static let userBubble = dyn("userBubble", 0xF4F4F4, 0x2B302E)
+    static let inlineCode = dyn("inlineCode", 0xF5F5F5, 0x2C2C2A)
+    static let codeBlock = dyn("codeBlock", 0xFAFAFA, 0x262625)
+    static let codeBanner = dyn("codeBanner", 0xF5F5F5, 0x2C2C2A)
+    #else
     static let userBubble = dyn("userBubble", P.ds50, P.n850)
     static let inlineCode = dyn("inlineCode", P.n75, P.n850)
     static let codeBlock = dyn("codeBlock", P.n50, P.n900)
     static let codeBanner = dyn("codeBanner", P.n60, P.n850)
+    #endif
     static let codeInk = dyn("codeInk", P.n1000, P.n50)
     static let codeSecondary = dyn("codeSecondary", P.n600, P.n400)
 
@@ -221,6 +242,14 @@ enum Motion {
 }
 
 extension Font {
+    #if os(macOS)
+    /// The web's ui-serif headings, unless the server supplies a text face.
+    static func vertexHeading(_ size: CGFloat = 28) -> Font {
+        if let name = ThemeOverrides.current.fontName(bold: false) { return .custom(name, fixedSize: size) }
+        return .system(size: size, weight: .regular, design: .serif)
+    }
+    #endif
+
     /// The system font at a design size, scaled with Dynamic Type.
     /// With a server theme's font (ServerTheme), its face for the weight; code stays monospaced.
     static func scaled(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
