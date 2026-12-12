@@ -37,7 +37,7 @@ The mock responds to keywords in the message.
 
 `EndToEndTests` exercises local sign-in, Markdown rendering and positioning,
 command approval and rejection, questions, model settings, slash commands,
-stopping a turn, files, changes, session pinning, workspace creation, settings,
+stopping a turn, files, changes, renaming, pinning, archiving, workspace creation, settings,
 plugins and keyboard dismissal with the drawer.
 
 `ScreenshotTour` captures light and dark screenshots as named attachments in

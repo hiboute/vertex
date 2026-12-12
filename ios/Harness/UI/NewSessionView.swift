@@ -139,7 +139,7 @@ struct NewSessionView: View {
             let typed = start?.draft ?? draft
             if let typed { text = typed.text; attachments = typed.attachments }
             await loadSources()
-            if let typed, typed.send, !sending {
+            if let typed, typed.send, !sending, !Task.isCancelled {
                 #if os(iOS)
                 // The Code tab's place, set in onAppear, before the send reads it.
                 if runnersOn, let initialEnvironment, environment == nil { environment = initialEnvironment }

@@ -269,13 +269,16 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             withAnimation(Motion.standard) { keyboardUp = false }
         }
-        .onChange(of: store.current == nil) { _, closed in
-            // Back from a conversation started on the Code screen: show the list.
-            if closed { composingCode = false; codeStart = nil; codeDraft = nil } else { chatProject = nil }
-        }
         .onChange(of: store.current?.sessionId) { _, id in
+            guard let id else { return }
+            // Consume a Code launch as soon as its conversation opens. Waiting
+            // for close lets SwiftUI recreate the composer and resend its draft.
+            composingCode = false
+            codeStart = nil
+            codeDraft = nil
+            chatProject = nil
             // The bar shows where the open conversation belongs.
-            guard let id, let s = store.sessions[id] else { return }
+            guard let s = store.sessions[id] else { return }
             let t = PhoneTab.shown(store.kind(of: s) == .chat ? .chat : .code, FeatureAvailability.shared)
             if tab != t && tab != .projects { tab = t }
         }

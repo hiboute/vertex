@@ -199,15 +199,37 @@ final class EndToEndTests: XCTestCase {
         newSession()
         send("hello rename")
         waitFor(text("item two"), 60)
-        // Long-press the title for the session menu.
-        app.buttons["chat.model"].press(forDuration: 1.2)
+        let title = app.buttons["chat.model"]
+        title.press(forDuration: 1.2)
+        tapWhenReady(app.buttons["Rename"])
+        let alert = app.alerts["Rename session"]
+        let input = alert.textFields.firstMatch
+        tapWhenReady(input)
+        input.typeText("Reviewed")
+        tapWhenReady(alert.buttons["Save"])
+        let renamed = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Reviewed"))
+        waitFor(renamed["chat.model"], 10)
+        title.press(forDuration: 1.2)
         waitFor(app.buttons["Pin"], 10)
         shot("15 session menu")
         app.buttons["Pin"].tap()
         openDrawer()
         // Pinned sessions stay in their workspace folder, first, with a pin.
-        waitFor(app.buttons.matching(NSPredicate(format: "value CONTAINS %@", "pinned")).firstMatch, 10)
+        let pinned = renamed.matching(NSPredicate(format: "value CONTAINS %@", "pinned")).firstMatch
+        waitFor(pinned, 10)
         shot("16 drawer with pin")
+        tapWhenReady(pinned)
+        title.press(forDuration: 1.2)
+        tapWhenReady(app.buttons["Archive"])
+        waitFor(app.buttons["code.more"])
+        openDrawer()
+        more("Archived")
+        waitFor(app.navigationBars["Archived"], 10)
+        XCTAssertTrue(renamed.firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        shot("16a archived session")
+        tapWhenReady(app.buttons["Done"].firstMatch)
+        XCTAssertTrue(app.navigationBars["Archived"].waitForNonExistence(timeout: 5))
+        if !app.buttons["drawer.more"].isHittable { openDrawer() }
         more("Workspaces")
         waitFor(app.navigationBars["Workspaces"], 10)
         shot("17 workspaces")
