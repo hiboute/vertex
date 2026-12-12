@@ -46,7 +46,14 @@ final class ScreenshotTour: XCTestCase {
 
     private func menu(_ item: String) {
         tap(app.buttons["Session menu"])
-        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", item)).firstMatch)
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", item)).firstMatch
+        tap(row)
+        // UIKit can cancel a simulated tap after highlighting the menu row.
+        // Retry only while the same menu is still open, never on its destination.
+        if !row.waitForNonExistence(timeout: 2), row.isHittable,
+           app.buttons["New session"].firstMatch.isHittable {
+            row.tap()
+        }
     }
 
     /// Close a sheet and wait until it is gone: a dialog cannot present while a sheet is still dismissing.
