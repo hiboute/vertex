@@ -26,7 +26,7 @@ function plan(body) {
   if (/\bSLOW\b/.test(said)) return { text: 'Counting slowly: ' + Array.from({ length: 60 }, (_, i) => i + 1).join(' ') + '.', delay: 250 }
   if (/\bBASH\b/.test(said)) {
     const name = pickTool(body.tools, /^bash$|shell|exec/i)
-    if (name) return { tool: name, args: { description: 'Write a file outside the workspace', command: 'echo hi > /tmp/dsh-probe.txt', sandbox_permissions: 'danger-full-access', justification: 'Needs to write to /tmp' } }
+    if (name) return { tool: name, args: { description: 'Print a greeting', command: 'echo hi', sandbox_permissions: 'danger-full-access', justification: 'Exercise the approval card in the local test' } }
   }
   if (/\bASK\b/.test(said)) {
     const name = pickTool(body.tools, /ask|question/i)
@@ -49,7 +49,7 @@ function plan(body) {
 const chunks = (s, n = 12) => s.match(new RegExp(`[\\s\\S]{1,${n}}`, 'g')) || []
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-http.createServer(async (req, res) => {
+const server = http.createServer(async (req, res) => {
   let raw = ''
   for await (const c of req) raw += c
   const body = raw ? JSON.parse(raw) : {}
@@ -83,4 +83,4 @@ http.createServer(async (req, res) => {
   send({}, finish)
   res.write(`data: ${JSON.stringify({ ...base, choices: [], usage: { prompt_tokens: 1200, completion_tokens: 80, total_tokens: 1280 } })}\n\n`)
   res.end('data: [DONE]\n\n')
-}).listen(PORT, '127.0.0.1', () => console.log('mockllm on', PORT))
+}).listen(PORT, '127.0.0.1', () => console.log('mockllm on', server.address().port))

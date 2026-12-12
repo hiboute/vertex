@@ -323,7 +323,7 @@ final class VoiceRecorder: NSObject, AVAudioRecorderDelegate {
         denied = false
         #if os(iOS)
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
+        try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP])
         try session.setActive(true)
         #endif
         let url = FileManager.default.temporaryDirectory.appending(path: "voice-recording-\(UUID().uuidString.prefix(8)).wav")

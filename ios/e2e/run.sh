@@ -1,24 +1,55 @@
 #!/bin/zsh
-# End-to-end run: a mock model server, dsh web 0.2.1-rc.5 on :3080, then the
-# unit tests, the UI tests and the screenshot tour on an iPhone simulator.
-# Needs Node (any recent LTS) on PATH and dsh installed somewhere:
-#   npm i @deepseek-ai/dsh@0.2.1-rc.5   (DSH_BIN defaults to ./node_modules/.bin/dsh)
-set -e
+# Run the phone UI against an isolated dsh web profile and local model.
+set -eu
+umask 077
 HERE=${0:A:h}
-WORK=${E2E_DIR:-$HOME/.harness-e2e}
+WORK=${E2E_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/vertex-ios.XXXXXX")}
+WORK=${WORK:A}
 DSH_BIN=${DSH_BIN:-$PWD/node_modules/.bin/dsh}
+DSH_BIN=${DSH_BIN:a}
 DEST=${DEST:-platform=iOS Simulator,name=iPhone 16 Pro Max}
-mkdir -p $WORK/home/profiles/web $WORK/workspace
-cp $HERE/cordis.patch.yml $WORK/home/profiles/web/cordis.patch.yml
-echo '# E2E workspace' > $WORK/workspace/README.md
-MOCK_LOG=$WORK/mockllm.log node $HERE/mockllm.mjs > $WORK/mock.out 2>&1 &
+[[ -x "$DSH_BIN" ]] || { echo "Set DSH_BIN to the installed dsh executable." >&2; exit 1; }
+DEFAULT="$WORK/deepseek-harness/default-workspace"
+mkdir -p "$WORK/home/profiles/web" "$DEFAULT" "$WORK/workspace"
+# The Add Workspace test selects its folder before the screenshot tours.
+# Both starting points must support the same Files and Changes checks.
+for folder in "$DEFAULT" "$WORK/workspace"; do
+  echo '# E2E workspace' > "$folder/README.md"
+done
+
+MOCK_PORT=0 MOCK_LOG="$WORK/mockllm.log" node "$HERE/mockllm.mjs" > "$WORK/mock.out" 2>&1 &
 MOCK=$!
-(cd $WORK/workspace && DSH_HOME=$WORK/home LITELLM_API_KEY=dummy $DSH_BIN --profile web --no-open --port 3080 > $WORK/dsh.out 2>&1) &
+DSH=""
+cleanup() {
+  if [[ -n "$DSH" ]]; then kill "$DSH" 2>/dev/null || true; fi
+  kill "$MOCK" 2>/dev/null || true
+}
+trap cleanup EXIT
+for i in {1..30}; do
+  grep -q '^mockllm on ' "$WORK/mock.out" && break
+  kill -0 "$MOCK"
+  sleep 1
+done
+port=$(awk '/^mockllm on / {print $3; exit}' "$WORK/mock.out")
+[[ "$port" == <1-65535> ]] || { echo "Local model did not start." >&2; exit 1; }
+sed "s/:9999/:$port/" "$HERE/cordis.patch.yml" > "$WORK/home/profiles/web/cordis.patch.yml"
+(
+  cd "$DEFAULT"
+  exec env -i PATH="$PATH" HOME="$WORK" DSH_HOME="$WORK/home" LITELLM_API_KEY=dummy \
+    "$DSH_BIN" --profile web --host 127.0.0.1 --no-open --port 0
+) > "$WORK/dsh.out" 2>&1 &
 DSH=$!
-trap 'kill $MOCK $DSH 2>/dev/null' EXIT
-for i in {1..60}; do grep -q 'token=' $WORK/dsh.out 2>/dev/null && break; sleep 1; done
-LINK=$(grep -o 'http://[^ ]*token=[^ ]*' $WORK/dsh.out | tail -1)
-cd $HERE/..
+for i in {1..90}; do
+  grep -q 'token=' "$WORK/dsh.out" && break
+  kill -0 "$DSH"
+  sleep 1
+done
+LINK=$(grep -oE 'http://127\.0\.0\.1:[0-9]+/[^ ]*token=[^ ]+' "$WORK/dsh.out" | tail -1)
+[[ -n "$LINK" ]] || { echo "No local sign-in link. See $WORK/dsh.out" >&2; exit 1; }
+
+cd "$HERE/.."
 xcodegen generate
-TEST_RUNNER_E2E_LINK="$LINK" xcodebuild test -project Harness.xcodeproj -scheme Harness \
-  -destination "$DEST" -resultBundlePath build/e2e-$(date +%s).xcresult
+mkdir -p build
+TEST_RUNNER_E2E_LINK="$LINK" TEST_RUNNER_E2E_WORKSPACE="$WORK/workspace" \
+  xcodebuild test -project Harness.xcodeproj -scheme Harness \
+    -destination "$DEST" -parallel-testing-enabled NO -resultBundlePath "build/e2e-$(date +%s).xcresult" "$@"

@@ -86,14 +86,18 @@ struct RootView: View {
                 }
                 .offset(x: offset)
         }
-        .gesture(
+        // Lists on the Code screen also recognize drags. Let an edge swipe
+        // open the drawer there without taking over vertical scrolling.
+        .simultaneousGesture(
             DragGesture(minimumDistance: 18)
                 .onChanged { g in
+                    guard drag != 0 || abs(g.translation.width) > abs(g.translation.height) else { return }
                     // Open from the left edge, close from anywhere when open.
                     if !drawerOpen && g.startLocation.x < 32 && drag == 0 { dismissKeyboard() }
                     if drawerOpen || g.startLocation.x < 32 { drag = g.translation.width }
                 }
                 .onEnded { g in
+                    guard drag != 0 else { return }
                     let v = g.predictedEndTranslation.width
                     withAnimation(Motion.slow) {
                         if drawerOpen { drawerOpen = v > -width / 3 } else if g.startLocation.x < 32 { drawerOpen = v > width / 3 }
@@ -151,7 +155,7 @@ struct RootView: View {
             case "voice": sheet = .voice
             case "train": sheet = .train
             #if os(iOS)
-            case "tab-projects", "tab-project", "project-artifacts", "project-threads", "project-code", "project-thread": tab = .projects
+            case "tab-projects", "tab-project", "project-artifacts", "project-thread": tab = .projects
             case "tab-code": tab = .code
             case "tab-code-new": tab = .code; composingCode = true
             case "tab-artifacts": tab = .artifacts
@@ -265,13 +269,16 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             withAnimation(Motion.standard) { keyboardUp = false }
         }
-        .onChange(of: store.current == nil) { _, closed in
-            // Back from a conversation started on the Code screen: show the list.
-            if closed { composingCode = false; codeStart = nil; codeDraft = nil } else { chatProject = nil }
-        }
         .onChange(of: store.current?.sessionId) { _, id in
+            guard let id else { return }
+            // Consume a Code launch as soon as its conversation opens. Waiting
+            // for close lets SwiftUI recreate the composer and resend its draft.
+            composingCode = false
+            codeStart = nil
+            codeDraft = nil
+            chatProject = nil
             // The bar shows where the open conversation belongs.
-            guard let id, let s = store.sessions[id] else { return }
+            guard let s = store.sessions[id] else { return }
             let t = PhoneTab.shown(store.kind(of: s) == .chat ? .chat : .code, FeatureAvailability.shared)
             if tab != t && tab != .projects { tab = t }
         }

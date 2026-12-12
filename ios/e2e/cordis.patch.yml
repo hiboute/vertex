@@ -1,3 +1,8 @@
+# macOS resolves Documents independently of HOME. Keep the workspace created
+# on first use in the disposable test home too.
+- id: workspace-controller
+  config:
+    documentsDirectory: !!js process.env.HOME
 - id: llm-pi-ai
   config:
     providers:

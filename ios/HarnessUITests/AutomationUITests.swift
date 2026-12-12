@@ -46,8 +46,12 @@ final class AutomationUITests: XCTestCase {
         XCTAssertGreaterThan(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'HTTP 502'")).count, 0)
         shot("automation runs")
         // Pause, then Resume.
-        app.swipeDown(); app.swipeDown(); app.swipeDown()
-        tap(app.buttons["auto.pause"])
+        let pause = app.buttons["auto.pause"]
+        for _ in 0..<4 {
+            if pause.exists && pause.isHittable && pause.frame.minY >= app.navigationBars.firstMatch.frame.maxY { break }
+            app.swipeDown(velocity: .slow)
+        }
+        tap(pause)
         XCTAssertTrue(app.buttons["auto.resume"].waitForExistence(timeout: 5))
         tap(app.buttons["auto.resume"])
         XCTAssertTrue(app.buttons["auto.pause"].waitForExistence(timeout: 5))
@@ -96,7 +100,15 @@ final class AutomationUITests: XCTestCase {
         shot("automation form")
         // Remove the default schedule: no trigger left.
         let remove = app.buttons["Remove this trigger"].firstMatch
-        scrollTo(remove)
+        for _ in 0..<8 {
+            let low = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame.minY : app.frame.maxY
+            let high = app.navigationBars.firstMatch.frame.maxY
+            if remove.exists && remove.frame.minY >= high && remove.frame.maxY < low && remove.isHittable { break }
+            let y = (high + low) / 2
+            let delta: CGFloat = remove.exists && remove.frame.minY < high ? 90 : -90
+            let c = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: y))
+            c.press(forDuration: 0.08, thenDragTo: c.withOffset(CGVector(dx: 0, dy: delta)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
         tap(remove)
         tap(app.buttons["auto.form.save"])
         XCTAssertTrue(app.staticTexts["Add at least one trigger."].waitForExistence(timeout: 5))

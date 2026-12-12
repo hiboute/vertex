@@ -44,6 +44,9 @@ final class WebParityUITests: XCTestCase {
         XCTAssertEqual(field.value as? String, "/goal ")
         // Permission opens the preset picker.
         app.buttons["composer.plus"].tap()
+        for _ in 0..<3 where !app.buttons["menu.permission"].isHittable {
+            app.buttons["menu.goal"].swipeUp()
+        }
         tap(app.buttons["menu.permission"])
         XCTAssertTrue(app.buttons["Read only"].waitForExistence(timeout: 5))
         shot("parity permission")
@@ -107,10 +110,12 @@ final class WebParityUITests: XCTestCase {
         XCTAssertTrue(app.buttons["plugins.builtin.agent-loop"].exists)
         // Hidden profile bundles stay out; More-only bundles stay out until enabled.
         XCTAssertFalse(app.staticTexts["dsh-base"].exists)
+        for _ in 0..<4 where !app.staticTexts["Session search"].exists { app.swipeUp() }
         XCTAssertTrue(app.staticTexts["Session search"].exists)
         XCTAssertFalse(app.staticTexts["Persistent terminals"].exists)
         shot("parity plugins")
         app.swipeUp()
+        for _ in 0..<4 where !app.staticTexts["Installed plugins"].exists { app.swipeUp() }
         XCTAssertTrue(app.staticTexts["Installed plugins"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Git Workspace"].exists)
         XCTAssertTrue(app.buttons["Plugin inventory"].exists)

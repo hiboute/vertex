@@ -110,7 +110,7 @@ final class ArtifactSnapshots: NSObject, WKNavigationDelegate {
     }
 
     /// Links in a preview go nowhere.
-    nonisolated func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
         navigationAction.navigationType == .other ? .allow : .cancel
     }
     #endif

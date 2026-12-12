@@ -1,22 +1,28 @@
 # End-to-end tests
 
-`HarnessUITests` drives the app in the simulator against a real `dsh web`
-(0.2.1-rc.5) whose model is a small OpenAI-compatible mock. Nothing touches
-vertex.example.com. Without a sign-in link the UI tests skip themselves, so a
-plain `xcodebuild test` still runs only the unit tests.
+Run the local web profile with the repository's mock model on an iPhone
+simulator. From the repository root, set `DEST` to the name or ID of an
+installed iPhone. Install dsh if it is missing, or point `DSH_BIN` to the
+installed executable.
 
 ```sh
-npm i @deepseek-ai/dsh@0.2.1-rc.5
-e2e/run.sh
+npm install --no-save @deepseek-ai/dsh@0.2.2-rc.5
+DEST="platform=iOS Simulator,name=iPhone 18 Pro" ios/e2e/run.sh \
+  -only-testing:HarnessUITests/EndToEndTests -only-testing:HarnessUITests/ScreenshotTour
 ```
 
-`e2e/run.sh` starts `e2e/mockllm.mjs` on :9999, boots dsh with
-`e2e/cordis.patch.yml` (a `litellm` route to the mock, model `spark`) in a
-scratch `DSH_HOME`, reads the printed `/?token=` link and passes it to the
-test runner as `TEST_RUNNER_E2E_LINK`. The app signs in through the new
-"Local server link" field, the same way a person would.
+`ios/e2e/run.sh` starts both servers on dynamically assigned loopback ports.
+It creates a temporary home, profile and workspace unless you set `E2E_DIR`.
+The tests run serially. The first test signs in with the local server link
+and the following tests reuse that simulator session. The wrapper passes
+the link and workspace to the test runner and stops both servers on exit.
 
-The mock answers by keyword in the user's message:
+The plain dsh profile opens Code. Wait for the feature list to load before
+using the composer. An empty, idle composer shows Talk. The offline UI tests
+can run without either server. The system sign-in test separately requires a
+local test gate via `TEST_RUNNER_E2E_GATE`.
+
+The mock responds to keywords in the message.
 
 | Message contains | Mock reply |
 |---|---|
@@ -27,16 +33,12 @@ The mock answers by keyword in the user's message:
 | `EDIT` | a `write` of a new `notes-*.md` (Changes and diff) |
 | `SLOW` | a slow reply, for Stop |
 
-What the suites cover:
+## Coverage
 
-- `EndToEndTests`: sign-in, Markdown reply, approve and reject a command,
-  answer a question, model and permission sheet, slash commands, stop a
-  turn, files and file viewer, changes, pin from the session menu, drawer
-  and workspaces, settings and a server settings form, plugins, and the
-  keyboard closing when the drawer opens (menu button and edge swipe).
-- `ScreenshotTour`: every screen in light and dark, attached to the result
-  bundle as `<screen>-<light|dark>` (screenshots are not kept in the repository).
+`EndToEndTests` exercises local sign-in, Markdown rendering and positioning,
+command approval and rejection, questions, model settings, slash commands,
+stopping a turn, files, changes, renaming, pinning, archiving, workspace creation, settings,
+plugins and keyboard dismissal with the drawer.
 
-Reconnecting after dsh restarts was checked by hand: the app shows
-"Reconnecting… tap to retry" while dsh is down and recovers on its own when
-it comes back, without signing in again (`offline-*` and `reconnected-*`).
+`ScreenshotTour` captures light and dark screenshots as named attachments in
+the Xcode result bundle under `ios/build`.

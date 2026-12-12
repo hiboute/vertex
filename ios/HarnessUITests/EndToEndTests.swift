@@ -1,23 +1,42 @@
 import XCTest
 
 /// Drives the app against a local `dsh web` and the mock model server in
-/// ~/dsh-ref/e2e (see docs/e2e.md). Skipped unless the runner gets the
+/// ios/e2e (see docs/e2e.md). Skipped unless the runner gets the
 /// printed sign-in link: `TEST_RUNNER_E2E_LINK=http://127.0.0.1:3080/?token=… xcodebuild test …`.
 final class EndToEndTests: XCTestCase {
     private var link: String { ProcessInfo.processInfo.environment["E2E_LINK"] ?? "" }
     private var app: XCUIApplication!
+    // Each test run starts a different local server, even on a reused simulator.
+    // Reset the first launch even if the caller selected only one later test.
+    private static var signedIn = false
 
     override func setUpWithError() throws {
         try XCTSkipIf(link.isEmpty, "E2E_LINK not set; start dsh web and pass its link to run these.")
         continueAfterFailure = false
     }
 
-    private func launch(signOut: Bool = false, dark: Bool = false) {
+    private func launch() {
         app = XCUIApplication()
         let base = URL(string: link).map { "\($0.scheme!)://\($0.host()!):\($0.port ?? 80)" } ?? ""
-        app.launchArguments = ["-baseURL", base, "-HarnessSignOut", signOut ? "YES" : "NO",
-                               "-appearance", dark ? "dark" : "light", "-askedNotifications", "YES"]
+        app.launchArguments = ["-baseURL", base, "-HarnessSignOut", Self.signedIn ? "NO" : "YES",
+                               "-appearance", "light", "-askedNotifications", "YES"]
         app.launch()
+        // A cold simulator may still be clearing WebKit stores. Wait for the
+        // actual destination, including when running a single test on its own.
+        let ready = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == 'signin.link' OR label == 'Open sessions'")
+        ).firstMatch
+        waitFor(ready, 180)
+        let field = app.textFields["signin.link"]
+        if !Self.signedIn || field.exists {
+            waitFor(field)
+            shot("01 sign-in (local)")
+            tapWhenReady(field)
+            field.typeText(link)
+            tapWhenReady(app.buttons["signin.button"])
+        }
+        waitFor(app.buttons["Open sessions"])
+        Self.signedIn = true
     }
 
     private func shot(_ name: String) {
@@ -53,49 +72,46 @@ final class EndToEndTests: XCTestCase {
         tapWhenReady(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", item)).firstMatch)
     }
 
-    private func signIn() {
-        launch(signOut: true)
-        let field = app.textFields["signin.link"]
-        waitFor(field, 15)
-        shot("01 sign-in (local)")
-        field.tap()
-        field.typeText(link)
-        app.buttons["signin.button"].tap()
-        waitFor(app.buttons["Open sessions"], 30)
-    }
-
     private func send(_ message: String) {
         let field = app.textFields["composer.field"]
         waitFor(field)
         field.tap()
         field.typeText(message)
-        app.buttons["composer.send"].tap()
+        tapWhenReady(app.buttons["composer.send"])
     }
 
     private func newSession() {
-        let prompt = app.staticTexts["newSession.hero"]
-        if !prompt.waitForExistence(timeout: 3) {
+        // The plain local profile opens Code once its features have loaded.
+        if app.buttons["Session menu"].exists {
             // In a chat, New session is the first item of the session menu.
             tapWhenReady(app.buttons["Session menu"])
             tapWhenReady(app.buttons["New session"].firstMatch)
         }
-        waitFor(prompt)
+        waitFor(app.buttons["code.more"])
+        waitFor(app.textFields["composer.field"])
     }
 
     func test01SignInAndMarkdownReply() {
-        signIn()
+        launch()
+        newSession()
         shot("02 new session")
         send("hello there")
         waitFor(text("item two"), 60)
-        // Streaming has ended once the stop button is gone and the send button is back.
-        waitFor(app.buttons["composer.send"], 30)
+        waitFor(app.buttons["composer.talk"])
+        let time = app.staticTexts["reply.time"].firstMatch
+        waitFor(time)
+        let field = app.textFields["composer.field"]
+        // Verify that the completed response is visible without a corrective swipe.
+        let visible = expectation(for: NSPredicate { _, _ in
+            time.frame.maxY <= field.frame.minY && time.frame.minY > 0
+        }, evaluatedWith: time)
+        XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: 5), .completed)
         shot("03 markdown reply")
         XCTAssertTrue(text("let x = 1").exists)
     }
 
     func test02ApproveBash() {
         launch()
-        waitFor(app.buttons["Open sessions"])
         newSession()
         send("Please run BASH now")
         let allow = app.buttons["Allow once"]
@@ -108,7 +124,6 @@ final class EndToEndTests: XCTestCase {
 
     func test03RejectBash() {
         launch()
-        waitFor(app.buttons["Open sessions"])
         newSession()
         send("Please run BASH now")
         let reject = app.buttons["Reject"]
@@ -120,7 +135,6 @@ final class EndToEndTests: XCTestCase {
 
     func test04AnswerQuestion() {
         launch()
-        waitFor(app.buttons["Open sessions"])
         newSession()
         send("Now ASK me something")
         waitFor(text("Pick a color?"), 60)
@@ -133,12 +147,11 @@ final class EndToEndTests: XCTestCase {
 
     func test05SheetsCommandsAndStop() {
         launch()
-        waitFor(app.buttons["Open sessions"])
         newSession()
         send("hello again")
         waitFor(text("item two"), 60)
         // Model and permission sheet from the title.
-        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Spark")).firstMatch.tap()
+        app.buttons["chat.model"].tap()
         let effortHeader = app.staticTexts["Reasoning effort"]
         waitFor(effortHeader, 10)
         shot("09 model and permission sheet")
@@ -162,7 +175,6 @@ final class EndToEndTests: XCTestCase {
 
     func test06FilesJobsAndMenus() {
         launch()
-        waitFor(app.buttons["Open sessions"])
         newSession()
         send("hello files")
         waitFor(text("item two"), 60)
@@ -184,19 +196,40 @@ final class EndToEndTests: XCTestCase {
 
     func test07RenameArchiveAndDrawer() {
         launch()
-        waitFor(app.buttons["Open sessions"])
         newSession()
         send("hello rename")
         waitFor(text("item two"), 60)
-        // Long-press the title for the session menu.
-        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Spark")).firstMatch.press(forDuration: 1.2)
+        let title = app.buttons["chat.model"]
+        title.press(forDuration: 1.2)
+        tapWhenReady(app.buttons["Rename"])
+        let alert = app.alerts["Rename session"]
+        let input = alert.textFields.firstMatch
+        tapWhenReady(input)
+        input.typeText("Reviewed")
+        tapWhenReady(alert.buttons["Save"])
+        let renamed = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Reviewed"))
+        waitFor(renamed["chat.model"], 10)
+        title.press(forDuration: 1.2)
         waitFor(app.buttons["Pin"], 10)
         shot("15 session menu")
         app.buttons["Pin"].tap()
         openDrawer()
         // Pinned sessions stay in their workspace folder, first, with a pin.
-        waitFor(app.buttons.matching(NSPredicate(format: "value CONTAINS %@", "pinned")).firstMatch, 10)
+        let pinned = renamed.matching(NSPredicate(format: "value CONTAINS %@", "pinned")).firstMatch
+        waitFor(pinned, 10)
         shot("16 drawer with pin")
+        tapWhenReady(pinned)
+        title.press(forDuration: 1.2)
+        tapWhenReady(app.buttons["Archive"])
+        waitFor(app.buttons["code.more"])
+        openDrawer()
+        more("Archived")
+        waitFor(app.navigationBars["Archived"], 10)
+        XCTAssertTrue(renamed.firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        shot("16a archived session")
+        tapWhenReady(app.buttons["Done"].firstMatch)
+        XCTAssertTrue(app.navigationBars["Archived"].waitForNonExistence(timeout: 5))
+        if !app.buttons["drawer.more"].isHittable { openDrawer() }
         more("Workspaces")
         waitFor(app.navigationBars["Workspaces"], 10)
         shot("17 workspaces")
@@ -236,7 +269,7 @@ final class EndToEndTests: XCTestCase {
 
     func test10DrawerClosesKeyboard() {
         launch()
-        waitFor(app.buttons["Open sessions"])
+        newSession()
         let field = app.textFields["composer.field"]
         waitFor(field)
         // From the menu button.
@@ -253,7 +286,7 @@ final class EndToEndTests: XCTestCase {
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.45))
         start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.45)))
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Keyboard still up after the edge swipe")
-        XCTAssertTrue(app.buttons["drawer.more"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["drawer.more"].wait(for: \.isHittable, toEqual: true, timeout: 5))
     }
 
     func test11AddWorkspaceSheet() {
