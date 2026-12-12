@@ -234,7 +234,9 @@ test('a recording is bounded at 25 MB: the cap itself passes, one byte more does
     request.on('response', (response) => { let text = ''; response.on('data', (part) => { text += part; }); response.on('end', () => finish({ status: response.statusCode, text })); response.on('error', () => finish({ status: response.statusCode, text })); });
     request.on('error', () => setTimeout(() => finish({ status: null }), 200));
     const piece = Buffer.alloc(1024 * 1024, 7);
-    const more = () => { if (over) return; if (sent >= 40 * piece.length) { request.end(); return; } sent += piece.length; if (request.write(piece)) setImmediate(more); else request.once('drain', more); };
+    // Pace the sender so loopback buffers cannot take the entire body before the reply.
+    const next = () => setTimeout(more, 2);
+    const more = () => { if (over) return; if (sent >= 40 * piece.length) { request.end(); return; } sent += piece.length; if (request.write(piece)) next(); else request.once('drain', next); };
     more();
   });
   // The door answers 413 and closes; a sender still writing may only see the connection close.

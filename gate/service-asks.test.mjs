@@ -609,7 +609,8 @@ test('a real program asks the gate over its own socket: made for it before it st
   const uid = ROOT ? serviceUid('tracker') : process.getuid()
   assert.equal(me.socket, path.join(run, 'tracker', 'gate.sock'))
   assert.deepEqual([me.isSocket, me.mode, me.owner, me.uid], [true, 0o600, uid, uid])
-  assert.deepEqual(me.env, ['PATH', 'VERTEX_ATTEST_KEY', 'VERTEX_GATE_SOCKET', 'VERTEX_SERVICE_ID', 'VERTEX_SERVICE_SOCKET'])
+  // macOS adds its text encoding to the child environment at launch.
+  assert.deepEqual(me.env, ['PATH', 'VERTEX_ATTEST_KEY', 'VERTEX_GATE_SOCKET', 'VERTEX_SERVICE_ID', 'VERTEX_SERVICE_SOCKET', ...(process.platform === 'darwin' && process.env.__CF_USER_TEXT_ENCODING ? ['__CF_USER_TEXT_ENCODING'] : [])])
   assert.equal(fs.statSync(path.join(run, 'tracker')).mode & 0o777, 0o700)
   // A program that asked for nothing has one too: its own switches may always be asked about, and it has none.
   assert.equal((await post(plain, '/me')).socket, path.join(run, 'plain', 'gate.sock'))

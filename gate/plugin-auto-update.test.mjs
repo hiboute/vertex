@@ -95,3 +95,25 @@ test('the setting: off by default, validated, kept across restarts, due on its s
   clock += 48 * 3600_000
   assert.equal(store.due(), false)
 })
+
+test('automatic updates reject stalled or incomplete indexes before returning any updates', async () => {
+  for (const end of [0, 1, '2', 1.5, Infinity, 'endless']) {
+    let searches = 0
+    const call = async (_, method, args) => {
+      if (method === 'listIndexes') return [{ url: 'test' }]
+      searches++
+      if (searches > 100) throw new Error('too many requests')
+      return { entries: [entry('one', null, '1.0.0', [version('1.1.0')])], nextOffset: searches === 1 || end === 'endless' ? args.query.offset + 1 : end }
+    }
+    await assert.rejects(findUpdates(call, rules), /Incomplete plugin index/)
+    assert.equal(searches, end === 'endless' ? 100 : 2)
+  }
+})
+
+test('an incomplete answer stops the run without recording a success', async () => {
+  let calls = 0
+  const result = await installUpdates([{ name: 'one' }, { name: 'two' }], async () => { calls++ }, rules)
+  assert.equal(calls, 1)
+  assert.deepEqual(result.done, [])
+  assert.equal(result.failed.length, 2)
+})
