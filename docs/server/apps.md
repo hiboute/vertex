@@ -36,7 +36,7 @@ After a restart, the app can show a list preview up to 24 hours old once it conf
 
 ## Finding your way around on Mac
 
-The sidebar keeps **New session** or **New chat** at the top and your panel links above the account menu. Scroll the links separately if you have many panels. In Code, pick the environment and repository or folder below the message box. The message column adapts as you resize the sidebar or open a side panel.
+The sidebar keeps **New session** or **New chat** at the top and panel links above the account menu. Only the session list scrolls. If the window is too short to show every panel, open **More** to find the remaining links. In Code, pick the environment and repository or folder below the message box. The message column adapts as you resize the sidebar or open a side panel.
 
 ## Managing plugins on Mac
 

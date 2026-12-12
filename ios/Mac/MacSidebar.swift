@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The web sidebar keeps navigation and account links in view while sessions scroll.
+/// Keep navigation and account links in view while sessions scroll.
 struct MacSidebar: View {
     var openPanel: (String) -> Void
     var show: (RootView.Sheet) -> Void
@@ -65,94 +65,12 @@ struct MacSidebar: View {
             .padding(.horizontal, 8).padding(.bottom, 4)
             if searching { searchField }
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 1) {
-                    let needs = needsYou
-                    if !needs.isEmpty {
-                        header("Needs you")
-                        ForEach(needs, id: \.id) { s in sessionRow(s, needsYou: true, badge: badge(for: s.id)) }
-                    }
-
-                    // In the order they were pinned, archived ones left out (the iPhone drawer's rule).
-                    // Pinned, as the Claude app: pinned projects (a click opens the project, where its
-                    // sessions are), then pinned sessions; the header folds them.
-                    let pinned = store.pinnedSessions.filter { !$0.isChild && inMode($0) && matches($0) }
-                    let pinnedProjects = query.isEmpty ? index.pinned : index.pinned.filter { $0.name.localizedCaseInsensitiveContains(query) }
-                    if !pinned.isEmpty || !pinnedProjects.isEmpty {
-                        GroupHeader(title: "Pinned", plain: true, open: pinnedOpen) { withAnimation(Motion.standard) { pinnedOpen.toggle() } }
-                            .accessibilityIdentifier("drawer.pinned")
-                        if pinnedOpen || !query.isEmpty {
-                            let items = pinnedProjects.map { MacPinned.project($0) } + pinned.map { MacPinned.session($0) }
-                            let all = !query.isEmpty || expanded.contains("pinned") || items.count <= Self.shown + 1
-                            ForEach(all ? items : Array(items.prefix(Self.shown))) { item in
-                                switch item {
-                                case .project(let p): projectRow(p)
-                                case .session(let s): sessionRow(s)
-                                }
-                            }
-                            if !all {
-                                Button { withAnimation(Motion.standard) { _ = expanded.insert("pinned") } } label: {
-                                    Text("Show more").font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
-                                        .padding(.leading, 34).frame(height: 26).frame(maxWidth: .infinity, alignment: .leading)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-
-                    if inChat {
-                        // Chat: the chats only, newest first, wherever they live (the Chats space or a project).
-                        let chats = store.chatSessions(matching: query)
-                            .filter { s in !store.pinned.contains(s.id) && !needs.contains(where: { $0.id == s.id }) }
-                        if !chats.isEmpty || query.isEmpty { listHeader("Chats") }
-                        if !chats.isEmpty { limited("chats", chats) }
-                        else if query.isEmpty && pinned.isEmpty {
-                            Text("No chats yet").font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
-                                .padding(.horizontal, 4).padding(.top, 12)
-                        }
-                    } else {
-                        // Code: the session tree without the chats; a workspace holding only chats (the Chats space) is left out.
-                        listHeader("Workspaces")
-                        // A project chat's threads leave their own folder and sit under it (not while searching).
-                        let nest = query.isEmpty ? tree.nesting(visible: treeVisible(needs: needs)) : [:]
-                        let moved = nest.nestedIds
-                        ForEach(store.workspaces) { w in
-                            let all = store.sessions(in: w, matching: query)
-                            // Without Chat mode (switched off), chats already started stay in the tree.
-                            let list = all.filter { s in inMode(s) && !inProject(s) && !needs.contains(where: { $0.id == s.id }) && !moved.contains(s.id) }
-                            if (query.isEmpty && !(chatOffered && onlyChats(w))) || !list.isEmpty { group(w.id, w.title, list, nest: nest) }
-                        }
-                        let loose = store.ungroupedSessions(matching: query)
-                            .filter { s in inMode(s) && !inProject(s) && !needs.contains(where: { $0.id == s.id }) && !moved.contains(s.id) }
-                        if !loose.isEmpty { group("", "Ungrouped", loose, nest: nest) }
-                    }
-
-                    if !query.isEmpty { searchResults }
-                }
-                .padding(.horizontal, 8).padding(.bottom, 8)
-                // Long names truncate within the resized sidebar.
-                .frame(width: width, alignment: .leading)
-            }
-            .scrollIndicators(.never)
-            // New device / SSH workspaces appear with new sessions: reload then.
-            .task(id: "\(store.workspaces.count)|\(FeatureAvailability.shared.offers(.runners))") { await loadEnvironments() }
-            // Pinned projects and which sessions are in one; again when sessions come and go.
-            .task(id: "\(store.sessions.count)|\(FeatureAvailability.shared.offers(.projects))") {
-                await index.load(store)
-                index.warmRecent(store)
-                await index.loadWaiting(store)
-            }
-            .task {
-                // A thread can start waiting on the person at any time: the dot follows.
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(20))
-                    await index.loadWaiting(store)
+            GeometryReader { space in
+                VStack(spacing: 0) {
+                    sessionList
+                    panelLinks(height: space.size.height)
                 }
             }
-            .task(id: "\(store.sessions.count)-\(store.running.count)|\(FeatureAvailability.shared.offers(.projects))") { await tree.load(store) }
-
-            panelLinks
             MacAccountRow(show: show)
         }
         .frame(maxHeight: .infinity)
@@ -165,24 +83,107 @@ struct MacSidebar: View {
 
     // MARK: Pieces
 
-    private var panelLinks: some View {
-        let entries = store.navEntries.filter { !inChat || ($0.kind != .projects && $0.kind != .artifacts) }
-        return VStack(spacing: 1) {
-            if !entries.isEmpty {
-                ScrollView {
-                    VStack(spacing: 1) {
-                        ForEach(entries) { e in
-                            SidebarRow(entry: e, selected: isOpen(e)) { open(e) }
-                                .accessibilityIdentifier("drawer.\(e.identifier)")
+    private var sessionList: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 1) {
+                let needs = needsYou
+                if !needs.isEmpty {
+                    header("Needs you")
+                    ForEach(needs, id: \.id) { s in sessionRow(s, needsYou: true, badge: badge(for: s.id)) }
+                }
+
+                // In the order they were pinned, archived ones left out (the iPhone drawer's rule).
+                // Pinned, as the Claude app: pinned projects (a click opens the project, where its
+                // sessions are), then pinned sessions; the header folds them.
+                let pinned = store.pinnedSessions.filter { !$0.isChild && inMode($0) && matches($0) }
+                let pinnedProjects = query.isEmpty ? index.pinned : index.pinned.filter { $0.name.localizedCaseInsensitiveContains(query) }
+                if !pinned.isEmpty || !pinnedProjects.isEmpty {
+                    GroupHeader(title: "Pinned", plain: true, open: pinnedOpen) { withAnimation(Motion.standard) { pinnedOpen.toggle() } }
+                        .accessibilityIdentifier("drawer.pinned")
+                    if pinnedOpen || !query.isEmpty {
+                        let items = pinnedProjects.map { MacPinned.project($0) } + pinned.map { MacPinned.session($0) }
+                        let all = !query.isEmpty || expanded.contains("pinned") || items.count <= Self.shown + 1
+                        ForEach(all ? items : Array(items.prefix(Self.shown))) { item in
+                            switch item {
+                            case .project(let p): projectRow(p)
+                            case .session(let s): sessionRow(s)
+                            }
+                        }
+                        if !all {
+                            Button { withAnimation(Motion.standard) { _ = expanded.insert("pinned") } } label: {
+                                Text("Show more").font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
+                                    .padding(.leading, 34).frame(height: 26).frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .frame(height: CGFloat(min(entries.count, 4)) * 33 - 1)
+
+                if inChat {
+                    // Chat: the chats only, newest first, wherever they live (the Chats space or a project).
+                    let chats = store.chatSessions(matching: query)
+                        .filter { s in !store.pinned.contains(s.id) && !needs.contains(where: { $0.id == s.id }) }
+                    if !chats.isEmpty || query.isEmpty { listHeader("Chats") }
+                    if !chats.isEmpty { limited("chats", chats) }
+                    else if query.isEmpty && pinned.isEmpty {
+                        Text("No chats yet").font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
+                            .padding(.horizontal, 4).padding(.top, 12)
+                    }
+                } else {
+                    // Code: the session tree without the chats; a workspace holding only chats (the Chats space) is left out.
+                    listHeader("Workspaces")
+                    // A project chat's threads leave their own folder and sit under it (not while searching).
+                    let nest = query.isEmpty ? tree.nesting(visible: treeVisible(needs: needs)) : [:]
+                    let moved = nest.nestedIds
+                    ForEach(store.workspaces) { w in
+                        let all = store.sessions(in: w, matching: query)
+                        // Without Chat mode (switched off), chats already started stay in the tree.
+                        let list = all.filter { s in inMode(s) && !inProject(s) && !needs.contains(where: { $0.id == s.id }) && !moved.contains(s.id) }
+                        if (query.isEmpty && !(chatOffered && onlyChats(w))) || !list.isEmpty { group(w.id, w.title, list, nest: nest) }
+                    }
+                    let loose = store.ungroupedSessions(matching: query)
+                        .filter { s in inMode(s) && !inProject(s) && !needs.contains(where: { $0.id == s.id }) && !moved.contains(s.id) }
+                    if !loose.isEmpty { group("", "Ungrouped", loose, nest: nest) }
+                }
+
+                if !query.isEmpty { searchResults }
             }
-            moreMenu
+            .padding(.horizontal, 8).padding(.bottom, 8)
+            // Long names truncate within the resized sidebar.
+            .frame(width: width, alignment: .leading)
+        }
+        .scrollIndicators(.never)
+        // New device / SSH workspaces appear with new sessions: reload then.
+        .task(id: "\(store.workspaces.count)|\(FeatureAvailability.shared.offers(.runners))") { await loadEnvironments() }
+        // Pinned projects and which sessions are in one; again when sessions come and go.
+        .task(id: "\(store.sessions.count)|\(FeatureAvailability.shared.offers(.projects))") {
+            await index.load(store)
+            index.warmRecent(store)
+            await index.loadWaiting(store)
+        }
+        .task {
+            // A thread can start waiting on the person at any time: the dot follows.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(20))
+                await index.loadWaiting(store)
+            }
+        }
+        .task(id: "\(store.sessions.count)-\(store.running.count)|\(FeatureAvailability.shared.offers(.projects))") { await tree.load(store) }
+    }
+
+    private func panelLinks(height: CGFloat) -> some View {
+        let entries = store.navEntries.filter { !inChat || ($0.kind != .projects && $0.kind != .artifacts) }
+        let count = MacChrome.panelCapacity(height: height)
+        return VStack(spacing: MacChrome.panelSpacing) {
+            ForEach(entries.prefix(count)) { e in
+                SidebarRow(entry: e, selected: isOpen(e)) { open(e) }
+                    .accessibilityIdentifier("drawer.\(e.identifier)")
+            }
+            moreMenu(overflow: entries.dropFirst(count))
         }
         .padding(.horizontal, 8).padding(.top, 8).padding(.bottom, 4)
+        .fixedSize(horizontal: false, vertical: true)
         .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1) }
     }
 
@@ -476,9 +477,13 @@ struct MacSidebar: View {
         }
     }
 
-    private var moreMenu: some View {
-        SidebarRow(icon: "ellipsis.circle", title: "More", selected: false) {
-            var items: [NativeMenu.Item] = [
+    private func moreMenu(overflow: ArraySlice<NavEntry>) -> some View {
+        SidebarRow(icon: "ellipsis.circle", title: "More", selected: overflow.contains(where: isOpen)) {
+            var items: [NativeMenu.Item] = overflow.map { e in
+                .action(e.title, symbol: e.icon) { open(e) }
+            }
+            if !items.isEmpty { items.append(.separator) }
+            items += [
                 .action("Browse other plugins", symbol: "puzzlepiece.extension") { show(.plugins) },
                 .action("Create your plugin", symbol: "plus") { Task { await store.startPluginSession() } },
             ]
@@ -522,6 +527,16 @@ struct MacSidebar: View {
 
 /// Layout constants for the Mac window chrome.
 enum MacChrome {
+    static let panelRowHeight: CGFloat = 32
+    static let panelSpacing: CGFloat = 1
+
+    /// Reserve half the space between the header and account for sessions.
+    /// The footer always includes More, with 8 pt above and 4 pt below.
+    static func panelCapacity(height: CGFloat) -> Int {
+        let available = height / 2 - 12 - panelRowHeight
+        return max(0, Int(available / (panelRowHeight + panelSpacing)))
+    }
+
     /// Room the traffic lights take at the left of the top row.
     static let trafficLights: CGFloat = 72
     /// The top row, level with the traffic lights: sidebar toggle, session title, panel toggle.
@@ -588,7 +603,7 @@ struct SidebarRowLabel: View {
             Spacer(minLength: 0)
         }
         .foregroundStyle(Theme.ink)
-        .padding(.horizontal, 6).frame(height: 32)
+        .padding(.horizontal, 6).frame(height: MacChrome.panelRowHeight)
         .background(selected ? Theme.selected : hovered ? Theme.hover : .clear,
                     in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .contentShape(Rectangle())
