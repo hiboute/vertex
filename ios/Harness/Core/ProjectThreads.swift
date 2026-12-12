@@ -987,7 +987,7 @@ enum ProjectThreads {
 /// and the subtitle of an open thread. Changed on the main actor only (the views and their loads).
 @Observable
 final class ProjectThreadsCache {
-    static let shared = ProjectThreadsCache()
+    func clear() { threads.removeAll() }
     private(set) var threads: [String: ProjectThread] = [:]
 
     func remember(_ list: [ProjectThread]) {
@@ -1063,7 +1063,6 @@ struct ProjectCodeGroups: Equatable {
 /// drawer, the iPad sidebar and the Mac sidebar.
 @MainActor @Observable
 final class ProjectThreadTree {
-    static let shared = ProjectThreadTree()
 
     struct Thread: Identifiable, Equatable {
         var id: String

@@ -122,7 +122,7 @@ struct DeleteProjectSheet: View {
         defer { busy = false }
         do {
             try await Projects.remove(store.rpc, project: p, archiveChats: archiveChats, deleteFolder: deleteFolder)
-            await ProjectIndex.shared.load(store, force: true)
+            await store.projectIndex.load(store, force: true)
             dismiss(); done(true)
         } catch { self.error = error.localizedDescription }
     }
@@ -132,7 +132,7 @@ struct DeleteProjectSheet: View {
         defer { busy = false }
         do {
             _ = try await Projects.archive(store.rpc, projectId: p.id, archived: true)
-            await ProjectIndex.shared.load(store, force: true)
+            await store.projectIndex.load(store, force: true)
             dismiss(); done(false)
         } catch { self.error = error.localizedDescription }
     }

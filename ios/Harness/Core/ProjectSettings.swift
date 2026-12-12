@@ -410,7 +410,7 @@ enum ProjectSettingsAPI {
         #endif
         var body: [String: JSONValue] = ["action": "memory.remove", "projectId": .string(projectId), "id": .string(note.id)]
         if let r = note.revision { body["revision"] = .number(Double(r)) }
-        try await rpc.http("POST", "api/project-memory/act", json: .object(body), headers: harness)
+        try await Projects.act(rpc, body)
     }
 
     static func pinMemory(_ rpc: RPCClient, projectId: String, note: ProjectMemoryNote, pinned: Bool) async throws {
@@ -419,7 +419,7 @@ enum ProjectSettingsAPI {
         #endif
         var body: [String: JSONValue] = ["action": "memory.pin", "projectId": .string(projectId), "id": .string(note.id), "pinned": .bool(pinned)]
         if let r = note.revision { body["revision"] = .number(Double(r)) }
-        try await rpc.http("POST", "api/project-memory/act", json: .object(body), headers: harness)
+        try await Projects.act(rpc, body)
     }
 
     private static func act(_ rpc: RPCClient, _ body: [String: JSONValue]) async throws -> JSONValue {

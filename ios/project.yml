@@ -14,7 +14,7 @@ settings:
   base:
     SWIFT_VERSION: "5.10"
     # Match the current release train. Distribution jobs supply their own build numbers.
-    MARKETING_VERSION: "0.2.17"
+    MARKETING_VERSION: "0.2.18"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
 targets:

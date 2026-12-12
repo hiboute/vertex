@@ -189,10 +189,11 @@ struct ThreadReportRow: View {
 
 /// The coordinator's start_thread call: kind, title, the thread's state when the lists know it.
 struct ThreadStartedCard: View {
+    @Environment(HarnessStore.self) private var store
     var start: ThreadStart
     var open: (String) -> Void
 
-    private var known: ProjectThread? { start.sessionId.flatMap { ProjectThreadsCache.shared.threads[$0] } }
+    private var known: ProjectThread? { start.sessionId.flatMap { store.projectIndex.threadCards.threads[$0] } }
 
     var body: some View {
         Button { if let sid = start.sessionId { open(sid) } } label: {

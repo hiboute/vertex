@@ -28,6 +28,12 @@ To move to another server: Settings, Server, **Change server**.
 - **The same address the server knows itself by.** The app must use `PUBLIC_HOST`, not an IP address or another name for the machine: the sign-in, its cookies and GitHub's callback are tied to that name.
 - **Notifications**: the apps notify locally while they run (approvals, questions, finished answers); the installed web app uses web push from the server. Nothing to set up on the server.
 
+## Reopening projects
+
+The apps reuse the project list for 30 seconds and recent project details for 15 seconds. Older results stay visible while the app checks for changes. To see the latest list immediately, pull down in Projects on iPhone or iPad, or select the refresh button beside Search on Mac.
+
+After a restart, the app can show a list preview up to 24 hours old once it confirms the account and server. Opening a project still needs a full project record from the server. The preview excludes chat messages, files, folder paths and project instructions. Signing out clears the cache.
+
 ## Finding your way around on Mac
 
 The sidebar keeps **New session** or **New chat** at the top and your panel links above the account menu. Scroll the links separately if you have many panels. In Code, pick the environment and repository or folder below the message box. The message column adapts as you resize the sidebar or open a side panel.

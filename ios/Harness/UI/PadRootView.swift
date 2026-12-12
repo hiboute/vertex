@@ -84,7 +84,7 @@ struct PadRootView: View {
                            newSession: { leavePage(); store.closeCurrent() },
                            openPanel: { webPage = $0; page = nil },
                            show: { show($0) },
-                           openProject: { id in ProjectIndex.shared.openRequest = id; show(.projects) })
+                           openProject: { id in store.projectIndex.openRequest = id; show(.projects) })
                     .frame(width: PadLayout.sidebarWidth)
                     .overlay(alignment: .trailing) {
                         Rectangle().fill(Theme.hairline).frame(width: 0.5).ignoresSafeArea()
@@ -238,10 +238,11 @@ struct PadRootView: View {
         guard let screen = Demo.screen else { return }
         switch screen {
         case "settings": showSettings = true
+        case "tab-projects": page = .projects
         case "nosidebar", "browser": break
         case "project-code", "project-threads", "project-artifacts":
             #if DEBUG
-            ProjectIndex.shared.openRequest = Demo.projects.first?.id
+            store.projectIndex.openRequest = Demo.projects.first?.id
             #endif
             page = .projects
         default:

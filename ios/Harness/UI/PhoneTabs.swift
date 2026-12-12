@@ -177,9 +177,10 @@ struct ProjectsTabView: View {
     var switchTab: (PhoneTab) -> Void = { _ in }
 
     @Environment(HarnessStore.self) private var store
-    @State private var projects: [HarnessProject] = []
-    @State private var loaded = false
-    @State private var unavailable: String?
+    private var index: ProjectIndex { store.projectIndex }
+    private var projects: [HarnessProject] { index.projects }
+    private var unavailable: String? { index.unavailable }
+    @State private var openingId: String?
     @State private var query = ""
     @State private var searching = false
     @State private var sort: Sort = .recent
@@ -223,18 +224,18 @@ struct ProjectsTabView: View {
                 if searching { TabSearchField(query: $query, prompt: "Search projects") }
                 List {
                     ForEach(shown) { p in
-                        Button { opened = p } label: { ProjectRow(project: p) }
+                        Button { Task { await open(p.id) } } label: { ProjectRow(project: p) }
                             .foregroundStyle(Theme.ink)
                             .accessibilityIdentifier("projects.row.\(p.name)")
                             .drawerRow()
                             .contextMenu {
                                 // Pinned projects head the side menu, as the Claude app's.
-                                let pinned = ProjectIndex.shared.isPinned(p.id)
+                                let pinned = index.isPinned(p.id)
                                 Button(pinned ? "Unpin from the menu" : "Pin to the menu", systemImage: pinned ? "pin.slash" : "pin") {
-                                    Task { await ProjectIndex.shared.setPinned(p, !pinned, store: store); await load() }
+                                    Task { await index.setPinned(p, !pinned, store: store) }
                                 }
                                 Button(p.archivedAt == nil ? "Archive" : "Unarchive", systemImage: "archivebox") {
-                                    Task { _ = try? await Projects.archive(store.rpc, projectId: p.id, archived: p.archivedAt == nil); await load(); await ProjectIndex.shared.load(store, force: true) }
+                                    Task { await index.toggleArchive(p, store: store) }
                                 }
                                 Divider()
                                 Button("Delete project…", systemImage: "trash", role: .destructive) { deleting = p }
@@ -258,11 +259,15 @@ struct ProjectsTabView: View {
                 .environment(\.defaultMinListRowHeight, 0)
                 .padding(.top, Space.s)
                 .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 60) }
-                .refreshable { await load() }
+                .refreshable { await load(force: true) }
                 .overlay {
                     if let unavailable {
                         EmptyState("Projects are not on this server yet", systemImage: "tray.full", description: Text(unavailable))
-                    } else if loaded && projects.isEmpty {
+                    } else if !index.hasList {
+                        ProjectListPlaceholder(index: index) { await load(force: true) }
+                    } else if openingId != nil {
+                        ProgressView()
+                    } else if projects.isEmpty {
                         EmptyState("No projects yet", systemImage: "tray.full",
                                                description: Text("A project keeps instructions, files and chats together."))
                     }
@@ -273,12 +278,19 @@ struct ProjectsTabView: View {
                     .accessibilityIdentifier("projects.new")
             }
         }
-        .task { await load() }
+        .task {
+            await load()
+            #if DEBUG
+            if Demo.isOn, ["tab-project", "project-artifacts", "project-threads", "project-code", "project-thread"].contains(Demo.screen),
+               opened == nil, index.openRequest == nil { opened = projects.first }
+            #endif
+        }
         .sheet(item: $deleting) { p in
-            DeleteProjectSheet(project: p) { _ in Task { await load() } }.dsSheet()
+            // A row restored on launch has no folder path. Confirm only against the full record.
+            DeleteProjectSheet(projectId: p.id) { _ in }.dsSheet()
         }
         // A pinned project tapped in the side menu: its page, as a tap on its row here.
-        .task(id: ProjectIndex.shared.openRequest) { await openRequested() }
+        .task(id: index.openRequest) { await openRequested() }
         .alert("New project", isPresented: $naming) {
             TextField("Name", text: $newName)
             Button("Cancel", role: .cancel) {}
@@ -295,39 +307,33 @@ struct ProjectsTabView: View {
 
     private func projectHome(_ p: HarnessProject) -> some View {
         // Leaving the project for one of its sessions is on purpose: it stays in the app's tabs.
-        ProjectHomeView(project: p, openChat: { sid in ProjectRouting.keepOutside(sid); opened = nil; store.open(sid) },
+        ProjectHomeView(project: p, content: index.content(p.id), openChat: { sid in ProjectRouting.keepOutside(sid); opened = nil; store.open(sid) },
                         newCode: { start in opened = nil; newCode(start) },
                         switchTab: { t in opened = nil; switchTab(t) }, startThread: openedThread)
     }
 
     private func openRequested() async {
-        guard let id = ProjectIndex.shared.openRequest else { return }
-        let thread = ProjectIndex.shared.openThread
-        ProjectIndex.shared.openRequest = nil
-        ProjectIndex.shared.openThread = nil
-        if !projects.contains(where: { $0.id == id }) { await load() }
-        if let p = projects.first(where: { $0.id == id }) ?? ProjectIndex.shared.projects.first(where: { $0.id == id }) {
-            openedThread = thread
-            opened = p
+        guard let id = index.openRequest else { return }
+        let thread = index.openThread
+        await open(id, thread: thread)
+        if index.openRequest == id {
+            index.openRequest = nil
+            index.openThread = nil
         }
     }
 
-    private func load() async {
-        do {
-            projects = try await Projects.list(store.rpc); unavailable = nil; ProjectIndex.shared.apply(projects)
-            #if DEBUG
-            // Debug screenshots: -HarnessDemoScreen tab-project opens the first project (project-artifacts on its Context page).
-            if Demo.isOn, ["tab-project", "project-artifacts", "project-threads", "project-code", "project-thread"].contains(Demo.screen), !loaded, opened == nil { opened = projects.first }
-            #endif
-        }
-        catch let e as HarnessError where FeatureAvailability.isRouteMissing(e) {
-            // No Projects plugin for this person (any more): the tab or page goes away.
-            FeatureAvailability.shared.noteMissing(.projects)
-            unavailable = "Install the Projects plugin to get projects."
-        }
-        catch HarnessError.remote(let code, _) where code == "http-404" { unavailable = "Update the server to get projects with knowledge." }
-        catch { store.report(error) }
-        loaded = true
+    private func open(_ id: String, thread: String? = nil) async {
+        openingId = id
+        let p = await index.resolve(id, store: store)
+        guard openingId == id else { return }
+        openingId = nil
+        guard let p, !Task.isCancelled else { return }
+        openedThread = thread
+        opened = p
+    }
+
+    private func load(force: Bool = false) async {
+        await index.load(store, force: force)
     }
 
     private func create() async {
@@ -335,8 +341,8 @@ struct ProjectsTabView: View {
         guard !name.isEmpty else { return }
         do {
             let p = try await Projects.create(store.rpc, name: name)
-            await load()
             if let p { opened = projects.first { $0.id == p.id } ?? p }
+            await load(force: true)
         } catch { store.report(error) }
     }
 }
@@ -451,9 +457,9 @@ struct ProjectDetailView: View {
                     Menu {
                         Button("Edit details", systemImage: "pencil") { editing = .details }
                         Button("Edit instructions", systemImage: "text.alignleft") { editing = .instructions }
-                        let pinned = ProjectIndex.shared.isPinned(project.id)
+                        let pinned = store.projectIndex.isPinned(project.id)
                         Button(pinned ? "Unpin from the menu" : "Pin to the menu", systemImage: pinned ? "pin.slash" : "pin") {
-                            Task { await ProjectIndex.shared.setPinned(project, !pinned, store: store) }
+                            Task { await store.projectIndex.setPinned(project, !pinned, store: store) }
                         }
                         Divider()
                         Button("Delete project…", systemImage: "trash", role: .destructive) { confirmRemove = true }

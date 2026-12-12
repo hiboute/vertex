@@ -10,7 +10,8 @@ import SwiftUI
 @Observable
 final class ProjectThreadsModel {
     let projectId: String
-    private(set) var page: ProjectThreadsPage?
+    let content: ProjectContent
+    var page: ProjectThreadsPage? { content.threads.value }
     /// Why the project has no project chat here (the harness has no project threads, or it failed).
     private(set) var unavailable: String?
     /// The project chat, followed while the project is open.
@@ -18,18 +19,22 @@ final class ProjectThreadsModel {
     private(set) var chatError: String?
     private(set) var loaded = false
 
-    init(projectId: String) { self.projectId = projectId }
+    init(content: ProjectContent) {
+        self.projectId = content.id
+        self.content = content
+        self.loaded = page != nil
+    }
 
     var groups: [ProjectThread.Group] { page?.groups ?? [] }
     var threadList: [ProjectThread] { page?.threads ?? [] }
     var counts: ThreadCounts { page?.counts ?? ThreadCounts() }
 
-    func load(_ store: HarnessStore) async {
+    func load(_ store: HarnessStore, force: Bool = true) async {
         do {
-            let p = try await ProjectThreads.project(store.rpc, projectId: projectId)
-            page = p
-            ProjectThreadsCache.shared.remember(p.threads)
-            ProjectIndex.shared.noteWaiting(projectId, p.counts.blocked)
+            try await content.loadThreads(store.rpc, force: force)
+            guard let p = page, !Task.isCancelled else { return }
+            store.projectIndex.threadCards.remember(p.threads)
+            store.projectIndex.noteWaiting(projectId, p.counts.blocked)
             unavailable = nil
         } catch HarnessError.remote(let code, _) where code == "http-404" {
             unavailable = "Update the server to get project chats and threads."
@@ -44,6 +49,7 @@ final class ProjectThreadsModel {
         guard chat == nil else { return }
         do {
             let sid = try await ProjectThreads.ensureCoordinator(store.rpc, projectId: projectId)
+            guard !Task.isCancelled else { return }
             chatError = nil
             if chat == nil { chat = SessionController(sessionId: sid, store: store) }
         } catch HarnessError.remote(let code, _) where code == "http-404" {
@@ -55,16 +61,19 @@ final class ProjectThreadsModel {
 
     /// Reads the list again every 5 s until the task is cancelled (the view goes away).
     func poll(_ store: HarnessStore) async {
+        // On entry a recent page is enough. Keep the five-second live cadence
+        // while open, and refresh immediately for user actions and live events.
+        await load(store, force: false)
         while !Task.isCancelled {
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }
             await load(store)
-            try? await Task.sleep(for: .seconds(5))
         }
     }
 
     func resolve(_ thread: ProjectThread, _ resolved: Bool, _ store: HarnessStore) async {
         do {
             try await ProjectThreads.resolve(store.rpc, sessionId: thread.id, resolved: resolved)
-            if resolved { ProjectThreadsCache.shared.setState(thread.id, .done) }
+            if resolved { store.projectIndex.threadCards.setState(thread.id, .done) }
             await load(store)
         } catch { store.report(error) }
     }

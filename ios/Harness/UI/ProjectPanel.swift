@@ -806,10 +806,10 @@ struct ProjectContextView: View {
         #if DEBUG
         if Demo.isOn { return }
         #endif
-        if let v = try? await store.rpc.http("GET", "api/project-memory/overview", query: ["projectId": project.id]) {
-            memories = v["counts"]?["memories"]?.int
-            review = v["counts"]?["review"]?.int
-        }
+        let content = store.projectIndex.content(project.id)
+        await content.loadOverview(store.rpc)
+        memories = content.overview.value?.memories
+        review = content.overview.value?.review
         // The linked repositories and folders of the project's settings (none when that is off).
         if let s = try? await store.rpc.http("GET", "api/project-settings/state", query: ["projectId": project.id]),
            let settings = s["settings"] {

@@ -49,7 +49,7 @@ enum ProjectRouting {
     /// The trees first, then the harness.
     static func place(of sessionId: String, store: HarnessStore) async -> Place? {
         if isKeptOutside(sessionId) || !FeatureAvailability.shared.offers(.projects) { return nil }
-        if let p = place(of: sessionId, in: ProjectThreadTree.shared.projects) { return p }
+        if let p = place(of: sessionId, in: store.projectIndex.tree.projects) { return p }
         return place(of: sessionId, role: await ProjectThreads.role(store.rpc, sessionId: sessionId))
     }
 }

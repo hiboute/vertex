@@ -1275,7 +1275,7 @@ private struct ProjectAdvancedPage: View {
                     ForEach(s.settings.debugAccess) { d in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(ProjectIndex.shared.projects.first { $0.id == d.projectId }?.name ?? d.projectId)
+                                Text(store.projectIndex.projects.first { $0.id == d.projectId }?.name ?? d.projectId)
                                     .font(Typo.callout).foregroundStyle(Theme.ink).lineLimit(1)
                                 if let u = d.until {
                                     Text("Until \(u.formatted(date: .abbreviated, time: .shortened))").font(Typo.caption).foregroundStyle(Theme.tertiary)

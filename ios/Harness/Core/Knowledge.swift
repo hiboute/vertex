@@ -131,7 +131,7 @@ enum Knowledge {
         #if DEBUG
         if Demo.isOn { return .object([:]) }
         #endif
-        return try await rpc.http("POST", "api/project-memory/act", json: .object(body), headers: ["x-harness": "1"])
+        return try await Projects.act(rpc, body)
     }
 
     /// The memory fields a new or corrected memory carries.

@@ -31,6 +31,7 @@ enum HarnessError: LocalizedError, Equatable {
 /// Unary calls: `POST /api/<method>` with the client-request envelope.
 @MainActor
 final class RPCClient {
+    let projectIndex = ProjectIndex()
     private let auth: AuthStore
     private let session: URLSession
 

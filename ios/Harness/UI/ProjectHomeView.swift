@@ -67,8 +67,8 @@ struct ProjectHomeView: View {
     /// Project settings (General, Memory, Environment, Usage, Advanced), from the gear.
     @State private var settingsOpen = false
 
-    @State private var files: [ProjectFile] = []
-    @State private var sessions: [ProjectDetailView.Chat] = []
+    private var files: [ProjectFile] { model.content.files.value ?? [] }
+    private var sessions: [ProjectSessionRow] { model.content.overview.value?.sessions ?? [] }
     @State private var category: ProjectFile.Category = .all
     @State private var preview: URL?
     @State private var opening: String?
@@ -90,14 +90,14 @@ struct ProjectHomeView: View {
     /// A thread to open as the project comes up (from the side menu, the Code tab, a notification).
     private let startThread: String?
 
-    init(project: HarnessProject, openChat: @escaping (String) -> Void, newCode: @escaping (ProjectCodeStart) -> Void,
+    init(project: HarnessProject, content: ProjectContent, openChat: @escaping (String) -> Void, newCode: @escaping (ProjectCodeStart) -> Void,
          switchTab: @escaping (PhoneTab) -> Void = { _ in }, startThread: String? = nil) {
         _project = State(initialValue: project)
         self.openChat = openChat
         self.newCode = newCode
         self.switchTab = switchTab
         self.startThread = startThread
-        _model = State(initialValue: ProjectThreadsModel(projectId: project.id))
+        _model = State(initialValue: ProjectThreadsModel(content: content))
         var first: ProjectHomeTab = .chat
         #if DEBUG
         switch Demo.isOn ? Demo.screen : nil {
@@ -151,7 +151,13 @@ struct ProjectHomeView: View {
         }
         .task { await model.openChat(store) }
         .task { await model.poll(store) }
-        .task { await load() }
+        .task(id: project.revision) {
+            store.projectIndex.visited(project.id)
+            await model.content.load(store.rpc)
+        }
+        .onChange(of: store.projectIndex.project(project.id)) { _, current in
+            if let current, current.revision > project.revision { project = current }
+        }
         // A thread starts or stops running, or starts waiting on the person: read the list now.
         .onChange(of: store.running) { _, _ in Task { await model.load(store) } }
         .onChange(of: store.pending.count) { _, _ in Task { await model.load(store) } }
@@ -205,7 +211,7 @@ struct ProjectHomeView: View {
                 filesBusy = true
                 let failed = await ProjectFileActions.add(urls, projectId: project.id, rpc: store.rpc)
                 filesError = failed.isEmpty ? nil : failed
-                await load()
+                await model.content.load(store.rpc, force: true)
                 filesBusy = false
             }
         }
@@ -351,7 +357,7 @@ struct ProjectHomeView: View {
                     ThreadsList(model: model, files: files,
                                 open: { openThread($0.id) },
                                 openFile: open, openingFile: opening, showsSearch: threadsSearch)
-                        .refreshable { await model.load(store); await load() }
+                        .refreshable { await model.load(store); await model.content.load(store.rpc, force: true) }
                         .overlay {
                             if let u = model.unavailable {
                                 EmptyState("Threads are not on this server yet", systemImage: "tray.full", description: Text(u))
@@ -457,7 +463,7 @@ struct ProjectHomeView: View {
             }
             .padding(.horizontal, Space.l).padding(.vertical, Space.m)
         }
-        .refreshable { await load() }
+        .refreshable { await model.content.load(store.rpc, force: true) }
         .overlay {
             if files.isEmpty {
                 EmptyState("Nothing in the library yet", systemImage: "square.on.square",
@@ -521,7 +527,7 @@ struct ProjectHomeView: View {
             .scrollContentBackground(.hidden)
             .environment(\.defaultMinListRowHeight, 0)
             .scrollDismissesKeyboard(.interactively)
-            .refreshable { await load() }
+            .refreshable { await model.content.load(store.rpc, force: true) }
             .frame(maxWidth: CodeHome.columnWidth)
             CodeStartBar(text: $codeText, attachments: $codeAttachments,
                          placeholder: codeStart == nil ? "Link a repository first" : "Start a coding session",
@@ -651,9 +657,9 @@ struct ProjectHomeView: View {
                     Button("Edit details", systemImage: "pencil") { editing = .details }
                     Button("Edit instructions", systemImage: "text.alignleft") { editing = .instructions }
                     Button("Memories", systemImage: "brain.head.profile") { editing = .knowledge }
-                    let pinned = ProjectIndex.shared.isPinned(project.id)
+                    let pinned = store.projectIndex.isPinned(project.id)
                     Button(pinned ? "Unpin from the menu" : "Pin to the menu", systemImage: pinned ? "pin.slash" : "pin") {
-                        Task { await ProjectIndex.shared.setPinned(project, !pinned, store: store) }
+                        Task { await store.projectIndex.setPinned(project, !pinned, store: store) }
                     }
                     Divider()
                     Button("Delete project…", systemImage: "trash", role: .destructive) { confirmRemove = true }
@@ -692,7 +698,7 @@ struct ProjectHomeView: View {
     }
 
     private func threadHeader(_ c: SessionController) -> some View {
-        let known = model.page?.threads.first { $0.id == c.sessionId } ?? ProjectThreadsCache.shared.threads[c.sessionId]
+        let known = model.page?.threads.first { $0.id == c.sessionId } ?? store.projectIndex.threadCards.threads[c.sessionId]
         return HStack(spacing: Space.s) {
             IconButton(systemName: "chevron.left", label: "Back", action: closeThread)
                 .accessibilityIdentifier("thread.back")
@@ -766,28 +772,6 @@ struct ProjectHomeView: View {
         old.close()
     }
 
-    // MARK: Loading
-
-    private func load() async {
-        #if DEBUG
-        if Demo.isOn {
-            files = Demo.projectFiles
-            sessions = [ProjectDetailView.Chat(id: "demo-chat", title: "Plan the Steel cookie sync", running: false,
-                                               updatedAt: Date().addingTimeInterval(-600))]
-            return
-        }
-        #endif
-        if let v = try? await store.rpc.http("GET", "api/project-memory/overview", query: ["projectId": project.id]) {
-            sessions = (v["chats"]?.array ?? []).compactMap { c in
-                guard let id = c["id"]?.string else { return nil }
-                return ProjectDetailView.Chat(id: id, title: c["title"]?.string ?? "Untitled", running: c["running"]?.bool ?? false,
-                                              updatedAt: Dates.parse(c["updatedAt"]), code: c["code"]?.bool ?? false,
-                                              preset: c["preset"]?.string)
-            }
-        }
-        files = (try? await Projects.files(store.rpc, projectId: project.id)) ?? []
-    }
-
     /// Opens the file in the artifact viewer, as the Claude app does.
     private func open(_ f: ProjectFile) {
         viewing = ArtifactTarget(id: f.id)
@@ -797,7 +781,7 @@ struct ProjectHomeView: View {
         filesBusy = true
         defer { filesBusy = false }
         do { try await run(); filesError = nil } catch { filesError = error.localizedDescription }
-        await load()
+        await model.content.load(store.rpc, force: true)
     }
 
     private func link(_ repo: String) async {

@@ -20,9 +20,9 @@ struct DrawerView: View {
     var openProject: (String) -> Void = { _ in }
 
     @Environment(HarnessStore.self) private var store
-    @State private var index = ProjectIndex.shared
+    private var index: ProjectIndex { store.projectIndex }
     /// Each project chat with the threads it started, nested under it in the lists.
-    @State private var tree = ProjectThreadTree.shared
+    private var tree: ProjectThreadTree { index.tree }
     @State private var query = ""
     /// Device and SSH environments, to say where each workspace runs.
     @State private var environments: [HarnessEnvironment] = []
@@ -154,7 +154,11 @@ struct DrawerView: View {
             .refreshable { await store.refresh() }
             .task { store.loadWebSidebar() }
             // Pinned projects and which sessions are in a project; again when sessions come and go.
-            .task(id: "\(store.sessions.count)|\(FeatureAvailability.shared.offers(.projects))") { await index.load(store) }
+            .task(id: "\(store.sessions.count)|\(FeatureAvailability.shared.offers(.projects))") {
+                await index.load(store)
+                index.warmRecent(store)
+                await index.loadWaiting(store)
+            }
             .task {
                 // A thread can start waiting on the person at any time: the dot follows.
                 while !Task.isCancelled {

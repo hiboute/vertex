@@ -3,7 +3,7 @@ import Foundation
 /// Projects (the project-memory bundle): a name, an emoji, instructions and
 /// knowledge files, with its own folder and workspace. A new chat in a project
 /// is a session started in its workspace.
-struct HarnessProject: Identifiable, Equatable {
+struct HarnessProject: Identifiable, Equatable, Codable {
     var id: String
     var name: String
     var description: String
@@ -201,7 +201,8 @@ enum Projects {
         if Demo.isOn { return Demo.projects }
         #endif
         let v = try await rpc.http("GET", "api/project-memory/projects")
-        return (v["projects"]?.array ?? []).compactMap(HarnessProject.init)
+        guard let rows = v["projects"]?.array else { throw HarnessError.badResponse("project list") }
+        return rows.compactMap(HarnessProject.init)
     }
 
     static func files(_ rpc: RPCClient, projectId: String? = nil) async throws -> [ProjectFile] {
@@ -209,7 +210,8 @@ enum Projects {
         if Demo.isOn { return Demo.projectFiles }
         #endif
         let v = try await rpc.http("GET", "api/project-memory/files", query: projectId.map { ["projectId": $0] } ?? [:])
-        return (v["files"]?.array ?? []).compactMap(ProjectFile.init)
+        guard let rows = v["files"]?.array else { throw HarnessError.badResponse("project files") }
+        return rows.compactMap(ProjectFile.init)
     }
 
     /// Creates a project with its own folder and workspace; returns it when the answer carries it.
@@ -218,7 +220,7 @@ enum Projects {
         var body: [String: JSONValue] = ["action": "project.new", "name": .string(name)]
         if !icon.isEmpty { body["icon"] = .string(icon) }
         if !repo.isEmpty { body["repo"] = .string(repo) }
-        let v = try await rpc.http("POST", "api/project-memory/act", json: .object(body), headers: ["x-harness": "1"])
+        let v = try await act(rpc, body)
         return (v["project"]).flatMap(HarnessProject.init)
     }
 
@@ -327,8 +329,14 @@ enum Projects {
                                 "revision": .number(Double(file.revision))])
     }
 
-    private static func act(_ rpc: RPCClient, _ body: [String: JSONValue], timeout: TimeInterval? = nil) async throws -> JSONValue {
-        try await rpc.http("POST", "api/project-memory/act", json: .object(body), headers: ["x-harness": "1"], timeout: timeout)
+    @MainActor @discardableResult
+    static func act(_ rpc: RPCClient, _ body: [String: JSONValue], timeout: TimeInterval? = nil) async throws -> JSONValue {
+        let index = rpc.projectIndex
+        let generation = index.generation
+        let response = try await rpc.http("POST", "api/project-memory/act", json: .object(body), headers: ["x-harness": "1"], timeout: timeout)
+        guard generation == index.generation else { throw CancellationError() }
+        index.changed(body, response: response)
+        return response
     }
 
     /// The tile colours the server accepts (project-memory PROJECT_COLORS).
@@ -372,15 +380,33 @@ extension ProjectFile {
 /// project sets `openRequest`; the Projects screen opens that project and clears it.
 @MainActor @Observable
 final class ProjectIndex {
-    static let shared = ProjectIndex()
-    private(set) var projects: [HarnessProject] = []
+    private let list = ProjectRead<[HarnessProject]>(seconds: 30)
+    private let summary = ProjectRead<ProjectThreadsSummary>(seconds: 15)
+    private let disk: ProjectListDisk
+    private var preview: [HarnessProject]?
+    private(set) var unavailable: String?
+    private(set) var loadError: String?
+    private(set) var generation = UUID()
+    @ObservationIgnored private var scope: String?
+    @ObservationIgnored private var contents: [String: ProjectContent] = [:]
+    @ObservationIgnored private var recent: [String] = []
+    @ObservationIgnored private var prefetch: Task<Void, Never>?
+    let threadCards = ProjectThreadsCache()
+    private(set) var tree = ProjectThreadTree()
+
+    init(disk: ProjectListDisk = ProjectListDisk()) { self.disk = disk }
+
+    var projects: [HarnessProject] { list.value ?? preview ?? [] }
+    var hasList: Bool { list.value != nil || preview != nil }
+    var isPreview: Bool { list.value == nil && preview != nil }
+    var hasFreshList: Bool { list.isFresh }
+
     /// Session id to project id.
     private(set) var projectOf: [String: String] = [:]
     /// A project the side menu asked to open.
     var openRequest: String?
     /// With `openRequest`: the thread to open inside it (ProjectRouting); nil opens the project chat.
     var openThread: String?
-    private var loadedAt: Date?
     /// Threads waiting on the person, by project (api/project-threads/summary): the menu's dot.
     private(set) var waiting: [String: Int] = [:]
 
@@ -396,31 +422,209 @@ final class ProjectIndex {
         return isPinned(id)
     }
 
-    /// Reads the list again; `force` skips the few seconds a fresh list is kept.
+    /// No disk reads before the signed-in account has been confirmed.
+    func identify(server: URL, login: String) async {
+        guard !login.isEmpty else { return }
+        let key = FeatureAvailability.key(base: server, login: login)
+        guard scope != key else { return }
+        if scope != nil { reset() }
+        scope = key
+        let token = generation
+        let saved = await disk.read(scope: key)
+        guard token == generation, scope == key else { return }
+        if recent.isEmpty { recent = saved?.recent ?? [] }
+        if list.value == nil { preview = saved?.rows }
+        else { persist() }
+    }
+
+    func reset() {
+        generation = UUID()
+        if scope != nil { disk.write(nil) }
+        scope = nil
+        prefetch?.cancel()
+        prefetch = nil
+        list.invalidate()
+        summary.invalidate()
+        preview = nil
+        unavailable = nil
+        loadError = nil
+        for cache in contents.values { cache.invalidate() }
+        contents = [:]
+        recent = []
+        waiting = [:]
+        projectOf = [:]
+        threadCards.clear()
+        tree = ProjectThreadTree()
+        openRequest = nil
+        openThread = nil
+    }
+
+    private func persist() {
+        guard let scope, let rows = list.value else { return }
+        disk.write(ProjectListSnapshot(scope: scope, rows: rows, recent: recent))
+    }
+
+    /// The list and the two sidebars observe the same completed read. A stale
+    /// value stays on screen even when the next network request fails.
     func load(_ store: HarnessStore, force: Bool = false) async {
-        // No Projects plugin for this person: nothing pinned, nothing to ask.
+        guard store.auth.state == .signedIn || Demo.isOn else { return }
         guard FeatureAvailability.shared.offers(.projects) else {
-            if !projects.isEmpty { apply([]) }
-            if !waiting.isEmpty { waiting = [:] }
+            if hasList { reset() }
             return
         }
-        if !force, let at = loadedAt, Date().timeIntervalSince(at) < 5 { return }
-        loadedAt = Date()
-        let list: [HarnessProject]
-        do { list = try await Projects.list(store.rpc) } catch {
-            if FeatureAvailability.shared.note(error, for: .projects) { apply([]) }
+        let token = generation
+        do {
+            try await refresh(force: force) { try await Projects.list(store.rpc) }
+        } catch is CancellationError {
+            return
+        } catch {
+            guard token == generation else { return }
+            if FeatureAvailability.shared.note(error, for: .projects) {
+                reset()
+                unavailable = "Install the Projects plugin to get projects."
+            } else if case HarnessError.remote("http-404", _) = error {
+                reset()
+                unavailable = "Update the server to get projects with knowledge."
+            } else {
+                loadError = error.localizedDescription
+                if force { store.report(error) }
+            }
+        }
+    }
+
+    func refresh(force: Bool = false, fetch: @escaping @MainActor () async throws -> [HarnessProject]) async throws {
+        try await list.load(force: force, fetch: fetch) { [self] rows in
+            unavailable = nil
+            loadError = nil
+            preview = nil
+            let ids = Set(rows.map(\.id))
+            for id in contents.keys where !ids.contains(id) { contents.removeValue(forKey: id)?.invalidate() }
+            recent.removeAll { !ids.contains($0) }
+            apply(rows)
+            persist()
+        }
+    }
+
+    /// Only full records may be used for navigation and editing.
+    func project(_ id: String) -> HarnessProject? {
+        list.value?.first { $0.id == id }
+    }
+
+    func resolve(_ id: String, store: HarnessStore) async -> HarnessProject? {
+        if let cached = project(id) { return cached }
+        let token = generation
+        await load(store, force: true)
+        guard token == generation else { return nil }
+        return project(id)
+    }
+
+    func toggleArchive(_ project: HarnessProject, store: HarnessStore) async {
+        do {
+            guard let current = await resolve(project.id, store: store) else { return }
+            _ = try await Projects.archive(store.rpc, projectId: current.id, archived: current.archivedAt == nil)
+            await load(store, force: true)
+        } catch { store.report(error) }
+    }
+
+    func content(_ id: String) -> ProjectContent {
+        if let existing = contents[id] { return existing }
+        let cache = ProjectContent(id: id)
+        contents[id] = cache
+        return cache
+    }
+
+    func visited(_ id: String) {
+        guard recent.first != id else { return }
+        recent.removeAll { $0 == id }
+        recent.insert(id, at: 0)
+        if recent.count > 6 {
+            contents.removeValue(forKey: recent.removeLast())?.invalidate()
+        }
+        persist()
+    }
+
+    /// One quiet period after loading the sidebar, warm at most two recent
+    /// projects. These are GETs only. Opening a chat can create a session.
+    func warmRecent(_ store: HarnessStore) {
+        guard !Demo.isOn, prefetch == nil, !recent.isEmpty, hasList else { return }
+        prefetch = Task(priority: .utility) { [weak self, weak store] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled, let self, let store else { return }
+            defer { if !Task.isCancelled { self.prefetch = nil } }
+            for id in self.recent.prefix(2) {
+                guard !Task.isCancelled, store.auth.state == .signedIn, store.running.isEmpty,
+                      FeatureAvailability.shared.offers(.projects) else { return }
+                guard self.projects.contains(where: { $0.id == id && $0.archivedAt == nil }) else { continue }
+                let cache = self.content(id)
+                await cache.load(store.rpc)
+                guard !Task.isCancelled, self.contents[id] === cache else { return }
+                try? await cache.loadThreads(store.rpc)
+            }
+        }
+    }
+
+    /// Patch successful writes immediately. Revalidate the counts and session
+    /// membership on the next read. A response started before this edit loses.
+    func changed(_ body: [String: JSONValue], response: JSONValue) {
+        let action = body["action"]?.string
+        let saved = response["project"].flatMap(HarnessProject.init)
+        let id = body["projectId"]?.string ?? saved?.id
+        if let id {
+            if action == "project.remove" {
+                contents.removeValue(forKey: id)?.invalidate()
+                recent.removeAll { $0 == id }
+                summary.invalidate()
+                waiting[id] = nil
+            } else if action != "project.pin" {
+                contents[id]?.markStale()
+            }
+        }
+        guard var rows = list.value else {
+            list.invalidate()
+            preview = nil
+            if scope != nil { disk.write(nil) }
             return
         }
-        apply(list)
-        await loadWaiting(store)
+        if let id, let i = rows.firstIndex(where: { $0.id == id }) {
+            switch action {
+            case "project.remove":
+                rows.remove(at: i)
+            case "project.pin":
+                rows[i].pinnedAt = body["pinned"]?.bool == true ? Date() : nil
+            case "project.archive":
+                rows[i].archivedAt = body["archived"]?.bool == true ? (saved?.archivedAt ?? Date()) : nil
+                if rows[i].archivedAt != nil { rows[i].pinnedAt = nil }
+                if let saved { rows[i].revision = saved.revision }
+            case "project.update":
+                if var p = saved {
+                    p.workspaceId = p.workspaceId ?? rows[i].workspaceId
+                    p.sessionIds = rows[i].sessionIds
+                    p.chatCount = rows[i].chatCount
+                    p.sessionCount = rows[i].sessionCount
+                    p.fileCount = rows[i].fileCount
+                    p.lastActiveAt = rows[i].lastActiveAt
+                    rows[i] = p
+                }
+            default: break
+            }
+        } else if action == "project.new", var project = saved {
+            project.workspaceId = response["workspaceId"]?.string ?? project.workspaceId
+            rows.append(project)
+        }
+        list.invalidate(keeping: rows)
+        apply(rows)
+        persist()
     }
 
     /// Reads which projects have a thread waiting on the person (the menu polls it).
     func loadWaiting(_ store: HarnessStore) async {
-        guard FeatureAvailability.shared.offers(.projects),
-              let s = try? await ProjectThreads.summary(store.rpc) else { return }
-        let next = s.projects.compactMapValues { $0.counts.blocked > 0 ? $0.counts.blocked : nil }
-        if next != waiting { waiting = next }
+        guard !Demo.isOn, store.auth.state == .signedIn, FeatureAvailability.shared.offers(.projects) else { return }
+        try? await summary.load {
+            try await ProjectThreads.summary(store.rpc)
+        } onSuccess: { [self] latest in
+            let next = latest.projects.compactMapValues { $0.counts.blocked > 0 ? $0.counts.blocked : nil }
+            if next != waiting { waiting = next }
+        }
     }
 
     /// A fresher count of one project (its own page read it): the menu follows at once.
@@ -429,19 +633,26 @@ final class ProjectIndex {
         if n > 0 { waiting[projectId] = n } else { waiting.removeValue(forKey: projectId) }
     }
 
-    /// A list another screen just read (the Projects tab): the menu follows it.
-    func apply(_ list: [HarnessProject]) {
-        projects = list
+    private func apply(_ list: [HarnessProject]) {
         var map: [String: String] = [:]
         for p in list { for id in p.sessionIds { map[id] = p.id } }
         projectOf = map
     }
 
     func setPinned(_ project: HarnessProject, _ on: Bool, store: HarnessStore) async {
-        // At once in the menu, then as the server keeps it.
-        if let i = projects.firstIndex(where: { $0.id == project.id }) { projects[i].pinnedAt = on ? Date() : nil }
+        guard await resolve(project.id, store: store) != nil else { return }
+        let previous = projects
+        var edited = previous
+        if let i = edited.firstIndex(where: { $0.id == project.id }) { edited[i].pinnedAt = on ? Date() : nil }
+        list.invalidate(keeping: edited)
+        let token = generation
         do { try await Projects.pin(store.rpc, projectId: project.id, pinned: on) }
-        catch { store.report(error) }
+        catch {
+            guard token == generation else { return }
+            if projects == edited { list.invalidate(keeping: previous) }
+            store.report(error)
+        }
+        guard token == generation else { return }
         await load(store, force: true)
     }
 
