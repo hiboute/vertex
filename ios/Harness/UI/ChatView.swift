@@ -81,52 +81,14 @@ struct ChatView: View {
             } else {
             TopBar(openDrawer: openDrawer, newSession: nil, trailing: AnyView(trailingButtons)) {
                 #if os(macOS)
-                // The session title as a menu, as the Claude desktop app: rename, pin, fork,
-                // archive, and the session's files, changes, jobs and export.
-                Menu {
-                    Button("Rename…", systemImage: "pencil") { newTitle = controller.title; showRename = true }
-                    SessionMenu(session: store.sessions[controller.sessionId]
-                                ?? SessionSummary(["sessionId": .string(controller.sessionId)])!,
-                                onArchive: newSession)
-                    Divider()
-                    if controller.status.context.fraction != nil || controller.status.tokens != nil {
-                        Button(ContextDetails.menuTitle(controller.status), systemImage: "gauge.with.dots.needle.33percent") { chatSheet = .context }
-                    }
-                    Button("Files", systemImage: "folder") { chatSheet = .files }
-                    Button("Changes", systemImage: "plus.forwardslash.minus") { chatSheet = .changes }
-                    Button("Jobs", systemImage: "terminal") { chatSheet = .jobs }
-                    Divider()
-                    // Continue this chat on a Mac, or back in the cloud (environments' move).
-                    if FeatureAvailability.shared.offers(.runners) {
-                        Button("Move to a Mac or the Cloud…", systemImage: "arrow.left.arrow.right") { chatSheet = .move }
-                    }
-                    Button("Export…", systemImage: "square.and.arrow.up") { showExport = true }
-                } label: {
-                    HStack(spacing: 5) {
-                        Text(controller.title).font(.ui(size: 14, weight: .medium)).lineLimit(1)
-                        Image(systemName: "chevron.down").font(.ui(size: 9, weight: .semibold)).foregroundStyle(Theme.tertiary)
-                    }
-                    .padding(.horizontal, 8).frame(height: 28)
-                    .contentShape(Rectangle())
-                }
-                .menuIndicator(.hidden)
-                .foregroundStyle(Theme.ink)
-                .fixedSize()
-                .accessibilityIdentifier("chat.title.\(controller.sessionId)")
-                // The web header's chips: the agent, the session's mode and its workspace.
-                // A chat (the chat-mode preset) shows none of them: no agent, mode or workspace.
-                if !isChat {
-                    if let p = controller.status.agentPreset, p != "standard", !p.isEmpty {
-                        HeaderChip(text: p.split(separator: "-").map { $0.capitalized }.joined(separator: " "), icon: "person.2")
-                    }
-                    HeaderChip(text: controller.status.planActive ? "Plan mode" : "Standard mode",
-                               icon: controller.status.planActive ? "list.bullet.clipboard" : "circle.dashed")
-                    if let ws = store.workspace(for: controller.sessionId)?.title, !ws.isEmpty {
-                        HeaderChip(text: ws, icon: "folder", tint: Theme.success)
-                    }
-                }
-                if let b = gitBranch, !b.isEmpty {
-                    HeaderChip(text: b, icon: "arrow.triangle.branch", tint: .pink)
+                // Keep the title and actions reachable in a split window. Let
+                // the chips yield first, then truncate the title at its tail.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Space.s) {
+                        sessionTitleMenu
+                        sessionChips
+                    }.fixedSize()
+                    sessionTitleMenu
                 }
                 #else
                 // The session as a pill: tinted folder, title; tap for model and permissions.
@@ -173,9 +135,9 @@ struct ChatView: View {
                 ForEach(["Chat", "Trajectory", "Versions"], id: \.self) { t in
                     Button { tab = t } label: {
                         Text(t).font(Typo.callout)
-                            .foregroundStyle(tab == t ? Theme.accentText : Theme.secondary)
+                            .foregroundStyle(tab == t ? Theme.ink : Theme.secondary)
                             .padding(.vertical, 6)
-                            .overlay(alignment: .bottom) { if tab == t { Rectangle().fill(Theme.accentText).frame(height: 2) } }
+                            .overlay(alignment: .bottom) { if tab == t { Rectangle().fill(Theme.ink).frame(height: 2) } }
                     }
                 }
                 // The web's plugin actions beside the session tabs.
@@ -405,6 +367,57 @@ struct ChatView: View {
             Button("Save") { Task { await store.rename(controller.sessionId, to: newTitle) } }
         }
     }
+
+    #if os(macOS)
+    private var sessionTitleMenu: some View {
+        Menu {
+            Button("Rename…", systemImage: "pencil") { newTitle = controller.title; showRename = true }
+            SessionMenu(session: store.sessions[controller.sessionId]
+                        ?? SessionSummary(["sessionId": .string(controller.sessionId)])!,
+                        onArchive: newSession)
+            Divider()
+            if controller.status.context.fraction != nil || controller.status.tokens != nil {
+                Button(ContextDetails.menuTitle(controller.status), systemImage: "gauge.with.dots.needle.33percent") { chatSheet = .context }
+            }
+            Button("Files", systemImage: "folder") { chatSheet = .files }
+            Button("Changes", systemImage: "plus.forwardslash.minus") { chatSheet = .changes }
+            Button("Jobs", systemImage: "terminal") { chatSheet = .jobs }
+            Divider()
+            // Continue this chat on a Mac, or back in the cloud (environments' move).
+            if FeatureAvailability.shared.offers(.runners) {
+                Button("Move to a Mac or the Cloud…", systemImage: "arrow.left.arrow.right") { chatSheet = .move }
+            }
+            Button("Export…", systemImage: "square.and.arrow.up") { showExport = true }
+        } label: {
+            HStack(spacing: 5) {
+                Text(controller.title).font(.ui(size: 14, weight: .medium)).lineLimit(1)
+                Image(systemName: "chevron.down").font(.ui(size: 9, weight: .semibold)).foregroundStyle(Theme.tertiary)
+            }
+            .padding(.horizontal, 8).frame(height: 28)
+            .contentShape(Rectangle())
+        }
+        .menuIndicator(.hidden)
+        .foregroundStyle(Theme.ink)
+        .help(controller.title)
+        .accessibilityIdentifier("chat.title.\(controller.sessionId)")
+    }
+
+    @ViewBuilder private var sessionChips: some View {
+        if !isChat {
+            if let p = controller.status.agentPreset, p != "standard", !p.isEmpty {
+                HeaderChip(text: p.split(separator: "-").map { $0.capitalized }.joined(separator: " "), icon: "person.2")
+            }
+            HeaderChip(text: controller.status.planActive ? "Plan mode" : "Standard mode",
+                       icon: controller.status.planActive ? "list.bullet.clipboard" : "circle.dashed")
+            if let ws = store.workspace(for: controller.sessionId)?.title, !ws.isEmpty {
+                HeaderChip(text: ws, icon: "folder", tint: Theme.success)
+            }
+        }
+        if let b = gitBranch, !b.isEmpty {
+            HeaderChip(text: b, icon: "arrow.triangle.branch", tint: .pink)
+        }
+    }
+    #endif
 
     /// The threads-style subagents button (only when there are subagents), then the menu.
     private var trailingButtons: some View {

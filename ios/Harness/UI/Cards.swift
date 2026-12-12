@@ -298,7 +298,7 @@ struct Segmented: View {
 
     var body: some View {
         #if os(macOS)
-        // Quiet pill filters, left-aligned: the selected one has a soft fill.
+        // vertex-look filter tabs have no track and outline the active item.
         HStack(spacing: 2) {
             ForEach(options.indices, id: \.self) { i in
                 let (id, name) = options[i]
@@ -306,11 +306,13 @@ struct Segmented: View {
                 Button { selection = id } label: {
                     Text(name).font(.ui(size: 13, weight: on ? .medium : .regular))
                         .foregroundStyle(on ? Theme.ink : Theme.secondary)
-                        .padding(.horizontal, 10).frame(height: 26)
-                        .background(on ? Theme.selected : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .padding(.horizontal, 10).frame(height: 28)
+                        .background(on ? Theme.bg : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(on ? Theme.hairline : .clear))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

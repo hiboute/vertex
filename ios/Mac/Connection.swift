@@ -28,7 +28,8 @@ final class Connection {
         if !Config.hasServer, let typed = MacSettings.d.string(forKey: "mac.cloudURL"), let url = ServerAddress.parse(typed) {
             Config.setServer(url)
         }
-        Config.adoptSignedInServer()
+        // Offline demos and layout tests have no use for a saved sign-in.
+        if !Demo.isOn { Config.adoptSignedInServer() }
         // Local mode is gone: the Mac is a runner and client of the one harness.
         for key in MacSettings.retired { MacSettings.d.removeObject(forKey: key) }
         #if DEBUG

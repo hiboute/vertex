@@ -535,6 +535,7 @@ struct PluginsView: View {
                 }
                 Spacer()
                 Button("Choose plugins…") { setupOpen = true }
+                    .buttonStyle(.dsPrimary)
                     .accessibilityIdentifier("plugins.setup")
             }.macCard()
         }

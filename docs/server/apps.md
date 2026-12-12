@@ -28,6 +28,10 @@ To move to another server: Settings, Server, **Change server**.
 - **The same address the server knows itself by.** The app must use `PUBLIC_HOST`, not an IP address or another name for the machine: the sign-in, its cookies and GitHub's callback are tied to that name.
 - **Notifications**: the apps notify locally while they run (approvals, questions, finished answers); the installed web app uses web push from the server. Nothing to set up on the server.
 
+## Finding your way around on Mac
+
+The sidebar keeps **New session** or **New chat** at the top and your panel links above the account menu. Scroll the links separately if you have many panels. In Code, pick the environment and repository or folder below the message box. The message column adapts as you resize the sidebar or open a side panel.
+
 ## Managing plugins on Mac
 
 Open **Settings → Plugins setup** to choose several plugins together. If your server enables Custom plugin markets, **Plugins → Discover** lists available plugins and **Plugins → Updates** shows newer compatible versions across your indexes. Choose **Update** beside one plugin or **Update all** to apply them in dependency order. Review the results before retrying a failed update.

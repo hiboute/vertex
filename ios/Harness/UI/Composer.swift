@@ -167,7 +167,7 @@ struct Composer: View {
     }
 
     #if os(macOS)
-    /// The Claude desktop app's composer on dsh colors: the field on top, then
+    /// The web composer's field on top, then
     /// attach, the permission preset, the model and a rounded send button.
     private var macCard: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -176,7 +176,7 @@ struct Composer: View {
             if !attachments.isEmpty { attachmentStrip }
             TextField(placeholder, text: $text, axis: .vertical)
                 .textFieldStyle(.plain)
-                .font(.ui(size: 15))
+                .font(.ui(size: 14 * AppPrefs.contentScale))
                 .lineLimit(1...10)
                 .focused($focused)
                 .padding(.horizontal, 6).padding(.top, 6).padding(.bottom, 4)
@@ -242,8 +242,8 @@ struct Composer: View {
         .buttonStyle(.plain)
         .foregroundStyle(Theme.ink)
         .padding(10)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
         .shadow(color: .black.opacity(0.06), radius: 12, y: 4)
         .frame(maxWidth: MacLayout.column)
         .padding(.horizontal, Space.xl)

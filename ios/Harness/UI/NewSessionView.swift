@@ -176,22 +176,8 @@ struct NewSessionView: View {
         VStack(spacing: 0) {
             TopBar(openDrawer: openDrawer, newSession: nil) { EmptyView() }
             Spacer(minLength: Space.xl)
-            VStack(spacing: Space.l) {
-                // The web's hero: the mark beside the title, and its Preview tag.
-                HStack(spacing: 10) {
-                    HarnessMark(size: 24, themedHeight: 44)
-                    Text(style == .chat ? heroTitle : "What should the agent work on?")
-                        .font(.ui(size: 25, weight: .medium)).multilineTextAlignment(.center)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("newSession.hero")
-                        .hiddenWithServerTheme()
-                    Text("Preview").font(.system(size: 11, weight: .medium, design: .monospaced))
-                        .foregroundStyle(Theme.brand)
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Theme.accentTint, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        .accessibilityHidden(true)
-                        .hiddenWithServerTheme()
-                }
+            VStack(spacing: 12) {
+                MacSessionHeading(title: style == .chat ? heroTitle : MacSessionHeading.codeTitle)
                 VStack(spacing: Space.m) {
                     if style == .chat, let project {
                         // The project this chat starts in, above the composer as on the iPhone; x leaves it.
@@ -236,8 +222,8 @@ struct NewSessionView: View {
                     }
                 }
             }
+            .macColumn()
             .foregroundStyle(Theme.ink)
-            Spacer(minLength: Space.xl)
             Spacer(minLength: Space.xl)
         }
         .buttonStyle(.plain)

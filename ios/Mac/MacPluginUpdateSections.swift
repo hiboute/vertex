@@ -25,11 +25,12 @@ struct MacPluginUpdateSections: View {
                 } label: {
                     Label("Check again", systemImage: "arrow.clockwise")
                 }
+                .buttonStyle(.dsOutline)
                 .disabled(model.reading || model.running)
                 .accessibilityIdentifier("plugins.updates.check")
                 if !model.reading && !model.running && model.items.count > 1 {
                     Button("Update all (\(model.items.count))") { selection = model.items }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.dsPrimary)
                         .accessibilityIdentifier("plugins.updates.all")
                 }
             }
@@ -55,6 +56,7 @@ struct MacPluginUpdateSections: View {
                         }
                         Spacer()
                         Button(model.results[item.name] == nil ? "Update" : "Retry") { selection = [item] }
+                            .buttonStyle(.dsOutline)
                             .accessibilityIdentifier("plugins.updates.update.\(item.name)")
                     }
                     .macCard()

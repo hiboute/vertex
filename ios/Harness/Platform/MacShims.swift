@@ -13,12 +13,34 @@ enum MacLayout {
     /// The chat's reading column: the transcript, the composer and the
     /// new-session hero sit centered at this width however wide the window is,
     /// as the web app's chat does.
-    static let column: CGFloat = 950
+    static let column: CGFloat = 952
+    /// dsh-client-ui-conversation uses clamp(680px, 64%, 920px) plus 32px
+    /// for the composer. The outer frame can still shrink in a split window.
+    static func columnWidth(for width: CGFloat) -> CGFloat {
+        min(column, max(680, width * 0.64) + 32)
+    }
     /// A sidebar page's column (Automation tasks, Sparks, Projects...): as wide
     /// relative to the sidebar as the web's pages.
     static let page: CGFloat = 1040
     /// User bubbles stay readable however wide the window is.
     static let bubble: CGFloat = 680
+}
+
+private struct MacColumnKey: EnvironmentKey { static let defaultValue = MacLayout.column }
+
+extension EnvironmentValues {
+    var macColumnWidth: CGFloat {
+        get { self[MacColumnKey.self] }
+        set { self[MacColumnKey.self] = newValue }
+    }
+}
+
+struct MacColumn: ViewModifier {
+    @Environment(\.macColumnWidth) private var width
+
+    func body(content: Content) -> some View {
+        content.frame(maxWidth: width + 2 * Space.xl).frame(maxWidth: .infinity)
+    }
 }
 
 /// A Mac editor sheet: a 17 pt title in the content, a grouped form, and Cancel

@@ -41,7 +41,7 @@ enum WebSession {
     /// Fixed so the store survives launches; separate from the sign-in web view's.
     static let storeId = UUID(uuidString: "6F1C2B0E-4A55-4E6B-9C39-2E7D51A0B7C4")!
 
-    static func makeWebView(cookieHeader: String?, frame: CGRect = .zero) -> WKWebView {
+    @MainActor static func makeWebView(cookieHeader: String?, frame: CGRect = .zero) -> WKWebView {
         let cfg = WKWebViewConfiguration()
         cfg.websiteDataStore = WKWebsiteDataStore(forIdentifier: storeId)
         let web = WKWebView(frame: frame, configuration: cfg)
@@ -54,7 +54,7 @@ enum WebSession {
         return web
     }
 
-    static func prepare(_ web: WKWebView, cookieHeader: String?) async {
+    @MainActor static func prepare(_ web: WKWebView, cookieHeader: String?) async {
         let store = web.configuration.websiteDataStore.httpCookieStore
         let wanted = cookies(cookieHeader, url: Config.baseURL)
         guard !wanted.isEmpty else { return }
@@ -72,7 +72,7 @@ enum WebSession {
 
     /// Forget every cookie the store holds for the harness: the next `prepare`
     /// seeds the app's own sign-in from scratch.
-    static func reset() async {
+    @MainActor static func reset() async {
         let store = WKWebsiteDataStore(forIdentifier: storeId).httpCookieStore
         let host = (Config.baseURL.host() ?? "").lowercased()
         for c in await store.allCookies() where matches(c.domain, host: host) {

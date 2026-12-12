@@ -98,10 +98,10 @@ struct MacSettingsView: View {
             }
             .frame(width: 210)
             .background(Theme.drawerScrim)
+            .overlay(alignment: .trailing) { Rectangle().fill(Theme.hairline).frame(width: 1) }
             NavigationStack {
                 VStack(alignment: .leading, spacing: 0) {
-                    // The pane's 20 pt title in the content, as Claude's Settings.
-                    Text(pane.title).font(.ui(size: 20, weight: .semibold)).foregroundStyle(Theme.ink)
+                    Text(pane.title).font(.vertexHeading()).tracking(-0.28).accessibilityAddTraits(.isHeader).foregroundStyle(Theme.ink)
                         .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 2)
                     detail
                 }

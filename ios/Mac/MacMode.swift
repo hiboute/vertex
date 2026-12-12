@@ -51,7 +51,7 @@ struct MacModeSwitch: View {
             button(.code)
         }
         .padding(2)
-        .background(Theme.selected.opacity(0.7), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .background(Theme.hover, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Mode")
         .accessibilityIdentifier("sidebar.mode")
@@ -64,7 +64,7 @@ struct MacModeSwitch: View {
             picked(m)
         } label: {
             Image(systemName: m.icon).font(.ui(size: 12, weight: .medium))
-                .frame(width: 30, height: 24)
+                .frame(width: 28, height: 24)
                 .foregroundStyle(mode == m ? Theme.ink : Theme.secondary)
                 .background(mode == m ? Theme.bg : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .shadow(color: .black.opacity(mode == m ? 0.14 : 0), radius: 1, y: 1)

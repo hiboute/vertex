@@ -36,6 +36,12 @@ struct MarketDiscoverSections: View {
                     TextField("Search plugins", text: $query).autocorrectionDisabled().font(Typo.body)
                         .accessibilityIdentifier("plugins.market.search")
                 }
+                #if os(macOS)
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 10).frame(height: 32)
+                .background(Theme.bg, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.hairline))
+                #endif
             } footer: {
                 if let i = indexes.first(where: { $0.url == selected }), let e = i.error { Text(e).foregroundStyle(Theme.danger) }
             }
@@ -51,7 +57,7 @@ struct MarketDiscoverSections: View {
                     Text(query.isEmpty ? "This market lists no plugins." : "No plugin matches \u{201C}\(query)\u{201D}.")
                         .foregroundStyle(Theme.secondary)
                 }
-                ForEach(entries) { e in row(e) }
+                ForEach(entries) { e in row(e).macCard() }
                 if let nextOffset {
                     Button("Show more") { Task { await search(offset: nextOffset) } }
                         .disabled(loading || installing != nil)
@@ -94,7 +100,7 @@ struct MarketDiscoverSections: View {
         } else if e.isInstalled {
             #if os(macOS)
             if e.status == "update-available" {
-                Button("View updates", action: showUpdates).controlSize(.small)
+                Button("View updates", action: showUpdates).buttonStyle(.dsOutline)
                     .disabled(installing != nil)
                     .accessibilityIdentifier("plugins.market.updates.\(e.name)")
             } else {
@@ -107,7 +113,11 @@ struct MarketDiscoverSections: View {
             Text("Not compatible").font(Typo.footnote).foregroundStyle(Theme.tertiary)
         } else {
             Button("Install") { confirming = e }
+                #if os(macOS)
+                .buttonStyle(.dsPrimary)
+                #else
                 .buttonStyle(.bordered).controlSize(.small)
+                #endif
                 .disabled(installing != nil)
                 .accessibilityIdentifier("plugins.market.install.\(e.name)")
                 // On the button itself, so the iPad and iPhone popover points at the Install that was tapped.

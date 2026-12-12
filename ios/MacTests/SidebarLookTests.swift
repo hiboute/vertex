@@ -4,6 +4,12 @@ import XCTest
 
 /// The web's pinnable sidebar and the sidebar's session ages.
 final class SidebarLookTests: XCTestCase {
+    func testComposerMatchesWebColumnAsSidebarResizes() {
+        XCTAssertEqual(MacLayout.columnWidth(for: 860), 712)
+        XCTAssertEqual(MacLayout.columnWidth(for: 1200), 800)
+        XCTAssertEqual(MacLayout.columnWidth(for: 1800), 952)
+    }
+
     func testPinButtonsAreNotEntries() {
         XCTAssertTrue(WebSidebar.isRowAction("Unpin Projects from sidebar"))
         XCTAssertTrue(WebSidebar.isRowAction("Pin Sparks to sidebar"))

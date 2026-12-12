@@ -29,6 +29,12 @@ UIKit names they use get an AppKit meaning in `Harness/Platform/MacShims.swift`)
 `Mac/` holds the window layout, the menus, Settings, the runner and the browser
 panel. The app signs in to one Vertex server, like the iPhone app (Access, then GitHub).
 
+The Mac follows [vertex-look](../vertex-look/client.js) for its light and dark
+colors, sidebar, page titles and new-session layout. Server theme colors and
+fonts take precedence. The message column tracks the width available between
+the sidebar and any open panel. Use `LookSnapshotTests` with
+`TEST_RUNNER_VERTEX_LOOK_DIR` set to a directory to render both window sizes.
+
 The browser panel (the header's globe, ⌥⌘B) is the server's own Steel panel,
 the web app's "Steel browser" tab (`Mac/SteelPanel.swift`, shared logic in
 `Harness/Core/SteelWebPanel.swift`, as the iPad's `PadBrowserPanel`). It loads the

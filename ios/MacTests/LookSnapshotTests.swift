@@ -49,6 +49,22 @@ final class LookSnapshotTests: XCTestCase {
             .toggleStyle(DSToggleStyle())
     }
 
+    func testCompactWindow() async throws {
+        let connection = Connection()
+        connection.store.start()
+        connection.store.open(Demo.chatId)
+        try await render("compact-session", size: CGSize(width: 860, height: 540), dark: true, settle: 1) {
+            window(connection)
+        }
+        connection.store.closeCurrent()
+        for mode in ["code", "chat"] {
+            UserDefaults.standard.set(mode, forKey: MacMode.key)
+            try await render("compact-" + mode, size: CGSize(width: 860, height: 540), dark: mode == "code", settle: 1) {
+                window(connection)
+            }
+        }
+    }
+
     func testPluginUpdates() async throws {
         let store = HarnessStore()
         let model = store.pluginUpdates
