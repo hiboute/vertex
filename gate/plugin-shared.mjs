@@ -38,7 +38,7 @@ export const sharedDir = (copiesDir = process.env.VERTEX_PLUGIN_COPIES_DIR || '/
 /** Why a package cannot be shared, or null. */
 export function shareProblem(manifest) {
   if (!manifest || typeof manifest.name !== 'string' || !NAME.test(manifest.name)) return 'its name is not a package name'
-  const deps = Object.keys(manifest.dependencies ?? {}).filter((d) => d !== KIT)
+  const deps = [...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.optionalDependencies ?? {})].filter((d) => d !== KIT)
   if (deps.length) return `it depends on ${deps.slice(0, 3).join(', ')}`
   const peers = Object.keys(manifest.peerDependencies ?? {}).filter((d) => d !== KIT && !d.startsWith('@deepseek-ai/'))
   if (peers.length) return `it needs ${peers.slice(0, 3).join(', ')} installed beside it`
@@ -154,8 +154,10 @@ export function createPluginShared({ dir = sharedDir(), kitDir, log = () => {} }
     for (const rel of files) {
       const to = path.join(tmp, rel)
       open(path.dirname(to))
-      fs.writeFileSync(to, fs.readFileSync(path.join(real, rel)), { mode: 0o644 })
-      fs.chmodSync(to, 0o644)
+      // Read-only for everyone, but a script the plugin runs keeps its execute bit.
+      const mode = fs.statSync(path.join(real, rel)).mode & 0o111 ? 0o755 : 0o644
+      fs.writeFileSync(to, fs.readFileSync(path.join(real, rel)), { mode })
+      fs.chmodSync(to, mode)
     }
     open(tmp)
     fs.rmSync(target, { recursive: true, force: true })

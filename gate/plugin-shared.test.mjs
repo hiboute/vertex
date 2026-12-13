@@ -25,6 +25,8 @@ function world(t) {
     write(path.join(admin, 'node_modules/@local/train/package.json'), manifest(version, extra))
     write(path.join(admin, 'node_modules/@local/train/index.js'), `export const v = '${version}'\n`)
     write(path.join(admin, 'node_modules/@local/train/node_modules/x/index.js'), '// never copied')
+    write(path.join(admin, 'node_modules/@local/train/bin/run.sh'), '#!/bin/sh\necho ok\n')
+    fs.chmodSync(path.join(admin, 'node_modules/@local/train/bin/run.sh'), 0o755)
   }
   install(SHA1, '1.1.0')
   const kit = path.join(root, 'kit')
@@ -47,6 +49,7 @@ test('shareProblem: only the kit and dsh packages may come from outside the pack
   assert.equal(shareProblem(manifest('1', { dependencies: { '@local/vertex-kit': '*' } })), null)
   assert.match(shareProblem(manifest('1', { dependencies: { leftpad: '1' } })), /depends on leftpad/)
   assert.match(shareProblem(manifest('1', { peerDependencies: { react: '*' } })), /needs react/)
+  assert.match(shareProblem(manifest('1', { optionalDependencies: { fsevents: '2' } })), /depends on fsevents/)
 })
 
 test('an everyone plugin is copied once from the admin profile, readable by all, with the kit beside it', (t) => {
@@ -56,8 +59,9 @@ test('an everyone plugin is copied once from the admin profile, readable by all,
   assert.deepEqual([out.changed, out.shared, out.skipped], [true, ['@local/train'], []])
   const { folder } = readShared(w.dir).plugins['@local/train']
   const copy = path.join(w.dir, folder)
-  assert.deepEqual(fs.readdirSync(copy).sort(), ['index.js', 'package.json'])
+  assert.deepEqual(fs.readdirSync(copy).sort(), ['bin', 'index.js', 'package.json'])
   assert.equal(fs.statSync(path.join(copy, 'index.js')).mode & 0o777, 0o644)
+  assert.equal(fs.statSync(path.join(copy, 'bin/run.sh')).mode & 0o777, 0o755)
   assert.equal(fs.statSync(copy).mode & 0o777, 0o755)
   assert.equal(fs.realpathSync(path.join(w.dir, 'node_modules/@local/vertex-kit')), fs.realpathSync(path.join(w.root, 'kit')))
   assert.equal(w.sync().changed, false)
