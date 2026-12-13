@@ -106,9 +106,19 @@ struct TabHeader<Trailing: View>: View {
     var openDrawer: () -> Void
     @ViewBuilder var trailing: Trailing
 
+    @Environment(\.padLayout) private var pad
+    @Environment(\.padSidebarOpen) private var sidebarOpen
+
     var body: some View {
         HStack {
-            IconButton(systemName: "line.3.horizontal", label: "Open sessions", action: openDrawer)
+            if pad {
+                // The iPad keeps the sessions in a sidebar: this button shows or hides it.
+                IconButton(systemName: "sidebar.left", label: sidebarOpen ? "Hide sidebar" : "Show sidebar", action: openDrawer)
+                    .accessibilityIdentifier("pad.sidebarToggle")
+                    .clearsWindowControls()
+            } else {
+                IconButton(systemName: "line.3.horizontal", label: "Open sessions", action: openDrawer)
+            }
             Spacer()
             HStack(spacing: Space.xl) { trailing }
                 .font(.scaled(size: Size.iconGlyph))

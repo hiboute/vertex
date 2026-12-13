@@ -58,6 +58,14 @@ struct PadRootView: View {
     @State private var chatProject: HarnessProject?
     /// A code session started from a project's page.
     @State private var codeStart: ProjectCodeStart?
+    /// The iPhone's tabs (Chat, Code, Projects, Artifacts) as the sidebar's first rows,
+    /// as the Claude app on the iPad: the detail area shows the picked one.
+    @State private var tab: PhoneTab = .chat
+    /// The Code tab's new session screen, the environment it starts in and the bar's draft.
+    @State private var composingCode = false
+    @State private var codeEnvironment: HarnessEnvironment?
+    @State private var codeDraft: CodeDraft?
+    @State private var codeDraftId = UUID()
     /// The remote Steel browser on the right (PadBrowserPanel).
     @AppStorage("pad.browserOpen") private var browserOpen = false
     @AppStorage(PadBrowser.widthKey) private var browserWidth = PadBrowser.defaultWidth
@@ -81,10 +89,11 @@ struct PadRootView: View {
         HStack(spacing: 0) {
             if showSidebar {
                 DrawerView(open: { sid in leavePage(); store.open(sid) },
-                           newSession: { leavePage(); store.closeCurrent() },
+                           newSession: { newSession() },
                            openPanel: { webPage = $0; page = nil },
-                           show: { show($0) },
-                           openProject: { id in store.projectIndex.openRequest = id; show(.projects) })
+                           show: { show($0) }, tabbed: true, mode: drawerMode,
+                           openProject: { id in openProject(id) },
+                           padTabs: true, padTab: tabRowSelection, selectTab: { select($0) })
                     .frame(width: PadLayout.sidebarWidth)
                     .overlay(alignment: .trailing) {
                         Rectangle().fill(Theme.hairline).frame(width: 0.5).ignoresSafeArea()
@@ -109,10 +118,32 @@ struct PadRootView: View {
         .environment(\.padBrowser, PadBrowserToggle(open: browserOpen, toggle: toggleBrowser))
         .background { shortcuts }
         .sheet(isPresented: $showSettings) { SettingsView().dsSheet() }
-        .onChange(of: store.current?.sessionId) { _, id in if id != nil { leavePage() } }
-        // A plugin removed since: its page closes.
-        .onChange(of: FeatureAvailability.shared.states) { _, _ in
+        .onChange(of: store.current?.sessionId) { _, id in
+            guard let id else { return }
+            leavePage()
+            // Consume a Code launch as soon as its conversation opens (as the iPhone).
+            composingCode = false; codeStart = nil; codeDraft = nil
+            // The sidebar shows where the open conversation belongs.
+            guard let s = store.sessions[id] else { return }
+            let t = PhoneTab.shown(store.kind(of: s) == .chat ? .chat : .code, FeatureAvailability.shared)
+            if tab != t && tab != .projects { tab = t }
+        }
+        // A project chat or thread opens inside its project, on Projects (ProjectRouting), as on the iPhone.
+        .task(id: store.current?.sessionId) {
+            guard let c = store.current, c.subagent == nil else { return }
+            guard let place = await ProjectRouting.place(of: c.sessionId, store: store),
+                  store.current?.sessionId == c.sessionId else { return }
+            store.closeCurrent()
+            store.projectIndex.openThread = place.threadId
+            store.projectIndex.openRequest = place.projectId
+            leavePage()
+            tab = .projects
+        }
+        // A plugin removed since: its page closes, and its tab goes (the first tab left shows).
+        .onChange(of: FeatureAvailability.shared.states, initial: true) { _, _ in
             if let p = page, !p.isOffered(FeatureAvailability.shared) { leavePage() }
+            let shown = PhoneTab.shown(tab, FeatureAvailability.shared)
+            if shown != tab { tab = shown }
         }
         .onAppear(perform: demo)
         .alert("Something went wrong", isPresented: Binding(get: { store.lastError != nil }, set: { if !$0 { store.lastError = nil } })) {
@@ -147,16 +178,8 @@ struct PadRootView: View {
                 case .runners: RunnersView()
                 case .automation: AutomationTasksView(onOpen: { sid in leavePage(); store.open(sid) })
                 case .archived: ArchivedView(onOpen: { sid in leavePage(); store.open(sid) })
-                case .projects:
-                    ProjectsTabView(openDrawer: toggleSidebar, newChat: { p in
-                        leavePage(); store.closeCurrent(); chatProject = p
-                    }, newCode: { start in
-                        leavePage(); store.closeCurrent(); codeStart = start
-                    }, switchTab: { t in
-                        // The app bar inside a project: Artifacts is its page, Chat and Code the new session.
-                        if t == .artifacts { page = .artifacts } else { leavePage(); store.closeCurrent() }
-                    })
-                case .artifacts: ArtifactsTabView(openDrawer: toggleSidebar)
+                // Tabs, not pages (show(_:) picks the tab); kept for a stored or demo page.
+                case .projects, .artifacts: tabContent(p == .projects ? .projects : .artifacts)
                 }
             }
             // Done goes back to the chat instead of dismissing a sheet.
@@ -164,25 +187,107 @@ struct PadRootView: View {
             .toggleStyle(DSToggleStyle())
             .id(p)
         } else if let c = store.current {
-            ChatView(controller: c, openDrawer: toggleSidebar, newSession: { store.closeCurrent() })
+            ChatView(controller: c, openDrawer: toggleSidebar, newSession: { newSession() })
                 .id(c.sessionId)
-        } else if let p = chatProject {
-            NewSessionView(openDrawer: toggleSidebar, style: .chat, project: p, clearProject: { chatProject = nil })
-                .id(p.id)
-        } else if let start = codeStart {
-            NewSessionView(openDrawer: toggleSidebar, start: start)
-                .id(start.id)
         } else {
-            NewSessionView(openDrawer: toggleSidebar)
+            tabContent(PhoneTab.shown(tab, FeatureAvailability.shared))
         }
+    }
+
+    /// The same screens as the iPhone's tabs, in the detail area.
+    @ViewBuilder private func tabContent(_ t: PhoneTab) -> some View {
+        switch t {
+        case .chat:
+            NewSessionView(openDrawer: toggleSidebar, style: .chat,
+                           project: chatProject, clearProject: { chatProject = nil })
+                .id(chatProject?.id ?? "chat")
+        case .projects:
+            ProjectsTabView(openDrawer: toggleSidebar, newChat: { p in
+                chatProject = p
+                withAnimation(Motion.standard) { page = nil; tab = .chat }
+            }, newCode: { start in
+                codeEnvironment = nil; codeStart = start; codeDraft = nil
+                page = nil; tab = .code
+                withAnimation(Motion.standard) { composingCode = true }
+            }, switchTab: { t in select(t) })
+        case .code:
+            if composingCode {
+                NewSessionView(openDrawer: toggleSidebar, style: .code,
+                               back: { withAnimation(Motion.standard) { composingCode = false; codeStart = nil; codeDraft = nil } },
+                               initialEnvironment: codeEnvironment, start: codeStart, draft: codeDraft)
+                    .id(codeStart.map { $0.id.uuidString } ?? "\(codeEnvironment?.id ?? "default")-\(codeDraftId)")
+                    .transition(.move(edge: .trailing))
+            } else {
+                CodeTabView(openDrawer: toggleSidebar, newSession: { e, draft in
+                    codeEnvironment = e; codeStart = nil; codeDraft = draft; codeDraftId = UUID()
+                    withAnimation(Motion.standard) { composingCode = true }
+                }, showArchived: { show(.archived) })
+            }
+        case .artifacts:
+            ArtifactsTabView(openDrawer: toggleSidebar)
+        }
+    }
+
+    /// The sidebar's highlighted tab row: the tab on screen, none while a page from More is open.
+    private var tabRowSelection: PhoneTab? {
+        page == nil && webPage == nil ? PhoneTab.shown(tab, FeatureAvailability.shared) : nil
+    }
+
+    /// The Recents the sidebar lists follow the tab, as the iPhone's drawer.
+    private var drawerMode: DrawerMode {
+        switch tab {
+        case .chat: .chat
+        case .code: .code
+        default: .all
+        }
+    }
+
+    /// A tab row (or the app bar inside a project): its screen, leaving any open conversation or page.
+    private func select(_ t: PhoneTab) {
+        UIApplication.dismissKeyboard()
+        if store.current != nil { store.closeCurrent() }
+        page = nil; webPage = nil
+        // Tapping Code again leaves the new session screen, as the iPhone's tab bar.
+        if t == .code && tab == .code { composingCode = false; codeStart = nil; codeDraft = nil }
+        withAnimation(Motion.standard) { tab = PhoneTab.shown(t, FeatureAvailability.shared) }
+    }
+
+    /// The sidebar's New session: the tab's own new screen (a new chat on Chat, Code's composer on Code).
+    private func newSession() {
+        leavePage(); store.closeCurrent()
+        switch PhoneTab.shown(tab, FeatureAvailability.shared) {
+        case .code:
+            codeEnvironment = nil; codeStart = nil; codeDraft = nil; codeDraftId = UUID()
+            withAnimation(Motion.standard) { composingCode = true }
+        case .chat: break
+        default:
+            // Projects and Artifacts start a chat where the chat plugin answers, else a code session.
+            let t = PhoneTab.shown(.chat, FeatureAvailability.shared)
+            if t == .code { composingCode = true }
+            tab = t
+        }
+    }
+
+    /// A pinned project in the sidebar: the Projects tab, on that project's page.
+    private func openProject(_ id: String) {
+        store.projectIndex.openThread = nil
+        store.projectIndex.openRequest = id
+        if store.current != nil { store.closeCurrent() }
+        page = nil; webPage = nil
+        tab = PhoneTab.shown(.projects, FeatureAvailability.shared)
     }
 
     /// Hardware keyboard shortcuts. Invisible buttons, so they also show in
     /// the list iPadOS displays while Command is held.
     private var shortcuts: some View {
         Group {
-            Button("New Session") { leavePage(); store.closeCurrent() }
+            Button("New Session") { newSession() }
                 .keyboardShortcut("n", modifiers: .command)
+            // The tabs, in the sidebar's order.
+            ForEach(Array(PhoneTab.offered(FeatureAvailability.shared).enumerated()), id: \.element) { i, t in
+                Button(t.title) { select(t) }
+                    .keyboardShortcut(KeyEquivalent(Character(String(i + 1))), modifiers: .command)
+            }
             Button(showSidebar ? "Hide Sidebar" : "Show Sidebar", action: toggleSidebar)
                 .keyboardShortcut("s", modifiers: [.command, .control])
             Button(browserOpen ? "Hide Browser" : "Show Browser", action: toggleBrowser)
@@ -201,13 +306,19 @@ struct PadRootView: View {
         .accessibilityHidden(true)
     }
 
-    /// Settings is a sheet; the other drawer entries are pages in the detail area.
+    /// Settings is a sheet; Projects and Artifacts are tabs (as on the iPhone); the other
+    /// entries of the More menu are pages in the detail area.
     private func show(_ s: RootView.Sheet) {
         guard s.isOffered(FeatureAvailability.shared) else { return }
-        if s == .settings { showSettings = true } else { page = s; webPage = nil }
+        switch s {
+        case .settings: showSettings = true
+        case .projects: select(.projects)
+        case .artifacts: select(.artifacts)
+        default: page = s; webPage = nil
+        }
     }
 
-    private func leavePage() { page = nil; webPage = nil; chatProject = nil; codeStart = nil }
+    private func leavePage() { page = nil; webPage = nil; chatProject = nil }
 
     private func toggleSidebar() {
         UIApplication.dismissKeyboard()
@@ -238,13 +349,17 @@ struct PadRootView: View {
         guard let screen = Demo.screen else { return }
         switch screen {
         case "settings": showSettings = true
-        case "tab-projects": page = .projects
+        case "tab-projects", "tab-project", "project-thread": tab = .projects
+        case "tab-code": tab = .code
+        case "tab-code-new": tab = .code; composingCode = true
+        case "tab-artifacts": tab = .artifacts
+        case "tab-chat": tab = .chat
         case "nosidebar", "browser": break
         case "project-code", "project-threads", "project-artifacts":
             #if DEBUG
             store.projectIndex.openRequest = Demo.projects.first?.id
             #endif
-            page = .projects
+            tab = .projects
         default:
             if let s = RootView.Sheet(rawValue: screen), s != .settings { page = s }
         }
