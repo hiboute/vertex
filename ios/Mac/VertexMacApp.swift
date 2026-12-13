@@ -80,6 +80,7 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
         MainActor.assumeIsolated {
             // As a unit-test host the app stays offline: no keychain.
             guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+            CrashReporting.start()
             let connection = Self.shared
             Task { await connection.connect() }
             Self.followSignIn(connection)

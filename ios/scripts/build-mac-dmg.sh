@@ -20,6 +20,8 @@
 #   MAC_KEYCHAIN       keychain holding the identity (passed to codesign)
 #   VERTEX_UPDATE_PUBLIC_KEY  Sparkle EdDSA public key put in the app (default:
 #                      project.yml's). Empty: the app does not update itself.
+#   VERTEX_SENTRY_DSN  Sentry DSN put in the app for crash and error reports
+#                      (default: project.yml's, empty: the app sends none).
 #   SPARKLE_ED_KEY_FILE file with Sparkle's EdDSA private key (base64, as
 #                      `generate_keys -x` writes it): also writes
 #                      Vertex-<version>.dmg.sparkle.json, the DMG's signature,
@@ -72,6 +74,7 @@ xcodebuild build \
   ONLY_ACTIVE_ARCH=NO \
   "MARKETING_VERSION=$VERSION" "CURRENT_PROJECT_VERSION=$BUILD_NUMBER" \
   ${VERTEX_UPDATE_PUBLIC_KEY:+"VERTEX_UPDATE_PUBLIC_KEY=$VERTEX_UPDATE_PUBLIC_KEY"} \
+  ${VERTEX_SENTRY_DSN:+"VERTEX_SENTRY_DSN=$VERTEX_SENTRY_DSN"} \
   ${BUNDLE_ID:+"PRODUCT_BUNDLE_IDENTIFIER=$BUNDLE_ID"} \
   "${sign_args[@]}" \
   | { if command -v xcbeautify >/dev/null; then xcbeautify --quiet; else cat; fi; }

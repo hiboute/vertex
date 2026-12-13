@@ -39,6 +39,8 @@
 		<key>CFBundleURLSchemes</key><array><string>harness</string></array>
 	</dict></array>
 	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+	<!-- Crash reports (CrashReporting.swift): empty sends nothing. -->
+	<key>VertexSentryDSN</key><string>$(VERTEX_SENTRY_DSN)</string>
 	<key>UIBackgroundModes</key><array><string>fetch</string></array>
 	<key>BGTaskSchedulerPermittedIdentifiers</key><array><string>dev.vertex.harness.refresh</string></array>
 </dict>

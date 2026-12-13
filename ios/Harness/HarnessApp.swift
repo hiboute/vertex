@@ -9,6 +9,8 @@ struct HarnessApp: App {
     @AppStorage("appearance") private var appearance = "system"
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    init() { CrashReporting.start() }
+
     var body: some Scene {
         WindowGroup {
             Group {
