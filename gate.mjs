@@ -1546,6 +1546,20 @@ export const fixCookies = (headers, insecure = INSECURE) => {
 }
 
 const isEntry = (req, url) => req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html') && !url.searchParams.has('token')
+/**
+ * Where to send a page opened from another site that dsh refused, or null. dsh refuses any request the browser marks
+ * cross-site with a 403 "forbidden" (isTrustedApiRequest), so a signed-in person following a link to Vertex from
+ * another site saw only that word. Only a top-level page load of the web app is sent on, through bounce(), whose own
+ * load is same-origin: dsh's API (/api/) and plugin routes (/__*) stay refused, as do frames, fetches and other methods.
+ */
+export const reopenTarget = (req, url) => {
+  if (req.method !== 'GET' || req.headers['sec-fetch-site'] !== 'cross-site') return null
+  // A navigation the offline page's service worker passes on (gate/offline.mjs) arrives with dest "empty"; a frame
+  // ("iframe") is not sent on, and the hop page itself refuses to be framed.
+  if (req.headers['sec-fetch-mode'] !== 'navigate' || !['document', 'empty'].includes(req.headers['sec-fetch-dest'])) return null
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/__') || /^\/[\/\\]/.test(url.pathname)) return null
+  return url.pathname + url.search
+}
 
 // Versioned URL: Cloudflare gives .js a 4 h browser cache whatever the gate
 // sends, so a changed script needs a new address to reach open browsers.
@@ -1653,6 +1667,7 @@ async function proxy(req, res, url, dsh) {
   const page = wantsHtml(req)
   if (page) headers['accept-encoding'] = 'identity'
   const entry = isEntry(req, url)
+  const reopen = reopenTarget(req, url)
   const up = http.request({ host: '127.0.0.1', port: dsh.port, method: req.method, path: req.url, headers }, (ur) => {
     if (signed && ur.statusCode === 401) dsh.auth.invalidate()
     if (entry && ur.statusCode === 401) {
@@ -1660,6 +1675,10 @@ async function proxy(req, res, url, dsh) {
       if (!dsh.token) return send(res, 502, 'Vertex did not accept the sign-in; reload in a few seconds.\n', { 'content-type': 'text/plain', 'retry-after': '5' })
       // From another site, hop through a page first (see bounce()).
       return crossSite(req) ? bounce(res, `/?token=${dsh.token}`) : redirect(res, `/?token=${dsh.token}`)
+    }
+    if (reopen && ur.statusCode === 403) {
+      ur.resume()
+      return bounce(res, reopen, { 'cache-control': 'no-store' })
     }
     const out = fixCookies({ ...ur.headers })
     // Nobody else's page may frame the harness (no Access page in front now).
