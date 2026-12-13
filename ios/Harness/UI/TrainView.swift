@@ -9,6 +9,9 @@ import UniformTypeIdentifiers
 /// the app only talks to the harness (`/api/train/*`). Refreshes every 3 s
 /// while a run is active, 15 s otherwise.
 struct TrainView: View {
+    #if os(macOS)
+    @Environment(\.macPageMetrics) private var metrics
+    #endif
     @Environment(HarnessStore.self) private var store
     @State private var state: Train.State?
     @State private var error: String?
@@ -170,6 +173,29 @@ struct TrainView: View {
     // MARK: Configure
 
     @ViewBuilder private func configure(_ s: Train.State) -> some View {
+        #if os(macOS)
+        let narrow = metrics.available <= 760
+        let layout = narrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+                            : AnyLayout(HStackLayout(alignment: .top, spacing: 20))
+        layout {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) { model(s) }.macCard()
+                VStack(alignment: .leading, spacing: 12) { dataset(s) }.macCard()
+                VStack(alignment: .leading, spacing: 12) { parameters }.macCard()
+                VStack(alignment: .leading, spacing: 12) { output }.macCard()
+            }
+            VStack(alignment: .leading, spacing: 12) { preview(s) }.macCard().frame(width: narrow ? nil : 340)
+        }.padding(.top, 10)
+        #else
+        model(s)
+        dataset(s)
+        parameters
+        output
+        preview(s)
+        #endif
+    }
+
+    private func model(_ s: Train.State) -> some View {
         Section("Model") {
             Picker("Source", selection: $draft.fromLibrary) {
                 Text("Spark Library").tag(true)
@@ -197,6 +223,9 @@ struct TrainView: View {
                 ForEach(s.sparks) { sp in Text(sp.serving.isEmpty ? sp.node : "\(sp.node), serves \(sp.serving)").tag(sp.node) }
             }
         }
+    }
+
+    private func dataset(_ s: Train.State) -> some View {
         Section {
             Picker("Source", selection: $draft.fromUpload) {
                 Text("Upload").tag(true)
@@ -231,7 +260,9 @@ struct TrainView: View {
             }
             TextField("Evaluation split (optional, or auto)", text: $draft.evalSplit).focused($typing)
         } header: { Text("Dataset") } footer: { Text("CSV, JSONL, JSON, Parquet, TXT or MD, up to 512 MB.") }
-        parameters
+    }
+
+    private var output: some View {
         Section("Output") {
             Label("LoRA adapter, always", systemImage: "checkmark").foregroundStyle(Theme.secondary)
             Toggle("Merged model in the Spark Library", isOn: $draft.merged)
@@ -239,7 +270,6 @@ struct TrainView: View {
                 ForEach(Train.ggufs, id: \.0) { Text($0.1).tag($0.0) }
             }
         }
-        preview(s)
     }
 
     @ViewBuilder private var parameters: some View {

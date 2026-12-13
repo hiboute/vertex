@@ -43,6 +43,12 @@ struct HarnessSettingsView: View {
     }
 
     private func load() async {
+        #if DEBUG
+        if Demo.isOn {
+            settings = try? HarnessSettings(Demo.settingsHost.call("settings/describe", [:]))
+            return
+        }
+        #endif
         do { settings = HarnessSettings(try await store.rpc.call("settings/describe")); error = nil }
         catch let e { error = e.localizedDescription }
     }
@@ -55,6 +61,9 @@ struct NamespaceForm: View {
 
     @Environment(HarnessStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    #if os(macOS)
+    @Environment(\.macPageClose) private var page
+    #endif
     @State private var edits = SettingsEdits()
     @State private var saving = false
     @State private var error: String?
@@ -62,7 +71,7 @@ struct NamespaceForm: View {
     var body: some View {
         let fields = namespace.fields
         let sections = Dictionary(grouping: fields, by: { $0.section ?? "" })
-        Form {
+        PageForm {
             Group {
                 if fields.isEmpty {
                     Text("Nothing to configure here.").foregroundStyle(Theme.secondary)
@@ -77,6 +86,19 @@ struct NamespaceForm: View {
             .dsRows()
         }
         .dsGroupedList()
+        #if os(macOS)
+        .macPageRail(inset: 16)
+        .safeAreaInset(edge: .bottom) {
+            if page != nil && writable {
+                HStack {
+                    Spacer()
+                    Button(saving ? "Saving…" : "Save") { Task { await save() } }
+                        .buttonStyle(.dsPrimary)
+                        .disabled(edits.isEmpty || saving)
+                }.macPageRail().padding(.vertical, 16)
+            }
+        }
+        #endif
         .navigationTitle(namespace.title).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {

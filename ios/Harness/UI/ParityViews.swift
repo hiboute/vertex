@@ -24,6 +24,9 @@ struct ConnectorsView: View {
 
     /// Pushed from Settings: no stack or Done of its own.
     var embedded = false
+    #if os(macOS)
+    var pluginTab = false
+    #endif
 
     var body: some View {
         MaybeNavigationStack(embedded: embedded) {
@@ -52,6 +55,16 @@ struct ConnectorsView: View {
                         }
                     } header: {
                         if embedded {
+                            #if os(macOS)
+                            if pluginTab {
+                                HStack {
+                                    Text("MCP servers").font(Typo.bodyStrong)
+                                    Spacer()
+                                    Button { editing = ConnectorDraft(.null) } label: { Label("Add server", systemImage: "plus") }
+                                        .buttonStyle(.dsPrimary).accessibilityIdentifier("connectors.add")
+                                }
+                            }
+                            #endif
                             Text("Register Model Context Protocol servers. Enabled servers expose their tools to every agent session as mcp__<name>__<tool>.")
                                 .textCase(nil)
                         }
@@ -69,7 +82,7 @@ struct ConnectorsView: View {
                 if !embedded { DoneToolbarItem() }
                 #if os(macOS)
                 // The Mac page has its own header; the Settings pane keeps the toolbar button.
-                if embedded {
+                if embedded && !pluginTab {
                     ToolbarItem(placement: .primaryAction) {
                         Button { editing = ConnectorDraft(.null) } label: { Image(systemName: "plus") }
                             .accessibilityLabel("Add server").accessibilityIdentifier("connectors.add")
@@ -82,9 +95,12 @@ struct ConnectorsView: View {
                 }
                 #endif
             }
-            .macPageHeader(embedded ? "" : "Connectors", subtitle: "MCP servers the agent can use.", onlyInPage: true) {
+            #if os(macOS)
+            .macPageHeader("Connectors", subtitle: "MCP servers the agent can use.", onlyInPage: true) {
                 Button { editing = ConnectorDraft(.null) } label: { Label("Add server", systemImage: "plus") }
+                    .buttonStyle(.dsPrimary).accessibilityIdentifier("connectors.add")
             }
+            #endif
             .sheet(item: $editing) { d in
                 ConnectorEditor(draft: d) { draft in await save(draft) }.dsSheet()
             }
@@ -456,7 +472,11 @@ struct PluginsView: View {
     @State private var page: PluginsPage?
     @State private var settings = HarnessSettings()
     @State private var manageable = true
+    #if DEBUG && os(macOS)
+    @State private var tab = UserDefaults.standard.string(forKey: "VertexSnapshotPluginTab") ?? "installed"
+    #else
     @State private var tab = "installed"
+    #endif
     #if os(macOS)
     @State private var setupOpen = false
     #endif
@@ -467,12 +487,178 @@ struct PluginsView: View {
     /// Pushed from Settings: no stack or Done of its own.
     var embedded = false
 
+    #if os(macOS)
+    @State private var modules: Set<String> = []
+    @State private var adding = false
+    @State private var refreshing = false
+    @State private var refreshID = UUID()
+    private var tabs: [(String, String)] { page?.tabs(activeModules: modules) ?? [] }
+
+    var body: some View {
+        MaybeNavigationStack(embedded: embedded) {
+            VStack(spacing: 0) {
+                if !embedded {
+                    MacPageHeader(title: "Plugins", subtitle: "Install, enable, and configure plugins", search: nil,
+                                  actions: { pluginActions }, help: "Plugins run with your account’s access on the server.")
+                }
+                if tabs.count > 1 || embedded {
+                    HStack {
+                        if tabs.count > 1 { Segmented(options: tabs, selection: $tab) }
+                        if embedded { Spacer(minLength: 0); pluginActions }
+                    }.macPageRail().padding(.top, 8).padding(.bottom, 16)
+                }
+                if let error { Text(error).foregroundStyle(Theme.danger).macPageRail() }
+                if let notice { Label(notice, systemImage: "info.circle").foregroundStyle(Theme.warnText).macPageRail() }
+                if !manageable {
+                    Text("Plugins cannot be installed or switched on this server.").foregroundStyle(Theme.secondary).macPageRail()
+                }
+                if let page {
+                    tabContent(page).id(refreshID)
+                } else if error == nil {
+                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Theme.bg)
+            .sheet(isPresented: $setupOpen, onDismiss: { Task { await load() } }) {
+                MacServerSheet(section: .setup)
+            }
+            .sheet(isPresented: $adding) {
+                MacAddPlugin { message in
+                    notice = message
+                    tab = "installed"
+                    await load()
+                    await store.refreshPluginNavigation()
+                }
+            }
+            .task(id: store.pluginUpdates.revision) { await load() }
+        }
+    }
+
+    private var pluginActions: some View {
+        HStack(spacing: 16) {
+            Button {
+                Task {
+                    refreshing = true
+                    await load()
+                    refreshID = UUID()
+                    refreshing = false
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.clockwise").font(.ui(size: 12))
+                    if !embedded { Text("Refresh") }
+                }
+            }
+            .buttonStyle(.dsOutline).disabled(refreshing)
+            .accessibilityLabel("Refresh").accessibilityIdentifier("plugins.refresh")
+            if manageable && page != nil {
+                MacAddPluginButton(compact: embedded, add: { adding = true }) {
+                    var items: [NativeMenu.Item] = []
+                    if page?.discoverAvailable == true {
+                        items.append(.action("Discover plugins", symbol: "magnifyingglass") { tab = "discover" })
+                    }
+                    if store.offersPluginSetup {
+                        items.append(.action("Choose plugins…", symbol: "checklist") { setupOpen = true })
+                    }
+                    items.append(.action("Create your plugin", symbol: "plus") { Task { await store.startPluginSession() } })
+                    NativeMenu.popUp(items)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func tabContent(_ page: PluginsPage) -> some View {
+        switch tab {
+        case "connectors": ConnectorsView(embedded: true, pluginTab: true).environment(\.macPageClose, nil)
+        case "skills": MacSkillsView()
+        case "discover": PageList { discover }
+        case "updates":
+            PageList {
+                MacPluginUpdateSections(model: store.pluginUpdates, installed: { tab = "installed" }, changed: { await load() })
+            }
+        default:
+            PageList {
+                VStack(alignment: .leading, spacing: 44) {
+                    if !page.builtIn.isEmpty {
+                        VStack(alignment: .leading, spacing: 18) {
+                            sectionTitle("Built-in plugin settings")
+                            ForEach(page.builtIn) { card in
+                                NavigationLink { builtInPage(card).macBackHeader("Plugins", card.title) } label: {
+                                    MacPluginLabel(artwork: .asset(card.artwork), title: card.title, summary: card.summary)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("plugins.builtin.\(card.id)")
+                            }
+                        }
+                    }
+                    if !page.experimentalAll.isEmpty {
+                        VStack(alignment: .leading, spacing: 18) {
+                            HStack {
+                                sectionTitle("Experimental plugins")
+                                Spacer()
+                                if page.experimentalAll.count > page.experimental.count {
+                                    NavigationLink { experimentalMore.macBackHeader("Plugins", "Experimental plugins") } label: {
+                                        HStack(spacing: 8) {
+                                            Text("More").font(.ui(size: 14))
+                                            Image(systemName: "chevron.right").font(.ui(size: 10))
+                                        }.foregroundStyle(Theme.secondary)
+                                    }.buttonStyle(.plain)
+                                }
+                            }
+                            ForEach(page.experimental) { bundleRow($0) }
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 18) {
+                        sectionTitle("Installed plugins")
+                        if page.installed.isEmpty { Text("No plugins are installed yet.").foregroundStyle(Theme.secondary) }
+                        ForEach(page.installed) { bundleRow($0) }
+                    }
+                    NavigationLink("Plugin inventory") { PluginInventoryView().macBackHeader("Plugins", "Plugin inventory") }
+                        .buttonStyle(.dsOutline)
+                }
+            }
+        }
+    }
+
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text).font(.ui(size: 14, weight: .medium)).frame(minHeight: 20).accessibilityAddTraits(.isHeader)
+    }
+
+    private func bundleRow(_ b: PluginBundle) -> some View {
+        let namespaces = settings.namespaces.filter { b.entryIDs.contains($0.ns) }
+        return HStack(spacing: 24) {
+            NavigationLink {
+                if namespaces.count == 1, let ns = namespaces.first {
+                    NamespaceForm(namespace: ns, writable: settings.writable) { await load() }
+                        .macBackHeader("Plugins", b.title)
+                } else {
+                    PageList {
+                        Text(b.name).font(Typo.footnote).foregroundStyle(Theme.tertiary)
+                        if let summary = b.summary { Text(summary).textSelection(.enabled) }
+                        if let problem = b.error { Text(problem).foregroundStyle(Theme.danger) }
+                        if let reason = b.readOnlyReason { Text(reason).foregroundStyle(Theme.secondary) }
+                        ForEach(namespaces) { ns in
+                            NavigationLink(ns.title) {
+                                NamespaceForm(namespace: ns, writable: settings.writable) { await load() }.macBackHeader(b.title, ns.title)
+                            }.buttonStyle(.dsOutline)
+                        }
+                    }.macBackHeader("Plugins", b.title)
+                }
+            } label: {
+                MacPluginLabel(artwork: .manifest(b.iconDataURL), title: b.title, summary: b.summary,
+                               experimental: b.isExperimental, problem: b.error != nil)
+            }
+            .buttonStyle(.plain)
+            Toggle(isOn: Binding(get: { b.enabled }, set: { on in Task { await set(b, on) } })) { EmptyView() }
+                .accessibilityLabel(b.title).toggleStyle(DSToggleStyle()).fixedSize()
+                .disabled(!manageable || !b.canToggle || busy.contains(b.name))
+                .accessibilityIdentifier("plugins.bundle.\(PluginBundle.shortName(b.name))")
+        }
+    }
+    #else
     private var tabs: [(String, String)] {
-        var options = [("installed", "Installed"), ("discover", "Discover")]
-        #if os(macOS)
-        options.append(("updates", "Updates"))
-        #endif
-        return options
+        [("installed", "Installed"), ("discover", "Discover")]
     }
 
     var body: some View {
@@ -488,10 +674,6 @@ struct PluginsView: View {
                     if let page {
                         switch tab {
                         case "discover" where page.discoverAvailable: discover
-                        #if os(macOS)
-                        case "updates" where page.discoverAvailable:
-                            MacPluginUpdateSections(model: store.pluginUpdates, installed: { tab = "installed" }, changed: { await load() })
-                        #endif
                         default: installed(page)
                         }
                     }
@@ -514,32 +696,11 @@ struct PluginsView: View {
             .refreshable { await load() }
             .navigationTitle(embedded ? "Built-in plugins" : "Plugins").navigationBarTitleDisplayMode(.inline)
             .toolbar { if !embedded { DoneToolbarItem() } }
-            #if os(macOS)
-            .sheet(isPresented: $setupOpen, onDismiss: { Task { await load() } }) {
-                MacServerSheet(section: .setup)
-            }
-            .task(id: store.pluginUpdates.revision) { await load() }
-            #else
             .task { await load() }
-            #endif
         }
     }
 
     @ViewBuilder private func installed(_ page: PluginsPage) -> some View {
-        #if os(macOS)
-        if page.discoverAvailable && store.offersPluginSetup {
-            HStack {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Plugins setup").font(Typo.bodyStrong)
-                    Text("Choose a set of plugins to install together.").font(Typo.footnote).foregroundStyle(Theme.secondary)
-                }
-                Spacer()
-                Button("Choose plugins…") { setupOpen = true }
-                    .buttonStyle(.dsPrimary)
-                    .accessibilityIdentifier("plugins.setup")
-            }.macCard()
-        }
-        #endif
         if !page.builtIn.isEmpty {
             Section("Built-in plugin settings") {
                 ForEach(page.builtIn) { card in
@@ -570,9 +731,15 @@ struct PluginsView: View {
         }
     }
 
+    #endif
+
     private var experimentalMore: some View {
         PageList {
+            #if os(macOS)
+            VStack(alignment: .leading, spacing: 18) { ForEach(page?.experimentalAll ?? []) { bundleRow($0) } }
+            #else
             Group { ForEach(page?.experimentalAll ?? []) { b in bundleRow(b) } }.dsRows()
+            #endif
         }
         .dsGroupedList()
         .navigationTitle("Experimental plugins").navigationBarTitleDisplayMode(.inline)
@@ -601,6 +768,7 @@ struct PluginsView: View {
         }
     }
 
+    #if os(iOS)
     private func bundleRow(_ b: PluginBundle) -> some View {
         Toggle(isOn: Binding(get: { b.enabled }, set: { on in Task { await set(b, on) } })) {
             PluginRowLabel(artwork: .manifest(b.iconDataURL), title: b.title, summary: b.summary,
@@ -610,10 +778,18 @@ struct PluginsView: View {
         .accessibilityIdentifier("plugins.bundle.\(PluginBundle.shortName(b.name))")
     }
 
+    #endif
+
     private func load() async {
         #if DEBUG
         if Demo.isOn {
+            #if os(macOS)
+            modules = ["@local/vertex-skills", "@local/mcp-connectors"]
+            settings = HarnessSettings(["namespaces": [["ns": "agent-loop"], ["ns": "bash-sandbox"], ["ns": "subagent"], ["ns": "web"]]])
+            page = PluginsPage(bundles: Demo.desktopBundles.compactMap(PluginBundle.init), servedNamespaces: Set(settings.namespaces.map(\.ns)))
+            #else
             page = PluginsPage(bundles: Demo.bundles.compactMap(PluginBundle.init), servedNamespaces: ["agent-loop", "bash-sandbox", "subagent"])
+            #endif
             return
         }
         #endif
@@ -621,10 +797,16 @@ struct PluginsView: View {
             let inv = try await store.rpc.call("pluginInventory/list")
             manageable = inv["managementAvailable"]?.bool == true
             let bundles = manageable ? try await store.rpc.call("pluginManager/listBundles") : .array([])
-            if let s = try? await store.rpc.call("settings/describe") { settings = HarnessSettings(s) }
+            let described = try? await store.rpc.call("settings/describe")
+            settings = described.map(HarnessSettings.init) ?? HarnessSettings()
             page = PluginsPage(bundles: (bundles.array ?? []).compactMap(PluginBundle.init),
                                servedNamespaces: Set(settings.namespaces.map(\.ns)))
+            #if os(macOS)
+            modules = NavEntry.activeModules(inv)
+            if !tabs.contains(where: { $0.0 == tab }) { tab = "installed" }
+            #else
             if page?.discoverAvailable != true { tab = "installed" }
+            #endif
             error = nil
         } catch let e { error = e.localizedDescription }
     }
@@ -636,7 +818,11 @@ struct PluginsView: View {
             let change = PluginChange(try await store.rpc.call("pluginManager/setBundleEnabled", ["name": .string(b.name), "enabled": .bool(on)]))
             notice = change.message
             await load()
+            #if os(macOS)
+            await store.refreshPluginNavigation()
+            #else
             await store.loadNav()
+            #endif
         } catch let e { error = e.localizedDescription }
     }
 }

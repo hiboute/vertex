@@ -242,6 +242,46 @@ struct MacRootView: View {
     }
 }
 
+/// The plugin stylesheets set their own maximum width and inner padding.
+/// Share the result with the header, filters, scroll content and pushed pages.
+struct MacPageMetrics: Equatable {
+    let width: CGFloat
+    let gutter: CGFloat
+    let heading: CGFloat
+    let available: CGFloat
+
+    init(_ page: RootView.Sheet? = nil, available: CGFloat = MacLayout.page) {
+        self.available = available
+        let responsive = min(48, max(16, available * 0.04))
+        switch page {
+        case .projects: (width, gutter, heading) = (1080, available < 720 ? 16 : 32, 28)
+        case .artifacts: (width, gutter, heading) = (1080, 24, 28)
+        case .knowledge: (width, gutter, heading) = (1080, available < 720 ? 16 : 24, 25)
+        case .automation, .studio: (width, gutter, heading) = (1080, responsive, 20)
+        case .train: (width, gutter, heading) = (1180, responsive, 20)
+        case .sparks: (width, gutter, heading) = (1480, responsive, 20)
+        case .voice: (width, gutter, heading) = (.infinity, available <= 760 ? 16 : 32, 24)
+        case .compute: (width, gutter, heading) = (1280, 24, 24)
+        case .investigations: (width, gutter, heading) = (1100, 24, 24)
+        case .today: (width, gutter, heading) = (1060, 24, 24)
+        default: (width, gutter, heading) = (MacLayout.page, MacLayout.gutter, 28)
+        }
+    }
+
+    var contentWidth: CGFloat { max(0, min(available, width) - 2 * gutter) }
+}
+
+private enum MacPageMetricsKey: EnvironmentKey {
+    static let defaultValue = MacPageMetrics()
+}
+
+extension EnvironmentValues {
+    var macPageMetrics: MacPageMetrics {
+        get { self[MacPageMetricsKey.self] }
+        set { self[MacPageMetricsKey.self] = newValue }
+    }
+}
+
 /// A sidebar page in the main area. Its phone toolbar (Done, the + menu, the
 /// search drawer) is left out on the Mac; each page draws its header
 /// (`macPageHeader`) in its content instead.
@@ -249,14 +289,22 @@ struct MacPage<Content: View>: View {
     var page: RootView.Sheet
     var close: () -> Void
     @ViewBuilder var content: Content
-    @Environment(HarnessStore.self) private var store
-    @Environment(Connection.self) private var connection
-
     var body: some View {
-        Group {
-            if page.hasOwnMacHeader { content } else { content.macPageHeader(page.macTitle, subtitle: page.macSubtitle) }
+        GeometryReader { geometry in
+            Group {
+                if page.hasOwnMacHeader {
+                    content
+                } else {
+                    nativeBody.macPageHeader(page.macTitle, subtitle: page.macSubtitle)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .environment(\.macPageMetrics, MacPageMetrics(page, available: geometry.size.width))
         }
         .environment(\.macPageClose, close)
+        .scrollIndicators(.never)
+        .font(Typo.body)
+        .foregroundStyle(Theme.ink)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.bg)
         .padding(.top, MacChrome.header)
@@ -264,13 +312,24 @@ struct MacPage<Content: View>: View {
         .overlay(alignment: .top) { MacTitlebarArea().frame(height: MacChrome.header) }
         .onExitCommand(perform: close)
     }
+
+    @ViewBuilder private var nativeBody: some View {
+        switch page {
+        case .archived:
+            content // PageList supplies the margins.
+        default:
+            content
+                .macPageForm()
+        }
+    }
 }
 
 extension RootView.Sheet {
     /// Pages that draw their own header (search, actions, filters).
     var hasOwnMacHeader: Bool {
         self == .automation || self == .sparks || self == .studio || self == .voice || self == .train || self == .connectors
-            || self == .projects || self == .artifacts
+            || self == .projects || self == .artifacts || self == .plugins || self == .knowledge || self == .capabilities
+            || self == .nod || self == .today || self == .workspaces || self == .compute || self == .jobs
     }
     var macTitle: String {
         switch self {

@@ -298,28 +298,41 @@ struct Segmented: View {
 
     var body: some View {
         #if os(macOS)
-        // vertex-look filter tabs have no track and outline the active item.
-        HStack(spacing: 2) {
-            ForEach(options.indices, id: \.self) { i in
-                let (id, name) = options[i]
-                let on = id == selection
-                Button { selection = id } label: {
-                    Text(name).font(.ui(size: 13, weight: on ? .medium : .regular))
-                        .foregroundStyle(on ? Theme.ink : Theme.secondary)
-                        .padding(.horizontal, 10).frame(height: 28)
-                        .background(on ? Theme.bg : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(on ? Theme.hairline : .clear))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
+        ViewThatFits(in: .horizontal) {
+            desktopTabs(padding: 20).fixedSize()
+            desktopTabs(padding: 10).fixedSize()
+            ScrollView(.horizontal, showsIndicators: false) { desktopTabs(padding: 10) }
+                .frame(height: 34)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         #else
         phone
         #endif
     }
+
+    #if os(macOS)
+    private func desktopTabs(padding: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            ForEach(options.indices, id: \.self) { i in
+                let (id, name) = options[i]
+                let on = id == selection
+                Button { selection = id } label: {
+                    Text(name).font(.ui(size: 14, weight: on ? .medium : .regular))
+                        .foregroundStyle(on ? Theme.ink : Theme.secondary)
+                        .lineLimit(1)
+                        .padding(.horizontal, padding).frame(height: 30)
+                        .background(on ? Theme.tabSelection : .clear, in: RoundedRectangle(cornerRadius: 9))
+                        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(on ? Theme.borderStrong : .clear))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(Theme.tabSurface, in: RoundedRectangle(cornerRadius: 11))
+    }
+    #endif
 
     private var phone: some View {
         HStack(spacing: 4) {

@@ -101,17 +101,20 @@ struct DSButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         #if os(macOS)
-        // The Mac's page buttons use the web's 8 pt corners and outline.
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         configuration.label
-            .font(.ui(size: 13, weight: .medium))
+            .font(.ui(size: kind == .primary ? 14 : 13))
             .lineLimit(1)
             .padding(.horizontal, 12)
-            .frame(minHeight: 28)
-            .foregroundStyle(foreground)
-            .background(kind == .outline ? Theme.bg : background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .frame(minHeight: 32)
+            .foregroundStyle(kind == .primary && Theme.usesBrandGradient ? .white : foreground)
+            .background {
+                if kind == .primary { shape.fill(Theme.primaryFill) }
+                else { shape.fill(kind == .outline ? Theme.buttonSurface : background) }
+            }
             .overlay {
                 if kind == .outline || kind == .secondary {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.hairline, lineWidth: 1)
+                    shape.strokeBorder(Theme.borderStrong)
                 }
             }
             .contentShape(Rectangle())
@@ -318,12 +321,22 @@ private struct DSSwitch: View {
             configuration.label
             Spacer(minLength: 0)
             ZStack(alignment: configuration.isOn ? .trailing : .leading) {
+                #if os(macOS)
+                Capsule().fill(configuration.isOn ? DSToggleStyle.on : Theme.ink.opacity(0.20))
+                Circle().fill(configuration.isOn ? Theme.onAccent : Theme.ink.opacity(0.68))
+                    .padding(2)
+                #else
                 Capsule().fill(configuration.isOn ? DSToggleStyle.on : Color(uiColor: .systemFill))
                 Circle().fill(configuration.isOn ? Theme.onAccent : Color.white)
                     .padding(2)
                     .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
+                #endif
             }
+            #if os(macOS)
+            .frame(width: 36, height: 20)
+            #else
             .frame(width: 51, height: 31)
+            #endif
             .opacity(enabled ? 1 : 0.45)
             .animation(Motion.standard, value: configuration.isOn)
             .onTapGesture { if enabled { configuration.isOn.toggle() } }
@@ -364,8 +377,22 @@ struct DoneToolbarItem: ToolbarContent {
     }
 }
 
+/// macOS grouped Forms impose an extra, fixed inner width even inside a
+/// wider page. A List keeps the supplied width and scrolls with its sections.
+struct PageForm<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        #if os(macOS)
+        List { content }.listStyle(.inset).scrollContentBackground(.hidden)
+        #else
+        Form { content }
+        #endif
+    }
+}
+
 /// A list screen's container: a List on the phone; on the Mac a page column
-/// (centered, at most MacLayout.page wide, 28 pt margins) whose sections stack as cards.
+/// with the same margins as the page header whose sections stack as cards.
 struct PageList<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -387,9 +414,8 @@ struct PageList<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             content
         }
-        .padding(.horizontal, 28).padding(.vertical, 16)
-        .frame(maxWidth: MacLayout.page, alignment: .leading)
-        .frame(maxWidth: .infinity)
+        .padding(.vertical, 16)
+        .macPageRail()
     }
 
     /// Debug screenshots draw the page unscrolled: a bitmap of the window skips

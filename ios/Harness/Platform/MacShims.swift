@@ -19,9 +19,11 @@ enum MacLayout {
     static func columnWidth(for width: CGFloat) -> CGFloat {
         min(column, max(680, width * 0.64) + 32)
     }
-    /// A sidebar page's column (Automation tasks, Sparks, Projects...): as wide
-    /// relative to the sidebar as the web's pages.
-    static let page: CGFloat = 1040
+    /// The web manager measures 960 points inside its gutters. All pane chrome
+    /// and scroll content use the same outer width, even with a side panel open.
+    static let content: CGFloat = 960
+    static let gutter: CGFloat = 28
+    static let page = content + 2 * gutter
     /// User bubbles stay readable however wide the window is.
     static let bubble: CGFloat = 680
 }

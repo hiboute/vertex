@@ -67,14 +67,16 @@ struct ComputeView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PageForm {
                 if let error { Section { Text(error).font(Typo.footnote).foregroundStyle(Theme.danger) } }
+                #if os(iOS)
                 Section {
                     Picker("Section", selection: $tab) {
                         ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.segmented)
                 } footer: { Text("Manage inference capacity and compare outcomes on your own tasks.") }
+                #endif
                 if state == nil {
                     Section { ProgressView() }
                 } else {
@@ -86,6 +88,15 @@ struct ComputeView: View {
                     }
                 }
             }
+            #if os(macOS)
+            .macPageForm()
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Segmented(options: Tab.allCases.map { ($0.rawValue, $0.rawValue) },
+                          selection: Binding(get: { tab.rawValue }, set: { tab = Tab(rawValue: $0) ?? .queue }))
+                    .macPageRail().padding(.vertical, 8)
+            }
+            .macPageHeader("Compute", subtitle: "Manage inference capacity and compare outcomes on your own tasks.")
+            #endif
             .navigationTitle("Compute")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done", action: close) } }
             .refreshable { await load() }

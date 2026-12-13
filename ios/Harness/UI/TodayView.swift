@@ -47,6 +47,7 @@ struct TodayView: View {
             List {
                 if let error { Section { Text(error).font(Typo.footnote).foregroundStyle(Theme.danger) } }
                 if let notice { Section { Text(notice).font(Typo.footnote).foregroundStyle(Theme.secondary) } }
+                #if os(iOS)
                 Section {
                     Picker("Show", selection: $tab) {
                         ForEach(Tab.allCases, id: \.self) { t in
@@ -56,6 +57,7 @@ struct TodayView: View {
                     .pickerStyle(.segmented)
                     .listRowBackground(Color.clear)
                 }
+                #endif
                 switch tab {
                 case .today: todaySections
                 case .inbox: inboxSections
@@ -63,8 +65,25 @@ struct TodayView: View {
                 case .journal: journalSections
                 }
             }
+            #if os(macOS)
+            .macPageForm()
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Segmented(options: Tab.allCases.map { t in
+                    (t.rawValue, t == .inbox && !items.isEmpty ? "Inbox \(items.count)" : t.rawValue)
+                }, selection: Binding(get: { tab.rawValue }, set: { tab = Tab(rawValue: $0) ?? .today }))
+                .macPageRail().padding(.vertical, 8)
+            }
+            .macPageHeader("Today", onlyInPage: true) {
+                Menu {
+                    ForEach(TodayMore.allCases) { m in
+                        Button { morePath.append(m) } label: { Label(m.rawValue, systemImage: m.icon) }
+                    }
+                } label: { Label("More", systemImage: "ellipsis.circle") }
+                .menuStyle(.button)
+            }
+            #endif
             .navigationTitle("Today")
-            .navigationDestination(for: TodayMore.self) { $0.page }
+            .navigationDestination(for: TodayMore.self) { $0.page.macBackHeader("Today", $0.rawValue) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done", action: close) }
                 ToolbarItem(placement: .primaryAction) {

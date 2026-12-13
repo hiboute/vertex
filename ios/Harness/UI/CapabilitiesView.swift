@@ -57,6 +57,12 @@ struct CapabilitiesView: View {
                         }
                         .foregroundStyle(Theme.ink)
                         .swipeActions { Button("Delete", systemImage: "trash", role: .destructive) { deleting = p } }
+                        #if os(macOS)
+                        .contextMenu {
+                            Button("Edit") { editing = p }
+                            Button("Delete", role: .destructive) { deleting = p }
+                        }
+                        #endif
                     }
                 } header: { Text("Profiles") } footer: {
                     Text("Editing a profile makes a new revision; sessions keep the one they started with.")
@@ -100,6 +106,13 @@ struct CapabilitiesView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.bg)
+            #if os(macOS)
+            .macPageForm()
+            .macPageHeader("Capabilities", onlyInPage: true) {
+                Button { editing = Profile() } label: { Label("New profile", systemImage: "plus") }
+                    .buttonStyle(.dsPrimary)
+            }
+            #endif
             .navigationTitle("Capabilities")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -133,6 +146,13 @@ struct CapabilitiesView: View {
     private func close() { if let pageClose { pageClose() } else { dismiss() } }
 
     private func load() async {
+        #if DEBUG && os(macOS)
+        if Demo.isOn {
+            state = ["profiles": [["id": "review", "name": "Review", "mode": "limited", "revision": 2]],
+                     "sessions": [["id": .string(Demo.chatId), "title": "Review changes"]]]
+            return
+        }
+        #endif
         do { state = try await store.rpc.http("GET", "api/capability-profiles/state"); error = nil }
         catch HarnessError.remote(let code, let message) where code == "http-404" {
             FeatureAvailability.shared.note(HarnessError.remote(code: code, message: message), for: .projects)

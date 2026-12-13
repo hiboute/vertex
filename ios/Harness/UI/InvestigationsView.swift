@@ -41,7 +41,7 @@ struct InvestigationsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PageForm {
                 if let error { Section { Text(error).font(Typo.footnote).foregroundStyle(Theme.danger) } }
                 Section {
                     Picker("Investigation", selection: $id) {
@@ -123,10 +123,15 @@ struct InvestigationsView: View {
             Button("Delete notebook", role: .destructive) { confirmDelete = true }.disabled(busy)
         }
         Section {
+            #if os(macOS)
+            Segmented(options: Tab.allCases.map { ($0.rawValue, $0.rawValue) },
+                      selection: Binding(get: { tab.rawValue }, set: { tab = Tab(rawValue: $0) ?? .claims }))
+            #else
             Picker("Show", selection: $tab) {
                 ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
+            #endif
         }
         switch tab {
         case .claims: claims(n)

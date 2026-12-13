@@ -32,8 +32,20 @@ panel. The app signs in to one Vertex server, like the iPhone app (Access, then 
 The Mac follows [vertex-look](../vertex-look/client.js) for its light and dark
 colors, sidebar, page titles and new-session layout. Server theme colors and
 fonts take precedence. The message column tracks the width available between
-the sidebar and any open panel. Use `LookSnapshotTests` with
-`TEST_RUNNER_VERTEX_LOOK_DIR` set to a directory to render both window sizes.
+the sidebar and any open panel. The sidebar starts at 278 points and stays
+resizable. The session list scrolls independently. Links that no longer fit
+move into More. Each native page uses the same width for its title, actions,
+filters and content, following the corresponding web plugin's grid.
+
+To inspect the native routes and Settings panes, run
+`VertexMacTests/LookSnapshotTests/testMacPageGallery` in a test host with
+`VERTEX_MAC_BUNDLE_ID=dev.vertex.mac.lookhost` and an absolute output folder in
+`TEST_RUNNER_VERTEX_LOOK_DIR`. Use `TEST_RUNNER_VERTEX_LOOK_WIDTH` for the window
+width in points (860, 1440 or 2556), `TEST_RUNNER_VERTEX_LOOK_LIGHT=1` for light
+mode and `TEST_RUNNER_VERTEX_LOOK_THEME` for a local theme directory.
+`TEST_RUNNER_VERTEX_LOOK_PAGES=plugins,projects,chat` limits a run to those views.
+The gallery uses the demo account. Optional tabs in the app depend on the
+connected profile.
 
 The browser panel (the header's globe, ⌥⌘B) is the server's own Steel panel,
 the web app's "Steel browser" tab (`Mac/SteelPanel.swift`, shared logic in
@@ -101,7 +113,7 @@ The full protocol notes live in `docs/dsh-api-map.md`. In short:
 - **Files**: browse the workspace, read text with line numbers, zoom images, and review this session's edits as unified diffs. File paths in tool rows open the file.
 - **Jobs**: live output of background jobs (`job/follow`) with Stop; bash rows link to their job.
 - **Plugins and skills** support toggles on managed profiles. Discover searches configured markets and can show additional pages of results.
-- **Plugins on Mac** includes an Updates tab when Custom plugin markets is enabled. Review versions and sources, then update one plugin or all of them. Dependencies go first. Settings → Plugins setup opens the server's guided installer. Admins can open User access, Brand and Plugins for everyone here, including automatic plugin updates. Settings → Updates still controls updates to Vertex for Mac itself.
+- **Plugins on Mac** shows Discover and Updates when Custom plugin indexes is enabled. Active Vertex Skills and MCP Connectors plugins add their own tabs. Use Add plugin for a package or its menu for guided setup. Open an installed plugin to see its details and any settings its active entries serve. Review versions and sources, then update one plugin or all of them. Dependencies go first. Settings → Plugins setup opens the server's guided installer. Admins can open User access, Brand and Plugins for everyone here, including automatic plugin updates. Settings → Updates still controls updates to Vertex for Mac itself.
 - **Settings**: the server configuration as a native form generated from its schema, plus the app's own settings.
 - **Media and export**: full-screen images, camera capture, and session export (the host's ZIP archive or a Markdown transcript).
 - **Notifications**: approvals, questions and finished turns while the app is in the background, an app badge for what waits, and background refresh.

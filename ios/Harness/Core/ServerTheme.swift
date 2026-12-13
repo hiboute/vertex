@@ -80,6 +80,11 @@ final class ThemeOverrides: @unchecked Sendable {
     private let lock = NSLock()
     private var light: [String: UInt32] = [:]
     private var dark: [String: UInt32] = [:]
+    private var brandGradient = false
+    var usesBrandGradient: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return brandGradient
+    }
     private var regular: String?
     private var medium: String?
 
@@ -95,12 +100,13 @@ final class ThemeOverrides: @unchecked Sendable {
         return bold ? (medium ?? regular) : regular
     }
 
-    func set(colors: ServerThemeFile.Colors?, regular: String?, medium: String?) {
+    func set(colors: ServerThemeFile.Colors?, regular: String?, medium: String?, gradient: Bool = false) {
         let l = colors?.light.compactMapValues(ServerThemeFile.rgba) ?? [:]
         let d = colors?.dark.compactMapValues(ServerThemeFile.rgba) ?? [:]
         lock.lock(); defer { lock.unlock() }
         light = l; dark = d
         self.regular = regular; self.medium = medium
+        brandGradient = gradient
     }
 }
 
@@ -272,7 +278,7 @@ final class ServerTheme {
         } else {
             logoLight = nil; logoDark = nil
         }
-        ThemeOverrides.current.set(colors: file.colors, regular: regular, medium: medium)
+        ThemeOverrides.current.set(colors: file.colors, regular: regular, medium: medium, gradient: file.id == "loreal")
         self.file = file
         revision += 1
     }
@@ -311,8 +317,26 @@ struct ThemeGlow: View {
                 ZStack {
                     ForEach(Array(glows.enumerated()), id: \.offset) { _, g in
                         let rgba = ServerThemeFile.rgba(g.color) ?? 0
-                        RadialGradient(colors: [Color(UIColor(rgba: rgba)), Color(UIColor(rgba: rgba & 0xFFFF_FF00))],
-                                       center: UnitPoint(x: g.x, y: g.y), startRadius: 0, endRadius: side * g.radius)
+                        let anchor = UnitPoint(x: g.x, y: g.y)
+                        let colors = [Color(UIColor(rgba: rgba)), Color(UIColor(rgba: rgba & 0xFFFF_FF00))]
+                        #if os(macOS)
+                        // Beauty Tech uses percentage ellipses, transparent at 70%.
+                        // Older theme manifests only provide the vertical radius.
+                        if theme.file?.id == "loreal" {
+                            // Draw in a square first so the gradient reaches transparent
+                            // before its frame ends, even in very wide windows.
+                            let diameter = side * 2
+                            RadialGradient(colors: colors, center: .center, startRadius: 0, endRadius: side)
+                                .frame(width: diameter, height: diameter)
+                                .scaleEffect(x: geo.size.width / max(1, side) * max(0, g.radius - 0.05) * 0.7,
+                                             y: geo.size.height / max(1, side) * g.radius * 0.7)
+                                .position(x: g.x * geo.size.width, y: g.y * geo.size.height)
+                        } else {
+                            RadialGradient(colors: colors, center: anchor, startRadius: 0, endRadius: side * g.radius)
+                        }
+                        #else
+                        RadialGradient(colors: colors, center: anchor, startRadius: 0, endRadius: side * g.radius)
+                        #endif
                     }
                 }
             }

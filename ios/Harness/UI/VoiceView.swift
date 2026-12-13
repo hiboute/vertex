@@ -10,6 +10,9 @@ import AVFoundation
 /// your own voice and clones it (RecordVoiceSheet). Refreshes every
 /// 2 s while a take is generating, every 3 s while a voice is being created.
 struct VoiceView: View {
+    #if os(macOS)
+    @Environment(\.macPageMetrics) private var metrics
+    #endif
     @Environment(HarnessStore.self) private var store
     @State private var flags: VoiceStudio.Enabled?
     @State private var state: VoiceStudio.State?
@@ -84,8 +87,11 @@ struct VoiceView: View {
                     if !off, let s = state, let v = voice {
                         #if os(macOS)
                         // The web's layout: the voices on the left, speaking, the queue and history on the right.
-                        HStack(alignment: .top, spacing: 16) {
-                            voiceList(s, current: v).frame(width: 220)
+                        let narrow = metrics.available <= 760
+                        let columns = narrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+                                             : AnyLayout(HStackLayout(alignment: .top, spacing: 22))
+                        columns {
+                            voiceList(s, current: v).frame(width: narrow ? nil : min(320, max(240, metrics.contentWidth * 0.32)))
                             VStack(alignment: .leading, spacing: 16) {
                                 // One card each, as the web's "Speak as" box and its history.
                                 VStack(alignment: .leading, spacing: 12) { speakSection(s, voice: v) }.macCard()

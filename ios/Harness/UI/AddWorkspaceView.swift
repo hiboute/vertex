@@ -11,7 +11,7 @@ struct AddWorkspaceView: View {
         VStack(spacing: 0) {
             Segmented(options: Mode.allCases.map { ($0.rawValue, $0.rawValue) },
                       selection: Binding(get: { mode.rawValue }, set: { mode = Mode(rawValue: $0) ?? .clone }))
-                .padding(.horizontal, Space.l).padding(.vertical, Space.s)
+                .padding(.horizontal, Space.l).padding(.vertical, Space.s).macFilterRow()
             switch mode {
             case .clone: CloneFromGitHubView(onPick: onPick)
             case .folder: FolderBrowser(path: nil, onPick: onPick)
@@ -82,7 +82,16 @@ struct CloneFromGitHubView: View {
             }
         }
         .dsGroupedList()
+        #if os(macOS)
+        .macPageForm()
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if config?.auth.signedIn == true && selected == nil && job == nil {
+                TextField("Search repositories", text: $query).textFieldStyle(.roundedBorder).macPageRail().padding(.vertical, 8)
+            }
+        }
+        #else
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Search repositories")
+        #endif
         .task { await load() }
         .onDisappear { if let f = flow, f.isPending { Task { await GitWorkspace.cancelDevice(store.rpc, id: f.id) } } }
     }

@@ -7,7 +7,15 @@ import WebKit
 struct PluginArtwork: View {
     enum Source: Equatable { case asset(String), manifest(String?) }
     var source: Source
+    #if os(macOS)
+    var tile: CGFloat = 50
+    private let radius: CGFloat = 8
+    private var surface: Color { Theme.buttonSurface }
+    #else
     var tile: CGFloat = 40
+    private let radius = Radius.md
+    private var surface: Color { Theme.surface }
+    #endif
     private var art: CGFloat { tile * 0.75 }
 
     @State private var rendered: UIImage?
@@ -25,8 +33,8 @@ struct PluginArtwork: View {
         }
         .frame(width: art, height: art)
         .frame(width: tile, height: tile)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
+        .background(surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
         .task(id: "\(scheme)|\(String(describing: source))") {
             guard case .manifest(let url?) = source else { return }
             rendered = await SVGRaster.shared.image(url, size: art, dark: scheme == .dark) ?? UIImage(named: "PluginArtDefault")

@@ -54,27 +54,79 @@ struct SparksView: View {
         }
     }
 
+    #if os(macOS)
+    @Environment(\.macPageMetrics) private var metrics
+
+    @ViewBuilder private var desktop: some View {
+        let split = metrics.available > 900 && tab != "sparks"
+        let selection = tab == "discover" ? hubPick : devicePick
+        if tab == "sparks" {
+            PageList { rows }
+        } else {
+            HStack(alignment: .top, spacing: 12) {
+                if split || selection == nil {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 10) { rows }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 12)
+                    }
+                    .frame(width: split ? 406 : nil)
+                }
+                if split { Divider() }
+                if split || selection != nil {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if !split {
+                            Button {
+                                if tab == "discover" { hubPick = nil } else { devicePick = nil }
+                            } label: { Label("Back to models", systemImage: "chevron.left") }
+                                .buttonStyle(.plain).padding(.vertical, 8)
+                        }
+                        if let selection {
+                            if tab == "discover" {
+                                HubDetailView(repo: selection, live: live, run: { a, done in await run(a, done: done) }, onLog: { logJob = $0 })
+                                    .id(selection)
+                            } else {
+                                DeviceDetailView(modelId: selection, live: live, run: { a, done in await run(a, done: done) }, onLog: { logJob = $0 })
+                                    .id(selection)
+                            }
+                        } else {
+                            Text("Select a model to see its details.").foregroundStyle(Theme.secondary).padding(.top, 16)
+                        }
+                    }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+            }.macPageRail()
+        }
+    }
+    #endif
+
+    @ViewBuilder private var rows: some View {
+        Group {
+            if let error { Text(error).foregroundStyle(Theme.danger) }
+            if let notice { Label(notice, systemImage: "checkmark.circle").foregroundStyle(Theme.success) }
+            if let s = state {
+                if !s.controls {
+                    Text("Read only: the server has no console token (SPARK_CONSOLE_TOKEN).")
+                        .font(Typo.footnote).foregroundStyle(Theme.secondary)
+                }
+                switch tab {
+                case "discover": discover(s)
+                case "device": device(s)
+                default: sparksAndActivity(s)
+                }
+            }
+        }
+        .dsRows()
+    }
+
     var body: some View {
         NavigationStack {
-            PageList {
-                Group {
-                    if let error { Text(error).foregroundStyle(Theme.danger) }
-                    if let notice { Label(notice, systemImage: "checkmark.circle").foregroundStyle(Theme.success) }
-                    if let s = state {
-                        if !s.controls {
-                            Text("Read only: the server has no console token (SPARK_CONSOLE_TOKEN).")
-                                .font(Typo.footnote).foregroundStyle(Theme.secondary)
-                        }
-                        switch tab {
-                        case "discover": discover(s)
-                        case "device": device(s)
-                        default: sparksAndActivity(s)
-                        }
-                    }
-                }
-                .dsRows()
+            Group {
+                #if os(macOS)
+                desktop
+                #else
+                PageList { rows }.dsGroupedList()
+                #endif
             }
-            .dsGroupedList()
             .safeAreaInset(edge: .top) { header }
             #if os(iOS)
             .searchable(text: $query, prompt: prompt)
@@ -99,12 +151,14 @@ struct SparksView: View {
                     Link(destination: console) { Label("Open console", systemImage: "arrow.up.right.square") }
                 }
             }
+            #if os(iOS)
             .navigationDestination(item: $hubPick) { repo in
                 HubDetailView(repo: repo, live: live, run: { a, done in await run(a, done: done) }, onLog: { logJob = $0 })
             }
             .navigationDestination(item: $devicePick) { id in
                 DeviceDetailView(modelId: id, live: live, run: { a, done in await run(a, done: done) }, onLog: { logJob = $0 })
             }
+            #endif
             .task {
                 var tick = 0
                 while !Task.isCancelled {
@@ -156,22 +210,11 @@ struct SparksView: View {
             Segmented(options: Self.tabs, selection: $tab)
                 .accessibilityIdentifier("sparks.tabs")
             if let s = state, !s.sparks.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Space.s) {
-                        ForEach(s.sparks) { SparkChip(spark: $0) }
-                        let running = s.jobs.filter(\.isRunning).count
-                        if running > 0 {
-                            Button { tab = "sparks" } label: {
-                                Text(running == 1 ? "1 job running" : "\(running) jobs running")
-                                    .font(Typo.captionStrong).foregroundStyle(Theme.brand)
-                                    .padding(.horizontal, 10).padding(.vertical, 5)
-                                    .background(Theme.accentTint, in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("sparks.jobsChip")
-                        }
-                    }
-                }
+                #if os(macOS)
+                WrapRow(spacing: Space.s, leading: true) { chips(s) }
+                #else
+                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: Space.s) { chips(s) } }
+                #endif
             }
             if tab == "discover" {
                 HStack(spacing: Space.m) {
@@ -189,6 +232,21 @@ struct SparksView: View {
         }
         .padding(.horizontal, Space.l).padding(.vertical, Space.s).background(Theme.groupedBg)
         .macFilterRow()
+    }
+
+    @ViewBuilder private func chips(_ s: Sparks.State) -> some View {
+        ForEach(s.sparks) { SparkChip(spark: $0) }
+        let running = s.jobs.filter(\.isRunning).count
+        if running > 0 {
+            Button { tab = "sparks" } label: {
+                Text(running == 1 ? "1 job running" : "\(running) jobs running")
+                    .font(Typo.captionStrong).foregroundStyle(Theme.brand)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(Theme.accentTint, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("sparks.jobsChip")
+        }
     }
 
     private func filterMenu<T: Hashable>(_ title: String, selection: Binding<T>, all: [T], label: KeyPath<T, String>) -> some View {

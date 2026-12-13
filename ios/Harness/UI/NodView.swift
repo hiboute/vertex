@@ -26,12 +26,19 @@ struct NodView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                #if os(macOS)
+                Segmented(options: Tab.allCases.map { t in
+                    (t.rawValue, t == .computer && !waiting.isEmpty ? "\(t.rawValue) · \(waiting.count)" : t.rawValue)
+                }, selection: Binding(get: { tab.rawValue }, set: { tab = Tab(rawValue: $0) ?? .chat }))
+                .padding(.horizontal, Space.l).padding(.vertical, 8)
+                #else
                 Picker("View", selection: $tab) {
                     ForEach(Tab.allCases, id: \.self) { t in
                         Text(t == .computer && !waiting.isEmpty ? "\(t.rawValue) · \(waiting.count)" : t.rawValue).tag(t)
                     }
                 }
                 .pickerStyle(.segmented).padding(.horizontal, Space.l).padding(.vertical, Space.s)
+                #endif
                 statusLine
                 if let error {
                     Text(error).font(Typo.footnote).foregroundStyle(Theme.danger)
@@ -46,6 +53,14 @@ struct NodView: View {
                 }
             }
             .background(Theme.bg)
+            #if os(macOS)
+            .macPageRail(inset: Space.l)
+            .macPageHeader("Nod", onlyInPage: true) {
+                Button { Task { await load() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                if working { Button("Stop Nod", role: .destructive) { Task { await run { _ = try await post("stop", [:]) } } } }
+                if let site, let u = URL(string: site) { Button("Open in browser") { openURL(u) } }
+            }
+            #endif
             .navigationTitle("Nod")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
