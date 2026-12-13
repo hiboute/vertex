@@ -34,8 +34,31 @@ enum WebSidebar {
       const rowAction = b => /panelUnpin/.test(b.className || '')
         || /^(un)?pin\\b.*\\bsidebar$/i.test((b.getAttribute('aria-label') || '').trim());
       const rows = [...nav.querySelectorAll('button[aria-label]')].filter(b => !b.hasAttribute('aria-expanded') && !rowAction(b));
+      // dsh's product icons are `<svg><use href="#dsw-icon-…"/></svg>`, pointing at a symbol of the
+      // page's icon sprite: alone, that markup draws nothing. Inline the symbol (its viewBox and
+      // stroke attributes on the svg, its shapes in place of the use).
+      const svgOf = b => {
+        const s = b.querySelector('svg');
+        if (!s) return null;
+        const c = s.cloneNode(true);
+        for (const u of [...c.querySelectorAll('use')]) {
+          const ref = u.getAttribute('href') || u.getAttribute('xlink:href') || '';
+          const t = ref.startsWith('#') ? document.getElementById(ref.slice(1)) : null;
+          if (!t) continue;
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          if (t.tagName.toLowerCase() === 'symbol' || t.tagName.toLowerCase() === 'svg') {
+            for (const a of [...t.attributes]) {
+              if (a.name === 'viewBox') { if (!c.getAttribute('viewBox')) c.setAttribute('viewBox', a.value); }
+              else if (a.name !== 'id' && a.name !== 'xmlns') g.setAttribute(a.name, a.value);
+            }
+            for (const k of t.childNodes) g.appendChild(k.cloneNode(true));
+          } else g.appendChild(t.cloneNode(true));
+          u.replaceWith(g);
+        }
+        return c.outerHTML;
+      };
       if (!rows.length) return null;
-      return JSON.stringify(rows.map(b => ({ label: b.getAttribute('aria-label'), svg: b.querySelector('svg')?.outerHTML ?? null })));
+      return JSON.stringify(rows.map(b => ({ label: b.getAttribute('aria-label'), svg: svgOf(b) })));
     })()
     """
 
@@ -52,10 +75,33 @@ enum WebSidebar {
       const menu = [...document.querySelectorAll('[role="menu"]')].find(m => m.getClientRects().length > 0);
       const items = menu ? [...menu.querySelectorAll('button[role="menuitem"]')] : [];
       if (!items.length) { if (more.getAttribute('aria-expanded') !== 'true') more.click(); return null; }
+      // dsh's product icons are `<svg><use href="#dsw-icon-…"/></svg>`, pointing at a symbol of the
+      // page's icon sprite: alone, that markup draws nothing. Inline the symbol (its viewBox and
+      // stroke attributes on the svg, its shapes in place of the use).
+      const svgOf = b => {
+        const s = b.querySelector('svg');
+        if (!s) return null;
+        const c = s.cloneNode(true);
+        for (const u of [...c.querySelectorAll('use')]) {
+          const ref = u.getAttribute('href') || u.getAttribute('xlink:href') || '';
+          const t = ref.startsWith('#') ? document.getElementById(ref.slice(1)) : null;
+          if (!t) continue;
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          if (t.tagName.toLowerCase() === 'symbol' || t.tagName.toLowerCase() === 'svg') {
+            for (const a of [...t.attributes]) {
+              if (a.name === 'viewBox') { if (!c.getAttribute('viewBox')) c.setAttribute('viewBox', a.value); }
+              else if (a.name !== 'id' && a.name !== 'xmlns') g.setAttribute(a.name, a.value);
+            }
+            for (const k of t.childNodes) g.appendChild(k.cloneNode(true));
+          } else g.appendChild(t.cloneNode(true));
+          u.replaceWith(g);
+        }
+        return c.outerHTML;
+      };
       const out = items.map(b => {
         const c = b.cloneNode(true);
         c.querySelectorAll('[aria-hidden="true"]').forEach(e => e.remove());
-        return { label: (c.textContent || '').trim(), svg: b.querySelector('svg')?.outerHTML ?? null, more: true };
+        return { label: (c.textContent || '').trim(), svg: svgOf(b), more: true };
       }).filter(x => x.label);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       if (more.getAttribute('aria-expanded') === 'true') more.click();
@@ -224,7 +270,10 @@ enum WebSidebar {
         switch label.lowercased() {
         case "plugins": return .plugins
         case "connectors": return .connectors
-        case "automation tasks": return .automation
+        // dsh localizes its own entries: the web in French says "Tâches d'automatisation".
+        case "automation tasks", "tâches d'automatisation", "tâches d’automatisation", "tareas de automatización",
+             "automatisierungsaufgaben", "tarefas de automação", "задачи автоматизации", "自动化任务", "自動化タスク":
+            return .automation
         case "sparks": return .sparks
         case "studio": return .studio
         case "voice": return .voice
@@ -255,7 +304,16 @@ enum WebSidebar {
     /// The panel list: the web's sidebar rows, in order.
     static func entries(_ panels: [WebPanel]) -> [NavEntry] {
         withoutRowActions(panels).filter { !$0.inMore }.enumerated().map { i, p in
-            NavEntry(kind: native(p.label) ?? .web(p.label), title: p.label, icon: fallbackIcon(p.label), order: i, svg: p.svg)
+            NavEntry(kind: native(p.label) ?? .web(p.label), title: title(p.label), icon: fallbackIcon(p.label), order: i, svg: p.svg)
+        }
+    }
+
+    /// The app's own name for a native screen the web shows in another language (the app is in
+    /// English: "Tâches d'automatisation" is listed as "Automation tasks"); other labels as the web's.
+    static func title(_ label: String) -> String {
+        switch native(label) {
+        case .automation: "Automation tasks"
+        default: label
         }
     }
 
@@ -270,7 +328,7 @@ enum WebSidebar {
         if rows.isEmpty { rows = [WebPanel(label: "Shortcut Extensions", svg: nil, more: true)] }
         return rows.filter { !listed.contains($0.label.lowercased()) && !builtIn.contains($0.label.lowercased()) }
             .enumerated().map { i, p in
-                NavEntry(kind: native(p.label) ?? .web(p.label), title: p.label, icon: fallbackIcon(p.label), order: i, svg: p.svg)
+                NavEntry(kind: native(p.label) ?? .web(p.label), title: title(p.label), icon: fallbackIcon(p.label), order: i, svg: p.svg)
             }
     }
 

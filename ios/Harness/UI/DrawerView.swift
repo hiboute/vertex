@@ -18,6 +18,13 @@ struct DrawerView: View {
     var mode: DrawerMode = .all
     /// Open a pinned project (its page, where its sessions are).
     var openProject: (String) -> Void = { _ in }
+    #if os(iOS)
+    /// The iPad sidebar: the iPhone's tabs as its first rows (as the Claude app on the iPad),
+    /// the one on screen highlighted (none while a page is open), and what a tap does.
+    var padTabs = false
+    var padTab: PhoneTab? = nil
+    var selectTab: (PhoneTab) -> Void = { _ in }
+    #endif
 
     @Environment(HarnessStore.self) private var store
     private var index: ProjectIndex { store.projectIndex }
@@ -53,6 +60,11 @@ struct DrawerView: View {
             .padding(.leading, Space.xl).padding(.trailing, Space.l)
 
             List {
+                #if os(iOS)
+                if query.isEmpty && padTabs && PhoneTab.showsBar(FeatureAvailability.shared) {
+                    ForEach(PhoneTab.offered(FeatureAvailability.shared)) { t in tabRow(t) }
+                }
+                #endif
                 if query.isEmpty && !tabbed {
                     // The web sidebar's entries, in its order (WebSidebar), then More.
                     ForEach(store.navEntries) { e in navEntry(e) { open(e) } }
@@ -643,6 +655,28 @@ struct DrawerView: View {
         .accessibilityIdentifier("drawer.\(e.identifier)")
         .drawerRow()
     }
+
+    #if os(iOS)
+    /// A tab of the iPad sidebar: its icon and name, highlighted while on screen.
+    private func tabRow(_ t: PhoneTab) -> some View {
+        let selected = padTab == t
+        return Button { selectTab(t) } label: {
+            HStack(spacing: Size.rowIconGap) {
+                Image(systemName: t.icon).font(.scaled(size: Size.rowIcon - 2)).frame(width: Size.rowIcon)
+                Text(t.title).font(selected ? Typo.bodyStrong : Typo.body)
+                Spacer()
+            }
+            .padding(.horizontal, Space.m).frame(minHeight: Size.rowHeight)
+            .background(selected ? Theme.selected : .clear, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .foregroundStyle(Theme.ink)
+        .accessibilityLabel(t.title)
+        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+        .accessibilityIdentifier("sidebar.tab.\(t.rawValue)")
+        .drawerRow()
+    }
+    #endif
 
     private func nav(_ icon: String, _ title: String, trailing: String? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {

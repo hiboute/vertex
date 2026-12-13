@@ -91,4 +91,26 @@ final class WebSidebarTests: XCTestCase {
         XCTAssertEqual(WebSidebar.parse(raw)?.map(\.label), rows)
         XCTAssertTrue(WebSidebar.readScript.contains("panelUnpin"))
     }
+
+    /// iPad in French (13 Dec 2026): "Tâches d'automatisation" was a web panel with no icon.
+    /// It is the native Automation tasks page, listed under the app's own English name.
+    func testLocalizedAutomationTasksIsNative() {
+        XCTAssertEqual(WebSidebar.native("Tâches d'automatisation"), .automation)
+        XCTAssertEqual(WebSidebar.native("Tâches d’automatisation"), .automation)
+        let e = WebSidebar.entries([WebPanel(label: "Plugins", svg: nil), WebPanel(label: "Tâches d'automatisation", svg: nil)])
+        XCTAssertEqual(e.map(\.title), ["Plugins", "Automation tasks"])
+        XCTAssertEqual(e.last?.kind, .automation)
+        XCTAssertEqual(e.last?.icon, "clock")
+        // A web-only panel keeps the web's label.
+        XCTAssertEqual(WebSidebar.title("Shortcut Extensions"), "Shortcut Extensions")
+    }
+
+    /// dsh draws its product icons as `<use href="#dsw-icon-…">` into a page sprite: the read
+    /// scripts inline the symbol, or the icon markup draws nothing outside the page.
+    func testReadScriptsInlineSpriteIcons() {
+        for js in [WebSidebar.readScript, WebSidebar.moreScript] {
+            XCTAssertTrue(js.contains("querySelectorAll('use')"))
+            XCTAssertTrue(js.contains("svg: svgOf(b)"))
+        }
+    }
 }

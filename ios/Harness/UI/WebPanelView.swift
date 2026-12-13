@@ -92,6 +92,25 @@ private struct WebPanelWeb: UIViewRepresentable {
 
 /// A sidebar icon: the web's own SVG when there is one, else an SF Symbol.
 struct NavIcon: View {
+    /// Whether the image has at least one pixel that is not transparent.
+    static func hasInk(_ image: UIImage) -> Bool {
+        #if os(macOS)
+        guard let cg = image.cgImageValue else { return false }
+        #else
+        guard let cg = image.cgImage else { return false }
+        #endif
+        let w = cg.width, h = cg.height
+        guard w > 0, h > 0 else { return false }
+        var alpha = [UInt8](repeating: 0, count: w * h)
+        let drawn: Bool = alpha.withUnsafeMutableBytes { buf in
+            guard let ctx = CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue) else { return false }
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        return drawn && alpha.contains { $0 > 8 }
+    }
+
     var entry: NavEntry
     var size: CGFloat
     @Environment(\.colorScheme) private var scheme
@@ -112,7 +131,10 @@ struct NavIcon: View {
             failed = false
             guard let svg = entry.svg else { image = nil; return }
             let hex = scheme == .dark ? "#F2F3F5" : "#0F1115"
-            image = await SVGRaster.shared.image(WebSidebar.iconURL(svg, hex: hex), size: size + 2, dark: scheme == .dark)
+            let drawn = await SVGRaster.shared.image(WebSidebar.iconURL(svg, hex: hex), size: size + 2, dark: scheme == .dark)
+            // A web icon that draws nothing (a sprite reference read by an older app, an empty
+            // glyph) would leave the row without an icon: the entry's own symbol stands in.
+            image = drawn.flatMap { Self.hasInk($0) ? $0 : nil }
             failed = image == nil
         }
     }
