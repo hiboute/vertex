@@ -98,7 +98,7 @@ async function startGate(t, base, { withBundle }) {
 async function linkPage(t, target) {
   const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    res.end(`<!doctype html><a id="home" href="${target}/">Vertex</a> <a id="deep" href="${target}/?x=1">Deep</a>`);
+    res.end(`<!doctype html><a id="home" href="${target}/">Vertex</a> <a id="deep" href="${target}/?x=1">Deep</a> <a id="hash" href="${target}/#vx-panel=missions">Hash</a>`);
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   t.after(() => new Promise((r) => server.close(r)));
@@ -133,7 +133,7 @@ for (const base of TARGETS) {
       assert.equal(first.status(), 200, mask(gate.output()));
 
       const from = await linkPage(t, origin);
-      for (const [link, path] of [['#home', '/'], ['#deep', '/?x=1']]) {
+      for (const [link, path, hash] of [['#home', '/', ''], ['#deep', '/?x=1', ''], ['#hash', '/', '#vx-panel=missions']]) {
         const documents = [], api = [], refused = [];
         const onRequest = (r) => {
           const u = new URL(r.url());
@@ -141,6 +141,9 @@ for (const base of TARGETS) {
           if (u.origin === origin && u.pathname.startsWith('/api/') && r.method() === 'POST') api.push(u.pathname);
         };
         const onResponse = (r) => { if (r.status() === 401 || r.status() === 403) refused.push(`${r.status()} ${new URL(r.url()).pathname}`); };
+        const seen = [];
+        const onNavigated = (f) => { if (f === page.mainFrame()) seen.push(f.url().replace(/token=[\w-]+/, 'token=<masked>')); };
+        page.on('framenavigated', onNavigated);
         page.on('request', onRequest);
         page.on('response', onResponse);
         await page.goto(from);
@@ -149,6 +152,7 @@ for (const base of TARGETS) {
         const until = Date.now() + 60_000;
         while (Date.now() < until && api.length === 0) await new Promise((r) => setTimeout(r, 250));
         page.off('request', onRequest);
+        page.off('framenavigated', onNavigated);
         page.off('response', onResponse);
 
         const body = (await page.locator('body').innerText()).trim();
@@ -158,6 +162,7 @@ for (const base of TARGETS) {
         assert.equal(documents[1], `${origin}${path}`, `${link}: first load of Vertex was the link (${JSON.stringify(documents)})`);
         assert.equal(documents.at(-1), `${origin}${path}`, `${link}: ends on the address of the link (${JSON.stringify(documents)})`);
         if (refusesPages) assert.ok(documents.length >= 3, `${link}: went through the hop page (${JSON.stringify(documents)})`);
+        assert.equal(new URL(page.url()).hash, hash, `${link}: kept its #fragment (${JSON.stringify(seen)})`);
         assert.deepEqual(refused.filter((r) => !r.endsWith('/__harness/api/me')), [], `${link}: nothing was refused`);
       }
 
@@ -165,7 +170,7 @@ for (const base of TARGETS) {
       const hop = await gate.request('GET', '/?x=1', NAVIGATE);
       assert.equal(hop.status, 200);
       if (refusesPages) {
-        assert.match(hop.text, /location\.replace\("\/\?x=1"\)/);
+        assert.match(hop.text, /var h=location\.hash;.*location\.replace\("\/\?x=1"\+h\)/);
         assert.equal(hop.headers['cache-control'], 'no-store');
         assert.equal(hop.headers['x-frame-options'], 'DENY');
       }

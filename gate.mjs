@@ -371,10 +371,13 @@ const redirect = (res, location, headers = {}) => send(res, 302, '', { location,
  * and the gate would send it back to `/?token=`, round and round. A
  * navigation started by this page counts as same-site, so the cookie goes.
  */
-const bounce = (res, location, headers = {}) => {
+const bounce = (res, location, headers = {}, { keepHash = false } = {}) => {
   const to = JSON.stringify(location).replace(/</g, '\\u003c')
   const attr = location.replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[c])
-  return html(res, 200, `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=${attr}"><script>location.replace(${to})</script>`, headers)
+  // keepHash: the address the browser asked for goes on with its #fragment, which never reaches the server. This
+  // page's own address is first set to another one, so going to the same address plus its fragment still loads it.
+  const go = keepHash ? `var h=location.hash;history.replaceState(null,'','/__harness/hop');location.replace(${to}+h)` : `location.replace(${to})`
+  return html(res, 200, `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=${attr}"><script>${go}</script>`, headers)
 }
 const crossSite = (req) => req.headers['sec-fetch-site'] === 'cross-site'
 const deny = (res, why) => send(res, 403, `Forbidden: ${why}\n`, { 'content-type': 'text/plain; charset=utf-8' })
@@ -1674,11 +1677,11 @@ async function proxy(req, res, url, dsh) {
       ur.resume()
       if (!dsh.token) return send(res, 502, 'Vertex did not accept the sign-in; reload in a few seconds.\n', { 'content-type': 'text/plain', 'retry-after': '5' })
       // From another site, hop through a page first (see bounce()).
-      return crossSite(req) ? bounce(res, `/?token=${dsh.token}`) : redirect(res, `/?token=${dsh.token}`)
+      return crossSite(req) ? bounce(res, `/?token=${dsh.token}`, {}, { keepHash: true }) : redirect(res, `/?token=${dsh.token}`)
     }
     if (reopen && ur.statusCode === 403) {
       ur.resume()
-      return bounce(res, reopen, { 'cache-control': 'no-store' })
+      return bounce(res, reopen, { 'cache-control': 'no-store' }, { keepHash: true })
     }
     const out = fixCookies({ ...ur.headers })
     // Nobody else's page may frame the harness (no Access page in front now).
