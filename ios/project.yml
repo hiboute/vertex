@@ -10,6 +10,10 @@ packages:
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     from: "2.9.0"
+  # Crash and error reports (Harness/Core/CrashReporting.swift), iOS and Mac.
+  Sentry:
+    url: https://github.com/getsentry/sentry-cocoa
+    from: "9.0.0"
 settings:
   base:
     SWIFT_VERSION: "5.10"
@@ -17,12 +21,17 @@ settings:
     MARKETING_VERSION: "0.2.19"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
+    # Sentry DSN put in Info.plist (VertexSentryDSN). Empty: the app sends no
+    # crash or error reports. Release jobs pass their own.
+    VERTEX_SENTRY_DSN: ""
 targets:
   Harness:
     type: application
     platform: iOS
     sources:
       - Harness
+    dependencies:
+      - package: Sentry
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.vertex.harness
@@ -45,6 +54,7 @@ targets:
       - Mac
     dependencies:
       - package: Sparkle
+      - package: Sentry
     settings:
       base:
         # Sparkle's EdDSA public key (SUPublicEDKey): updates must be signed by

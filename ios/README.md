@@ -77,6 +77,13 @@ it to a prefix you own before signing. The Sparkle update feed is off until you
 set `VERTEX_UPDATE_PUBLIC_KEY` in `project.yml` to your own EdDSA public key and
 publish releases with `.sparkle.json` metadata (see `gate/app-updates.mjs`).
 
+Crash and error reports go to Sentry only when the build sets
+`VERTEX_SENTRY_DSN` (a build setting, empty in `project.yml`, passed to
+`build-mac-dmg.sh` or `xcodebuild`); a build without it sends nothing
+(`Harness/Core/CrashReporting.swift`). Reports carry no IP address, user name,
+screenshot or view hierarchy. Launch with `VERTEX_SENTRY_TEST=1` in the
+environment to send one test event.
+
 ## How it talks to the server
 
 The full protocol notes live in `docs/dsh-api-map.md`. In short:

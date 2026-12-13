@@ -24,6 +24,8 @@
 	<!-- Self-update (Mac/AppUpdater.swift): the feed is the signed-in harness, set in code. -->
 	<key>SUPublicEDKey</key><string>$(VERTEX_UPDATE_PUBLIC_KEY)</string>
 	<key>SUEnableAutomaticChecks</key><true/>
+	<!-- Crash reports (CrashReporting.swift): empty sends nothing. -->
+	<key>VertexSentryDSN</key><string>$(VERTEX_SENTRY_DSN)</string>
 	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict>
 </plist>
