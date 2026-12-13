@@ -118,11 +118,14 @@ struct PadRootView: View {
         .environment(\.padBrowser, PadBrowserToggle(open: browserOpen, toggle: toggleBrowser))
         .background { shortcuts }
         .sheet(isPresented: $showSettings) { SettingsView().dsSheet() }
-        .onChange(of: store.current?.sessionId) { _, id in
+        // Also at launch: a conversation restored before the sidebar appears picks its tab too.
+        .onChange(of: store.current?.sessionId, initial: true) { old, id in
             guard let id else { return }
-            leavePage()
-            // Consume a Code launch as soon as its conversation opens (as the iPhone).
-            composingCode = false; codeStart = nil; codeDraft = nil
+            if old != id {
+                leavePage()
+                // Consume a Code launch as soon as its conversation opens (as the iPhone).
+                composingCode = false; codeStart = nil; codeDraft = nil
+            }
             // The sidebar shows where the open conversation belongs.
             guard let s = store.sessions[id] else { return }
             let t = PhoneTab.shown(store.kind(of: s) == .chat ? .chat : .code, FeatureAvailability.shared)
