@@ -108,7 +108,8 @@ import { createAlerts } from './gate/alerts.mjs'
 import { createVoiceGate, PATH as VOICE_PATH } from './gate/voice.mjs'
 import { createAppUpdates, PREFIX as APP_UPDATES_PATH } from './gate/app-updates.mjs'
 import { createRpcOnce } from './gate/rpc-once.mjs'
-import { createPluginVersions, plainWhy } from './gate/plugin-versions.mjs'
+import { createPluginVersions, plainWhy, sameCopy } from './gate/plugin-versions.mjs'
+import { createPluginShared, sharedDir } from './gate/plugin-shared.mjs'
 import { createPluginCopies, gitSource } from './gate/plugin-copies.mjs'
 import { createPluginAutoUpdate, findUpdates, installUpdates, loadUpdateRules } from './gate/plugin-auto-update.mjs'
 import { REPLACED, planFor as mergePlanFor, carryOut as mergeCarryOut, createPendingMerges, settledPending } from './gate/plugin-merges.mjs'
@@ -575,6 +576,7 @@ function copyAccess() {
  */
 async function withCopies(plan) {
   for (const step of plan) {
+    if (step.install) continue
     if (!(await pluginCopies.isPrivate(step.spec))) continue
     const { login, token } = copyAccess()
     try {
@@ -594,9 +596,13 @@ async function withCopies(plan) {
 /** Bring one person's profile in line with what is managed. Admins keep their own versions. */
 async function alignPerson(u, { start = false } = {}) {
   const full = users.getUser(u.login)
-  if (!full || full.role === 'admin') return { done: [], failed: [] }
+  if (!full) return { done: [], failed: [] }
   const { revision } = pluginVersions.current()
-  const plan = pluginVersions.planFor(path.join(full.dshHome, 'profiles', 'web'))
+  // Admins keep their own versions; they follow the shared folder when they hold no copy of their own.
+  const profileDir = path.join(full.dshHome, 'profiles', 'web')
+  let held = {}
+  try { held = JSON.parse(fs.readFileSync(path.join(profileDir, 'package.json'), 'utf8')).dependencies ?? {} } catch { /* no profile yet */ }
+  const plan = pluginVersions.planFor(profileDir, u.login).filter((step) => full.role !== 'admin' || step.action === 'release' || (step.install && (step.from === null || String(held[step.name] ?? '').startsWith('link:'))))
   if (!plan.length) { versionsFollowed.set(u.login, revision); return { done: [], failed: [] } }
   const dsh = start ? await users.ensureDsh(full, PUBLIC_HOST) : users.runningDsh(full)
   if (!dsh) return { done: [], failed: [], later: true }
@@ -620,11 +626,28 @@ function followVersions(u) {
     .finally(() => versionsRunning.delete(u.login))
 }
 
+/**
+ * The plugins installed for everyone, copied once from the admin's profile into the shared folder
+ * (gate/plugin-shared.mjs) and linked into every profile when that changed. A plugin that cannot be shared stays
+ * installed in each profile.
+ */
+async function shareEveryone() {
+  const managed = pluginVersions.current()
+  const admin = users.getUser(managed.by)
+  const profile = admin ? path.join(admin.dshHome, 'profiles', 'web') : null
+  const mine = new Map(profile ? pluginVersions.installedIn(profile).map((p) => [p.name, p]) : [])
+  const installed = (name) => { const p = mine.get(name); return p ? { spec: p.spec, directory: path.join(profile, 'node_modules', ...name.split('/')) } : null }
+  const out = pluginShared.sync(managed.plugins, installed, sameCopy, users.listUsers().map((p) => p.login))
+  for (const s of out.skipped) log(`plugin sharing: ${s.name} is installed in each profile instead: ${s.why}`)
+  // Each person's dsh then links it in (alignPerson), so a running dsh loads it from the shared folder at once.
+  return out
+}
+
 /** Every person's profile brought in line with what is managed (their dsh started if needed). */
 async function alignEveryone() {
+  try { await shareEveryone() } catch (e) { log(`plugin sharing: ${e.stack || e.message}`) }
   const people = { done: [], failed: [] }
   for (const person of users.listUsers()) {
-    if (person.role === 'admin') continue
     try {
       const out = await alignPerson(person, { start: true })
       if (out.done.length) people.done.push({ login: person.login, plugins: out.done })
@@ -634,6 +657,8 @@ async function alignEveryone() {
       people.failed.push({ login: person.login, name: '', why: e.message })
     }
   }
+  // Every profile follows the shared folder now: copies nothing links to any more can go.
+  if (!people.failed.length) { try { pluginShared.tidy() } catch (e) { log(`plugin sharing: ${e.message}`) } }
   return people
 }
 
@@ -1909,7 +1934,9 @@ const brand = createBrand({ log })
 // The theme an admin applies to everyone (Settings > Brand), linked into each profile by install-roadmap.mjs.
 const platformTheme = createPlatformTheme({ log })
 const pluginCopies = createPluginCopies({ dir: process.env.VERTEX_PLUGIN_COPIES_DIR || '/data/plugin-copies', sourcesDir: path.join(store.AUTH_DIR, 'plugin-sources'), log })
-const pluginVersions = createPluginVersions({ file: path.join(store.AUTH_DIR, 'plugin-versions.json'), log, replaced: REPLACED, copies: pluginCopies })
+const PLUGIN_COPIES_DIR = process.env.VERTEX_PLUGIN_COPIES_DIR || '/data/plugin-copies'
+const pluginShared = createPluginShared({ dir: sharedDir(PLUGIN_COPIES_DIR), kitDir: fileURLToPath(new URL('./kit', import.meta.url)), log })
+const pluginVersions = createPluginVersions({ file: path.join(store.AUTH_DIR, 'plugin-versions.json'), log, replaced: REPLACED, copies: pluginCopies, shared: pluginShared })
 const pendingMerges = createPendingMerges(path.join(store.AUTH_DIR, 'plugin-merges-pending.json'))
 // Automatic plugin updates on the admin's schedule (gate/plugin-auto-update.mjs), looked at every 5 minutes.
 const pluginAutoUpdate = createPluginAutoUpdate({ file: path.join(store.AUTH_DIR, 'plugin-auto-update.json'), log })

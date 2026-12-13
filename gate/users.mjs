@@ -71,6 +71,8 @@ const PASS_ENV = [
   'NODE_OPTIONS', 'FETCH_TIMEOUT_MS', 'STREAM_IDLE_TIMEOUT_MS',
   // The admin's brand folder: vertex-brand's host half reads the product name there.
   'VERTEX_BRAND_DIR',
+  // The plugins an admin installed for everyone (gate/plugin-shared.mjs), which install-roadmap.mjs links in.
+  'VERTEX_PLUGIN_COPIES_DIR',
   // The node_modules folder that holds dsh (the Dockerfile: npm's global root
   // or the fork's tarballs), where context-sync.mjs takes dsh's `yaml` from.
   'DSH_NODE_MODULES',

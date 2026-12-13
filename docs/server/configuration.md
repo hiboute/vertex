@@ -168,7 +168,7 @@ See [Plugins](plugins.md).
 | `VERTEX_PLUGINS_DIR` | no | `/opt/harness/plugins` | Folder of the plugins built into the image. |
 | `VERTEX_PLUGIN_INDEXES` | no | `git+https://github.com/hiboute/vertex-plugins-public.git?ref=market` | Plugin indexes listed in each person's Discover, once per profile, and in the first-run **Choose your plugins** window: comma or newline separated, `https://…/index.json` or a git address in dsh's form. Empty: none, and the window does not open. An index a person removes is not added again. |
 | `VERTEX_PLUGINS_DATA_DIR` | no | `/data/plugins` | Where the plugin programs keep their data, and where earlier releases kept the plugin catalog. |
-| `VERTEX_PLUGIN_COPIES_DIR` | no | `/data/plugin-copies` | Where the server keeps its copies of plugins from private repositories that an admin manages in Settings > Plugins for everyone, fetched with the admin's GitHub access and installed for people whose own GitHub account cannot read the repository. Readable by every person. |
+| `VERTEX_PLUGIN_COPIES_DIR` | no | `/data/plugin-copies` | Where the server keeps the plugins an admin manages in Settings > Plugins for everyone: `shared/` holds each plugin installed for everyone, installed once and linked into every profile; the other files are copies of plugins from private repositories, fetched with the admin's GitHub access for people whose own GitHub account cannot read the repository. Readable by every person. |
 | `VERTEX_SERVICES_DIR` | no | `/run/vertex/services` | Folder of the plugin programs' sockets. |
 
 ## Plugin variables
