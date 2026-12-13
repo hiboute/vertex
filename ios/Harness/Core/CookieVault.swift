@@ -61,9 +61,22 @@ enum SessionCookies {
     }
 }
 
+/// Keychain service names. The released apps (iPhone/iPad and Mac) share the
+/// base names; any other bundle id, such as a CI test host or a local test build,
+/// gets its own items, so it never reads the released app's sign-in and macOS
+/// never asks for the login keychain password on its behalf.
+enum KeychainScope {
+    static let releasedBundleIDs: Set<String> = ["dev.vertex.harness", "dev.vertex.mac"]
+
+    static func service(_ base: String, bundleID: String? = Bundle.main.bundleIdentifier) -> String {
+        guard let bundleID, !releasedBundleIDs.contains(bundleID) else { return base }
+        return "\(base).\(bundleID)"
+    }
+}
+
 /// Keychain storage for the handoff cookies, one item per server host.
 enum CookieVault {
-    private static let service = "dev.vertex.harness.session"
+    private static let service = KeychainScope.service("dev.vertex.harness.session")
 
     static func load(host: String) -> [StoredCookie] {
         var q = query(host)

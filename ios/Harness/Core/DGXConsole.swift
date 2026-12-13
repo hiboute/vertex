@@ -308,7 +308,7 @@ enum DGXConsole {
 
 /// The DGX sign-in (Access cookie) and control token, in the Keychain only.
 enum DGXCredentials {
-    private static let tokenService = "dev.vertex.harness.dgx-token"
+    private static let tokenService = KeychainScope.service("dev.vertex.harness.dgx-token")
 
     static var access: StoredCookie? {
         CookieVault.load(host: DGXConsole.host).first { $0.name == "CF_Authorization" && $0.isLive(at: .now) }

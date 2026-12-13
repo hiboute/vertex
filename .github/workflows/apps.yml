@@ -87,7 +87,18 @@ jobs:
           if-no-files-found: error
       - name: Clean up
         if: always()
-        run: rm -rf "$RUNNER_TEMP/dist" ios/build
+        run: |
+          # Xcode registers every app it builds with Launch Services. On a Mac
+          # someone uses, a leftover CI Vertex.app (same bundle id, higher build
+          # number) is what Finder, Spotlight and vertex:// links then open
+          # instead of /Applications/Vertex.app. Unregister before deleting.
+          lsr=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+          if [ -x "$lsr" ] && [ -d ios/build ]; then
+            find "$PWD/ios/build" -maxdepth 6 -type d -name '*.app' -prune | while IFS= read -r app; do
+              "$lsr" -u "$app" || true
+            done
+          fi
+          rm -rf "$RUNNER_TEMP/dist" ios/build
 
   ios:
     runs-on: ${{ fromJSON((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && '"macos-latest"') || vars.APPS_RUNNER || '"macos-latest"') }}
