@@ -162,9 +162,17 @@ struct PluginBundle: Identifiable, Equatable {
     var readOnlyReason: String?
     var error: String?
     var iconDataURL: String?
+    #if os(macOS)
+    var entryIDs: Set<String>
+    #endif
     var id: String { name }
 
-    var isExperimental: Bool { name.hasPrefix("@deepseek-ai/dsh-experimental-") }
+    var isExperimental: Bool {
+        #if os(macOS)
+        if PluginsPage.badged.contains(name) { return true }
+        #endif
+        return name.hasPrefix("@deepseek-ai/dsh-experimental-")
+    }
     var canToggle: Bool { readOnlyReason == nil && !(error != nil && !enabled) && availability != "missing" }
 
     init?(_ v: JSONValue) {
@@ -179,6 +187,9 @@ struct PluginBundle: Identifiable, Equatable {
         readOnlyReason = v["readOnlyReason"]?.string
         error = v["error"]?.string ?? v.at("meta.error")?.string
         iconDataURL = v.at("meta.icon")?.string
+        #if os(macOS)
+        entryIDs = Set((v["rows"]?.array ?? []).compactMap { $0["entryId"]?.string })
+        #endif
     }
 
     /// The web sorts by the name without scope and dsh prefixes.
@@ -202,7 +213,7 @@ struct BuiltInSettingsCard: Identifiable, Equatable {
     static let all: [BuiltInSettingsCard] = [
         .init(id: "subagent", order: 10, title: "Subagent", summary: "Set Subagent recursion depth, count, and models.",
               artwork: "PluginArtSubagent", namespaces: ["subagent", "subagent-model-selection-settings"]),
-        .init(id: "web-search", order: 20, title: "Web search", summary: "Set up the DeepSeek search provider.",
+        .init(id: "web-search", order: 20, title: "Web search and fetch", summary: "Choose the providers web search and web fetch use.",
               artwork: "PluginArtSearch", namespaces: ["web-search-deepseek", "web", "web-deepseek-api"]),
         .init(id: "agent-loop", order: 30, title: "Agent loop", summary: "Control how the Agent dispatches tool calls.",
               artwork: "PluginArtLoop", namespaces: ["agent-loop"]),
@@ -212,6 +223,30 @@ struct BuiltInSettingsCard: Identifiable, Equatable {
 }
 
 struct PluginsPage: Equatable {
+    #if os(macOS)
+    // packages/util/official-bundles/src/plugin-manager.ts in dsh-base.json.
+    // The Office preview requires the DSH Electron renderer.
+    static let hiddenBundles = Set(["base", "web-app", "desktop-host", "headless", "sdk-app", "acp-app", "sdk-minimal",
+                                    "experimental-tool-worktree", "cua-mcp", "client-ui-environment", "office-frame-forwarding-bundle"]
+        .map { "@deepseek-ai/dsh-\($0)" })
+    static let mainExperimental = ["experimental-voice-input-bundle", "read-aloud-bundle", "experimental-plugin-market-bundle", "experimental-auto-review"]
+        .map { "@deepseek-ai/dsh-\($0)" }
+    static let moreExperimental = ["experimental-inspector-profile", "cua-bundle", "timeline", "experimental-terminal-bundle",
+                                   "experimental-cot-translation-bundle", "experimental-session-search", "experimental-session-titles-bundle",
+                                   "experimental-badge-skill-bundle", "experimental-ralph-bundle", "deepseek-chat-import",
+                                   "session-auto-resume", "subagent-codex", "subagent-claude-code"]
+        .map { "@deepseek-ai/dsh-\($0)" }
+    static let badged = Set(["cua-bundle", "timeline", "read-aloud-bundle", "deepseek-chat-import", "session-auto-resume", "client-ui-connectors"]
+        .map { "@deepseek-ai/dsh-\($0)" })
+
+    func tabs(activeModules: Set<String>) -> [(String, String)] {
+        var items = [("installed", "Installed")]
+        if discoverAvailable { items += [("discover", "Discover"), ("updates", "Updates")] }
+        if activeModules.contains(where: { $0.hasSuffix("/vertex-skills") }) { items.append(("skills", "Skills")) }
+        if activeModules.contains(where: { $0.hasSuffix("/mcp-connectors") }) { items.append(("connectors", "Connectors")) }
+        return items
+    }
+    #else
     static let hiddenBundles: Set<String> = ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "@deepseek-ai/dsh-headless",
                                              "@deepseek-ai/dsh-sdk-app", "@deepseek-ai/dsh-acp-app", "@deepseek-ai/dsh-sdk-minimal"]
     static let mainExperimental = ["agent-team-profile", "voice-input-bundle", "auto-review", "inspector-profile"]
@@ -219,6 +254,7 @@ struct PluginsPage: Equatable {
     static let moreExperimental = ["tool-worktree", "cot-translation-bundle", "terminal-bundle", "session-search", "session-titles-bundle",
                                    "badge-skill-bundle", "ralph-bundle", "plugin-market-bundle"]
         .map { "@deepseek-ai/dsh-experimental-\($0)" } + ["@deepseek-ai/dsh-subagent-codex", "@deepseek-ai/dsh-subagent-claude-code"]
+    #endif
     static let marketBundle = "@deepseek-ai/dsh-experimental-plugin-market-bundle"
 
     var builtIn: [BuiltInSettingsCard]

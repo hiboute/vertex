@@ -102,7 +102,7 @@ struct MacSettingsView: View {
             NavigationStack {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(pane.title).font(.vertexHeading()).tracking(-0.28).accessibilityAddTraits(.isHeader).foregroundStyle(Theme.ink)
-                        .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 2)
+                        .padding(.horizontal, pane == .plugins || pane == .connectors ? MacLayout.gutter : 32).padding(.top, 18).padding(.bottom, 2)
                     detail
                 }
                 .navigationTitle("Settings")
@@ -114,6 +114,11 @@ struct MacSettingsView: View {
         // Use the screen: tall enough that panes show whole, resizable from there.
         .frame(minWidth: 820, idealWidth: Self.size.width, minHeight: 560, idealHeight: Self.size.height)
         .tint(Theme.accent)
+        .font(Typo.body)
+        .foregroundStyle(Theme.ink)
+        .toggleStyle(DSToggleStyle())
+        .scrollIndicators(.never)
+        .overlay { ThemeGlow() }
         .task { if store.settingsModel.settings == nil { await store.settingsModel.load() } }
         .sheet(item: $serverSection) { section in MacServerSheet(section: section) }
     }

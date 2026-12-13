@@ -63,7 +63,7 @@ struct MacProjectsView: View {
 
     private var grid: some View {
         ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230, maximum: 400), spacing: 12)], alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14)], alignment: .leading, spacing: 14) {
                 ForEach(shown) { p in
                     MacProjectCard(project: p) { Task { await open(p.id) } }
                         .accessibilityIdentifier("projects.card.\(p.name)")
@@ -80,14 +80,14 @@ struct MacProjectsView: View {
                         }
                 }
             }
-            .padding(.horizontal, 28).padding(.top, 8).padding(.bottom, archivedCount > 0 || showArchived ? 8 : 28)
-            .macPageColumn()
+            .padding(.top, 8).padding(.bottom, archivedCount > 0 || showArchived ? 8 : 28)
+            .macPageRail()
             if archivedCount > 0 || showArchived {
                 Button(showArchived ? "Back to projects" : "Archived (\(archivedCount))") { showArchived.toggle() }
                     .buttonStyle(.link)
-                    .padding(.horizontal, 28).padding(.bottom, 28)
+                    .padding(.bottom, 28)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .macPageColumn()
+                    .macPageRail()
                     .accessibilityIdentifier("projects.archived")
             }
         }
@@ -223,6 +223,7 @@ struct MacProjectDetail: View {
     @State private var threads: ProjectThreadsModel
     /// The thread open in the inspector.
     @State private var threadId: String?
+    @State private var showInspector = false
     @State private var inspectorTab: ProjectPanelTab = .threads
     @State private var newThread = false
     /// Project settings (General, Memory, Environment, Usage, Advanced).
@@ -269,16 +270,33 @@ struct MacProjectDetail: View {
         // Three columns, as the Claude desktop app's project: the app's sidebar stays; the
         // project chat in the middle; the threads (and an open thread), the context and the
         // scheduled tasks in the inspector on the right.
-        HStack(spacing: 0) {
-            center
-                .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
-            Rectangle().fill(Theme.hairline).frame(width: 1)
-            inspector
-                .frame(width: MacProjectDetail.inspectorWidth)
-                .frame(maxHeight: .infinity)
+        GeometryReader { geometry in
+            let compact = geometry.size.width < Self.inspectorWidth + 381
+            VStack(spacing: 0) {
+                header(compact: compact)
+                HStack(spacing: 0) {
+                    center
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    if !compact {
+                        Rectangle().fill(Theme.hairline).frame(width: 1)
+                        inspector.frame(width: Self.inspectorWidth).frame(maxHeight: .infinity)
+                    }
+                }
+            }
+            .onChange(of: compact) { _, value in if !value { showInspector = false } }
         }
         .background(Theme.bg)
-        .safeAreaInset(edge: .top, spacing: 0) { header }
+        .sheet(isPresented: $showInspector) {
+            VStack(spacing: 0) {
+                HStack {
+                    Text(project.name).font(Typo.bodyStrong).lineLimit(1)
+                    Spacer()
+                    Button("Done") { showInspector = false }.buttonStyle(.dsOutline)
+                }.padding(12)
+                inspector
+            }
+            .frame(width: Self.inspectorWidth, height: 480).background(Theme.bg)
+        }
         .task(id: project.revision) {
             store.projectIndex.visited(project.id)
             await threads.content.load(store.rpc)
@@ -437,7 +455,7 @@ struct MacProjectDetail: View {
         withAnimation(Motion.standard) { threadId = nil }
     }
 
-    private var header: some View {
+    private func header(compact: Bool) -> some View {
         HStack(spacing: 6) {
             Button(action: back) {
                 HStack(spacing: 4) {
@@ -460,6 +478,11 @@ struct MacProjectDetail: View {
                     Text(threads.counts.pillText ?? "").foregroundStyle(Theme.secondary)
                 }
                 .help("Threads")
+            }
+            if compact {
+                Button { showInspector = true } label: { Image(systemName: "sidebar.right") }
+                    .buttonStyle(.borderless).accessibilityLabel("Project threads and context")
+                    .help("Project threads and context")
             }
             Button { settingsOpen = true } label: { Image(systemName: "gearshape") }
                 .buttonStyle(.borderless)
@@ -671,7 +694,7 @@ struct MacArtifactsView: View {
                         }
                     }
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 200, maximum: 320), spacing: 12)], alignment: .leading, spacing: 12) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 16)], alignment: .leading, spacing: 16) {
                         ForEach(shown) { f in
                             Button { open(f) } label: { ArtifactGalleryCard(file: f, height: 120) }
                                 .buttonStyle(.plain)
@@ -682,19 +705,25 @@ struct MacArtifactsView: View {
                     }
                 }
             }
-            .padding(.horizontal, 28).padding(.top, 8).padding(.bottom, 28)
-            .macPageColumn()
+            .padding(.top, 8).padding(.bottom, 28)
+            .macPageRail()
         }
         .background(Theme.bg)
         .safeAreaInset(edge: .top, spacing: 0) {
-            HStack(spacing: 16) {
-                ArtifactScopeTabs(scope: $scope)
-                Spacer(minLength: 12)
-                Segmented(options: ProjectFile.Category.allCases.map { ($0.rawValue, $0.rawValue) },
-                          selection: Binding(get: { category.rawValue },
-                                             set: { category = ProjectFile.Category(rawValue: $0) ?? .all }))
-                    .fixedSize()
-                    .accessibilityIdentifier("artifacts.filter")
+            let categories = Segmented(options: ProjectFile.Category.allCases.map { ($0.rawValue, $0.rawValue) },
+                                       selection: Binding(get: { category.rawValue },
+                                                          set: { category = ProjectFile.Category(rawValue: $0) ?? .all }))
+                .accessibilityIdentifier("artifacts.filter")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) {
+                    ArtifactScopeTabs(scope: $scope)
+                    Spacer(minLength: 12)
+                    categories.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    ArtifactScopeTabs(scope: $scope)
+                    categories
+                }
             }
             .padding(.horizontal, Space.l).padding(.vertical, Space.s)
             .macFilterRow()

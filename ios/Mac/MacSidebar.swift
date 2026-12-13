@@ -21,6 +21,8 @@ struct MacSidebar: View {
     @AppStorage("mac.pinnedOpen") private var pinnedOpen = true
     @State private var query = ""
     @State private var searching = false
+    private enum ChatFilter: String, CaseIterable { case all = "All chats", unread = "Unread", running = "Running" }
+    @State private var chatFilter: ChatFilter = .all
     @State private var hits: [SearchHit] = []
     /// Lists showing all their sessions (past the first few).
     @State private var expanded: Set<String> = []
@@ -34,35 +36,14 @@ struct MacSidebar: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // The traffic lights sit at the left of this row; the sidebar toggle follows them.
-            HStack(spacing: 2) {
-                Spacer().frame(width: MacChrome.trafficLights)
-                MacIconButton("sidebar.left", help: "Hide sidebar (⌃⌘S)", action: toggleSidebar)
-                Spacer()
-            }
-            .padding(.trailing, 10)
-            .frame(height: MacChrome.header)
-            .padding(.top, 1)
-            .macTitlebar()
-            .padding(.bottom, MacChrome.headerGap)
-
-            VStack(spacing: 1) {
+            // A drag strip for window controls. The sidebar action belongs beside the mode switch.
+            MacTitlebarArea().frame(height: 22)
+            VStack(spacing: 0) {
                 brand
                 NewSessionButton(title: inChat ? MacMode.chat.newTitle : MacMode.code.newTitle) { leavePage(); store.closeCurrent() }
                     .accessibilityIdentifier("drawer.newSession")
-                    .padding(.bottom, 6)
-                if inChat {
-                    if FeatureAvailability.shared.offers(.projects) {
-                        SidebarRow(icon: "tray.full", title: "Projects", selected: page == .projects) { show(.projects) }
-                            .accessibilityIdentifier("drawer.projects")
-                    }
-                    if FeatureAvailability.shared.offers(.artifacts) {
-                        SidebarRow(icon: "square.on.square", title: "Artifacts", selected: page == .artifacts) { show(.artifacts) }
-                            .accessibilityIdentifier("drawer.artifacts")
-                    }
-                }
             }
-            .padding(.horizontal, 8).padding(.bottom, 4)
+            .padding(.horizontal, 10).padding(.bottom, 8)
             if searching { searchField }
 
             GeometryReader { space in
@@ -124,10 +105,17 @@ struct MacSidebar: View {
                     // Chat: the chats only, newest first, wherever they live (the Chats space or a project).
                     let chats = store.chatSessions(matching: query)
                         .filter { s in !store.pinned.contains(s.id) && !needs.contains(where: { $0.id == s.id }) }
-                    if !chats.isEmpty || query.isEmpty { listHeader("Chats") }
+                        .filter { s in
+                            switch chatFilter {
+                            case .all: true
+                            case .unread: store.hasUnread(s)
+                            case .running: store.running.contains(s.id)
+                            }
+                        }
+                    listHeader("Chats")
                     if !chats.isEmpty { limited("chats", chats) }
                     else if query.isEmpty && pinned.isEmpty {
-                        Text("No chats yet").font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
+                        Text(chatFilter == .all ? "No chats yet" : "No matching chats").font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
                             .padding(.horizontal, 4).padding(.top, 12)
                     }
                 } else {
@@ -173,7 +161,9 @@ struct MacSidebar: View {
     }
 
     private func panelLinks(height: CGFloat) -> some View {
-        let entries = store.navEntries.filter { !inChat || ($0.kind != .projects && $0.kind != .artifacts) }
+        let entries = MacChrome.footerEntries(store.navEntries, inChat: inChat,
+                                              projects: FeatureAvailability.shared.offers(.projects),
+                                              artifacts: FeatureAvailability.shared.offers(.artifacts))
         let count = MacChrome.panelCapacity(height: height)
         return VStack(spacing: MacChrome.panelSpacing) {
             ForEach(entries.prefix(count)) { e in
@@ -184,7 +174,7 @@ struct MacSidebar: View {
         }
         .padding(.horizontal, 8).padding(.top, 8).padding(.bottom, 4)
         .fixedSize(horizontal: false, vertical: true)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1) }
+        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1).padding(.horizontal, 7) }
     }
 
     private var searchField: some View {
@@ -204,8 +194,7 @@ struct MacSidebar: View {
     /// The logo row, as the web's: the wordmark, then the Chat/Code switch at its right end.
     private var brand: some View {
         HStack(spacing: 0) {
-            // The web header's size: about 160 pt wide, so the HARNESS tag stays legible at 1x.
-            HarnessWordmark(size: 19, shrinks: true)
+            HarnessWordmark(size: 18.5, shrinks: true)
                 .layoutPriority(1)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Vertex")
@@ -213,8 +202,10 @@ struct MacSidebar: View {
             if chatOffered {
                 MacModeSwitch(mode: $mode) { _ in leavePage(); store.closeCurrent() }
             }
+            MacIconButton("sidebar.left", help: "Hide sidebar (⌃⌘S)", action: toggleSidebar)
+                .padding(.leading, 8)
         }
-        .padding(.leading, 4).padding(.top, 2).padding(.bottom, 14)
+        .padding(.leading, 5).frame(height: 30).padding(.bottom, 14)
     }
 
     private func header(_ t: String) -> some View {
@@ -318,11 +309,19 @@ struct MacSidebar: View {
                 searching.toggle(); searchFocused = searching
                 if !searching { query = "" }
             }
+            if inChat {
+                SidebarHeaderButton(chatFilter == .all ? "slider.horizontal.3" : "line.3.horizontal.decrease.circle.fill",
+                                    help: "Filter chats · " + chatFilter.rawValue) {
+                    NativeMenu.popUp(ChatFilter.allCases.map { filter in
+                        .action(filter.rawValue, checked: chatFilter == filter) { chatFilter = filter }
+                    })
+                }
+            }
             SidebarHeaderButton("folder.badge.plus", help: inChat ? "New project" : "Add a workspace") {
                 show(inChat ? .projects : .workspaces)
             }
         }
-        .padding(.leading, 6).padding(.top, 10).padding(.bottom, 2)
+        .padding(.leading, 9).padding(.trailing, 5).padding(.top, 10).padding(.bottom, 10)
         .accessibilityElement(children: .contain)
     }
 
@@ -487,7 +486,9 @@ struct MacSidebar: View {
                 .action("Browse other plugins", symbol: "puzzlepiece.extension") { show(.plugins) },
                 .action("Create your plugin", symbol: "plus") { Task { await store.startPluginSession() } },
             ]
-            let more = store.moreEntries
+            let more = store.moreEntries.filter { item in
+                !inChat || (item.kind != .projects && item.kind != .artifacts)
+            }
             if !more.isEmpty { items.append(.separator); items += more.map { e in .action(e.title, symbol: e.icon) { open(e) } } }
             items += [.separator,
                       .action("Workspaces", symbol: "folder") { show(.workspaces) },
@@ -544,12 +545,28 @@ enum MacChrome {
     /// Space under the top row before content.
     static let headerGap: CGFloat = 10
     /// The sidebar's width until it is dragged.
-    static let sidebarWidth: CGFloat = 272
+    static let sidebarWidth: CGFloat = 278
     /// How far the sidebar's edge drags: the window's 860 pt minimum keeps
     /// 480 pt for the main area at the widest.
     static let sidebarRange: ClosedRange<Double> = 220...380
     /// Where the dragged width is kept (UserDefaults).
-    static let sidebarWidthKey = "mac.sidebarWidth"
+    static let sidebarWidthKey = "mac.sidebarWidth.webLayout"
+
+    /// Put project tools in the pinned navigation area for both modes. When Chat
+    /// offers them independently of the panel list, keep the server-provided icons.
+    static func footerEntries(_ rows: [NavEntry], inChat: Bool, projects: Bool, artifacts: Bool) -> [NavEntry] {
+        guard inChat else { return rows }
+        var result: [NavEntry] = []
+        if projects {
+            result.append(rows.first { $0.kind == .projects } ??
+                NavEntry(kind: .projects, title: "Projects", icon: "folder", order: 0))
+        }
+        if artifacts {
+            result.append(rows.first { $0.kind == .artifacts } ??
+                NavEntry(kind: .artifacts, title: "Artifacts", icon: "square.on.square", order: 1))
+        }
+        return result + rows.filter { $0.kind != .projects && $0.kind != .artifacts }
+    }
 
     /// A stored width back in range (an older build, or a defaults write).
     static func clampSidebar(_ width: Double) -> CGFloat {
@@ -593,17 +610,17 @@ struct SidebarRowLabel: View {
     var hovered: Bool
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Group {
-                if let entry { NavIcon(entry: entry, size: 13) }
-                else if let icon { Image(systemName: icon).font(.ui(size: 13)) }
+                if let entry { NavIcon(entry: entry, size: 15) }
+                else if let icon { Image(systemName: icon).font(.ui(size: 14)) }
             }
-            .frame(width: 18).foregroundStyle(Theme.secondary)
-            Text(title).font(.ui(size: 13)).lineLimit(1)
+            .frame(width: 16).foregroundStyle(Theme.ink)
+            Text(title).font(.ui(size: 14)).lineLimit(1)
             Spacer(minLength: 0)
         }
         .foregroundStyle(Theme.ink)
-        .padding(.horizontal, 6).frame(height: MacChrome.panelRowHeight)
+        .padding(.horizontal, 10).frame(height: MacChrome.panelRowHeight)
         .background(selected ? Theme.selected : hovered ? Theme.hover : .clear,
                     in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .contentShape(Rectangle())
@@ -661,7 +678,7 @@ struct SidebarSessionRow: View {
             HStack(spacing: 6) {
                 if let leading { leading }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.ui(size: 13)).lineLimit(1).truncationMode(.tail)
+                    Text(title).font(.ui(size: 14)).lineLimit(1).truncationMode(.tail)
                     if let subtitle { Text(subtitle).font(.ui(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1) }
                 }
                 Spacer(minLength: 0)
@@ -671,14 +688,18 @@ struct SidebarSessionRow: View {
                         .background(Theme.warn.opacity(0.16), in: Capsule())
                 } else if needsYou { Circle().fill(Theme.warn).frame(width: 7, height: 7) }
                 else if running { ProgressView().controlSize(.mini) }
-                else if unread { Circle().fill(Theme.brand).frame(width: 7, height: 7) }
                 else if let updated, !hovered && !selected {
                     Text(SidebarAge.short(updated)).font(.ui(size: 11)).monospacedDigit().foregroundStyle(Theme.caption)
                 }
             }
             .foregroundStyle(Theme.ink)
             // Titles line up with the nav rows' labels, as on the web.
-            .padding(.leading, indent).padding(.trailing, 8).frame(minHeight: 32)
+            .padding(.leading, indent).padding(.trailing, 10).frame(minHeight: 33)
+            .overlay(alignment: .leading) {
+                if unread && !needsYou && !running {
+                    Circle().fill(Theme.success).frame(width: 6, height: 6).padding(.leading, 15)
+                }
+            }
             .background(selected ? Theme.selected : hovered ? Theme.hover : .clear,
                         in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .contentShape(Rectangle())
@@ -741,27 +762,24 @@ struct MacAccountRow: View {
     var body: some View {
         Button { popUp() } label: {
             HStack(spacing: 10) {
-                AccountAvatar(account: store.account, fallback: initials, size: 28)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(store.account?.name ?? displayName).font(.ui(size: 13, weight: .medium)).lineLimit(1)
-                    HStack(spacing: 5) {
-                        Circle().fill(statusColor).frame(width: 6, height: 6)
-                        Text(where_).font(.ui(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1)
-                        if connection.runner.status == .connected {
-                            Image(systemName: "terminal").font(.ui(size: 9)).foregroundStyle(Theme.success)
-                                .help("This Mac runs sessions' commands (Settings > Runner)")
-                        }
-                    }
-                }
+                AccountAvatar(account: store.account, fallback: initials, size: 22)
+                Text(store.account.map { "@" + $0.login } ?? displayName).font(.ui(size: 14)).lineLimit(1)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.up.chevron.down").font(.ui(size: 10, weight: .medium)).foregroundStyle(Theme.tertiary)
+                if connection.runner.status == .connected {
+                    Image(systemName: "terminal").font(.ui(size: 11)).foregroundStyle(Theme.success)
+                        .help("This Mac runs sessions’ commands")
+                }
+                if store.mux.status != .connected {
+                    Circle().fill(Theme.warn).frame(width: 6, height: 6).accessibilityLabel("Connecting")
+                }
             }
             .foregroundStyle(Theme.ink)
-            .padding(.horizontal, 10).padding(.vertical, 8)
+            .padding(.horizontal, 8).frame(height: 36)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 8).padding(.bottom, 10).padding(.top, 4)
+        .help((store.account?.name ?? displayName) + " · " + where_)
+        .padding(.horizontal, 6).padding(.bottom, 10).padding(.top, 4)
         .accessibilityIdentifier("drawer.account")
     }
 
@@ -769,6 +787,7 @@ struct MacAccountRow: View {
     private func popUp() {
         NativeMenu.popUp([
             .header(store.account?.name ?? displayName),
+            .header(where_),
             .action("Settings…", symbol: "gearshape") { openSettings() },
             .separator,
             .action("Sign out", symbol: "rectangle.portrait.and.arrow.right") { Task { await connection.signOut() } },
@@ -776,8 +795,6 @@ struct MacAccountRow: View {
     }
 
     private var where_: String { Config.baseURL.host() ?? "" }
-
-    private var statusColor: Color { store.mux.status == .connected ? Theme.success : Theme.tertiary }
 
     private var displayName: String {
         UserDefaults.standard.string(forKey: "displayName")

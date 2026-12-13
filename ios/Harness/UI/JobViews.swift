@@ -16,6 +16,9 @@ extension EnvironmentValues {
 
 /// Live output of one background job, with its status and a stop button.
 struct JobOutputView: View {
+    #if os(macOS)
+    @Environment(\.macPageClose) private var pageClose
+    #endif
     var controller: SessionController
     var jobId: String
     @State private var output = JobOutput()
@@ -46,6 +49,9 @@ struct JobOutputView: View {
                 .onChange(of: output.next) { _, _ in if follow { proxy.scrollTo("end", anchor: .bottomLeading) } }
             }
         }
+        #if os(macOS)
+        .macPageRail()
+        #endif
         .navigationTitle("Job output").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -71,6 +77,16 @@ struct JobOutputView: View {
                 Text(statusLine).font(Typo.caption).foregroundStyle(Theme.secondary)
             }
             Spacer()
+            #if os(macOS)
+            if pageClose != nil {
+                Menu {
+                    Toggle("Follow output", isOn: $follow)
+                    ShareLink(item: output.text)
+                    Button("Copy output", systemImage: "doc.on.doc") { UIPasteboard.general.string = output.text }
+                } label: { Image(systemName: "ellipsis.circle") }
+                .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Output actions")
+            }
+            #endif
             if output.job?.isRunning ?? false {
                 Button(role: .destructive) {
                     stopping = true

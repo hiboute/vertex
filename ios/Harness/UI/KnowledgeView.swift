@@ -42,6 +42,11 @@ struct KnowledgeView: View {
                     header
                     if let error { Section { Text(error).font(Typo.footnote).foregroundStyle(Theme.danger) } }
                     Section {
+                        #if os(macOS)
+                        Segmented(options: KnowledgeState.Filter.allCases.map { f in
+                            (f.rawValue, f == .review ? "\(f.rawValue) (\(state.memories.filter(\.needsReview).count))" : f.rawValue)
+                        }, selection: Binding(get: { filter.rawValue }, set: { filter = KnowledgeState.Filter(rawValue: $0) ?? .all }))
+                        #else
                         Picker("Show", selection: $filter) {
                             ForEach(KnowledgeState.Filter.allCases) { f in
                                 Text(f == .review ? "\(f.rawValue) (\(state.memories.filter(\.needsReview).count))" : f.rawValue).tag(f)
@@ -49,6 +54,7 @@ struct KnowledgeView: View {
                         }
                         .pickerStyle(.segmented)
                         .listRowBackground(Color.clear)
+                        #endif
                         if shown.isEmpty && loaded {
                             Text(query.isEmpty && filter == .all
                                  ? "Record a decision, constraint, procedure, question or lesson, with its source."
@@ -76,7 +82,16 @@ struct KnowledgeView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.bg)
+            #if os(macOS)
+            .macPageForm()
+            .macPageHeader("Knowledge", search: $query, prompt: "Search memories", onlyInPage: true) {
+                Button { editing = MemoryEdit(memory: nil) } label: { Label("Add memory", systemImage: "plus") }
+                    .buttonStyle(.dsPrimary).disabled(state.project == nil || busy || switching)
+                    .accessibilityIdentifier("knowledge.add")
+            }
+            #else
             .searchable(text: $query, prompt: "Search memories")
+            #endif
             .navigationTitle("Knowledge")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -290,6 +305,10 @@ struct MemoryDetailView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Theme.bg)
+        #if os(macOS)
+        .macPageForm()
+        .macBackHeader("Knowledge", memory.kind.capitalized)
+        #endif
         .navigationTitle(memory.kind.capitalized)
         .confirmationDialog("Remove this memory?", isPresented: $confirmRemove, titleVisibility: .visible) {
             Button("Remove", role: .destructive) { run(["action": "memory.remove"]) }

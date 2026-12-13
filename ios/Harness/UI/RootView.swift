@@ -11,7 +11,7 @@ struct RootView: View {
     @State private var webPanel: WebPanelLabel?
     struct WebPanelLabel: Identifiable { var label: String; var id: String { label } }
 
-    enum Sheet: String, Identifiable {
+    enum Sheet: String, Identifiable, CaseIterable {
         case settings, workspaces, jobs, plugins, archived, connectors, automation, sparks, studio, voice, train, projects, artifacts, knowledge, runners, capabilities, nod, investigations, today, compute, redteam
         var id: String { rawValue }
 
@@ -523,8 +523,21 @@ struct MacTopBar<Center: View>: View {
 #endif
 
 #if os(macOS)
-/// The web page heading with its actions and optional search field.
+/// The same inner edges for headings, filters, forms and scrolling content.
+private struct MacPageRail: ViewModifier {
+    @Environment(\.macPageMetrics) private var metrics
+    let inset: CGFloat
+
+    func body(content: Content) -> some View {
+        content.frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, max(0, metrics.gutter - inset))
+            .frame(maxWidth: metrics.width)
+            .frame(maxWidth: .infinity)
+    }
+}
+
 struct MacPageHeader<Actions: View>: View {
+    @Environment(\.macPageMetrics) private var metrics
     var title: String
     var subtitle: String?
     var search: Binding<String>?
@@ -532,31 +545,69 @@ struct MacPageHeader<Actions: View>: View {
     @ViewBuilder var actions: Actions
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .center, spacing: Space.s) {
-                Text(title).font(.vertexHeading()).tracking(-0.28).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: Space.l)
-                if let search {
-                    HStack(spacing: 6) {
-                        Image(systemName: "magnifyingglass").font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
-                        TextField(searchPrompt, text: search).textFieldStyle(.plain).font(.ui(size: 13))
-                    }
-                    .padding(.horizontal, 9).frame(minWidth: 116, maxWidth: 220, minHeight: 30)
-                    .background(Theme.bg, in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.hairline, lineWidth: 1))
+        VStack(alignment: .leading, spacing: 6) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 16) {
+                    heading.fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 0)
+                    controls
                 }
-                actions
+                VStack(alignment: .leading, spacing: 10) {
+                    heading
+                    ViewThatFits(in: .horizontal) {
+                        controls
+                        WrapRow(spacing: 8, leading: true) {
+                            searchField
+                            actions
+                        }
+                    }
+                }
             }
             if let subtitle {
-                Text(subtitle).font(.ui(size: 13)).foregroundStyle(Theme.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 8) {
+                    Text(subtitle).font(.ui(size: 13)).foregroundStyle(Theme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let help {
+                        Image(systemName: "info.circle").font(.ui(size: 10)).foregroundStyle(Theme.tertiary)
+                            .help(help).accessibilityLabel(help)
+                    }
+                }
             }
         }
         .buttonStyle(.ds(.outline, fill: false))
-        .padding(.horizontal, 28).padding(.top, 8).padding(.bottom, 8)
-        .frame(maxWidth: MacLayout.page)
-        .frame(maxWidth: .infinity)
+        .padding(.top, 0).padding(.bottom, 10)
+        .macPageRail()
         .background(Theme.bg)
+    }
+
+    var help: String? = nil
+
+    private var heading: some View {
+        Text(title).font(.vertexHeading(metrics.heading)).tracking(-0.28).foregroundStyle(Theme.ink)
+            .accessibilityAddTraits(.isHeader).frame(height: 34)
+    }
+
+    @ViewBuilder private var searchField: some View {
+        if let search {
+            HStack(spacing: 7) {
+                Image(systemName: "magnifyingglass").font(.ui(size: 12)).foregroundStyle(Theme.tertiary)
+                TextField(searchPrompt, text: search).textFieldStyle(.plain).font(.ui(size: 13))
+                if !search.wrappedValue.isEmpty {
+                    Button { search.wrappedValue = "" } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).foregroundStyle(Theme.tertiary).accessibilityLabel("Clear search")
+                }
+            }
+            .padding(.horizontal, 10).frame(minWidth: 128, maxWidth: 220, minHeight: 32)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Theme.hairline))
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing: 12) {
+            searchField
+            actions.fixedSize(horizontal: true, vertical: false)
+        }
     }
 }
 
@@ -574,15 +625,26 @@ extension View {
                                        onlyInPage: onlyInPage))
     }
 
-    /// The filter pills row: 28 pt margins in the page column (the phone padding is replaced).
-    func macFilterRow() -> some View {
-        padding(.horizontal, 28 - Space.l).frame(maxWidth: MacLayout.page).frame(maxWidth: .infinity)
+    /// One alignment guide for titles, tabs, search, breadcrumbs and page rows.
+    func macPageRail(inset: CGFloat = 0) -> some View {
+        modifier(MacPageRail(inset: inset))
     }
 
-    /// A page's content column on the Mac: centered, at most MacLayout.page wide.
-    func macPageColumn() -> some View {
-        frame(maxWidth: MacLayout.page).frame(maxWidth: .infinity)
+    /// Lists have a 16 pt inset of their own. Grouped forms also need
+    /// a scroll container on Mac or their contents shrink to a centered grid.
+    func macPageForm() -> some View {
+        formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .background(Theme.bg)
+            .macPageRail(inset: 16)
+            .frame(maxHeight: .infinity, alignment: .top)
     }
+
+    /// A filter row already includes the shared 16 pt padding.
+    func macFilterRow() -> some View {
+        macPageRail(inset: Space.l)
+    }
+
 }
 private struct MacPageHeaderModifier<A: View>: ViewModifier {
     var header: MacPageHeader<A>
@@ -629,9 +691,8 @@ private struct MacBackHeader: ViewModifier {
                     .font(.ui(size: 13))
                     Text(title).font(.vertexHeading()).tracking(-0.28).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader).lineLimit(1)
                 }
-                .padding(.horizontal, 28).padding(.top, 8).padding(.bottom, 12)
-                .frame(maxWidth: MacLayout.page, alignment: .leading)
-                .frame(maxWidth: .infinity)
+                .padding(.bottom, 12)
+                .macPageRail()
                 .background(Theme.bg)
             }
         } else {
@@ -651,7 +712,6 @@ extension View {
     func macPageHeader(_ title: String, subtitle: String? = nil, search: Binding<String>? = nil, prompt: String = "Search") -> some View { self }
     func macPageHeader<A: View>(_ title: String, subtitle: String? = nil, search: Binding<String>? = nil,
                                 prompt: String = "Search", onlyInPage: Bool = false, @ViewBuilder actions: () -> A) -> some View { self }
-    func macPageColumn() -> some View { self }
     func macFilterRow() -> some View { self }
 }
 #endif

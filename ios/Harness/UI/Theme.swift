@@ -34,6 +34,15 @@ enum Theme {
     static let drawerScrim = dyn("drawerScrim", P.n00, 0x1F1F1E)
     static let selected = dynA("selected", 0x1F1E1D0F, 0xFFFFFF12)
     static let hover = dynA("hover", 0x1F1E1D0A, 0xFFFFFF0F)
+    static let buttonSurface = dyn("buttonSurface", P.n00, 0x212120)
+    static let tabSurface = dyn("tabSurface", P.n60, 0x11141C)
+    static let tabSelection = dyn("tabSelection", P.n00, 0x222733)
+    static var usesBrandGradient: Bool { ThemeOverrides.current.usesBrandGradient }
+    static var primaryFill: AnyShapeStyle {
+        guard usesBrandGradient else { return AnyShapeStyle(accent) }
+        return AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x9B3BD9), accent],
+                                            startPoint: .leading, endPoint: .trailing))
+    }
     #else
     /// The page: alias-bg-base.
     static let bg = dyn("bg", P.n00, P.n950)

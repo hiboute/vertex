@@ -41,20 +41,31 @@ struct WorkspacePicker: View {
                         }
                         .onMove(perform: move)
                     } header: {
+                        #if os(iOS)
                         Text("Workspaces")
+                        #endif
                     } footer: {
                         Text("Removing a workspace only unregisters the folder. Files on the host are not touched.")
                     }
+                    #if os(iOS)
                     Section {
                         NavigationLink { AddWorkspaceView(onPick: onPick).macBackHeader("Workspaces", "Add a workspace") } label: {
                             Label("Add workspace…", systemImage: "plus")
                         }
                         .accessibilityIdentifier("workspaces.add")
                     }
+                    #endif
                 }
                 .dsRows()
             }
             .dsGroupedList()
+            #if os(macOS)
+            .macPageHeader("Workspaces", subtitle: "Folders on the host where sessions run.") {
+                NavigationLink { AddWorkspaceView(onPick: onPick).macBackHeader("Workspaces", "Add a workspace") } label: {
+                    Label("Add workspace", systemImage: "plus")
+                }.buttonStyle(.dsPrimary).accessibilityIdentifier("workspaces.add")
+            }
+            #endif
             .navigationTitle("Workspaces").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { EditButton() }
@@ -134,6 +145,15 @@ struct FolderBrowser: View {
         }
         .dsGroupedList()
         .overlay { if listing == nil && error == nil { ProgressView() } }
+        #if os(macOS)
+        .macPageForm()
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack {
+                Toggle("Show hidden", isOn: $showHidden)
+                Button("Use this folder") { Task { await use() } }.buttonStyle(.dsPrimary).disabled(current == nil)
+            }.macPageRail().padding(.vertical, 8)
+        }
+        #endif
         .navigationTitle(current.map { ($0 as NSString).lastPathComponent } ?? "Home")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -209,6 +229,13 @@ struct JobsView: View {
                                     }
                                     .accessibilityElement(children: .combine)
                                 }
+                                #if os(macOS)
+                                .contextMenu {
+                                    if j.isRunning {
+                                        Button("Stop", role: .destructive) { Task { await c.killJob(j.id) } }
+                                    }
+                                }
+                                #endif
                                 .swipeActions {
                                     if j.isRunning {
                                         Button("Stop", role: .destructive) { Task { await c.killJob(j.id) } }
@@ -228,6 +255,7 @@ struct JobsView: View {
                 .dsRows()
             }
             .dsGroupedList()
+            .macPageHeader("Jobs", subtitle: "Background commands the agent started.", onlyInPage: true) { EmptyView() }
             .navigationTitle("Jobs").navigationBarTitleDisplayMode(.inline)
             .toolbar { DoneToolbarItem() }
         }
@@ -287,7 +315,14 @@ struct PluginInventoryView: View {
                 .dsRows()
             }
             .dsGroupedList()
+            #if os(macOS)
+            .macPageForm()
+            .safeAreaInset(edge: .top, spacing: 0) {
+                TextField("Search inventory", text: $query).textFieldStyle(.roundedBorder).macPageRail().padding(.vertical, 8)
+            }
+            #else
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic))
+            #endif
             .overlay { if !loaded { ProgressView() } }
             .refreshable { await load() }
             .navigationTitle("Plugin inventory").navigationBarTitleDisplayMode(.inline)
@@ -369,21 +404,12 @@ struct ArchivedView: View {
                             .listRowBackground(Color.clear)
                     }
                     ForEach(list) { s in
-                        Button { onOpen(s.id) } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(s.displayTitle).font(.scaled(size: 17))
-                                if let d = s.updatedAt {
-                                    Text(d, format: .relative(presentation: .named)).font(Typo.caption).foregroundStyle(Theme.secondary)
-                                }
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
-                        }
-                        .foregroundStyle(Theme.ink)
-                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            Button { Task { await store.unarchive(s.id) } } label: {
-                                Label("Unarchive", systemImage: "tray.and.arrow.up")
-                            }
-                            .tint(Theme.brand)
+                        HStack {
+                            archiveRow(s)
+                            #if os(macOS)
+                            Button("Unarchive") { Task { await store.unarchive(s.id) } }
+                                .buttonStyle(.dsOutline)
+                            #endif
                         }
                         .contextMenu { SessionMenu(session: s) }
                     }
@@ -393,6 +419,25 @@ struct ArchivedView: View {
             .dsGroupedList()
             .navigationTitle("Archived").navigationBarTitleDisplayMode(.inline)
             .toolbar { DoneToolbarItem() }
+        }
+    }
+
+    private func archiveRow(_ s: SessionSummary) -> some View {
+        Button { onOpen(s.id) } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(s.displayTitle).font(.scaled(size: 17))
+                if let d = s.updatedAt {
+                    Text(d, format: .relative(presentation: .named)).font(Typo.caption).foregroundStyle(Theme.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+        }
+        .foregroundStyle(Theme.ink)
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button { Task { await store.unarchive(s.id) } } label: {
+                Label("Unarchive", systemImage: "tray.and.arrow.up")
+            }
+            .tint(Theme.brand)
         }
     }
 }

@@ -9,6 +9,9 @@ import SwiftUI
 /// person's images and videos with their progress. Same routes and words as the
 /// web page (plugins/studio). Refreshes every 3 s while open.
 struct StudioView: View {
+    #if os(macOS)
+    @Environment(\.macPageMetrics) private var metrics
+    #endif
     @Environment(HarnessStore.self) private var store
     @State private var state: Studio.State?
     @State private var catalog: Studio.Catalog?
@@ -564,7 +567,7 @@ struct StudioView: View {
             }
             #if os(macOS)
             // The web's gallery: a grid of tiles.
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: metrics.available <= 760 ? 2 : 4), spacing: 10) {
                 ForEach(jobs) { j in tile(j).contextMenu { jobMenu(j) } }
             }
             #else

@@ -123,6 +123,68 @@ final class LookSnapshotTests: XCTestCase {
         }
     }
 
+    /// All native routes, including the ones normally reached through More.
+    func testMacPageGallery() async throws {
+        let defaults = UserDefaults.standard
+        let env = ProcessInfo.processInfo.environment
+        let connection = Connection()
+        connection.store.start()
+        if let folder = env["VERTEX_LOOK_THEME"] {
+            XCTAssertTrue(ServerTheme.shared.adoptForTesting(folder: URL(fileURLWithPath: folder)))
+        }
+        let width = Double(env["VERTEX_LOOK_WIDTH"] ?? "") ?? 1440
+        let size = CGSize(width: width, height: width > 2000 ? 1196 : width < 1000 ? 540 : 900)
+        let pages = Set((env["VERTEX_LOOK_PAGES"] ?? "").split(separator: ",").map(String.init))
+        let dark = env["VERTEX_LOOK_LIGHT"] != "1"
+        defaults.set("chat", forKey: MacMode.key)
+        defer {
+            for key in ["VertexSnapshotPage", "VertexSnapshotPluginTab", "VertexSnapshotPalette", "mac.settingsPane", MacMode.key] {
+                defaults.removeObject(forKey: key)
+            }
+        }
+        for route in RootView.Sheet.allCases where route != .settings && (pages.isEmpty || pages.contains(route.rawValue)) {
+            defaults.set(route.rawValue, forKey: "VertexSnapshotPage")
+            try await render("page-" + route.rawValue, size: size, dark: dark, settle: 0.7) {
+                window(connection).overlay { ThemeGlow() }
+            }
+        }
+        for tab in ["skills", "connectors", "discover", "updates"] where pages.isEmpty || pages.contains("plugins-" + tab) {
+            defaults.set("plugins", forKey: "VertexSnapshotPage")
+            defaults.set(tab, forKey: "VertexSnapshotPluginTab")
+            try await render("plugins-" + tab, size: size, dark: dark, settle: 0.55) {
+                window(connection).overlay { ThemeGlow() }
+            }
+        }
+        defaults.removeObject(forKey: "VertexSnapshotPluginTab")
+        defaults.removeObject(forKey: "VertexSnapshotPage")
+        if pages.isEmpty || pages.contains("welcome") {
+            try await render("welcome", size: size, dark: dark, settle: 0.4) {
+                MacWelcomeView().environment(connection).environment(connection.store).overlay { ThemeGlow() }
+            }
+        }
+        if pages.isEmpty || pages.contains("palette") {
+            defaults.set(true, forKey: "VertexSnapshotPalette")
+            try await render("palette", size: size, dark: dark, settle: 0.6) {
+                window(connection).overlay { ThemeGlow() }
+            }
+            defaults.removeObject(forKey: "VertexSnapshotPalette")
+        }
+        for pane in MacSettingsView.Pane.allCases where pages.isEmpty || pages.contains("settings-" + pane.rawValue) {
+            defaults.set(pane.rawValue, forKey: "mac.settingsPane")
+            try await render("settings-" + pane.rawValue, size: CGSize(width: min(width, 980), height: max(580, size.height)), dark: dark, settle: 0.5) {
+                MacSettingsView().environment(connection).environment(connection.store).environment(AppUpdater())
+            }
+        }
+        defaults.removeObject(forKey: "mac.settingsPane")
+        for name in ["code", "chat", "session"] where pages.isEmpty || pages.contains(name) {
+            if name == "session" { connection.store.open(Demo.chatId) }
+            else { connection.store.closeCurrent(); defaults.set(name, forKey: MacMode.key) }
+            try await render(name, size: size, dark: dark, settle: 1) {
+                window(connection).overlay { ThemeGlow() }
+            }
+        }
+    }
+
     func testRenderLook() async throws {
         let connection = Connection()
         let store = connection.store

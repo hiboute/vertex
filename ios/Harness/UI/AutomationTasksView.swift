@@ -118,7 +118,7 @@ struct AutomationTasksView: View {
                             form = FormTarget(draft: .init(timeZone: state?.options.timeZone ?? TimeZone.current.identifier))
                         }
                     } label: { Label("New task", systemImage: "plus") }
-                    .menuStyle(.button).fixedSize()
+                    .menuStyle(.button).buttonStyle(.dsPrimary).fixedSize()
                 }
                 .task {
                     while !Task.isCancelled {
@@ -285,7 +285,7 @@ struct AutomationDetail: View {
     private var task: Automations.Task? { state?.tasks.first { $0.id == taskId } }
 
     var body: some View {
-        Form {
+        PageForm {
             Group {
                 if let error { Text(error).foregroundStyle(Theme.danger) }
                 if let t = task {
@@ -335,6 +335,9 @@ struct AutomationDetail: View {
             .dsRows()
         }
         .dsGroupedList()
+        #if os(macOS)
+        .macPageForm()
+        #endif
         .navigationTitle(task?.name ?? "Task").navigationBarTitleDisplayMode(.inline)
         .macBackHeader("Automation tasks", task?.name ?? "Task")
         .confirmationDialog("Delete “\(task?.name ?? "")”? Its past sessions stay.", isPresented: $confirmDelete, titleVisibility: .visible) {

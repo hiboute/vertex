@@ -83,7 +83,11 @@ struct MarketDiscoverSections: View {
         HStack(alignment: .center, spacing: Space.m) {
             MarketIcon(icon: e.icon)
             VStack(alignment: .leading, spacing: 2) {
+                #if os(macOS)
+                Text(e.title).font(.ui(size: 14, weight: .medium)).lineLimit(1)
+                #else
                 Text(e.title).font(.scaled(size: 17, weight: .medium)).lineLimit(1)
+                #endif
                 if let s = e.summary, !s.isEmpty { Text(s).font(Typo.footnote).foregroundStyle(Theme.secondary).lineLimit(2) }
                 Text([e.version, e.author].compactMap { $0 }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(Theme.tertiary)
             }
@@ -132,6 +136,13 @@ struct MarketDiscoverSections: View {
     }
 
     private func loadIndexes() async {
+        #if DEBUG && os(macOS)
+        if Demo.isOn {
+            indexes = [PluginMarket.Index(url: "demo", title: "Vertex")]
+            selected = indexes.first?.url
+            return
+        }
+        #endif
         do {
             indexes = PluginMarket.Index.parse(try await store.rpc.call("pluginMarket/listIndexes"))
             if selected == nil || !indexes.contains(where: { $0.url == selected }) { selected = indexes.first?.url }
@@ -147,6 +158,17 @@ struct MarketDiscoverSections: View {
         loading = true
         defer { if id == searchID { loading = false } }
         do {
+            #if DEBUG && os(macOS)
+            if Demo.isOn {
+                entries = Demo.desktopBundles.compactMap(PluginBundle.init).filter {
+                    !$0.official && (text.isEmpty || $0.title.localizedCaseInsensitiveContains(text))
+                }.compactMap {
+                    PluginMarket.Entry.parse(["name": .string($0.name), "title": .string($0.title),
+                                              "description": .string($0.summary ?? ""), "installation": ["status": "installed"]])
+                }
+                return
+            }
+            #endif
             let page = try await store.rpc.call("pluginMarket/search", PluginMarket.searchArgs(url: url, text: text, offset: offset))
             guard id == searchID, url == selected, text == query, !Task.isCancelled else { return }
             nextOffset = try PluginMarket.nextOffset(page, after: offset, pageCount: count)
