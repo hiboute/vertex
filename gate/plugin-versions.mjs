@@ -35,6 +35,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { inShared, isSharedLink } from './plugin-shared.mjs'
 
 export const MODES = ['same', 'everyone']
 const NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/
@@ -134,9 +135,10 @@ export function whyFailed(result) {
  * @param {{file: string, log?: (...a: unknown[]) => void, replaced?: Map<string, string>, copies?: object}} options file:
  *   plugin-versions.json; replaced: bundle name -> the bundle that replaced it (gate/plugin-merges.mjs REPLACED);
  *   copies: the server copies of plugins from private repositories (gate/plugin-copies.mjs), which stand for the
- *   admin's version in a person's profile.
+ *   admin's version in a person's profile; shared: the plugins installed once for everyone (gate/plugin-shared.mjs),
+ *   linked into each profile in place of a copy of its own.
  */
-export function createPluginVersions({ file, log = () => {}, replaced = new Map(), copies = null }) {
+export function createPluginVersions({ file, log = () => {}, replaced = new Map(), copies = null, shared = null }) {
   let cache = null
 
   function read() {
@@ -211,18 +213,33 @@ export function createPluginVersions({ file, log = () => {}, replaced = new Map(
   }
 
   /**
-   * What a person's profile needs to match: [{name, action: 'install' | 'change', mode, spec, version, from}].
+   * What a person's profile needs to match: [{name, action: 'install' | 'change' | 'share' | 'release', mode, spec,
+   * version, from, install?}]. A plugin installed once for everyone is installed as a link to its shared folder
+   * (`install`: `link:<folder>`), through the person's dsh so that a running dsh loads it from there: `install` when
+   * they have none, `share` in place of their own copy or of an older shared folder. `release`: a plugin no longer
+   * shared is installed in their own profile in place of the shared link.
    * @param {string} profileDir the person's web profile.
+   * @param {string} [login] the person, for the plugins no longer shared that they are still to receive.
    */
-  function planFor(profileDir) {
+  function planFor(profileDir, login = '') {
     const { plugins } = read()
     let deps
     try { deps = JSON.parse(fs.readFileSync(path.join(profileDir, 'package.json'), 'utf8')).dependencies ?? {} } catch { return [] }
     const out = []
+    const common = shared ? shared.current() : { plugins: {}, released: {} }
     for (const [name, want] of Object.entries(plugins)) {
       // A bundle that became part of another is never installed again; its choice waits for adoptMerge.
       if (replaced.has(name)) continue
       const has = Object.hasOwn(deps, name) ? deps[name] : undefined
+      if (want.mode === 'everyone' && common.plugins[name] && sameCopy(common.plugins[name].spec, want.spec, name)) {
+        const install = `link:${path.join(shared.dir, common.plugins[name].folder)}`
+        const step = { name, mode: want.mode, spec: want.spec, version: want.version, install }
+        if (has === undefined) out.push({ ...step, action: 'install', from: null })
+        // An image bundle of the same name stays; the current shared folder needs nothing.
+        else if (typeof has !== 'string' || isSharedLink(has, name, profileDir, shared.dir) || (has.startsWith('link:') && !inShared(has, profileDir, shared.dir))) continue
+        else out.push({ ...step, action: 'share', from: has })
+        continue
+      }
       if (has === undefined) {
         if (want.mode === 'everyone') out.push({ name, action: 'install', mode: want.mode, spec: want.spec, version: want.version, from: null })
         continue
@@ -231,6 +248,12 @@ export function createPluginVersions({ file, log = () => {}, replaced = new Map(
       if (typeof has !== 'string' || has.startsWith('link:') || sameCopy(has, want.spec, name)) continue
       if (copies?.isCopyOf(has, want.spec, name, profileDir)) continue
       out.push({ name, action: 'change', mode: want.mode, spec: want.spec, version: want.version, from: has })
+    }
+    for (const [name, r] of Object.entries(common.released)) {
+      if (!login || !r.pending.includes(login) || common.plugins[name]) continue
+      // Only a person still holding the shared link receives a copy of their own; anyone else has nothing to receive.
+      if (inShared(deps[name], profileDir, shared.dir)) out.push({ name, action: 'release', mode: plugins[name]?.mode ?? null, spec: plugins[name]?.spec ?? r.spec, version: plugins[name]?.version ?? r.version, from: deps[name], login })
+      else shared.handedOver(name, login)
     }
     return out
   }
@@ -262,7 +285,7 @@ export function createPluginVersions({ file, log = () => {}, replaced = new Map(
         const removed = await call('removeBundle', { name: step.name })
         if (!changed(removed)) { failed.push({ name: step.name, why: whyFailed(removed) }); continue }
         const result = await call('installBundle', { spec, options: { enabled } })
-        if (changed(result)) { done.push({ name: step.name, version: step.version }); continue }
+        if (changed(result)) { if (step.action === 'release') shared?.handedOver(step.name, step.login); done.push({ name: step.name, version: step.version }); continue }
         // The person's version goes back, so they are never left without the plugin.
         const restored = await call('installBundle', { spec: step.from, options: { enabled } }).catch((e) => ({ application: 'failed', error: { diagnostic: e.message } }))
         failed.push({ name: step.name, why: whyFailed(result) + (changed(restored) ? '' : ` (and their own version could not be put back: ${whyFailed(restored)})`) })

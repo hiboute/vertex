@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { findPluginsIn } from './gate/plugins.mjs';
 import { appliedTheme, themeDir } from './gate/platform-theme.mjs';
+import { sharedDir, sharedPackages, keptFolders } from './gate/plugin-shared.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -36,7 +37,7 @@ export function pluginBundles(pluginsDir) {
  * a spec that is not `link:` is never touched here, even when the image ships a
  * bundle of the same name.
  */
-export function installRoadmap(profile, root = HERE, pluginsDir = process.env.VERTEX_PLUGINS_DIR || join(root, 'plugins'), themeFolder = themeDir()) {
+export function installRoadmap(profile, root = HERE, pluginsDir = process.env.VERTEX_PLUGINS_DIR || join(root, 'plugins'), themeFolder = themeDir(), sharedFolder = sharedDir()) {
   const listed = JSON.parse(readFileSync(join(root, 'roadmap-bundles.json'), 'utf8'))
     .map(({ name, directory }) => ({ name, directory: resolve(root, directory) }));
   // A plugin bundle named like one of the core's takes its place.
@@ -47,6 +48,11 @@ export function installRoadmap(profile, root = HERE, pluginsDir = process.env.VE
   // named like a bundle of the image's.
   const theme = themeFolder ? appliedTheme(themeFolder) : null;
   if (theme && !packages.some((p) => p.name === theme.name)) packages.push({ name: theme.name, directory: theme.directory });
+  // The plugins an admin installed for everyone (gate/plugin-shared.mjs, Settings > Plugins for everyone), unless
+  // named like one of the above.
+  const shared = sharedFolder ? sharedPackages(sharedFolder).filter((s) => !packages.some((p) => p.name === s.name)) : [];
+  const sharedNames = new Set(shared.map((s) => s.name));
+  packages.push(...shared);
   const file = join(profile, 'package.json');
   const pkg = JSON.parse(readFileSync(file, 'utf8'));
   pkg.dependencies ??= {};
@@ -60,8 +66,9 @@ export function installRoadmap(profile, root = HERE, pluginsDir = process.env.VE
     names.add(name);
     // Installed by the person's dsh as a package: pnpm owns that folder and that line.
     const spec = pkg.dependencies[name];
-    // The theme applied to everyone too, whatever its scope: a person who installed it keeps their copy.
-    if ((name.startsWith('@local/') || name === theme?.name) && typeof spec === 'string' && !spec.startsWith('link:')) continue;
+    // The theme and the plugins applied to everyone too, whatever their scope: a person who installed one keeps their
+    // copy (for a shared plugin, the gate swaps it through the person's dsh).
+    if ((name.startsWith('@local/') || name === theme?.name || sharedNames.has(name)) && typeof spec === 'string' && !spec.startsWith('link:')) continue;
     linked.push(name);
     const manifest = JSON.parse(readFileSync(join(target, 'package.json'), 'utf8'));
     if (manifest.name !== name) throw new Error(`Bundle identity mismatch: ${target}`);
@@ -102,7 +109,9 @@ export function installRoadmap(profile, root = HERE, pluginsDir = process.env.VE
   // releases, whatever its name), or a `@local` one of earlier releases (their plugin store). Only
   // `link:` lines: a package the person's dsh installed under the same name is never touched.
   // The platform theme's folder counts as the image's: a theme taken off everyone goes from every profile.
-  const imageDirs = [root, ...[pluginsDir].flat(), themeFolder].filter(Boolean).map((dir) => resolve(dir));
+  const imageDirs = [root, ...[pluginsDir].flat(), themeFolder, sharedFolder].filter(Boolean).map((dir) => resolve(dir));
+  // A shared plugin no longer shared keeps its link until the gate has installed it in the profile (released).
+  const keptShared = sharedFolder ? keptFolders(sharedFolder) : new Set();
   const inImage = (target) => imageDirs.some((dir) => target === dir || target.startsWith(dir.endsWith(sep) ? dir : dir + sep));
   for (const [name, spec] of Object.entries(pkg.dependencies)) {
     if (names.has(name) || typeof spec !== 'string' || !spec.startsWith('link:')) continue;
@@ -110,7 +119,8 @@ export function installRoadmap(profile, root = HERE, pluginsDir = process.env.VE
     if (!name.startsWith('@local/') && !inImage(target)) continue;
     // A platform theme no longer applied goes even while its copy is still there (it is removed after every profile).
     const offTheme = themeFolder && (target + sep).startsWith(resolve(themeFolder) + sep);
-    if (existsSync(target) && !offTheme) continue;
+    const offShared = sharedFolder && (target + sep).startsWith(resolve(sharedFolder) + sep) && !keptShared.has(target);
+    if (existsSync(target) && !offTheme && !offShared) continue;
     delete pkg.dependencies[name];
     pkg.dsh.profile.bundles = pkg.dsh.profile.bundles.filter((b) => b !== name);
     const dest = join(profile, 'node_modules', name);
