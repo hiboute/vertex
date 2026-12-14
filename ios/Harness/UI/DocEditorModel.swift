@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// The live state of one open doc, as the web DocEditor (artifacts/client.js) keeps it: the blocks,
-/// the person's edits queued as ops (set, insert, delete, move) and sent 600 ms after the last
-/// keystroke to POST /api/artifacts/doc/ops, a read every 2.5 s (GET /api/artifacts/doc with the
-/// stamp) that takes the agent's edits and replies when nothing of ours is waiting, comments,
-/// versions and Ask.
+/// The live state of one open doc, as the web DocEditor (artifacts/client.js) keeps it: its tabs
+/// and their blocks, the person's edits queued as ops (set, insert, delete, move, and tab_add,
+/// tab_rename, tab_delete, tab_move) and sent 600 ms after the last keystroke to POST
+/// /api/artifacts/doc/ops, a read every 2.5 s (GET /api/artifacts/doc with the stamp) that takes
+/// the agent's edits and replies when nothing of ours is waiting, the pictures the server draws
+/// for charts and diagrams, comments, versions, Ask, "Edit with Vertex" on a block or a selection,
+/// "@Vertex" at an empty line, and Download (GET /api/artifacts/doc/export).
 @MainActor @Observable
 final class DocEditorModel {
     let id: String
@@ -13,7 +15,12 @@ final class DocEditorModel {
     var projectName = ""
     var version = 0
     var versions: [DocVersion] = []
-    var blocks: [DocBlock] = []
+    /// Every tab, the first ("main") included; never empty.
+    var tabs: [DocTab] = [DocTab(id: DocTab.main, name: "Tab 1", blocks: [])]
+    /// The open tab.
+    var tabId = DocTab.main
+    /// The server's drawings of the charts and diagrams (SVG), by block id.
+    var charts: [String: String] = [:]
     var comments: [DocComment] = []
     var sessionId: String?
     var loaded = false
@@ -31,6 +38,14 @@ final class DocEditorModel {
     var wide = false
     /// A heading a table of contents asked to scroll to.
     var scrollTarget: String?
+    /// The Ask bar is open.
+    var asking = false
+    /// What the open Ask bar is about ("Edit with Vertex"); nil: the block being edited, if any.
+    var askTarget: DocAskTarget?
+    /// A diagram whose text is being edited.
+    var editingSource: String?
+    /// A download being made.
+    var exporting: DocExportFormat?
 
     @ObservationIgnored weak var handle: DocTextHandle?
     @ObservationIgnored var rpc: RPCClient?
@@ -49,6 +64,19 @@ final class DocEditorModel {
         self.title = title
     }
 
+    /// The open tab's blocks (the first tab's when the open one is gone).
+    var blocks: [DocBlock] {
+        get { tabs.first(where: { $0.id == tabId })?.blocks ?? tabs.first?.blocks ?? [] }
+        set {
+            if let i = tabs.firstIndex(where: { $0.id == tabId }) { tabs[i].blocks = newValue }
+            else if !tabs.isEmpty { tabs[0].blocks = newValue }
+        }
+    }
+    /// The blocks of every tab, in order.
+    var allBlocks: [DocBlock] { tabs.flatMap { $0.blocks } }
+    /// The tab that holds a block.
+    func tab(holding blockId: String) -> DocTab? { tabs.first { t in t.blocks.contains { $0.id == blockId } } }
+
     func index(_ blockId: String) -> Int? { blocks.firstIndex { $0.id == blockId } }
     func focus(for blockId: String) -> DocFocus? { focusRequest?.id == blockId ? focusRequest : nil }
     func openComments(on blockId: String) -> Int { comments.filter { !$0.resolved && $0.blockId == blockId }.count }
@@ -66,12 +94,13 @@ final class DocEditorModel {
 
     /// The doc's text, for the word and character count.
     var plainText: String {
-        blocks.map { b -> String in
+        allBlocks.map { b -> String in
             switch b.t {
             case "code": return b.text
             case "table": return b.rows.map { r in r.map { DocHTML.plain($0) }.joined(separator: " ") }.joined(separator: " ")
             case "image": return DocHTML.plain(b.caption)
             case "toggle": return DocHTML.plain(b.html) + " " + b.body
+            case "chart", "diagram", "toc", "hr", "date", "pending": return ""
             default: return DocHTML.plain(b.html)
             }
         }.joined(separator: "\n")
@@ -124,6 +153,14 @@ final class DocEditorModel {
         }
         if let s = v["sessionId"]?.string { sessionId = s }
         if takeBlocks, let d = v["doc"] { adoptBlocks(d) }
+        if takeBlocks { adoptCharts(v["charts"]) }
+    }
+
+    /// The server's drawings; an older server sends none for diagrams.
+    private func adoptCharts(_ c: JSONValue?) {
+        guard let o = c?.object else { return }
+        let next = o.compactMapValues { $0.string }
+        if next != charts { charts = next }
     }
 
     private func adoptArtifact(_ a: JSONValue?) {
@@ -141,9 +178,11 @@ final class DocEditorModel {
     }
 
     private func adoptBlocks(_ d: JSONValue) {
-        let list = (d["blocks"]?.array ?? []).compactMap(DocBlock.init)
-        let next = list.isEmpty ? [DocBlock(t: "p")] : list
-        if next != blocks { blocks = next }
+        let next = DocTab.all(d)
+        if next != tabs { tabs = next }
+        // A tab the agent (or another window) deleted: back to the first.
+        if !tabs.contains(where: { $0.id == tabId }) { tabId = DocTab.main }
+        if let e = editingSource, tab(holding: e) == nil { editingSource = nil }
         if pendingWide == nil { wide = d["wide"]?.bool ?? false }
     }
 
@@ -168,12 +207,26 @@ final class DocEditorModel {
         var chart = DocChart(); chart.title = "Tasks per week"; chart.labels = ["W1", "W2", "W3"]
         chart.series = [DocChartSeries(name: "Tasks", values: [3, 5, 4])]
         c.chart = chart
-        blocks = [h, p, a, b, t, c]
+        var d = DocBlock(t: "diagram"); d.src = "flowchart LR\n  A[Draft] --> B{Review}\n  B -- yes --> C[Publish]"
+        var w = DocBlock(t: "pending"); w.html = "list two risks for this plan"
+        var n1 = DocBlock(t: "h2"); n1.html = "Contacts"
+        var n2 = DocBlock(t: "p"); n2.html = "The reviewer answers after 9."
+        tabs = [DocTab(id: DocTab.main, name: "Plan", blocks: [h, p, a, b, t, c, d, w]),
+                DocTab(id: "tnotes001", name: "Notes", blocks: [n1, n2])]
+        charts = [d.id: DocEditorModel.demoDiagram]
         createdAt = .now
         versions = [DocVersion(id: "v1", number: 1, label: "", author: "agent", createdAt: .now)]
         version = 1
         loaded = true
     }
+
+    /// The demo diagram as the server would draw it: three boxes and two arrows.
+    static let demoDiagram = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 90\" width=\"420\" role=\"img\" aria-label=\"Diagram\" font-family=\"-apple-system,sans-serif\">"
+        + "<g fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".55\" stroke-width=\"1.4\"><path d=\"M110 45H160\"/><path d=\"M260 45H310\"/></g>"
+        + "<rect x=\"10\" y=\"25\" width=\"100\" height=\"40\" rx=\"6\" fill=\"#4176e6\" fill-opacity=\".1\" stroke=\"#4176e6\"/>"
+        + "<path d=\"M210 20L260 45L210 70L160 45Z\" fill=\"#e67e22\" fill-opacity=\".1\" stroke=\"#e67e22\"/>"
+        + "<rect x=\"310\" y=\"25\" width=\"100\" height=\"40\" rx=\"20\" fill=\"#22c55e\" fill-opacity=\".1\" stroke=\"#22c55e\"/>"
+        + "<g fill=\"currentColor\" font-size=\"13\" text-anchor=\"middle\"><text x=\"60\" y=\"50\">Draft</text><text x=\"210\" y=\"50\">Review</text><text x=\"360\" y=\"50\">Publish</text></g></svg>"
     #endif
 
     // MARK: - Saving
@@ -218,6 +271,7 @@ final class DocEditorModel {
             let v = try await rpc.http("POST", "api/artifacts/doc/ops", json: .object(body))
             if let s = v["stamp"]?.string { stamp = s }
             adoptArtifact(v["artifact"])
+            adoptCharts(v["charts"])
             // Keep the blocks still being typed in; take the rest from the server.
             if pending.isEmpty, let d = v["doc"] { adoptBlocks(d) }
             status = "Saved"
@@ -269,7 +323,7 @@ final class DocEditorModel {
     func insert(_ b: DocBlock, after: String?) {
         let at = after.flatMap { index($0) }.map { $0 + 1 } ?? (after == nil ? 0 : blocks.count)
         blocks.insert(b, at: min(at, blocks.count))
-        queue(.object(["op": "insert", "after": after.map { JSONValue.string($0) } ?? .null, "block": b.json]))
+        queue(.object(["op": "insert", "after": after.map { JSONValue.string($0) } ?? .null, "tab": .string(tabId), "block": b.json]))
     }
 
     func remove(_ blockId: String) {
@@ -287,7 +341,7 @@ final class DocEditorModel {
         let b = blocks.remove(at: i)
         blocks.insert(b, at: j)
         let after: JSONValue = j > 0 ? .string(blocks[j - 1].id) : .null
-        queue(.object(["op": "move", "id": .string(blockId), "after": after]))
+        queue(.object(["op": "move", "id": .string(blockId), "after": after, "tab": .string(tabId)]))
     }
 
     func duplicate(_ blockId: String) {
@@ -350,6 +404,11 @@ final class DocEditorModel {
     func split(_ blockId: String, head: String, tail: String) {
         guard let i = index(blockId) else { return }
         var b = blocks[i]
+        // "@Vertex ..." and Return at a line: the agent writes its answer there.
+        if b.t == "p", let request = DocAskLine.request(DocHTML.plain(head + tail)), !request.isEmpty {
+            Task { await self.askAtLine(blockId, text: request) }
+            return
+        }
         if b.isList && DocHTML.plain(head + tail).trimmingCharacters(in: .whitespaces).isEmpty {
             // Return on an empty list item ends the list.
             update(DocBlock(id: b.id, t: "p"))
@@ -469,6 +528,25 @@ final class DocEditorModel {
         insert(DocBlock(t: "toc"), after: anchorId)
     }
 
+    /// A new diagram opens its text, and is drawn as soon as it is saved.
+    func addDiagram() {
+        var b = DocBlock(t: "diagram")
+        b.src = DocDiagram.starter
+        insert(b, after: anchorId)
+        editingSource = b.id
+        Task { await self.flush() }
+    }
+
+    /// "Apply" on a diagram's text: saved at once, so the server draws it.
+    func setDiagram(_ blockId: String, src: String) {
+        editingSource = nil
+        guard let i = index(blockId), blocks[i].t == "diagram", blocks[i].src != src else { return }
+        var b = blocks[i]
+        b.src = src
+        update(b)
+        Task { await self.flush() }
+    }
+
     /// Today's date at the caret, or in a new paragraph.
     func insertDate(_ text: String) {
         if focusedId != nil, let handle {
@@ -510,6 +588,104 @@ final class DocEditorModel {
         let p = DocBlock(t: "p")
         insert(p, after: blocks.last?.id)
         requestFocus(p.id, offset: 0)
+    }
+
+    /// A new chart opens its data, and is drawn as soon as it is saved.
+    func addChart() {
+        var b = DocBlock(t: "chart")
+        b.chart = DocChart.starter
+        insert(b, after: anchorId)
+        editingSource = b.id
+        Task { await self.flush() }
+    }
+
+    /// "Apply" on a chart's data, title and kind; false when the data has no row of values.
+    @discardableResult
+    func setChart(_ blockId: String, csv: String, title: String, kind: String) -> Bool {
+        guard let i = index(blockId), blocks[i].t == "chart" else { editingSource = nil; return true }
+        var base = blocks[i].chart ?? DocChart()
+        base.title = title
+        base.kind = kind
+        guard let next = DocChart.fromCSV(csv, base: base) else {
+            error = "Write a header row and at least one row of values."
+            return false
+        }
+        editingSource = nil
+        var b = blocks[i]
+        b.chart = next
+        update(b)
+        Task { await self.flush() }
+        return true
+    }
+
+    // MARK: - Tabs
+
+    var hasTabs: Bool { tabs.count > 1 }
+
+    func openTab(_ tid: String) {
+        guard tid != tabId, tabs.contains(where: { $0.id == tid }) else { return }
+        if !pending.isEmpty { Task { await self.flush() } }
+        tabId = tid
+        focusedId = nil
+        selectedText = ""
+        draft = nil
+        askTarget = nil
+        editingSource = nil
+    }
+
+    /// A new tab at the end, opened; its id.
+    @discardableResult
+    func addTab() -> String? {
+        guard tabs.count < DocTab.maxTabs else {
+            error = "A doc holds at most \(DocTab.maxTabs) tabs."
+            return nil
+        }
+        let tid = DocTab.newId()
+        let name = "Tab \(tabs.count + 1)"
+        let first = DocBlock(t: "p")
+        tabs.append(DocTab(id: tid, name: name, blocks: [first]))
+        queue(.object(["op": "tab_add", "tab": .object(["id": .string(tid), "name": .string(name)]), "blocks": .array([first.json])]))
+        openTab(tid)
+        requestFocus(first.id, offset: 0)
+        return tid
+    }
+
+    func renameTab(_ tid: String, to name: String) {
+        let clean = DocTab.clean(name)
+        guard !clean.isEmpty, let i = tabs.firstIndex(where: { $0.id == tid }), tabs[i].name != clean else { return }
+        tabs[i].name = clean
+        queue(.object(["op": "tab_rename", "tab": .string(tid), "name": .string(clean)]))
+    }
+
+    /// A doc keeps at least one tab; deleting the first makes the second the first.
+    func deleteTab(_ tid: String) {
+        guard tabs.count > 1, let i = tabs.firstIndex(where: { $0.id == tid }) else { return }
+        if i == 0 {
+            let next = tabs.remove(at: 1)
+            tabs[0] = DocTab(id: DocTab.main, name: next.name, blocks: next.blocks)
+        } else {
+            tabs.remove(at: i)
+        }
+        queue(.object(["op": "tab_delete", "tab": .string(tid)]))
+        tabId = DocTab.main
+        focusedId = nil
+        editingSource = nil
+    }
+
+    /// The first tab stays first: the others move among themselves, as on the web.
+    func canMoveTab(_ tid: String, by delta: Int) -> Bool {
+        guard let i = tabs.firstIndex(where: { $0.id == tid }), i > 0 else { return false }
+        let j = i + delta
+        return j >= 1 && j < tabs.count
+    }
+
+    func moveTab(_ tid: String, by delta: Int) {
+        guard canMoveTab(tid, by: delta), let i = tabs.firstIndex(where: { $0.id == tid }) else { return }
+        let j = i + delta
+        let t = tabs.remove(at: i)
+        tabs.insert(t, at: j)
+        let after: JSONValue = j > 1 ? .string(tabs[j - 1].id) : .null
+        queue(.object(["op": "tab_move", "tab": .string(tid), "after": after]))
     }
 
     // MARK: - Tables and images
@@ -580,19 +756,119 @@ final class DocEditorModel {
         }
     }
 
-    /// Ask the agent to write or change something (about the selection, if any); the Ask bar
-    /// shows the error when it throws.
+    /// Ask the agent to write or change something: about the "Edit with Vertex" target, or the
+    /// block being edited and its selection; the Ask bar shows the error when it throws.
     func ask(_ text: String) async throws {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty, !demo, let rpc else { return }
         await flush()
-        var body: [String: JSONValue] = ["id": .string(id), "text": .string(t)]
-        if let f = focusedId { body["blockId"] = .string(f) }
-        if !selectedText.isEmpty { body["quote"] = .string(String(selectedText.prefix(600))) }
+        let body = Self.askBody(id: id, text: t, target: askTarget, focusedId: focusedId, selectedText: selectedText)
         let v = try await rpc.http("POST", "api/artifacts/doc/ask", json: .object(body))
         if let s = v["sessionId"]?.string { sessionId = s }
         waiting = DocWaiting(at: .now, commentId: nil)
+        askTarget = nil
         stamp = nil
+    }
+
+    /// The body of POST /api/artifacts/doc/ask: an "Edit with Vertex" target sends its range
+    /// (blockId to lastBlockId) and whether only part of it is selected.
+    nonisolated static func askBody(id: String, text: String, target: DocAskTarget?, focusedId: String?,
+                                    selectedText: String) -> [String: JSONValue] {
+        var body: [String: JSONValue] = ["id": .string(id), "text": .string(text)]
+        if let target {
+            body["blockId"] = .string(target.blockId)
+            body["lastBlockId"] = .string(target.lastBlockId)
+            body["partial"] = .bool(target.partial)
+            if !target.quote.isEmpty { body["quote"] = .string(String(target.quote.prefix(600))) }
+        } else {
+            if let f = focusedId { body["blockId"] = .string(f) }
+            if !selectedText.isEmpty { body["quote"] = .string(String(selectedText.prefix(600))) }
+        }
+        return body
+    }
+
+    /// "Edit with Vertex" on the selected text: partial when it is less than its block's text.
+    nonisolated static func selectionTarget(block: DocBlock, quote: String) -> DocAskTarget {
+        let own: String
+        switch block.t {
+        case "code": own = block.text
+        case "table": own = block.rows.map { r in r.map { DocHTML.plain($0) }.joined(separator: " ") }.joined(separator: " ")
+        case "image": own = DocHTML.plain(block.caption)
+        default: own = DocHTML.plain(block.html)
+        }
+        let q = quote.trimmingCharacters(in: .whitespacesAndNewlines)
+        let partial = !q.isEmpty && q.count < own.trimmingCharacters(in: .whitespacesAndNewlines).count
+        return DocAskTarget(blockId: block.id, lastBlockId: block.id, quote: String(quote.prefix(600)), partial: partial)
+    }
+
+    /// "Edit with Vertex" on a whole block (a chart, a diagram, a table, any block's menu).
+    func editWithVertex(_ blockId: String) {
+        askTarget = DocAskTarget(blockId: blockId, lastBlockId: blockId, quote: "", partial: false)
+        asking = true
+    }
+
+    /// "Edit with Vertex" on the text selected in the block being edited.
+    func editSelectionWithVertex() {
+        guard let f = focusedId, let i = index(f) else { return }
+        askTarget = Self.selectionTarget(block: blocks[i], quote: selectedText)
+        asking = true
+    }
+
+    /// "@Vertex ..." and Return at a line: the line becomes a placeholder ("Vertex is writing...")
+    /// that the agent's answer replaces (POST /api/artifacts/doc/ask with mode write).
+    func askAtLine(_ blockId: String, text: String) async {
+        guard let i = index(blockId) else { return }
+        var p = DocBlock(id: blocks[i].id, t: "pending")
+        p.html = DocHTML.escape(text)
+        update(p)
+        if focusedId == blockId {
+            focusedId = nil
+            UIApplication.dismissKeyboard()
+        }
+        guard !demo, let rpc else { return }
+        await flush()
+        do {
+            let body: [String: JSONValue] = ["id": .string(id), "text": .string(text), "blockId": .string(blockId),
+                                             "mode": "write", "name": .string(me)]
+            let v = try await rpc.http("POST", "api/artifacts/doc/ask", json: .object(body))
+            if let s = v["sessionId"]?.string { sessionId = s }
+            waiting = DocWaiting(at: .now, commentId: nil)
+            stamp = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    // MARK: - Download
+
+    /// The doc as a file to share or save: Word and Markdown from the server, a PDF made here
+    /// from the server's print page. nil (and `error`) when it fails.
+    func download(_ format: DocExportFormat) async -> URL? {
+        guard exporting == nil else { return nil }
+        await flush()
+        if demo {
+            let url = FileManager.default.temporaryDirectory.appending(path: DocExportFormat.fileName(title, ext: "md"))
+            try? Data(("# " + title + "\n\n" + plainText).utf8).write(to: url)
+            return url
+        }
+        guard let rpc else { return nil }
+        exporting = format
+        defer { exporting = nil }
+        do {
+            let file = try await rpc.download("api/artifacts/doc/export", query: ["id": id, "format": format.serverFormat],
+                                              filename: DocExportFormat.fileName(title, ext: format.serverExtension),
+                                              folder: "doc-\(id)", htmlIsSignIn: false)
+            guard format == .pdf else { return file }
+            let html = try String(contentsOf: file, encoding: .utf8)
+            let pdf = try await DocPDF.make(html: html)
+            let url = file.deletingLastPathComponent().appending(path: DocExportFormat.fileName(title, ext: "pdf"))
+            try? FileManager.default.removeItem(at: url)
+            try pdf.write(to: url)
+            return url
+        } catch {
+            self.error = error.localizedDescription
+            return nil
+        }
     }
 
     /// An earlier version becomes the newest.

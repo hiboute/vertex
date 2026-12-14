@@ -2,8 +2,10 @@ import SwiftUI
 import Charts
 
 /// One block of a doc in the native editor: text blocks in a DocTextView, lists with their
-/// bullet, number or checkbox, quotes, toggles, code, dividers, tables, images, charts and a
-/// table of contents.
+/// bullet, number or checkbox, quotes, toggles, code, dividers, tables, images, charts (with
+/// their data), diagrams (drawn by the server, with their text), dates, a table of contents, and
+/// the placeholder where Vertex is writing. A paragraph that starts with "@Vertex" says that
+/// Return asks Vertex to write there.
 struct DocBlockRow: View {
     var model: DocEditorModel
     var block: DocBlock
@@ -47,7 +49,13 @@ struct DocBlockRow: View {
         case "image":
             DocImageBlock(model: model, block: block, editing: editing)
         case "chart":
-            DocChartBlock(chart: block.chart ?? DocChart())
+            DocChartEditBlock(model: model, block: block, editing: editing)
+        case "diagram":
+            DocDiagramBlock(model: model, block: block, editing: editing)
+        case "pending":
+            DocPendingBlock(html: block.html)
+        case "date":
+            DocDateChip(value: block.value)
         case "toc":
             DocTocBlock(model: model)
         case "toggle":
@@ -75,7 +83,19 @@ struct DocBlockRow: View {
         case "h3":
             text(.h3, placeholder: "Heading 3")
         default:
-            text(.body, placeholder: onlyBlock ? "Start typing" : "")
+            text(.body, placeholder: onlyBlock ? "Start typing, or @Vertex to ask" : "")
+                .overlay(alignment: .topTrailing) { askLineHint }
+        }
+    }
+
+    /// "@Vertex ..." at a paragraph: Return asks Vertex to write there.
+    @ViewBuilder private var askLineHint: some View {
+        if editing, block.t == "p", DocAskLine.request(DocHTML.plain(block.html)) != nil {
+            Label("Return to ask Vertex to write here", systemImage: "sparkle")
+                .font(.caption).foregroundStyle(Theme.brand)
+                .padding(.horizontal, 6).padding(.vertical, 2)
+                .background(Theme.accentTint, in: Capsule())
+                .allowsHitTesting(false)
         }
     }
 
@@ -188,6 +208,9 @@ struct DocBlockRow: View {
         Button("Move up", systemImage: "arrow.up") { model.move(block.id, by: -1) }
         Button("Move down", systemImage: "arrow.down") { model.move(block.id, by: 1) }
         Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicate(block.id) }
+        if block.t != "pending" {
+            Button("Edit with Vertex", systemImage: "sparkle") { model.editWithVertex(block.id) }
+        }
         Button("Comment", systemImage: "text.bubble") {
             model.draft = DocDraft(blockId: block.id, quote: "")
             openComments()
@@ -478,5 +501,193 @@ private struct DocPieChart: View {
             SectorMark(angle: .value("Value", max(0, p.value)), innerRadius: .ratio(0.5), angularInset: 1)
                 .foregroundStyle(by: .value("Label", p.label))
         }
+    }
+}
+
+
+// MARK: - Chart with its data
+
+/// A chart, and while editing: Edit data (title, kind, and the data as rows) and Edit with Vertex.
+struct DocChartEditBlock: View {
+    var model: DocEditorModel
+    var block: DocBlock
+    var editing: Bool
+
+    @State private var text = ""
+    @State private var title = ""
+    @State private var kind = "bar"
+
+    var body: some View {
+        let chart = block.chart ?? DocChart()
+        VStack(alignment: .leading, spacing: 8) {
+            DocChartBlock(chart: chart)
+            if model.editingSource == block.id && editing {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        TextField("Title", text: $title)
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityLabel("Chart title")
+                        Picker("Chart type", selection: $kind) {
+                            ForEach(DocChart.kinds.indices, id: \.self) { i in Text(DocChart.kinds[i].1).tag(DocChart.kinds[i].0) }
+                        }
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                    }
+                    DocSourceEditor(text: $text, label: "Chart data", hint: DocChart.csvHint,
+                                    cancel: { model.editingSource = nil },
+                                    apply: { _ = model.setChart(block.id, csv: text, title: title, kind: kind) })
+                }
+                .onAppear {
+                    text = chart.csv
+                    title = chart.title
+                    kind = chart.kind
+                }
+            } else if editing {
+                DocSourceTools(edit: "Edit data", open: { model.editingSource = block.id },
+                               ask: { model.editWithVertex(block.id) })
+            }
+        }
+    }
+}
+
+// MARK: - Diagram
+
+/// A diagram: the server's drawing of its Mermaid flowchart (the doc's `charts`), and while
+/// editing: Edit diagram (its text) and Edit with Vertex. An older server draws none: its text shows.
+struct DocDiagramBlock: View {
+    var model: DocEditorModel
+    var block: DocBlock
+    var editing: Bool
+
+    @State private var text = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            picture
+            if model.editingSource == block.id && editing {
+                DocSourceEditor(text: $text, label: "Diagram text", hint: DocDiagram.hint,
+                                cancel: { model.editingSource = nil },
+                                apply: { model.setDiagram(block.id, src: text) })
+                    .onAppear { text = block.src }
+            } else if editing {
+                DocSourceTools(edit: "Edit diagram", open: { model.editingSource = block.id },
+                               ask: { model.editWithVertex(block.id) })
+            }
+        }
+        .padding(12)
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
+    }
+
+    @ViewBuilder private var picture: some View {
+        if let svg = model.charts[block.id], !svg.isEmpty {
+            let size = DocDiagram.size(svg) ?? CGSize(width: 480, height: 160)
+            DocSVGView(svg: svg)
+                .id(svg)
+                .aspectRatio(size.width / max(size.height, 1), contentMode: .fit)
+                .frame(maxWidth: DocDiagram.shownWidth(svg) ?? size.width)
+                .frame(maxWidth: .infinity)
+                .allowsHitTesting(false)
+                .accessibilityElement()
+                .accessibilityLabel("Diagram")
+        } else {
+            Text(block.src)
+                .font(.system(size: DocTextRole.code.size, design: .monospaced))
+                .foregroundStyle(Theme.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
+        }
+    }
+}
+
+/// Under a chart or a diagram: edit its source, or ask Vertex.
+struct DocSourceTools: View {
+    var edit: String
+    var open: () -> Void
+    var ask: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(edit, action: open)
+            Button(action: ask) { Label("Edit with Vertex", systemImage: "sparkle") }
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .font(.caption)
+    }
+}
+
+/// A chart's data or a diagram's text being edited: Cancel, Apply (Command-Return).
+struct DocSourceEditor: View {
+    @Binding var text: String
+    var label: String
+    var hint: String
+    var cancel: () -> Void
+    var apply: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TextEditor(text: $text)
+                .font(.system(size: DocTextRole.code.size, design: .monospaced))
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .scrollContentBackground(.hidden)
+                .frame(minHeight: 110, maxHeight: 260)
+                .padding(6)
+                .background(Theme.codeBlock, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.brand, lineWidth: 1))
+                .accessibilityLabel(label)
+            Text(hint).font(.caption).foregroundStyle(Theme.tertiary)
+            HStack {
+                Spacer()
+                Button("Cancel", action: cancel)
+                    .buttonStyle(.bordered)
+                Button("Apply", action: apply)
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.return, modifiers: .command)
+            }
+            .controlSize(.small)
+        }
+    }
+}
+
+// MARK: - Placeholder and date
+
+/// Where Vertex is writing its answer to an "@Vertex" line: the request, and a note.
+struct DocPendingBlock: View {
+    var html: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "sparkle").foregroundStyle(Theme.brand)
+            Text(DocHTML.plain(html)).font(.system(size: DocTextRole.body.size))
+            Spacer(minLength: 8)
+            Text("Vertex is writing...").font(.caption).italic().foregroundStyle(Theme.secondary)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(Theme.accentTint.opacity(0.6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .strokeBorder(Theme.brand.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A date block: its day as a chip.
+struct DocDateChip: View {
+    var value: String
+
+    private var label: String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        guard let d = f.date(from: value) else { return value }
+        return d.formatted(date: .abbreviated, time: .omitted)
+    }
+
+    var body: some View {
+        Label(label, systemImage: "calendar")
+            .font(.system(size: DocTextRole.body.size - 2))
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
     }
 }
