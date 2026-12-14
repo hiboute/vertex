@@ -130,6 +130,9 @@ struct ArtifactCard: View {
 
     static func symbol(_ f: ProjectFile) -> String {
         if f.typeLabel == "PDF" { return "doc.richtext" }
+        // A React component and a Mermaid diagram keep their own icons (ArtifactKinds.plainSymbol).
+        let plain = f.type.isEmpty ? ArtifactKinds.plainType(mime: f.mime) ?? "" : f.type
+        if plain == "react" || plain == "mermaid", let s = ArtifactKinds.plainSymbol(plain) { return s }
         switch f.category {
         case .images: return "photo"
         case .pages: return "safari"

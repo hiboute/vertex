@@ -749,6 +749,10 @@ extension Demo {
             ("f4", "Leaderboard", "leaderboard.html", "text/html", "DGX Sparks", 2900,
              "<html><h1>Spark Console</h1><div class=lanes>…</div>"),
             ("f5", "Steel review", "steel-review.pdf", "application/pdf", "Steel Browser", 5800, ""),
+            ("f6", "Budget widget", "budget-widget.jsx", "text/jsx", "Vertex", 240,
+             "export default function Budget() {\n  const [total, setTotal] = useState(1200);\n  return <Card>Total: {total}</Card>;\n}"),
+            ("f7", "Release flow", "release-flow.mmd", "text/vnd.mermaid", "Vertex", 420,
+             "flowchart LR\n  A[Branch] --> B{Checks pass?}\n  B -- yes --> C(Merge)"),
         ]
         return rows.compactMap { r in
             ProjectFile(["id": .string(r.0), "title": .string(r.1), "filename": .string(r.2), "mime": .string(r.3),

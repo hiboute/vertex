@@ -164,9 +164,14 @@ struct ProjectFile: Identifiable, Equatable {
     var category: Category {
         switch type {
         case "doc", "slides", "sheet", "design", "data", "whiteboard", "markdown", "text": return .docs
-        case "html": return .pages
+        case "html", "react": return .pages
         case "code": return .code
-        case "svg": return .images
+        case "svg", "mermaid": return .images
+        default: break
+        }
+        switch mime {
+        case "text/jsx": return .pages
+        case "text/vnd.mermaid": return .images
         default: break
         }
         let ext = (filename as NSString).pathExtension.lowercased()
@@ -176,9 +181,12 @@ struct ProjectFile: Identifiable, Equatable {
         return .docs
     }
 
-    /// "Doc", "Page", "Code", "Image", "PDF": the word under the title.
+    /// "Doc", "Page", "Component", "Diagram", "Code", "Image", "PDF": the word under the title.
     var typeLabel: String {
         if let k = ArtifactKinds.label(type) { return k }
+        // A React component and a Mermaid diagram say so (the web's Component and Diagram).
+        let plain = type.isEmpty ? ArtifactKinds.plainType(mime: mime) ?? "" : type
+        if plain == "react" || plain == "mermaid", let k = ArtifactKinds.plainLabel(plain) { return k }
         if mime == "application/pdf" || filename.lowercased().hasSuffix(".pdf") { return "PDF" }
         switch category {
         case .images: return "Image"
