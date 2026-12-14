@@ -10,6 +10,11 @@ import UniformTypeIdentifiers
 /// numbers come from (a connector, through Ask, or a file), then the format (dashboard, visual
 /// analysis, scrollyteller, visual short); the three story formats are drawn natively. Reads the
 /// dashboard again every 2.5 s, like the web editor, so the agent's edits show live.
+/// Every number says where it comes from (Artifacts 1.1.0): a line under each card (its dataset,
+/// how fresh) opens Sources, where live connector sources refresh (on open and on demand) once
+/// the person allowed the connector; KPIs show their change and target, text holds live numbers
+/// ({{w1}}), datasets get calculated columns, and the dashboard exports as CSV, Excel, a web page
+/// or JSON.
 struct DataEditorView: View {
     var artifact: ArtifactInfo
     var embedded = false
@@ -38,6 +43,18 @@ struct DataEditorView: View {
     @State private var newTitle = ""
     @State private var busy = 0
     @State private var waiting = false
+    @State private var showSources = false
+    @State private var focusDataset: String?
+    @State private var focusWidget: String?
+    /// The dataset being refreshed, or "all".
+    @State private var refreshing: String?
+    /// The refresh notice the person closed (Not now).
+    @State private var dismissedNotice = ""
+    @State private var autoRefreshed = false
+    @State private var exported: ExportedFile?
+    @State private var addingCalc = false
+    @State private var editingSummary = false
+    @State private var summaryDraft = ""
 
     private var shown: DataDashState { preview ?? state }
     private var canEdit: Bool { preview == nil }
@@ -87,8 +104,44 @@ struct DataEditorView: View {
             .frame(minWidth: 480, minHeight: 520)
             #endif
         }
+        .sheet(isPresented: $showSources) {
+            DataSourcesSheet(state: shown, runs: state.refreshes, focusDataset: focusDataset, focusWidget: focusWidget,
+                             canEdit: canEdit, refreshing: refreshing,
+                             refresh: { id in Task { await refresh(dataset: id) } },
+                             allow: { connector, id in Task { await allow(connector, dataset: id) } },
+                             download: { id in Task { await export("csv", dataset: shown.dataset(id)) } },
+                             seeRows: { id in showSources = false; shownDataset = id; tab = "data" },
+                             done: { showSources = false })
+            #if os(macOS)
+            .frame(minWidth: 460, minHeight: 540)
+            #endif
+        }
+        .sheet(isPresented: $addingCalc) {
+            DataCalcSheet(dataset: state.dataset(shownDataset ?? "") ?? state.datasets.first) { name, expr in
+                await addCalc(name: name, expr: expr)
+            } done: { addingCalc = false }
+            #if os(macOS)
+            .frame(minWidth: 440, minHeight: 360)
+            #endif
+        }
+        .sheet(item: $exported) { f in
+            ShareSheet(items: [f.url])
+                #if os(iOS)
+                .presentationDetents([.medium, .large])
+                #endif
+        }
         .fileImporter(isPresented: $importingSource, allowedContentTypes: sourceTypes) { result in
             if case .success(let url) = result { Task { await importSource(url) } }
+        }
+        .alert("Summary", isPresented: $editingSummary) {
+            TextField("One sentence on what the numbers say", text: $summaryDraft)
+            Button("Save") {
+                let t = summaryDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                if t != state.summary { Task { await send([["op": "set_summary", "text": .string(t)]]) } }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Shown under the title. {{widget-id}} puts a live number in.")
         }
         .alert("Rename", isPresented: $renaming) {
             TextField("Name", text: $newTitle)
@@ -130,8 +183,24 @@ struct DataEditorView: View {
                 }
                 Button { addingData = true } label: { Label("Add data", systemImage: "tablecells.badge.ellipsis") }
                 Button { openAsk(widget: nil) } label: { Label("Ask the agent", systemImage: "sparkles") }
+                Button { summaryDraft = state.summary; editingSummary = true } label: { Label("Summary", systemImage: "text.quote") }
                 Button { commentWidget = nil; showComments = true } label: { Label("Comments (\(state.threads.filter { !$0.resolved }.count))", systemImage: "text.bubble") }
                 Button { newTitle = state.info?.title ?? artifact.title; renaming = true } label: { Label("Rename", systemImage: "pencil") }
+            }
+            if !shown.datasets.isEmpty {
+                Button { openSources(dataset: nil, widget: nil) } label: { Label("Sources", systemImage: "info.circle") }
+            }
+            Menu {
+                ForEach(shown.datasets) { d in
+                    Button("CSV: \(d.name)") { Task { await export("csv", dataset: d) } }
+                }
+                if !shown.datasets.isEmpty {
+                    Button("Excel workbook") { Task { await export("xlsx") } }
+                }
+                Button("Web page (.html)") { Task { await export("html") } }
+                Button("Dashboard data (.json)") { Task { await export("json") } }
+            } label: {
+                Label("Export", systemImage: "square.and.arrow.up")
             }
             if let info = state.info {
                 Menu("Version history") {
@@ -155,11 +224,14 @@ struct DataEditorView: View {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(spacing: 0) {
-                Picker("View", selection: $tab) {
-                    Text("Dashboard").tag("dash")
-                    Text("Data (\(shown.datasets.count))").tag("data")
+                HStack(spacing: 8) {
+                    Picker("View", selection: $tab) {
+                        Text("Dashboard").tag("dash")
+                        Text("Data (\(shown.datasets.count))").tag("data")
+                    }
+                    .pickerStyle(.segmented)
+                    if !shown.datasets.isEmpty { sourcesButton }
                 }
-                .pickerStyle(.segmented)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
                 if let previewNumber {
@@ -184,6 +256,7 @@ struct DataEditorView: View {
                     }
                     .padding(.horizontal, 12)
                 }
+                refreshNotice
                 if tab == "dash" { dashboard } else { dataTab }
                 if asking {
                     ArtifactAskBar(artifactId: artifact.id, placeholder: askPlaceholder,
@@ -197,6 +270,99 @@ struct DataEditorView: View {
             }
             .background(Theme.sunken)
             .overlay(alignment: .top) { ArtifactWorkingPill(artifactId: artifact.id).padding(.top, 52) }
+        }
+    }
+
+    /// "Sources 2", with a red dot when a source is stale or its refresh failed.
+    private var sourcesButton: some View {
+        let problems = shown.sourceProblems()
+        return Button { openSources(dataset: nil, widget: nil) } label: {
+            HStack(spacing: 4) {
+                Text("Sources \(shown.datasets.count)")
+                if problems > 0 {
+                    Circle().fill(Theme.danger).frame(width: 7, height: 7)
+                        .accessibilityLabel("\(problems) to check")
+                }
+            }
+            .font(.caption)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(showSources ? Theme.accentTint : Theme.surface, in: Capsule())
+            .overlay(Capsule().stroke(showSources ? Theme.brand : Theme.hairline))
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .help("Where the numbers come from")
+        .accessibilityIdentifier("data.sources")
+    }
+
+    private func openSources(dataset: String?, widget: String?) {
+        focusDataset = dataset
+        focusWidget = widget
+        showSources = true
+    }
+
+    /// A live source that could not refresh: Allow and refresh when the person has not allowed its
+    /// connector for this dashboard yet, else what failed.
+    @ViewBuilder private var refreshNotice: some View {
+        let failed = canEdit ? state.failedRuns : []
+        let key = failed.map { $0.set.id + $0.run.atText }.joined(separator: ",")
+        if !failed.isEmpty && dismissedNotice != key {
+            let pending = failed.first { $0.run.needsApproval }
+            VStack(alignment: .leading, spacing: 8) {
+                if let pending {
+                    let connector = pending.run.connector.isEmpty ? (pending.set.source?.connector ?? "") : pending.run.connector
+                    Text("\(pending.set.name) reads live from \(ArtifactConnectorBridge.label(connector))").font(.subheadline.weight(.semibold))
+                    Text("Allow this dashboard to read it with your access; the numbers shown are from \(pending.set.updatedAt.map { DataDashFormat.ago($0) } ?? "the last save").")
+                        .font(.caption).foregroundStyle(Theme.secondary)
+                } else {
+                    Text("Could not refresh " + failed.map { $0.set.name }.joined(separator: ", ")).font(.subheadline.weight(.semibold))
+                    Text(failed[0].run.message).font(.caption).foregroundStyle(Theme.secondary)
+                }
+                HStack(spacing: 8) {
+                    Spacer()
+                    if let pending {
+                        let connector = pending.run.connector.isEmpty ? (pending.set.source?.connector ?? "") : pending.run.connector
+                        Button("Allow and refresh") { Task { await allow(connector, dataset: nil) } }
+                            .buttonStyle(.borderedProminent).tint(Theme.accent)
+                            .disabled(refreshing != nil)
+                            .accessibilityIdentifier("data.notice.allow")
+                    } else {
+                        Button("Sources") { openSources(dataset: failed[0].set.id, widget: nil) }.buttonStyle(.bordered)
+                    }
+                    Button("Not now") { dismissedNotice = key }.buttonStyle(.bordered)
+                }
+                .font(.caption)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.hairline))
+            .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 6)
+            .accessibilityIdentifier("data.refresh.notice")
+        }
+    }
+
+    /// The sentence under the title, with its live numbers; a tap edits it.
+    @ViewBuilder private var summaryLine: some View {
+        if !shown.summary.isEmpty {
+            Button {
+                if canEdit { summaryDraft = state.summary; editingSummary = true }
+            } label: {
+                DataDashText(text: DataDashLive.fill(shown.summary, results: shown.results), size: .body)
+                    .foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.leading)
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: 900, alignment: .leading)
+            .accessibilityIdentifier("data.summary")
+        } else if canEdit && !shown.widgets.isEmpty {
+            Button { summaryDraft = ""; editingSummary = true } label: {
+                Text("Add a one-sentence summary").font(.caption).foregroundStyle(Theme.tertiary)
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -306,9 +472,10 @@ struct DataEditorView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(r["title"]?.string ?? w.title).font(.subheadline.weight(.semibold)).lineLimit(1)
                 widgetBody(w, r).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                cardFooter(w, r)
             }
             .padding(12)
-            .frame(height: height)
+            .frame(height: height + footerHeight(w))
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.hairline))
             .contextMenu { if canEdit { widgetActions(w) } }
@@ -321,7 +488,7 @@ struct DataEditorView: View {
             ForEach(shown.sections) { sec in
                 VStack(alignment: .leading, spacing: 10) {
                     if !sec.title.isEmpty { Text(sec.title).font(.title3.weight(.semibold)) }
-                    if !sec.text.isEmpty { DataDashText(text: sec.text) }
+                    if !sec.text.isEmpty { DataDashText(text: DataDashLive.fill(sec.text, results: shown.results)) }
                     ForEach(sec.widgetIds, id: \.self) { wid in storyWidget(wid, height: 300) }
                 }
             }
@@ -339,7 +506,7 @@ struct DataEditorView: View {
         let list = VStack(alignment: .leading, spacing: 14) {
             ForEach(shown.steps) { step in
                 let on = step.id == active?.id
-                DataDashText(text: step.text)
+                DataDashText(text: DataDashLive.fill(step.text, results: shown.results))
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
@@ -369,9 +536,9 @@ struct DataEditorView: View {
     private var shortView: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let sh = shown.short {
-                if !sh.headline.isEmpty { Text(sh.headline).font(.title2.weight(.bold)) }
+                if !sh.headline.isEmpty { Text(DataDashText.attributed(DataDashLive.fill(sh.headline, results: shown.results))).font(.title2.weight(.bold)) }
                 storyWidget(sh.widgetId, height: 360)
-                if !sh.takeaway.isEmpty { Text(sh.takeaway).font(.callout).foregroundStyle(Theme.secondary) }
+                if !sh.takeaway.isEmpty { Text(DataDashText.attributed(DataDashLive.fill(sh.takeaway, results: shown.results))).font(.callout).foregroundStyle(Theme.secondary) }
             }
         }
         .frame(maxWidth: 680, alignment: .leading)
@@ -392,6 +559,7 @@ struct DataEditorView: View {
         GeometryReader { geo in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    if !(shown.datasets.isEmpty && shown.isBlank) { summaryLine }
                     chips
                     if shown.datasets.isEmpty && shown.isBlank {
                         sourceStep
@@ -488,35 +656,92 @@ struct DataEditorView: View {
         Task { await send([["op": "set_filters", "filters": .array(next)]]) }
     }
 
-    /// The widgets in rows of four grid columns (two on a narrow screen), each as wide as its w.
+    /// The grid's columns at a width, as the web's container rules: four when wide, two up to
+    /// 700 points (a KPI takes one, the rest two), one on a phone held narrow (under 340).
+    static func gridColumns(width: CGFloat) -> Int { width > 700 ? 4 : width < 340 ? 1 : 2 }
+
+    /// How many grid columns a widget takes at that many columns.
+    static func span(_ w: DataDashWidget, columns: Int) -> Int {
+        switch columns {
+        case 1: return 1
+        case 2: return w.kind == "kpi" ? 1 : 2
+        default: return min(columns, w.w)
+        }
+    }
+
+    /// The widgets in rows of four grid columns (two, or one, on a narrow screen), each as wide
+    /// as its w. KPI tiles of a row share the height of the tallest.
     private func grid(width: CGFloat) -> some View {
-        let cols = width > 700 ? 4 : 2
+        let cols = DataEditorView.gridColumns(width: width)
         let spacing: CGFloat = 12
         let unit = max(60, (width - spacing * CGFloat(cols - 1)) / CGFloat(cols))
         var rows: [[DataDashWidget]] = []
         var used = 0
         for w in shown.widgets {
-            let span = min(cols, cols == 2 ? (w.kind == "kpi" ? 1 : 2) : w.w)
+            let span = DataEditorView.span(w, columns: cols)
             if used + span > cols || rows.isEmpty { rows.append([]); used = 0 }
             rows[rows.count - 1].append(w)
             used += span
         }
         return VStack(alignment: .leading, spacing: spacing) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                let kpiHeight = row.filter { $0.kind == "kpi" }.map { cardHeight($0, narrow: unit < 230) }.max() ?? 0
                 HStack(alignment: .top, spacing: spacing) {
                     ForEach(row) { w in
-                        let span = min(cols, cols == 2 ? (w.kind == "kpi" ? 1 : 2) : w.w)
-                        card(w).frame(width: unit * CGFloat(span) + spacing * CGFloat(span - 1))
+                        let span = DataEditorView.span(w, columns: cols)
+                        card(w, height: w.kind == "kpi" ? kpiHeight : cardHeight(w, narrow: unit < 230))
+                            .frame(width: unit * CGFloat(span) + spacing * CGFloat(span - 1))
                     }
                 }
             }
         }
     }
 
-    private func card(_ w: DataDashWidget) -> some View {
+    /// The line under a card (its source) and its note, in points.
+    private func footerHeight(_ w: DataDashWidget) -> CGFloat {
+        guard w.kind != "text" else { return 0 }
+        return 20 + (w.note.isEmpty ? 0 : 18)
+    }
+
+    /// A card's height: charts, tables and text by their h; a KPI by what it shows (the change,
+    /// the target, the trend), so nothing is cut at phone width.
+    private func cardHeight(_ w: DataDashWidget, narrow: Bool) -> CGFloat {
+        guard w.kind == "kpi" else { return CGFloat(150 * w.h + 12 * (w.h - 1)) + footerHeight(w) }
+        let r: JSONValue = shown.results[w.id] ?? .null
+        var h: CGFloat = 112
+        if r["change"]?.double != nil { h += narrow ? 36 : 20 }
+        if r["target"]?.double != nil { h += 30 }
+        if (r["spark"]?.array?.count ?? 0) > 1 { h += 36 }
+        return max(h + footerHeight(w), w.h > 1 ? CGFloat(150 * w.h) : 0)
+    }
+
+    /// Under a card: its note, then where its numbers come from (dataset, freshness), which opens
+    /// Sources on it.
+    @ViewBuilder private func cardFooter(_ w: DataDashWidget, _ r: JSONValue) -> some View {
+        if w.kind != "text" {
+            if !w.note.isEmpty {
+                Text(w.note).font(.caption).foregroundStyle(Theme.tertiary).lineLimit(1)
+            }
+            if let ds = shown.dataset(r["src"]?.string ?? w.dataset) {
+                let tag = ds.source?.kind == "sample" ? " (sample)" : ds.isLive ? " (live)" : ""
+                let when = ds.updatedAt.map { " \u{00B7} " + DataDashFormat.ago($0) } ?? ""
+                Button { openSources(dataset: ds.id, widget: w.id) } label: {
+                    (Text(ds.name + tag + when).foregroundStyle(Theme.tertiary)
+                        + Text(ds.isStale() ? " \u{00B7} stale" : "").foregroundStyle(Theme.danger))
+                        .font(.caption2)
+                        .lineLimit(1)
+                }
+                .buttonStyle(.plain)
+                .help(r["how"]?.string ?? "Where this comes from")
+                .accessibilityHint("Where this comes from")
+                .accessibilityIdentifier("data.widget.source")
+            }
+        }
+    }
+
+    private func card(_ w: DataDashWidget, height: CGFloat) -> some View {
         let r: JSONValue = shown.results[w.id] ?? .null
         let open = state.threads.filter { !$0.resolved && $0.widgetId == w.id }.count
-        let height: CGFloat = w.kind == "kpi" ? (w.h > 1 ? CGFloat(150 * w.h) : 120) : CGFloat(150 * w.h + 12 * (w.h - 1))
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Text(r["title"]?.string ?? w.title).font(.subheadline.weight(.semibold)).lineLimit(1)
@@ -532,6 +757,7 @@ struct DataEditorView: View {
             }
             widgetBody(w, r)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            cardFooter(w, r)
         }
         .padding(12)
         .frame(height: height)
@@ -554,6 +780,9 @@ struct DataEditorView: View {
         Button { editing = w } label: { Label("Edit", systemImage: "slider.horizontal.3") }
         Button { commentWidget = w.id; showComments = true } label: { Label("Comment", systemImage: "text.bubble") }
         Button { openAsk(widget: w.id) } label: { Label("Ask about it", systemImage: "sparkles") }
+        if w.kind != "text" {
+            Button { openSources(dataset: shown.results[w.id]?["src"]?.string ?? w.dataset, widget: w.id) } label: { Label("Where this comes from", systemImage: "info.circle") }
+        }
         Button { move(w, by: -1) } label: { Label("Move earlier", systemImage: "arrow.left") }
         Button { move(w, by: 1) } label: { Label("Move later", systemImage: "arrow.right") }
         Button {
@@ -570,11 +799,11 @@ struct DataEditorView: View {
         } else if r.isNull {
             Text("Computing\u{2026}").font(.caption).foregroundStyle(Theme.tertiary)
         } else if w.kind == "kpi" {
-            DataDashKPI(result: r)
+            DataDashKPI(result: r, latest: w.latest)
         } else if w.kind == "table" {
             DataDashTable(result: r, pageSize: w.h >= 3 ? 25 : 8)
         } else if w.kind == "text" {
-            ScrollView { DataDashText(text: w.text) }
+            ScrollView { DataDashText(text: DataDashLive.fill(w.text, results: shown.results)) }
         } else {
             DataDashChart(kind: w.kind, result: r)
         }
@@ -607,6 +836,11 @@ struct DataEditorView: View {
                             .buttonStyle(.bordered)
                     }
                     if canEdit, let ds {
+                        Button { shownDataset = ds.id; addingCalc = true } label: {
+                            Label("Calculated column", systemImage: "function").font(.caption)
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("data.calc.add")
                         Button(role: .destructive) { Task { await send([["op": "delete_dataset", "dataset": .string(ds.id)]]) } } label: {
                             Label("Delete", systemImage: "trash").font(.caption)
                         }
@@ -616,14 +850,38 @@ struct DataEditorView: View {
                 .padding(.horizontal, 12)
             }
             if let ds {
-                DataSetGrid(dataset: ds, canEdit: canEdit) { column, type in
+                datasetSource(ds)
+                DataSetGrid(dataset: ds, calcs: shown.calcCells[ds.id], canEdit: canEdit) { column, type in
                     Task { await send([["op": "set_column_type", "dataset": .string(ds.id), "column": .string(column), "type": .string(type)]]) }
+                } deleteCalc: { name in
+                    Task { await send([["op": "delete_calc", "dataset": .string(ds.id), "name": .string(name)]]) }
                 }
             } else {
                 EmptyState("No data yet", systemImage: "tablecells", description: Text("Paste CSV text or pick a CSV file."))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// Under the dataset chips: its source badge and sentence, when it changed, Sources and CSV.
+    private func datasetSource(_ ds: DataDashSet) -> some View {
+        let badge = DataDashSource.badge(ds.source)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                DataSourceBadge(label: badge.label, tone: badge.tone)
+                Text(DataDashSource.sentence(ds.source) + (ds.updatedAt.map { " Updated " + DataDashFormat.ago($0) + "." } ?? ""))
+                    .font(.caption).foregroundStyle(Theme.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 12) {
+                Button("Sources") { openSources(dataset: ds.id, widget: nil) }
+                Button("Download CSV") { Task { await export("csv", dataset: ds) } }
+            }
+            .font(.caption)
+            .buttonStyle(.borderless)
+        }
+        .padding(.horizontal, 12)
+        .accessibilityIdentifier("data.dataset.source")
     }
 
     // MARK: Server
@@ -643,6 +901,11 @@ struct DataEditorView: View {
             state = DataDashState(v)
             loaded = true
             error = nil
+            // Live sources read again when the dashboard opens (those not set to manual), once.
+            if !autoRefreshed {
+                autoRefreshed = true
+                if !state.refreshOnOpen.isEmpty { Task { await refresh(dataset: nil, auto: true) } }
+            }
         } catch {
             self.error = error.localizedDescription
         }
@@ -670,17 +933,90 @@ struct DataEditorView: View {
             var body: [String: JSONValue] = ["id": .string(artifact.id), "ops": .array(ops)]
             if let title { body["title"] = .string(title) }
             let v = try await post("api/artifacts/data/ops", body)
-            let comments = state.threads
-            var next = DataDashState(v)
-            next.threads = comments
-            next.sessionId = state.sessionId
-            state = next
+            adopt(v)
             saving = "Saved"
             return true
         } catch {
             self.error = error.localizedDescription
             saving = ""
             return false
+        }
+    }
+
+    /// A whole answer (ops, refresh) as the new state, keeping the comment threads and the chat.
+    private func adopt(_ v: JSONValue) {
+        let comments = state.threads
+        var next = DataDashState(v)
+        next.threads = comments
+        next.sessionId = state.sessionId
+        state = next
+    }
+
+    /// Reads live sources again through their connector with the person's access
+    /// (POST api/artifacts/data/refresh): one dataset, or every live one. `auto`: on open, quietly.
+    private func refresh(dataset: String?, auto: Bool = false) async {
+        busy += 1
+        refreshing = dataset ?? "all"
+        if !auto { saving = "Refreshing\u{2026}" }
+        defer { busy -= 1; refreshing = nil }
+        do {
+            var body: [String: JSONValue] = ["id": .string(artifact.id), "auto": .bool(auto)]
+            if let dataset { body["dataset"] = .string(dataset) }
+            let v = try await post("api/artifacts/data/refresh", body)
+            adopt(v)
+            dismissedNotice = ""
+            let failed = (v["refreshed"]?.object ?? [:]).values.contains { $0["ok"]?.bool != true }
+            if !auto { saving = failed ? "Refresh failed" : "Refreshed" }
+        } catch {
+            if !auto { self.error = error.localizedDescription }
+            saving = ""
+        }
+    }
+
+    /// Allows the connector for this dashboard, then refreshes (one dataset, or every live one).
+    private func allow(_ connector: String, dataset: String?) async {
+        guard !connector.isEmpty else { return }
+        do {
+            try await ArtifactConnectorBridge.grant(store.rpc, artifactId: artifact.id, server: connector, allow: true)
+            await refresh(dataset: dataset)
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// A download (GET api/artifacts/data/export): a dataset as CSV, every dataset as an Excel
+    /// workbook with a Sources sheet, the page as one HTML file, or the dashboard's JSON.
+    private func export(_ format: String, dataset: DataDashSet? = nil) async {
+        let base = dataset?.name ?? state.info?.title ?? artifact.title
+        let name = DataDashFormat.fileSlug(base, fallback: dataset == nil ? "dashboard" : "data") + "." + format
+        var query = ["id": artifact.id, "format": format]
+        if let dataset { query["dataset"] = dataset.id }
+        if let previewNumber { query["version"] = String(previewNumber) }
+        saving = "Exporting\u{2026}"
+        do {
+            let url = try await store.rpc.download("api/artifacts/data/export", query: query, filename: name,
+                                                   folder: "data-\(artifact.id)", htmlIsSignIn: false)
+            saving = ""
+            exported = ExportedFile(url: url)
+        } catch {
+            saving = ""
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// A calculated column on the dataset shown; nil when added, else what is wrong with it.
+    private func addCalc(name: String, expr: String) async -> String? {
+        guard let ds = state.dataset(shownDataset ?? "") ?? state.datasets.first else { return "Add a dataset first." }
+        busy += 1
+        defer { busy -= 1 }
+        do {
+            let op: JSONValue = ["op": "add_calc", "dataset": .string(ds.id), "name": .string(name), "expr": .string(expr)]
+            let v = try await post("api/artifacts/data/ops", ["id": .string(artifact.id), "ops": .array([op])])
+            adopt(v)
+            saving = "Saved"
+            return nil
+        } catch {
+            return error.localizedDescription
         }
     }
 
@@ -800,12 +1136,19 @@ struct DataEditorView: View {
     }
 }
 
-/// A dataset as a table: fifty rows a page, each column's type changeable.
+/// A dataset as a table: fifty rows a page, each column's type changeable, then its calculated
+/// columns (tinted, with their formula; a menu deletes one).
 struct DataSetGrid: View {
     var dataset: DataDashSet
+    var calcs: DataDashCalcCells? = nil
     var canEdit: Bool
     var setType: (String, String) -> Void
+    var deleteCalc: (String) -> Void = { _ in }
     @State private var page = 0
+
+    private func formula(_ name: String) -> String {
+        dataset.calcs.first { $0.name == name }?.expr ?? ""
+    }
 
     var body: some View {
         let size = 50
@@ -830,9 +1173,34 @@ struct DataSetGrid: View {
                                 .fixedSize()
                             }
                         }
+                        ForEach(calcs?.columns ?? [], id: \.name) { c in
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 4) {
+                                    Text(c.name).font(.caption.weight(.semibold))
+                                    if canEdit {
+                                        Menu {
+                                            Button("Delete the calculated column", role: .destructive) { deleteCalc(c.name) }
+                                        } label: { Image(systemName: "xmark").font(.caption2) }
+                                        .menuStyle(.button)
+                                        .buttonStyle(.borderless)
+                                        .fixedSize()
+                                        .accessibilityLabel("Delete the calculated column \(c.name)")
+                                    }
+                                }
+                                Text("= " + formula(c.name)).font(.system(size: 10, design: .monospaced))
+                                    .foregroundStyle(calcs?.errors[c.name] == nil ? Theme.tertiary : Theme.danger)
+                                    .lineLimit(1)
+                                    .frame(maxWidth: 180, alignment: .leading)
+                                    .help(calcs?.errors[c.name] ?? formula(c.name))
+                            }
+                            .padding(.horizontal, 4)
+                            .background(Theme.accentTint.opacity(0.6))
+                            .accessibilityIdentifier("data.calc.column")
+                        }
                     }
                     Divider()
                     ForEach(Array(rows.enumerated()), id: \.offset) { k, row in
+                        let calcRow: [JSONValue] = calcs.flatMap { c in p * size + k < c.rows.count ? c.rows[p * size + k] : nil } ?? []
                         GridRow {
                             Text("\(p * size + k + 1)").font(.caption2).foregroundStyle(Theme.tertiary)
                             ForEach(Array(dataset.columns.enumerated()), id: \.offset) { i, c in
@@ -840,6 +1208,15 @@ struct DataSetGrid: View {
                                     .font(.caption)
                                     .monospacedDigit()
                                     .lineLimit(1)
+                                    .gridColumnAlignment(c.type == "number" ? .trailing : .leading)
+                            }
+                            ForEach(Array((calcs?.columns ?? []).enumerated()), id: \.offset) { i, c in
+                                Text(i < calcRow.count ? DataDashFormat.cell(calcRow[i]) : "")
+                                    .font(.caption)
+                                    .monospacedDigit()
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 4)
+                                    .background(Theme.accentTint.opacity(0.35))
                                     .gridColumnAlignment(c.type == "number" ? .trailing : .leading)
                             }
                         }
@@ -876,7 +1253,26 @@ struct DataWidgetSheet: View {
     private let formats: [(String, String)] = [("auto", "Auto"), ("integer", "Integer"), ("decimal", "Decimal"), ("compact", "Compact"), ("percent", "Percent (ratio)"), ("currency", "Currency $"), ("currency:EUR", "Currency \u{20AC}")]
     private let sorts: [(String, String)] = [("", "Natural"), ("x", "X ascending"), ("-x", "X descending"), ("y", "Value ascending"), ("-y", "Value descending")]
 
-    private var columns: [DataDashColumn] { state.dataset(widget.dataset)?.columns ?? [] }
+    private let grains: [(String, String)] = [("", "As written"), ("day", "Day"), ("week", "Week"), ("month", "Month"), ("quarter", "Quarter"), ("year", "Year")]
+    @State private var measuresText = ""
+    @State private var targetText = ""
+
+    /// The dataset's columns and its calculated columns.
+    private var columns: [DataDashColumn] { state.columns(of: widget.dataset) }
+    private var xIsDate: Bool { columns.first { $0.name == widget.x }?.type == "date" }
+    private var stackable: Bool { (widget.kind == "bar" || widget.kind == "area") && (!widget.groupBy.isEmpty || widget.y.count > 1) }
+
+    /// The widget as edited, with its formulas and target read from their fields.
+    private var edited: DataDashWidget {
+        var w = widget
+        w.measures = DataDashMeasure.parse(measuresText)
+        let t = targetText.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "")
+        w.target = t.isEmpty ? nil : Double(t)
+        if !xIsDate || w.kind == "scatter" { w.grain = "" }
+        if w.kind != "bar" { w.horizontal = false }
+        if !stackable { w.stacked = false }
+        return w
+    }
 
     var body: some View {
         NavigationStack {
@@ -916,7 +1312,48 @@ struct DataWidgetSheet: View {
                             }
                         }
                     }
+                    if widget.kind != "scatter" && widget.kind != "pie" {
+                        Section {
+                            TextField("Win rate = sum(won) / count()", text: $measuresText, axis: .vertical)
+                                .font(.system(size: 13, design: .monospaced))
+                                .lineLimit(2...5)
+                                .autocorrectionDisabled()
+                                .accessibilityIdentifier("data.edit.measures")
+                        } header: {
+                            Text("Formulas (in place of values)")
+                        } footer: {
+                            Text("One a line, over each group: sum(won) / count(), avg([Deal size]). Calculated columns are added in the Data tab.")
+                        }
+                    }
+                    if widget.kind == "kpi" {
+                        Section("Target") {
+                            TextField("Target (none when empty)", text: $targetText)
+                                #if os(iOS)
+                                .keyboardType(.decimalPad)
+                                #endif
+                                .accessibilityIdentifier("data.edit.target")
+                            Picker("A rise is", selection: $widget.good) {
+                                Text("Good (sales)").tag("up")
+                                Text("Bad (costs, churn)").tag("down")
+                            }
+                            if xIsDate {
+                                Toggle("Show the latest period, not the total", isOn: $widget.latest)
+                                Toggle("Compare with the period before", isOn: Binding(get: { widget.compare != "none" }, set: { widget.compare = $0 ? "previous" : "none" }))
+                            }
+                        }
+                    }
                     Section("Display") {
+                        if xIsDate && widget.kind != "scatter" {
+                            Picker("Group dates by", selection: $widget.grain) {
+                                ForEach(grains, id: \.0) { g in Text(g.1).tag(g.0) }
+                            }
+                        }
+                        if widget.kind == "bar" {
+                            Toggle("Horizontal bars (long names, rankings)", isOn: $widget.horizontal)
+                        }
+                        if stackable {
+                            Toggle("Stack the series (parts of a total)", isOn: $widget.stacked)
+                        }
                         Picker("Sort", selection: $widget.sort) {
                             ForEach(sorts, id: \.0) { s in Text(s.1).tag(s.0) }
                         }
@@ -924,6 +1361,7 @@ struct DataWidgetSheet: View {
                             ForEach(formats, id: \.0) { f in Text(f.1).tag(f.0) }
                         }
                         Stepper("Limit: \(widget.limit.map { String($0) } ?? "default")", onIncrement: { widget.limit = min(1000, (widget.limit ?? 10) + 5) }, onDecrement: { let n = (widget.limit ?? 10) - 5; widget.limit = n < 1 ? nil : n })
+                        TextField("Note under the widget (a caveat, the source in words)", text: $widget.note)
                     }
                 }
                 Section("Size") {
@@ -941,7 +1379,11 @@ struct DataWidgetSheet: View {
             .navigationTitle("Edit widget")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: cancel) }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { save(widget) } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save(edited) } }
+            }
+            .onAppear {
+                measuresText = DataDashMeasure.text(widget.measures)
+                targetText = widget.target.map { $0 == $0.rounded() && abs($0) < 1e15 ? String(Int($0)) : String($0) } ?? ""
             }
         }
     }
@@ -959,6 +1401,8 @@ struct DataAddSheet: View {
     @State private var target = ""
     @State private var importing = false
     @State private var failed: String?
+    /// The file the rows were read from, recorded as the dataset's source.
+    @State private var fileName = ""
 
     var body: some View {
         NavigationStack {
@@ -992,7 +1436,9 @@ struct DataAddSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(mode == "new" ? "Add" : mode == "append" ? "Append" : "Replace") {
                         if mode == "new" {
-                            done(.object(["op": "add_dataset", "name": .string(name.isEmpty ? "Data" : name), "csv": .string(csv)]))
+                            var op: [String: JSONValue] = ["op": "add_dataset", "name": .string(name.isEmpty ? "Data" : name), "csv": .string(csv)]
+                            if !fileName.isEmpty { op["source"] = .object(["kind": "file", "file": .string(fileName)]) }
+                            done(.object(op))
                         } else {
                             done(.object(["op": .string(mode == "append" ? "append_rows" : "replace_rows"), "dataset": .string(target), "csv": .string(csv)]))
                         }
@@ -1007,6 +1453,7 @@ struct DataAddSheet: View {
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 if let text = try? String(contentsOf: url, encoding: .utf8) {
                     csv = text
+                    fileName = url.lastPathComponent
                     if name.isEmpty { name = url.deletingPathExtension().lastPathComponent }
                 } else {
                     failed = "Could not read the file as text."
@@ -1081,6 +1528,193 @@ struct DataCommentsSheet: View {
             .navigationTitle("Comments")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done", action: done) }
+            }
+        }
+    }
+}
+
+/// A source's badge: Live (green), Sample or not given (amber), else plain.
+struct DataSourceBadge: View {
+    var label: String
+    var tone: String
+
+    var body: some View {
+        Text(label)
+            .font(.caption2.weight(.medium))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 1)
+            .foregroundStyle(tone == "live" ? Theme.success : tone == "sample" ? Theme.warnText : Theme.secondary)
+            .background(tone == "live" ? Theme.successTint : tone == "sample" ? Theme.warnTint : Theme.sunken, in: Capsule())
+    }
+}
+
+/// Where the numbers come from, as the web's Sources panel: how a widget's numbers are computed
+/// (when opened from a card), then each dataset with its source, freshness, the widgets that use
+/// it and its last refresh; a live source refreshes here, after the person allows its connector.
+struct DataSourcesSheet: View {
+    var state: DataDashState
+    /// The current refreshes (a preview of an old version has none of its own).
+    var runs: [String: DataDashRun]
+    var focusDataset: String?
+    var focusWidget: String?
+    var canEdit: Bool
+    var refreshing: String?
+    var refresh: (String) -> Void
+    var allow: (String, String) -> Void
+    var download: (String) -> Void
+    var seeRows: (String) -> Void
+    var done: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let wid = focusWidget, let w = state.widget(wid) {
+                    let r: JSONValue = state.results[wid] ?? .null
+                    Section {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(r["title"]?.string ?? (w.title.isEmpty ? "This widget" : w.title)).font(.subheadline.weight(.semibold))
+                            Text(r["how"]?.string ?? r["error"]?.string ?? "How it is computed is not known.")
+                                .font(.caption).foregroundStyle(Theme.secondary)
+                                .textSelection(.enabled)
+                        }
+                        .padding(.vertical, 2)
+                        .listRowBackground(Theme.accentTint)
+                        .accessibilityIdentifier("data.sources.how")
+                    }
+                }
+                if state.datasets.isEmpty {
+                    Text("No data yet. Import a file, paste rows or ask Vertex to read them from a connector.")
+                        .font(.caption).foregroundStyle(Theme.tertiary)
+                }
+                ForEach(state.datasets) { d in
+                    Section {
+                        dataset(d)
+                            .listRowBackground(d.id == focusDataset ? Theme.accentTint.opacity(0.5) : Theme.surface)
+                    }
+                }
+            }
+            .navigationTitle("Sources")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done", action: done) }
+            }
+        }
+        .accessibilityIdentifier("data.sources.sheet")
+    }
+
+    private func facts(_ d: DataDashSet) -> String {
+        var parts = ["\(d.rows.count) rows"]
+        if !d.calcs.isEmpty { parts.append("\(d.calcs.count) calculated") }
+        if let at = d.updatedAt { parts.append("updated " + DataDashFormat.ago(at) + d.updatedByWords) }
+        return parts.joined(separator: " \u{00B7} ")
+    }
+
+    private func usedBy(_ d: DataDashSet) -> String {
+        state.users(of: d.id).map { w in state.results[w.id]?["title"]?.string ?? (w.title.isEmpty ? w.kind : w.title) }.joined(separator: ", ")
+    }
+
+    private func dataset(_ d: DataDashSet) -> some View {
+        let badge = DataDashSource.badge(d.source)
+        let run = runs[d.id]
+        let users = usedBy(d)
+        let connector = run.map { $0.connector.isEmpty ? (d.source?.connector ?? "") : $0.connector } ?? (d.source?.connector ?? "")
+        let busy = refreshing == d.id || refreshing == "all"
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text(d.name).font(.subheadline.weight(.semibold))
+                DataSourceBadge(label: badge.label, tone: badge.tone)
+            }
+            if !d.description.isEmpty {
+                Text(d.description).font(.caption).foregroundStyle(Theme.ink)
+            }
+            Text(DataDashSource.sentence(d.source)).font(.caption).foregroundStyle(Theme.tertiary)
+            (Text(facts(d)).foregroundStyle(Theme.tertiary)
+                + Text(d.isStale() ? " \u{00B7} stale (older than \(Int(d.staleAfterHours ?? 0)) h)" : "").foregroundStyle(Theme.danger))
+                .font(.caption)
+            if !users.isEmpty {
+                Text("Used by " + users).font(.caption).foregroundStyle(Theme.tertiary)
+            }
+            if let url = d.linkURL {
+                Link("Open the source", destination: url).font(.caption)
+            }
+            if let run {
+                Text(run.words()).font(.caption).foregroundStyle(run.ok ? Theme.tertiary : Theme.danger)
+                    .accessibilityIdentifier("data.sources.run")
+            }
+            if d.isLive && canEdit {
+                HStack(spacing: 8) {
+                    if let run, run.needsApproval, !connector.isEmpty {
+                        Button("Allow \(ArtifactConnectorBridge.label(connector))") { allow(connector, d.id) }
+                            .buttonStyle(.borderedProminent).tint(Theme.accent)
+                            .accessibilityIdentifier("data.sources.allow")
+                    }
+                    Button(busy ? "Refreshing\u{2026}" : "Refresh") { refresh(d.id) }
+                        .buttonStyle(.bordered)
+                        .disabled(refreshing != nil)
+                        .accessibilityIdentifier("data.sources.refresh")
+                }
+                .font(.caption)
+            }
+            HStack(spacing: 8) {
+                Button("Download CSV") { download(d.id) }.buttonStyle(.bordered)
+                Button("See rows") { seeRows(d.id) }.buttonStyle(.bordered)
+            }
+            .font(.caption)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// A calculated column: a name and a formula, row by row (revenue - cost, monthof(day)).
+struct DataCalcSheet: View {
+    var dataset: DataDashSet?
+    /// Adds it; nil when added, else what is wrong.
+    var save: (String, String) async -> String?
+    var done: () -> Void
+    @State private var name = ""
+    @State private var expr = ""
+    @State private var failed: String?
+    @State private var working = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Name", text: $name)
+                    TextField("revenue - cost, or if(won, 1, 0), or monthof(date)", text: $expr, axis: .vertical)
+                        .font(.system(size: 13, design: .monospaced))
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("data.calc.formula")
+                } footer: {
+                    Text("Columns by name, or [Column name] with spaces. Functions: if, round, abs, min, max, coalesce, concat, lower, upper, len, year, month, quarter, monthof, weekof, quarterof, yearof, days, today, number, text, pct.")
+                }
+                if let dataset, !dataset.columns.isEmpty {
+                    Section("Columns of \(dataset.name)") {
+                        Text(dataset.columns.map { $0.name }.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.secondary)
+                    }
+                }
+                if let failed {
+                    Text(failed).font(.caption).foregroundStyle(Theme.danger)
+                }
+            }
+            .navigationTitle("Calculated column")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: done) }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add") {
+                        let n = name.trimmingCharacters(in: .whitespaces)
+                        let e = expr.trimmingCharacters(in: .whitespacesAndNewlines)
+                        working = true
+                        Task {
+                            let problem = await save(n, e)
+                            working = false
+                            if let problem { failed = problem } else { done() }
+                        }
+                    }
+                    .disabled(working || name.trimmingCharacters(in: .whitespaces).isEmpty || expr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
             }
         }
     }
