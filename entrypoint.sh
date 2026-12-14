@@ -12,13 +12,19 @@
 #                         sign-in existed (uid 1000, `node`), so their sessions,
 #                         repositories and worktrees keep their paths
 #   /data/users/<login>/  everyone else: dsh/ and home/, their uid only
+#   /data/users           root 0755: listable, as dsh needs it. Saving an image
+#                         sent with a prompt opens (fsyncs) every folder above
+#                         the person's DSH_HOME, so a 0711 folder here failed
+#                         every image with "EACCES ... open '/data/users'".
+#                         The names it lists are no secret: they are in
+#                         /etc/passwd too. The folders inside stay 0700.
 set -eu
 
 mkdir -p /data/auth /data/users /data/dsh /data/home/workspace
 chown root:root /data /data/auth /data/users
 chmod 0755 /data
 chmod 0700 /data/auth
-chmod 0711 /data/users
+chmod 0755 /data/users
 chown node:node /data/dsh /data/home
 chmod 0700 /data/dsh /data/home
 

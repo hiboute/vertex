@@ -14,6 +14,7 @@ Several people can share one Vertex Server. This page says what keeps one person
 
 ## What it does not cover
 
+- **Who has an account.** Every person can list `/data/users` and read `/etc/passwd`, which name everyone's login. dsh needs to open `/data/users` to save the images sent with a prompt; the folders inside stay theirs only.
 - **The process list.** Every person can see the command lines of every process in the container (others' agents' commands included). Do not put secrets in command lines.
 - **Memory and processes of the whole container** are shared. A chat over its limits is stopped, but several chats of one person together can still crowd others.
 - **Admins** are trusted: their agents get the deployment's admin-only variables, and admins manage everyone.
