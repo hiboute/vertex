@@ -39,6 +39,8 @@ struct Composer: View {
     /// The highlighted row of the @ list, and the text Esc closed it on.
     @State private var mentionPick = 0
     @State private var mentionDismissed: String?
+    /// ⌘V of a picture or of copied files while the field has focus.
+    @State private var paste = ComposerPaste()
     #endif
     #if os(iOS)
     @Environment(\.padLayout) private var pad
@@ -66,7 +68,27 @@ struct Composer: View {
         }
         #if os(macOS)
         .onChange(of: showMenu) { _, open in if !open { performPicked() } }
+        .onChange(of: focused) { _, now in paste.active = now }
+        .onAppear {
+            let files = $attachments
+            paste.add = { files.wrappedValue += $0 }
+            paste.count = { files.wrappedValue.count }
+            paste.active = focused
+            paste.start()
+        }
+        .onDisappear { paste.stop() }
+        // Dropped on the card around the field: Finder files, or a picture from another app.
+        .onDrop(of: [.fileURL, .image], isTargeted: nil) { providers in
+            dropped(providers)
+            return true
+        }
         .onChange(of: text) { old, new in
+            // A file dropped on the field arrives as its path: attach the file instead.
+            if let drop = ComposerDrop.droppedFiles(old: old, new: new) {
+                text = drop.text
+                attachments += ComposerDrop.attachments(for: drop.urls)
+                return
+            }
             if Mentions.query(in: old) != Mentions.query(in: new) { mentionPick = 0 }
             if mentionQuery != nil { mentions?.loadIfNeeded() }
         }
@@ -572,7 +594,33 @@ struct Composer: View {
         }
     }
 
+    #if os(macOS)
+    /// Load what was dropped on the card: files by their URL, else the picture's bytes.
+    private func dropped(_ providers: [NSItemProvider]) {
+        for provider in providers {
+            if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+                _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                    guard let url else { return }
+                    let found = ComposerDrop.attachments(for: [url])
+                    Task { @MainActor in attachments += found }
+                }
+            } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
+                provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, _ in
+                    guard let data, let rep = NSBitmapImageRep(data: data),
+                          let png = rep.representation(using: .png, properties: [:]) else { return }
+                    Task { @MainActor in
+                        attachments.append(.init(name: "dropped-\(attachments.count + 1).png", data: png, kind: .image(mediaType: "image/png")))
+                    }
+                }
+            }
+        }
+    }
+    #endif
+
     private func loadFiles(_ urls: [URL]) {
+        #if os(macOS)
+        attachments += ComposerDrop.attachments(for: urls)
+        #else
         for url in urls {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -585,6 +633,7 @@ struct Composer: View {
                 attachments.append(.init(name: url.lastPathComponent, data: data, kind: .file))
             }
         }
+        #endif
     }
 }
 
