@@ -176,7 +176,7 @@ final class DesignNativeParityTests: XCTestCase {
     func testServerContrastWinsAndThemesDecode() {
         let detail = DesignSystemDetail(["system": ["id": "ds1", "name": "Fournil", "summary": ["colors": ["background": "#fbf8f3"], "fonts": ["heading": "Fraunces"]]],
                                          "tokens": tokens,
-                                         "contrast": [["theme": "light", "fg": "text", "bg": "background", "fgValue": "#000000", "bgValue": "#ffffff", "ratio": 21, "need": 4.5, "ok": true]],
+                                         "contrast": [["theme": "light", "fg": "text", "bg": "background", "fgValue": "#000000", "bgValue": "#ffffff", "ratio": 21, "need": .number(4.5), "ok": true]],
                                          "components": [["name": "Cover", "preview": true], ["name": "Button", "preview": false]]])
         XCTAssertEqual(detail.contrast.count, 1)
         XCTAssertTrue(detail.themedColors)
