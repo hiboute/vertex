@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 // Design systems, as the Claude app's: named colours, type, spacing, components and assets that
 // Slides, Design, Data and Docs follow. The routes are the harness's:
 //   GET  api/artifacts/design-systems -> {systems: [{id, name, builtin, updatedAt, summary: {colors, fonts, radius}, components, assets, files}]}
-//   GET  api/artifacts/design-systems/item ?id= -> {system, readme, tokens, components, assets, files}
+//   GET  api/artifacts/design-systems/item ?id= -> {system, readme, tokens, contrast, components, assets, files}
 //   GET  api/artifacts/design-systems/file ?id=&path=      GET api/artifacts/design-systems/export ?id=
 //   POST api/artifacts/design-systems {action: create | import | delete | rename | ask, ...}
 //   GET/POST api/artifacts/meta {id, designSystem}: the system an artifact follows.
@@ -22,6 +22,11 @@ struct DesignSystemSummary: Identifiable, Hashable {
     var components: Int
     var assets: Int
     var files: Int
+    /// The summary's colours by role (background, text, primary, secondary, accent, muted).
+    var palette: [String: String] = [:]
+    /// The summary's heading and body font stacks.
+    var headingFont = ""
+    var bodyFont = ""
 
     init?(_ v: JSONValue) {
         guard let id = v["id"]?.string, !id.isEmpty else { return nil }
@@ -36,6 +41,9 @@ struct DesignSystemSummary: Identifiable, Hashable {
         components = DesignSystems.count(v["components"])
         assets = DesignSystems.count(v["assets"])
         files = DesignSystems.count(v["files"])
+        palette = (summary?["colors"]?.object ?? [:]).compactMapValues { $0.string }
+        headingFont = summary?["fonts"]?["heading"]?.string ?? ""
+        bodyFont = summary?["fonts"]?["body"]?.string ?? ""
     }
 
     var kindLabel: String { builtin ? "Built-in" : "Yours" }
@@ -62,7 +70,152 @@ struct DesignComponent: Identifiable, Hashable {
     var group: String
     var summary: String
     var readme: String
+    /// Whether it has a preview.html (older servers do not say: true).
+    var hasPreview = true
     var id: String { group + "/" + name }
+
+    /// components/Cover/preview.html is the design system's cover, shown on the Overview.
+    var isCover: Bool { name == "Cover" && group.isEmpty && hasPreview }
+}
+
+/// A colour theme of a design system (tokens.json color.themes).
+struct DesignColorTheme: Identifiable, Hashable {
+    var id: String
+    var name: String
+}
+
+/// The colours of a design system that share the part of their name before the first dash.
+struct DesignColorGroup: Identifiable {
+    var name: String
+    var tokens: [DesignColorToken]
+    var id: String { name }
+}
+
+/// A colour token with a value per theme (tokens.json color.tokens).
+struct DesignColorToken: Identifiable, Hashable {
+    var name: String
+    var values: [String: String]
+    var usage: String
+    var id: String { name }
+
+    /// Its value in a theme; in the first theme, its first value when it has none of its own (as design-systems.js).
+    func value(_ theme: String, themes: [DesignColorTheme]) -> String {
+        if let v = values[theme] { return v }
+        guard theme == themes.first?.id else { return "" }
+        for t in themes { if let v = values[t.id] { return v } }
+        return values.keys.sorted().first.flatMap { values[$0] } ?? ""
+    }
+}
+
+/// A text colour on a background, with its WCAG contrast ratio and the minimum it needs.
+struct DesignContrastPair: Identifiable, Hashable {
+    var theme: String
+    var fg: String
+    var bg: String
+    var fgValue: String
+    var bgValue: String
+    var ratio: Double
+    var need: Double
+    var ok: Bool
+    var id: String { theme + "|" + fg + "|" + bg }
+
+    init(theme: String, fg: String, bg: String, fgValue: String, bgValue: String, ratio: Double, need: Double) {
+        self.theme = theme; self.fg = fg; self.bg = bg; self.fgValue = fgValue; self.bgValue = bgValue
+        self.ratio = ratio; self.need = need; ok = ratio >= need
+    }
+
+    init?(_ v: JSONValue) {
+        guard let fg = v["fg"]?.string, let bg = v["bg"]?.string, let ratio = v["ratio"]?.double else { return nil }
+        theme = v["theme"]?.string ?? ""
+        self.fg = fg; self.bg = bg
+        fgValue = v["fgValue"]?.string ?? ""
+        bgValue = v["bgValue"]?.string ?? ""
+        self.ratio = ratio
+        need = v["need"]?.double ?? 4.5
+        ok = v["ok"]?.bool ?? (ratio >= need)
+    }
+
+    /// "16.26:1".
+    var ratioText: String { String(format: "%.2f:1", ratio) }
+    /// "4.5:1" or "3:1".
+    var needText: String { DesignArtboard.number(need) + ":1" }
+}
+
+/// The contrast checks of design-systems.js (contrastRatio, contrastPairs), for servers that do not send them.
+enum DesignContrast {
+    private static let fgPattern = "(^|-)(text|ink|fg|foreground|label)(-|$)|^on-"
+    private static let bgPattern = "(^|-)(background|bg|surface|paper|canvas|ground)(-|$)"
+    private static let uiPattern = "^(primary|link|border-strong|focus)$"
+
+    /// A colour as #rrggbb when it is one (#rgb, #rrggbb, #rrggbbaa, rgb(), rgba()), else "".
+    static func hex(_ value: String) -> String {
+        let s = value.trimmingCharacters(in: .whitespaces).lowercased()
+        let digits = "0123456789abcdef"
+        if s.hasPrefix("#") {
+            let h = String(s.dropFirst())
+            guard h.allSatisfy({ digits.contains($0) }) else { return "" }
+            if h.count == 3 || h.count == 4 { return "#" + h.prefix(3).map { "\($0)\($0)" }.joined() }
+            if h.count == 6 || h.count == 8 { return "#" + h.prefix(6) }
+            return ""
+        }
+        if s.hasPrefix("rgb"), let open = s.firstIndex(of: "(") {
+            let parts = s[s.index(after: open)...].split(whereSeparator: { $0 == "," || $0 == " " || $0 == ")" || $0 == "/" })
+            let n = parts.prefix(3).compactMap { Int($0) }
+            guard n.count == 3 else { return "" }
+            return "#" + n.map { String(format: "%02x", min(255, max(0, $0))) }.joined()
+        }
+        return ""
+    }
+
+    /// The WCAG contrast ratio of two #rrggbb colours (1 to 21); nil when either is not one.
+    static func ratio(_ a: String, _ b: String) -> Double? {
+        func lum(_ hex: String) -> Double? {
+            guard hex.count == 7, let n = UInt32(hex.dropFirst(), radix: 16) else { return nil }
+            func ch(_ v: UInt32) -> Double { let c = Double(v) / 255; return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+            return 0.2126 * ch((n >> 16) & 255) + 0.7152 * ch((n >> 8) & 255) + 0.0722 * ch(n & 255)
+        }
+        guard let x = lum(a), let y = lum(b) else { return nil }
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
+
+    /// Each text colour on each background and surface (4.5:1), on-x and x-foreground on x (4.5:1),
+    /// and primary, link and focus on each background (3:1), in every theme.
+    static func pairs(themes: [DesignColorTheme], tokens: [DesignColorToken]) -> [DesignContrastPair] {
+        var out: [DesignContrastPair] = []
+        let list = themes.isEmpty ? [DesignColorTheme(id: "light", name: "Light")] : themes
+        for th in list {
+            var colors: [(name: String, hex: String)] = []
+            for t in tokens {
+                let h = hex(t.value(th.id, themes: list))
+                if !h.isEmpty { colors.append((name: t.name, hex: h)) }
+            }
+            var byName: [String: (name: String, hex: String)] = [:]
+            for c in colors where byName[c.name] == nil { byName[c.name] = c }
+            let grounds = colors.filter { DesignArtboard.matches($0.name, bgPattern) && !DesignArtboard.matches($0.name, fgPattern) }
+            func add(_ fg: (name: String, hex: String), _ bg: (name: String, hex: String), _ need: Double) {
+                let r = ((ratio(fg.hex, bg.hex) ?? 1) * 100).rounded() / 100
+                out.append(DesignContrastPair(theme: th.id, fg: fg.name, bg: bg.name, fgValue: fg.hex, bgValue: bg.hex, ratio: r, need: need))
+            }
+            for c in colors {
+                if let on = onTarget(c.name), let target = byName[on], !DesignArtboard.matches(on, bgPattern) { add(c, target, 4.5); continue }
+                if DesignArtboard.matches(c.name, fgPattern) {
+                    for g in grounds { add(c, g, 4.5) }
+                } else if DesignArtboard.matches(c.name, uiPattern) {
+                    for g in grounds where DesignArtboard.matches(g.name, "(^|-)(background|bg)$") { add(c, g, 3) }
+                }
+            }
+        }
+        return out
+    }
+
+    /// x for on-x, x-foreground and x-fg.
+    static func onTarget(_ name: String) -> String? {
+        if name.hasPrefix("on-"), name.count > 3 { return String(name.dropFirst(3)) }
+        for suffix in ["-foreground", "-fg"] where name.hasSuffix(suffix) && name.count > suffix.count {
+            return String(name.dropLast(suffix.count))
+        }
+        return nil
+    }
 }
 
 struct DesignFile: Identifiable, Hashable {
@@ -92,6 +245,14 @@ struct DesignSystemDetail {
     var components: [DesignComponent]
     var assets: [DesignAssetGroup]
     var files: [DesignFile]
+    /// tokens.json's colour themes and colours (empty for an older format).
+    var themes: [DesignColorTheme] = []
+    var colors: [DesignColorToken] = []
+    /// Every text colour on its backgrounds, per theme: the server's, or worked out here.
+    var contrast: [DesignContrastPair] = []
+    /// tokens.json has color.tokens (themes) and type.groups: the sections read those, not the older lists.
+    var themedColors = false
+    var groupedType = false
 
     init(_ v: JSONValue) {
         system = v["system"].flatMap(DesignSystemSummary.init)
@@ -99,8 +260,31 @@ struct DesignSystemDetail {
         tokens = v["tokens"]
         components = (v["components"]?.array ?? []).compactMap { c in
             guard let name = c["name"]?.string else { return nil }
-            return DesignComponent(name: name, group: c["group"]?.string ?? "", summary: c["summary"]?.string ?? "",
-                                   readme: c["readme"]?.string ?? "")
+            var item = DesignComponent(name: name, group: c["group"]?.string ?? "", summary: c["summary"]?.string ?? "",
+                                       readme: c["readme"]?.string ?? "")
+            item.hasPreview = c["preview"]?.bool ?? true
+            return item
+        }
+        groupedType = v["tokens"]?["type"]?["groups"]?.array != nil
+        if let color = v["tokens"]?["color"], let list = color["tokens"]?.array {
+            themedColors = true
+            themes = (color["themes"]?.array ?? []).compactMap { t in
+                guard let id = t["id"]?.string, !id.isEmpty else { return nil }
+                return DesignColorTheme(id: id, name: t["name"]?.string ?? id)
+            }
+            if themes.isEmpty { themes = [DesignColorTheme(id: "light", name: "Light")] }
+            let first = themes[0].id
+            colors = list.compactMap { c in
+                guard let name = c["name"]?.string, !name.isEmpty else { return nil }
+                var values: [String: String] = [:]
+                if let s = c["value"]?.string { values[first] = s } else { values = (c["value"]?.object ?? [:]).compactMapValues { $0.string } }
+                return values.isEmpty ? nil : DesignColorToken(name: name, values: values, usage: c["usage"]?.string ?? "")
+            }
+        }
+        if let pairs = v["contrast"]?.array {
+            contrast = pairs.compactMap(DesignContrastPair.init)
+        } else {
+            contrast = DesignContrast.pairs(themes: themes, tokens: colors)
         }
         assets = (v["assets"]?.array ?? []).map { g in
             DesignAssetGroup(group: g["group"]?.string ?? "Assets", files: (g["files"]?.array ?? []).compactMap(DesignSystems.fileEntry))
@@ -109,6 +293,48 @@ struct DesignSystemDetail {
     }
 
     func tokenList(_ keys: [String]) -> [DesignToken] { DesignSystems.tokens(tokens, keys: keys) }
+
+    /// The cover component (components/Cover/preview.html), when the system has one.
+    var cover: DesignComponent? { components.first { $0.isCover } }
+    /// The components the Components section lists: all but the cover.
+    var shownComponents: [DesignComponent] { components.filter { !$0.isCover } }
+
+    /// The type styles of tokens.json (type.groups[].styles), each with its family's font stack.
+    var typeStyles: [DesignToken] {
+        guard let groups = tokens?["type"]?["groups"]?.array else { return [] }
+        let families = tokens?["type"]?["families"]
+        var out: [DesignToken] = []
+        for g in groups {
+            let fam = g["family"]?.string ?? "sans"
+            let stack = families?[fam]?.string ?? fam
+            for st in g["styles"]?.array ?? [] {
+                guard let name = st["name"]?.string, !name.isEmpty else { continue }
+                var extra: [String: String] = ["family": stack, "group": g["name"]?.string ?? ""]
+                for k in ["fontSize", "lineHeight", "fontWeight", "letterSpacing", "sample"] {
+                    let t = DesignSystems.text(st[k])
+                    if !t.isEmpty { extra[k] = t }
+                }
+                out.append(DesignToken(name: name, value: extra["fontSize"] ?? "", usage: st["usage"]?.string ?? "", extra: extra))
+            }
+        }
+        return out
+    }
+
+    /// How many items a section lists (the sidebar's counts).
+    func count(_ section: DesignSection) -> Int {
+        switch section {
+        case .overview, .files: return section == .files ? files.count : 0
+        case .colors: return themedColors ? colors.count : tokenList(["colors", "color", "colours"]).count
+        case .typography: return groupedType ? typeStyles.count : tokenList(["typography", "type", "fonts", "text"]).count
+        case .spacing: return tokenList(["spacing", "space", "spaces"]).count
+        case .radius: return tokenList(["radius", "radii", "cornerRadius", "corners"]).count
+        case .shadows: return tokenList(["shadows", "shadow", "elevation"]).count
+        case .size: return tokenList(["size", "sizes", "sizing"]).count
+        case .border: return tokenList(["border", "borders", "borderWidth"]).count
+        case .components: return shownComponents.count
+        case .assets: return assets.reduce(0) { $0 + $1.files.count }
+        }
+    }
 }
 
 enum DesignSystems {
@@ -184,7 +410,9 @@ enum DesignSystems {
         guard let tokens else { return [] }
         var match: JSONValue?
         for k in keys { if let v = tokens[k] { match = v; break } }
-        guard let found = match else { return [] }
+        guard var found = match else { return [] }
+        // tokens.json groups: {note, tokens: [{name, value, usage}]}.
+        if let inner = found["tokens"], inner.array != nil { found = inner }
         if let a = found.array {
             return a.compactMap { token(name: nil, $0) }
         }
@@ -667,7 +895,7 @@ struct DesignSystemDetailView: View {
                 if wide {
                     HStack(spacing: 0) {
                         List(DesignSection.allCases, selection: $selected) { s in
-                            Label(s.rawValue, systemImage: s.symbol).tag(s)
+                            Label(s.rawValue, systemImage: s.symbol).badge(detail.count(s)).tag(s)
                         }
                         .listStyle(.sidebar)
                         .frame(width: 220)
@@ -688,7 +916,7 @@ struct DesignSystemDetailView: View {
                             }
                             .navigationTitle(s.rawValue)
                         } label: {
-                            Label(s.rawValue, systemImage: s.symbol)
+                            Label(s.rawValue, systemImage: s.symbol).badge(detail.count(s))
                         }
                     }
                 }
@@ -737,6 +965,14 @@ private struct DesignSectionView: View {
     var system: DesignSystemSummary
     var detail: DesignSystemDetail
 
+    /// The colour theme shown (empty: the first).
+    @State private var theme = ""
+
+    private var themeId: String {
+        if !theme.isEmpty, detail.themes.contains(where: { $0.id == theme }) { return theme }
+        return detail.themes.first?.id ?? "light"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
             Text(section.rawValue).font(Typo.large).foregroundStyle(Theme.ink)
@@ -761,6 +997,7 @@ private struct DesignSectionView: View {
     }
 
     @ViewBuilder private var overview: some View {
+        DesignSystemCover(system: system, detail: detail, theme: themeId)
         HStack(spacing: Space.m) {
             DesignSwatchStrip(colors: system.colors)
             Text([system.kindLabel,
@@ -776,6 +1013,61 @@ private struct DesignSectionView: View {
     }
 
     @ViewBuilder private var colors: some View {
+        if detail.themedColors {
+            themedColors
+        } else {
+            plainColors
+        }
+    }
+
+    /// tokens.json colours: a theme switch, the swatches by group, and the contrast checks of the theme shown.
+    @ViewBuilder private var themedColors: some View {
+        if detail.themes.count > 1 {
+            Picker("Theme", selection: Binding<String>(get: { themeId }, set: { theme = $0 })) {
+                ForEach(detail.themes) { t in Text(t.name).tag(t.id) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: 320)
+        }
+        if detail.colors.isEmpty { empty("colours") }
+        ForEach(colorGroups) { group in
+            if colorGroups.count > 1 {
+                Text(group.name).font(Typo.bodyStrong).foregroundStyle(Theme.ink).padding(.top, Space.s)
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Space.m)], alignment: .leading, spacing: Space.m) {
+                ForEach(group.tokens) { t in
+                    let value = t.value(themeId, themes: detail.themes)
+                    VStack(alignment: .leading, spacing: 4) {
+                        RoundedRectangle(cornerRadius: Radius.sm)
+                            .fill(DesignColor.parse(value) ?? Theme.sunken)
+                            .frame(height: 64)
+                            .overlay(RoundedRectangle(cornerRadius: Radius.sm).stroke(Theme.hairline, lineWidth: 1))
+                        Text(t.name).font(Typo.calloutStrong).foregroundStyle(Theme.ink).lineLimit(1)
+                        Text(value).font(Typo.caption.monospaced()).foregroundStyle(Theme.secondary).textSelection(.enabled)
+                        if !t.usage.isEmpty {
+                            Text(t.usage).font(Typo.caption).foregroundStyle(Theme.tertiary).lineLimit(3)
+                        }
+                    }
+                }
+            }
+        }
+        DesignContrastTable(pairs: detail.contrast.filter { $0.theme == themeId || $0.theme.isEmpty })
+            .padding(.top, Space.l)
+    }
+
+    /// The colours by the part of their name before the first dash (text-muted is in Text), as the web groups them.
+    private var colorGroups: [DesignColorGroup] {
+        var out: [DesignColorGroup] = []
+        for t in detail.colors {
+            let key = t.name.contains("-") ? String(t.name.split(separator: "-").first ?? "") : ""
+            let name: String = key.isEmpty ? "Core" : key.prefix(1).uppercased() + String(key.dropFirst())
+            if let i = out.firstIndex(where: { $0.name == name }) { out[i].tokens.append(t) } else { out.append(DesignColorGroup(name: name, tokens: [t])) }
+        }
+        return out
+    }
+
+    @ViewBuilder private var plainColors: some View {
         let list = detail.tokenList(["colors", "color", "colours"])
         if list.isEmpty {
             empty("colours")
@@ -817,7 +1109,7 @@ private struct DesignSectionView: View {
     }
 
     @ViewBuilder private var typography: some View {
-        let list = detail.tokenList(["typography", "type", "fonts", "text"])
+        let list = detail.groupedType ? detail.typeStyles : detail.tokenList(["typography", "type", "fonts", "text"])
         if list.isEmpty {
             empty("type styles")
         } else {
@@ -828,11 +1120,11 @@ private struct DesignSectionView: View {
                 let font: Font = first.isEmpty ? .system(size: size, weight: Self.weight(t.extra["weight"] ?? t.extra["fontWeight"]))
                     : .custom(first, size: size).weight(Self.weight(t.extra["weight"] ?? t.extra["fontWeight"]))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(t.name.isEmpty ? "The quick brown fox" : t.name)
+                    Text(t.extra["sample"] ?? (t.name.isEmpty ? "The quick brown fox" : t.name))
                         .font(font)
                         .foregroundStyle(Theme.ink)
                         .lineLimit(2)
-                    Text([family, t.extra["size"] ?? t.extra["fontSize"] ?? "", t.extra["weight"] ?? t.extra["fontWeight"] ?? "",
+                    Text([t.extra["sample"] == nil ? "" : t.name, family, t.extra["size"] ?? t.extra["fontSize"] ?? "", t.extra["weight"] ?? t.extra["fontWeight"] ?? "",
                           t.extra["lineHeight"] ?? "", t.usage].filter { !$0.isEmpty }.joined(separator: " \u{00b7} "))
                         .font(Typo.caption).foregroundStyle(Theme.tertiary)
                 }
@@ -932,8 +1224,8 @@ private struct DesignSectionView: View {
     }
 
     @ViewBuilder private var components: some View {
-        if detail.components.isEmpty { empty("components") } else {
-            ForEach(detail.components) { c in
+        if detail.shownComponents.isEmpty { empty("components") } else {
+            ForEach(detail.shownComponents) { c in
                 VStack(alignment: .leading, spacing: Space.s) {
                     HStack(spacing: Space.s) {
                         Text(c.name).font(Typo.bodyStrong).foregroundStyle(Theme.ink)
@@ -961,6 +1253,7 @@ private struct DesignComponentPreview: View {
     var systemId: String
     var component: DesignComponent
     var files: [DesignFile]
+    var height: CGFloat = 160
 
     @Environment(HarnessStore.self) private var store
     @State private var html: String?
@@ -980,7 +1273,7 @@ private struct DesignComponentPreview: View {
         Group {
             if let html {
                 ArtifactWebView(html: html, connectors: nil)
-                    .frame(height: 160)
+                    .frame(height: height)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.sm))
                     .overlay(RoundedRectangle(cornerRadius: Radius.sm).stroke(Theme.hairline, lineWidth: 1))
             } else if !missing {
@@ -996,6 +1289,150 @@ private struct DesignComponentPreview: View {
                 missing = true
             }
         }
+    }
+}
+
+/// The cover on the Overview: components/Cover/preview.html when the system has one, else one made
+/// from its tokens (its name in its heading font, on its background, beside blocks of its colours).
+private struct DesignSystemCover: View {
+    var system: DesignSystemSummary
+    var detail: DesignSystemDetail
+    var theme: String
+
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var tall: CGFloat { sizeClass == .compact ? 200 : 280 }
+    #else
+    private var tall: CGFloat { 280 }
+    #endif
+
+    var body: some View {
+        if let cover = detail.cover {
+            DesignComponentPreview(systemId: system.id, component: cover, files: detail.files, height: tall)
+                .frame(maxWidth: 960)
+                .accessibilityLabel(system.name + " cover")
+        } else {
+            made
+        }
+    }
+
+    private func value(_ role: String) -> String? {
+        if let t = detail.colors.first(where: { $0.name == role }) {
+            let v = t.value(theme, themes: detail.themes)
+            if !v.isEmpty { return v }
+        }
+        return system.palette[role]
+    }
+
+    /// The first family of a CSS font stack.
+    private func family(_ stack: String) -> String {
+        stack.split(separator: ",").first.map { String($0).trimmingCharacters(in: CharacterSet(charactersIn: " '\"")) } ?? ""
+    }
+
+    private func coverFont(_ stack: String, size: CGFloat, weight: Font.Weight) -> Font {
+        let name = family(stack)
+        let generic = ["serif", "sans-serif", "monospace", "system-ui", "ui-serif", "ui-sans-serif", "ui-monospace", "-apple-system"]
+        if name.isEmpty || generic.contains(name.lowercased()) {
+            let serif = name.lowercased().contains("serif") && !name.lowercased().contains("sans")
+            return .system(size: size, weight: weight, design: serif ? .serif : .default)
+        }
+        return .custom(name, size: size).weight(weight)
+    }
+
+    private var made: some View {
+        let bg = DesignColor.parse(value("background") ?? "") ?? Color.white
+        let fg = DesignColor.parse(value("text") ?? "") ?? Color.black
+        var blocks: [String] = []
+        for role in ["primary", "secondary", "accent", "surface", "muted"] {
+            if let v = value(role), !blocks.contains(v.lowercased()) { blocks.append(v.lowercased()) }
+        }
+        return GeometryReader { g in
+            ZStack(alignment: .bottomLeading) {
+                bg
+                HStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    HStack(spacing: 0) {
+                        ForEach(Array(blocks.prefix(5).enumerated()), id: \.offset) { item in
+                            (DesignColor.parse(item.element) ?? Color.clear)
+                        }
+                    }
+                    .frame(width: g.size.width * 0.44)
+                }
+                .accessibilityHidden(true)
+                Text("DESIGN SYSTEM")
+                    .font(coverFont(system.bodyFont, size: 12, weight: .regular))
+                    .tracking(1)
+                    .opacity(0.7)
+                    .padding(.leading, 28).padding(.top, 22)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                Text(system.name)
+                    .font(coverFont(system.headingFont, size: g.size.width < 500 ? 32 : 44, weight: .semibold))
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.6)
+                    .frame(width: g.size.width * 0.52, alignment: .leading)
+                    .padding(.horizontal, 28).padding(.bottom, 24)
+            }
+            .foregroundStyle(fg)
+        }
+        .frame(height: tall)
+        .frame(maxWidth: 960)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.hairline, lineWidth: 1))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(system.name + " cover")
+    }
+}
+
+/// Each text colour on its backgrounds in the theme shown, with its contrast ratio against the minimum.
+struct DesignContrastTable: View {
+    var pairs: [DesignContrastPair]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text("Contrast").font(Typo.bodyStrong).foregroundStyle(Theme.ink)
+            if pairs.isEmpty {
+                Text("No text and background tokens to check: name colours by role (text, background, surface, on-primary).")
+                    .font(Typo.callout).foregroundStyle(Theme.tertiary)
+            } else {
+                let failing = pairs.filter { !$0.ok }.count
+                Text(failing > 0
+                     ? "\(failing) of \(pairs.count) pairs are under their minimum: text needs 4.5:1, controls and large text 3:1."
+                     : "All \(pairs.count) pairs meet their minimum: text 4.5:1, controls and large text 3:1.")
+                    .font(Typo.callout).foregroundStyle(Theme.secondary)
+                VStack(spacing: 0) {
+                    ForEach(pairs) { p in
+                        row(p)
+                        Divider()
+                    }
+                }
+            }
+        }
+        .accessibilityIdentifier("design-system.contrast")
+    }
+
+    private func row(_ p: DesignContrastPair) -> some View {
+        HStack(spacing: Space.m) {
+            Text("Aa")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(DesignColor.parse(p.fgValue) ?? Theme.ink)
+                .frame(width: 56, height: 34)
+                .background(DesignColor.parse(p.bgValue) ?? Theme.surface, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.hairline, lineWidth: 1))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(p.fg).font(Typo.callout.monospaced()).foregroundStyle(Theme.ink).lineLimit(1)
+                Text("on " + p.bg).font(Typo.caption.monospaced()).foregroundStyle(Theme.secondary).lineLimit(1)
+            }
+            Spacer(minLength: Space.s)
+            Text(p.ratioText).font(Typo.callout).monospacedDigit().foregroundStyle(Theme.ink)
+            Text(p.ok ? "Passes " + p.needText : "Under " + p.needText)
+                .font(Typo.caption)
+                .foregroundStyle(p.ok ? Color.green : Color.red)
+                .padding(.horizontal, 8).padding(.vertical, 2)
+                .background((p.ok ? Color.green : Color.red).opacity(0.12), in: Capsule())
+        }
+        .padding(.vertical, 7)
+        .accessibilityElement(children: .combine)
     }
 }
 
