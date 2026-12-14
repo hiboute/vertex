@@ -2,12 +2,14 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// The native Docs editor of the iPhone, iPad and Mac, as Claude Docs (and the web DocEditor of
-/// artifacts/client.js): the title, its date and author, the blocks edited in place with their
-/// formatting, the floating bottom toolbar of Claude Docs (text styles, table, image, checklist,
-/// toggle list, more blocks, comment, Ask), a formatting row while a block is edited (Command-B,
-/// I, U on the Mac), comments with @Vertex, versions with Restore, the inline Ask bar with its
-/// Working pill, Editing or Viewing, and Share. The person's edits are ops sent to the server;
-/// the agent's edits show within seconds.
+/// artifacts/client.js): the doc's tabs (add, rename, move, delete), the title, its date and
+/// author, the blocks edited in place with their formatting, the floating bottom toolbar of Claude
+/// Docs (text styles, table, image, checklist, toggle list, more blocks with charts and diagrams,
+/// comment, Ask), a formatting row while a block is edited (Command-B, I, U on the Mac, and Edit
+/// with Vertex on a selection), comments with @Vertex, "@Vertex" at an empty line, versions with
+/// Restore, the inline Ask bar with its Working pill, Editing or Viewing, Download (Word,
+/// Markdown, PDF) and Share. The person's edits are ops sent to the server; the agent's edits
+/// show within seconds.
 struct DocEditorView: View {
     var artifact: ArtifactInfo
     var embedded = false
@@ -18,7 +20,10 @@ struct DocEditorView: View {
     @State private var editing = true
     @State private var showComments = false
     @State private var sharing = false
-    @State private var asking = false
+    @State private var exported: ExportedFile?
+    @State private var renamingTab: DocTab?
+    @State private var tabName = ""
+    @State private var deletingTab: DocTab?
     @State private var restoring: DocVersion?
     @State private var linkOpen = false
     @State private var linkText = "https://"
@@ -76,6 +81,26 @@ struct DocEditorView: View {
         }
         .sheet(isPresented: $sharing) {
             ArtifactShareView(artifactId: artifact.id, title: model.title)
+        }
+        .sheet(item: $exported) { f in
+            ShareSheet(items: [f.url])
+                #if os(iOS)
+                .presentationDetents([.medium, .large])
+                #endif
+        }
+        .alert("Rename tab", isPresented: Binding(get: { renamingTab != nil }, set: { if !$0 { renamingTab = nil } })) {
+            TextField("Tab name", text: $tabName)
+            Button("Rename") {
+                if let t = renamingTab { model.renameTab(t.id, to: tabName) }
+                renamingTab = nil
+            }
+            Button("Cancel", role: .cancel) { renamingTab = nil }
+        }
+        .confirmationDialog("Delete this tab?", isPresented: Binding(get: { deletingTab != nil }, set: { if !$0 { deletingTab = nil } }),
+                            presenting: deletingTab) { t in
+            Button("Delete \"\(t.name)\"", role: .destructive) { model.deleteTab(t.id) }
+        } message: { t in
+            Text("The tab \"\(t.name)\" and everything in it are removed. An earlier version keeps them.")
         }
         .confirmationDialog("Restore this version?", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }),
                             presenting: restoring) { v in
@@ -137,8 +162,38 @@ struct DocEditorView: View {
         }
         .help("Version history")
         .accessibilityIdentifier("doc.versions")
+        downloadMenu
         Button { sharing = true } label: { Label("Share", systemImage: "square.and.arrow.up") }
             .accessibilityIdentifier("doc.share")
+    }
+
+    /// Download: Word, Markdown, or a PDF to print, save or share.
+    private var downloadMenu: some View {
+        Menu {
+            ForEach(DocExportFormat.allCases) { f in
+                Button {
+                    Task {
+                        if let url = await model.download(f) { exported = ExportedFile(url: url) }
+                    }
+                } label: {
+                    Label {
+                        Text(f.title)
+                        Text(f.detail)
+                    } icon: {
+                        Image(systemName: f.symbol)
+                    }
+                }
+            }
+        } label: {
+            if model.exporting != nil {
+                ProgressView().controlSize(.small)
+            } else {
+                Label("Download", systemImage: "arrow.down.circle")
+            }
+        }
+        .disabled(model.exporting != nil)
+        .help("Download or print")
+        .accessibilityIdentifier("doc.download")
     }
 
     // MARK: - Page
@@ -148,6 +203,7 @@ struct DocEditorView: View {
         return ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    if editing || model.hasTabs { tabStrip }
                     header
                     LazyVStack(alignment: .leading, spacing: 4) {
                         ForEach(Array(model.blocks.enumerated()), id: \.element.id) { i, b in
@@ -183,6 +239,70 @@ struct DocEditorView: View {
         .safeAreaInset(edge: .top, spacing: 0) { banners }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if editing { bottomBar } else { EmptyView() }
+        }
+    }
+
+    // MARK: - Tabs
+
+    /// The doc's tabs, as the web editor's strip: tap to open, + to add, the open tab's menu to
+    /// rename, move or delete it (also on a long press or a right click).
+    private var tabStrip: some View {
+        HStack(spacing: 4) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 2) {
+                    ForEach(model.tabs) { t in
+                        Button { model.openTab(t.id) } label: {
+                            Text(t.name)
+                                .font(.subheadline.weight(t.id == model.tabId ? .semibold : .regular))
+                                .foregroundStyle(t.id == model.tabId ? Theme.ink : Theme.secondary)
+                                .lineLimit(1)
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .overlay(alignment: .bottom) {
+                                    if t.id == model.tabId { Rectangle().fill(Theme.ink).frame(height: 2) }
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu { if editing { tabMenuItems(t) } }
+                        .accessibilityAddTraits(t.id == model.tabId ? .isSelected : [])
+                        .accessibilityIdentifier("doc.tab.\(t.id)")
+                    }
+                }
+            }
+            if editing {
+                if let current = model.tabs.first(where: { $0.id == model.tabId }) {
+                    Menu { tabMenuItems(current) } label: {
+                        Image(systemName: "ellipsis").frame(minWidth: 24, minHeight: 24)
+                    }
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .accessibilityLabel("Tab options")
+                }
+                Button {
+                    if model.addTab() != nil, let t = model.tabs.last { tabName = t.name; renamingTab = t }
+                } label: {
+                    Image(systemName: "plus").frame(minWidth: 24, minHeight: 24)
+                }
+                .buttonStyle(.borderless)
+                .help("Add a tab")
+                .accessibilityLabel("Add a tab")
+                .accessibilityIdentifier("doc.tab.add")
+            }
+        }
+        .foregroundStyle(Theme.secondary)
+        .padding(.bottom, 14)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 1).padding(.bottom, 14) }
+    }
+
+    @ViewBuilder private func tabMenuItems(_ t: DocTab) -> some View {
+        Button("Rename", systemImage: "pencil") { tabName = t.name; renamingTab = t }
+        if model.canMoveTab(t.id, by: -1) {
+            Button("Move left", systemImage: "arrow.left") { model.moveTab(t.id, by: -1) }
+        }
+        if model.canMoveTab(t.id, by: 1) {
+            Button("Move right", systemImage: "arrow.right") { model.moveTab(t.id, by: 1) }
+        }
+        if model.hasTabs {
+            Button("Delete tab", systemImage: "trash", role: .destructive) { deletingTab = t }
         }
     }
 
@@ -233,14 +353,16 @@ struct DocEditorView: View {
 
     @ViewBuilder private var bottomBar: some View {
         VStack(spacing: 8) {
-            if asking {
+            if model.asking {
                 ArtifactAskBar(artifactId: model.id,
-                               placeholder: model.selectedText.isEmpty ? "Describe a change" : "Describe a change to the selection",
+                               placeholder: model.askTarget?.placeholder
+                                   ?? (model.selectedText.isEmpty ? "Describe a change" : "Describe a change to the selection"),
                                onAsk: { text in try await model.ask(text) },
-                               onClose: { asking = false })
+                               onClose: { model.asking = false; model.askTarget = nil })
+                    .id(model.askTarget?.placeholder ?? "")
                     .padding(.horizontal, 12)
             }
-            if model.focusedId != nil && !asking {
+            if model.focusedId != nil && !model.asking {
                 formatBar
                     .background(.regularMaterial, in: Capsule())
                     .padding(.horizontal, 12)
@@ -283,7 +405,10 @@ struct DocEditorView: View {
                 } label: { Image(systemName: "text.bubble") }
                     .accessibilityLabel("Comment")
                     .help("Comment")
-                ArtifactAskButton(action: { asking.toggle() })
+                ArtifactAskButton(action: {
+                    model.askTarget = nil
+                    model.asking.toggle()
+                })
             }
             .padding(.horizontal, 18).padding(.vertical, 10)
         }
@@ -305,6 +430,14 @@ struct DocEditorView: View {
                 Button { linkText = "https://"; linkOpen = true } label: { Image(systemName: "link") }
                     .keyboardShortcut("k", modifiers: .command)
                     .accessibilityLabel("Link")
+                if !model.selectedText.isEmpty {
+                    Button { model.editSelectionWithVertex() } label: {
+                        Label("Edit with Vertex", systemImage: "sparkle").labelStyle(.titleAndIcon).font(.subheadline)
+                    }
+                    .foregroundStyle(Theme.accentText)
+                    .help("Edit the selection with Vertex")
+                    .accessibilityIdentifier("doc.selection.ask")
+                }
                 if let id = model.focusedId, let i = model.index(id), model.blocks[i].isList {
                     Button { model.indent(id, by: -1) } label: { Image(systemName: "decrease.indent") }.accessibilityLabel("Outdent")
                     Button { model.indent(id, by: 1) } label: { Image(systemName: "increase.indent") }.accessibilityLabel("Indent")
@@ -365,6 +498,8 @@ struct DocEditorView: View {
             Button("Toggle list", systemImage: "list.triangle") { model.place("toggle") }
             Button("Quote", systemImage: "text.quote") { model.place("quote") }
             Button("Code block", systemImage: "chevron.left.forwardslash.chevron.right") { model.place("code") }
+            Button("Chart", systemImage: "chart.bar") { model.addChart() }
+            Button("Diagram", systemImage: "arrow.triangle.branch") { model.addDiagram() }
             Button("Divider", systemImage: "minus") { model.addDivider() }
             Button("Table of contents", systemImage: "list.bullet.indent") { model.addToc() }
             Button("Date", systemImage: "calendar") { model.insertDate(Date.now.formatted(date: .abbreviated, time: .omitted)) }

@@ -1,9 +1,13 @@
 import SwiftUI
 
 // The doc format of artifacts/docs.js, as the native Docs editor (DocEditorView.swift) reads and
-// writes it: {format: 'vx-doc', v: 1, wide?, blocks: [{id, t, html | text | rows | src | chart, ...}]}.
+// writes it: {format: 'vx-doc', v: 1, wide?, tab?, blocks: [{id, t, html | text | rows | src | chart, ...}],
+// tabs?: [{id, name, blocks}]}. The first tab keeps its blocks in `blocks` and its name in `tab`;
+// further tabs are in `tabs` (Artifacts 1.1.0; an older server sends one tab only).
 // Besides the classic blocks: title and small (text styles), toggle ({t: 'toggle', html: the
-// summary, body: plain text}) and toc (a table of contents drawn from the headings).
+// summary, body: plain text}), toc (a table of contents drawn from the headings), date ({value:
+// an ISO day}), diagram ({src: a Mermaid flowchart}, drawn by the server) and pending ({html:
+// what the agent is writing there}, a placeholder its answer replaces).
 // Text blocks keep a small inline HTML subset (b, i, u, s, code, a href, span color and
 // background-color, br); DocHTML turns it into an attributed string for the text views and back.
 
@@ -66,12 +70,16 @@ struct DocBlock: Identifiable, Equatable {
     var chart: DocChart?
     /// A toggle's hidden text (plain).
     var body: String = ""
+    /// A date block's day (YYYY-MM-DD).
+    var value: String = ""
 
     static let textTypes: Set<String> = ["p", "title", "h1", "h2", "h3", "small", "ul", "ol", "todo", "quote", "toggle"]
     static let listTypes: Set<String> = ["ul", "ol", "todo"]
     static let alignable: Set<String> = ["p", "title", "h1", "h2", "h3", "small", "quote"]
     /// The blocks a table of contents lists.
     static let headingTypes: Set<String> = ["title", "h1", "h2", "h3"]
+    /// Blocks drawn whole (no caret inside): the editor moves or deletes them as one.
+    static let atomicTypes: Set<String> = ["hr", "image", "chart", "diagram", "table", "code", "toc", "date", "pending"]
 
     init(id: String = DocBlock.newId(), t: String) {
         self.id = id
@@ -96,6 +104,7 @@ struct DocBlock: Identifiable, Equatable {
         width = v["width"]?.int ?? 0
         chart = t == "chart" ? DocChart(v["chart"]) : nil
         body = v["body"]?.string ?? ""
+        value = v["value"]?.string ?? ""
     }
 
     var isText: Bool { DocBlock.textTypes.contains(t) }
@@ -103,7 +112,7 @@ struct DocBlock: Identifiable, Equatable {
 
     var json: JSONValue {
         var o: [String: JSONValue] = ["id": .string(id), "t": .string(t)]
-        if isText { o["html"] = .string(html) }
+        if isText || t == "pending" { o["html"] = .string(html) }
         if isList { o["indent"] = .number(Double(indent)) }
         if t == "todo" { o["checked"] = .bool(checked) }
         if DocBlock.alignable.contains(t) && !align.isEmpty { o["align"] = .string(align) }
@@ -123,6 +132,10 @@ struct DocBlock: Identifiable, Equatable {
             o["chart"] = (chart ?? DocChart()).json
         case "toggle":
             o["body"] = .string(body)
+        case "diagram":
+            o["src"] = .string(src)
+        case "date":
+            if !value.isEmpty { o["value"] = .string(value) }
         default:
             break
         }
@@ -135,6 +148,222 @@ struct DocBlock: Identifiable, Equatable {
         var out = "b"
         for _ in 0..<10 { out.append(hex[Int.random(in: 0..<hex.count)]) }
         return out
+    }
+}
+
+extension DocChart {
+    /// A new chart, as the web editor's: the person edits its data at once.
+    static var starter: DocChart {
+        var c = DocChart()
+        c.title = "Chart title"
+        c.labels = ["Q1", "Q2", "Q3", "Q4"]
+        c.series = [DocChartSeries(name: "Series 1", values: [12, 18, 15, 22])]
+        return c
+    }
+
+    static let kinds: [(String, String)] = [("bar", "Bars"), ("line", "Line"), ("area", "Area"), ("pie", "Pie")]
+    static let csvHint = "First row: a blank, then series names. Then a row per label."
+
+    /// The data as the person edits it (the web editor's chartCsv): a header row (a blank, then the
+    /// series names) and a row per label.
+    var csv: String {
+        var rows: [[String]] = [[""] + series.map { $0.name }]
+        for (i, label) in labels.enumerated() {
+            rows.append([label] + series.map { DocChart.number(i < $0.values.count ? $0.values[i] : 0) })
+        }
+        return rows.map { $0.joined(separator: ", ") }.joined(separator: "\n")
+    }
+
+    /// A number as JavaScript writes it: 12, 1.5.
+    static func number(_ v: Double) -> String {
+        if v.isFinite, v == v.rounded(), abs(v) < 1e15 { return String(Int64(v)) }
+        return String(v)
+    }
+
+    /// The edited data back to a chart (the web editor's csvChart); nil without a header row and a row of values.
+    static func fromCSV(_ text: String, base: DocChart) -> DocChart? {
+        let rows = text.split(separator: "\n", omittingEmptySubsequences: false).map { line in
+            line.split(whereSeparator: { $0 == "\t" || $0 == "," }, omittingEmptySubsequences: false)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+        }.filter { r in r.contains { !$0.isEmpty } }
+        guard rows.count >= 2 else { return nil }
+        let body = Array(rows.dropFirst())
+        let header = Array(rows[0].dropFirst())
+        let names = header.enumerated().filter { i, x in
+            !x.isEmpty || body.contains { r in i + 1 < r.count && !r[i + 1].isEmpty }
+        }.map { $0.element }
+        var out = base
+        out.labels = body.map { $0.first ?? "" }
+        out.series = (names.isEmpty ? ["Series 1"] : names).enumerated().map { k, name in
+            DocChartSeries(name: name.isEmpty ? "Series \(k + 1)" : name, values: body.map { r in
+                let cell = k + 1 < r.count ? r[k + 1] : ""
+                let digits = cell.filter { "0123456789.eE+-".contains($0) }
+                return Double(digits) ?? 0
+            })
+        }
+        return out
+    }
+}
+
+// MARK: - Tabs
+
+/// One tab of a doc: the first is always "main" (the doc's own `blocks`), the others come from `tabs`.
+struct DocTab: Identifiable, Equatable {
+    static let main = "main"
+    static let maxTabs = 20
+
+    var id: String
+    var name: String
+    var blocks: [DocBlock]
+
+    var isMain: Bool { id == DocTab.main }
+
+    /// Every tab of a doc's JSON, the first one included; never empty, and no tab without a block.
+    static func all(_ d: JSONValue) -> [DocTab] {
+        func blocksOf(_ v: JSONValue?) -> [DocBlock] {
+            let list = (v?.array ?? []).compactMap(DocBlock.init)
+            return list.isEmpty ? [DocBlock(t: "p")] : list
+        }
+        let firstName = (d["tab"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        var out = [DocTab(id: main, name: firstName.isEmpty ? "Tab 1" : firstName, blocks: blocksOf(d["blocks"]))]
+        for (k, t) in (d["tabs"]?.array ?? []).enumerated() {
+            guard let tid = t["id"]?.string, !tid.isEmpty, tid != main, !out.contains(where: { $0.id == tid }) else { continue }
+            let name = (t["name"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            out.append(DocTab(id: tid, name: name.isEmpty ? "Tab \(k + 2)" : name, blocks: blocksOf(t["blocks"])))
+        }
+        return out
+    }
+
+    /// A fresh tab id, as the server's newTabId: "t" and 8 hex digits.
+    static func newId() -> String {
+        let hex = Array("0123456789abcdef")
+        var out = "t"
+        for _ in 0..<8 { out.append(hex[Int.random(in: 0..<hex.count)]) }
+        return out
+    }
+
+    /// A tab name as the server keeps it: one line, at most 80 characters.
+    static func clean(_ name: String) -> String {
+        String(name.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ").prefix(80))
+    }
+}
+
+// MARK: - Asking Vertex
+
+/// What "Edit with Vertex" is about: the blocks from `blockId` to `lastBlockId`, the selected text,
+/// and whether only part of the block's text is selected.
+struct DocAskTarget: Equatable {
+    var blockId: String
+    var lastBlockId: String
+    var quote: String
+    var partial: Bool
+
+    /// The Ask bar's placeholder, as the web editor's.
+    var placeholder: String {
+        guard !quote.isEmpty else { return "Edit with Vertex: this block" }
+        let short = quote.count > 40 ? String(quote.prefix(40)) + "\u{2026}" : quote
+        return "Edit with Vertex: \"" + short + "\""
+    }
+}
+
+/// "@Vertex ..." typed at an empty line (the web editor's ASK_LINE): Return asks the agent to
+/// write its answer there.
+enum DocAskLine {
+    /// The request after "@Vertex" (or "@Claude"), trimmed; nil when the line is not an ask line.
+    static func request(_ plain: String) -> String? {
+        let text = plain.drop { $0.isWhitespace }
+        let lower = text.lowercased()
+        for name in ["@vertex", "@claude"] where lower.hasPrefix(name) {
+            let rest = text.dropFirst(name.count)
+            // A whole word: "@Vertexx" is not a mention.
+            if let next = rest.first, next.isLetter || next.isNumber || next == "_" { return nil }
+            let request = rest.drop { $0.isWhitespace || $0 == "," || $0 == ":" }
+            return String(request).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return nil
+    }
+}
+
+// MARK: - Diagrams
+
+/// A diagram block's picture: the server draws its Mermaid flowchart as SVG (the doc's `charts`,
+/// by block id); the editor shows it in a small web view.
+enum DocDiagram {
+    /// A new diagram's text, as the web editor's.
+    static let starter = "flowchart LR\n  A[Start] --> B{Decision}\n  B -- yes --> C[Do it]\n  B -- no --> D[Rethink]"
+    static let hint = "Mermaid flowchart: A[Box] --> B{Choice}, B -- yes --> C(Round)"
+
+    /// The drawing's size from its viewBox; nil when it has none.
+    static func size(_ svg: String) -> CGSize? {
+        guard let box = DocHTML.attribute(svg, "viewBox") else { return nil }
+        let n = box.split(whereSeparator: { $0 == " " || $0 == "," }).compactMap { Double($0) }
+        guard n.count == 4, n[2] > 0, n[3] > 0 else { return nil }
+        return CGSize(width: n[2], height: n[3])
+    }
+
+    /// The width the server asks for (its `width` attribute), or the viewBox's.
+    static func shownWidth(_ svg: String) -> CGFloat? {
+        guard let open = svg.range(of: ">") else { return size(svg).map { $0.width } }
+        let tag = String(svg[..<open.lowerBound])
+        if let w = DocHTML.attribute(tag, " width").flatMap(Double.init), w > 0 { return CGFloat(w) }
+        return size(svg).map { $0.width }
+    }
+
+    /// The SVG as a page of its own, in the doc's colours, light or dark.
+    static func page(_ svg: String) -> String {
+        "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+            + "<style>:root{color-scheme:light dark;--vxd-diagram-bg:#fff}html,body{margin:0;padding:0;background:transparent;color:#1f1f1f}"
+            + "svg{display:block;width:100%;height:auto;margin:0 auto}"
+            + "@media (prefers-color-scheme:dark){:root{--vxd-diagram-bg:#1e1e1e}body{color:#e6e6e6}}</style></head><body>"
+            + svg + "</body></html>"
+    }
+}
+
+// MARK: - Download
+
+/// The Download menu: Word, Markdown, or a PDF made from the server's print page.
+enum DocExportFormat: String, CaseIterable, Identifiable {
+    case docx, md, pdf
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .docx: return "Word document (.docx)"
+        case .md: return "Markdown (.md)"
+        case .pdf: return "Print or save as PDF"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .docx: return "Headings, lists, tables, charts and diagrams"
+        case .md: return "Plain text with formatting marks"
+        case .pdf: return "The print page, as a PDF to print, save or share"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .docx: return "doc.richtext"
+        case .md: return "doc.plaintext"
+        case .pdf: return "printer"
+        }
+    }
+
+    /// The `format` of GET /api/artifacts/doc/export (a PDF is made here from the print page).
+    var serverFormat: String { self == .pdf ? "html" : rawValue }
+    /// The extension of the file the server sends.
+    var serverExtension: String { self == .pdf ? "html" : rawValue }
+
+    /// A file name from the doc's title, as doc-export.js `fileName`.
+    static func fileName(_ title: String, ext: String) -> String {
+        let banned = CharacterSet(charactersIn: "\\/:*?\"<>|").union(.controlCharacters)
+        let parts = title.unicodeScalars.split(whereSeparator: { banned.contains($0) || CharacterSet.whitespacesAndNewlines.contains($0) })
+        var base = parts.map { String(String.UnicodeScalarView($0)) }.joined(separator: " ")
+        if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { base = "Untitled document" }
+        base = String(base.prefix(120)).trimmingCharacters(in: .whitespaces)
+        return (base.isEmpty ? "Document" : base) + "." + ext
     }
 }
 
