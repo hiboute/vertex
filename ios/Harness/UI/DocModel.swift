@@ -183,7 +183,7 @@ extension DocChart {
     /// The edited data back to a chart (the web editor's csvChart); nil without a header row and a row of values.
     static func fromCSV(_ text: String, base: DocChart) -> DocChart? {
         let rows = text.split(separator: "\n", omittingEmptySubsequences: false).map { line in
-            line.split(whereSeparator: { $0 == "\t" || $0 == "," }, omittingEmptySubsequences: false)
+            line.split(omittingEmptySubsequences: false, whereSeparator: { (c: Character) -> Bool in c == "\t" || c == "," })
                 .map { $0.trimmingCharacters(in: .whitespaces) }
         }.filter { r in r.contains { !$0.isEmpty } }
         guard rows.count >= 2 else { return nil }

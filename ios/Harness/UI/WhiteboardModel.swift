@@ -477,7 +477,7 @@ enum WBText {
         var n = 0
         for raw in text.split(separator: "\n", omittingEmptySubsequences: false) {
             let plain = stripMarks(String(raw))
-            let words = plain.split(whereSeparator: { $0 == " " || $0 == "\t" }).map { $0.count }
+            let words: [Int] = plain.split(whereSeparator: { (c: Character) -> Bool in c == " " || c == "\t" }).map { $0.count }
             if words.isEmpty { n += 1; continue }
             var count = 1
             var at = 0
