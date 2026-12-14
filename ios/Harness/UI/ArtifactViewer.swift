@@ -73,6 +73,10 @@ struct ArtifactRender: Equatable {
 enum Artifacts {
     static func item(_ rpc: RPCClient, id: String) async throws -> ArtifactInfo {
         #if DEBUG
+        // The demo doc (DocEditorModel keeps it on the device): `-HarnessDemoArtifact demo-doc`.
+        if Demo.isOn, id == "demo-doc" {
+            return ArtifactInfo(id: id, title: "Weekly notes", type: "doc", projectName: "Vertex", version: 1, versions: [])
+        }
         if Demo.isOn, let f = Demo.projectFiles.first(where: { $0.id == id }) ?? Demo.projectFiles.first {
             return ArtifactInfo(id: f.id, title: f.title, type: ArtifactKinds.plainType(mime: f.mime) ?? (f.category == .code ? "code" : "text"), projectName: f.projectName, version: 2,
                                 versions: [ArtifactVersion(id: "v1", number: 1, label: "", createdAt: f.updatedAt, mime: f.mime, filename: f.filename),

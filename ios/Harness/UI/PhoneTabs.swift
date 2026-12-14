@@ -909,7 +909,11 @@ struct ArtifactsTabView: View {
                 }
             }
         }
-        .task { await load() }
+        .task {
+            await load()
+            // Screenshots: open one artifact at launch (`-HarnessDemoArtifact f6`).
+            if Demo.isOn, viewing == nil, let id = UserDefaults.standard.string(forKey: "HarnessDemoArtifact") { viewing = ArtifactTarget(id: id) }
+        }
         .artifactViewer($viewing)
         .onChange(of: viewing) { _, now in if now == nil { Task { await load() } } }
         .sheet(isPresented: $showSystems) { DesignSystemsListView() }
