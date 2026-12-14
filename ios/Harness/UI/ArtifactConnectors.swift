@@ -23,7 +23,16 @@ final class ArtifactConnectorBridge: NSObject, WKScriptMessageHandlerWithReply {
         self.artifactId = artifactId
     }
 
-    static func label(_ server: String) -> String { server == "github" ? "GitHub" : server }
+    nonisolated static func label(_ server: String) -> String { server == "github" ? "GitHub" : server }
+
+    /// Allows (or stops) a connector for an artifact outside a page, as the Data editor's live
+    /// sources do before a refresh (`POST /connectors/grant`). Returns the connectors now allowed.
+    @discardableResult
+    static func grant(_ rpc: RPCClient, artifactId: String, server: String, allow: Bool) async throws -> [String] {
+        let v = try await rpc.http("POST", "api/artifacts/connectors/grant",
+                                   json: .object(["id": .string(artifactId), "server": .string(server), "allow": .bool(allow)]), headers: ["x-harness": "1"])
+        return v["granted"]?.array?.compactMap(\.string) ?? []
+    }
 
     func loadGrants() async {
         if let v = try? await rpc.http("GET", "api/artifacts/connectors/grants", query: ["id": artifactId]) {

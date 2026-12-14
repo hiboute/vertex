@@ -1,5 +1,8 @@
 import SwiftUI
 import UniformTypeIdentifiers
+#if os(macOS)
+import AppKit
+#endif
 
 /// The native Sheets editor (ArtifactKinds.swift), as Claude's Sheets: the formula bar with the
 /// selected cell's address and raw input, a scrollable grid with column letters and row numbers,
@@ -7,6 +10,12 @@ import UniformTypeIdentifiers
 /// checkbox, date, rows and columns, comment, Ask), the tab picker, comments on cells (an
 /// @mention calls the agent), the inline Ask bar with its Working pill, and version history. An
 /// empty sheet offers to import a CSV, an Excel file or a Google Sheets link, with the tips.
+/// As the web's editor of Artifacts 1.1.0 it also has: ranges (long press or shift-click, or the
+/// name box), strikethrough, wrap, Excel number patterns, dropdowns with coloured pills, people,
+/// frozen rows and columns, hidden gridlines, conditional formats, charts on the grid, sort, fill
+/// down and right, a filter by a column's values, the error strip with "How is this computed?" and
+/// "Ask Vertex to fix", function help while a formula is typed, the agent's walkthroughs, and the
+/// download of the workbook (.xlsx) or a tab (.csv).
 /// Values are computed on the server (artifacts/kinds/sheet.js); edits go cell by cell to
 /// `api/artifacts/sheet/ops`, and the sheet is read again every 2.5 s so the agent's edits show.
 struct SheetEditorView: View {
@@ -43,6 +52,27 @@ struct SheetEditorView: View {
     @State private var renaming: SheetTabModel?
     @State private var renameText: String = ""
     @State private var waiting = false
+    /// The other end of the selected range (the active cell is selC, selR).
+    @State private var selC2: Int = 0
+    @State private var selR2: Int = 0
+    @State private var nameText: String = ""
+    @FocusState private var nameFocused: Bool
+    @State private var functions: [SheetFunction] = []
+    @State private var guide: SheetGuide?
+    /// The walkthrough last shown (nil: none seen since the editor opened).
+    @State private var seenGuide: Int?
+    @State private var guideStep: Int?
+    @State private var explainTarget: SheetExplainTarget?
+    @State private var filter: SheetFilter?
+    @State private var filterOpen = false
+    @State private var rulesOpen = false
+    @State private var optionsOpen = false
+    @State private var optionsText = ""
+    @State private var patternOpen = false
+    @State private var patternText = "#,##0.00"
+    @State private var picking = false
+    @State private var exported: SheetExportFile?
+    @State private var exporting = false
 
     private var tab: SheetTabModel? {
         let list = preview?.tabs ?? tabs
@@ -53,6 +83,24 @@ struct SheetEditorView: View {
     private var canEdit: Bool { preview == nil && loaded }
     private var selKey: String { SheetFormat.addr(selC, selR) }
     private var selCell: SheetCellModel { tab?.cells[selKey] ?? SheetCellModel() }
+    /// The selected range, from the active cell to the other end.
+    private var box: SheetBox { SheetBox((selC, selR), (selC2, selR2)) }
+    private var selShown: SheetShown? { tab.flatMap { shownComputed[$0.id]?[selKey] } }
+    private var hiddenRows: Set<Int> {
+        guard let tab else { return [] }
+        return SheetFormat.hiddenRows(filter, tab: tab, shown: shownComputed[tab.id] ?? [:])
+    }
+    private var activeFilter: SheetFilter? { filter?.tab == tab?.id ? filter : nil }
+    private var guideStop: SheetGuideStop? {
+        guard let guide, let i = guideStep, guide.stops.indices.contains(i) else { return nil }
+        return guide.stops[i]
+    }
+    /// The cells the walkthrough's stop lights, on the tab on show.
+    private var litCells: Set<String> {
+        guard let stop = guideStop, stop.tab == tab?.id, let b = SheetBox.parse(stop.range) else { return [] }
+        return Set(b.keys(limit: 2000))
+    }
+    private var hint: SheetFormulaHint? { barFocused ? SheetFormat.formulaHint(barText, functions: functions) : nil }
     /// No value in any cell of any tab: the import bar and the tips show.
     private var isEmpty: Bool { loaded && preview == nil && tabs.allSatisfy { t in t.cells.values.allSatisfy { $0.v.isEmpty } } }
     private var importTypes: [UTType] {
@@ -63,6 +111,11 @@ struct SheetEditorView: View {
     }
 
     var body: some View {
+        parityPanels(editor)
+            .accessibilityIdentifier("sheet.editor")
+    }
+
+    private var editor: some View {
         Group {
             if embedded {
                 content
@@ -76,6 +129,7 @@ struct SheetEditorView: View {
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) { Button("Done", action: close) }
                             ToolbarItem(placement: .primaryAction) { historyMenu }
+                            ToolbarItem(placement: .primaryAction) { downloadMenu }
                         }
                 }
             }
@@ -107,7 +161,70 @@ struct SheetEditorView: View {
             }
             Button("Cancel", role: .cancel) { renaming = nil }
         }
-        .accessibilityIdentifier("sheet.editor")
+    }
+
+    /// The panels of Artifacts 1.1.0: how a cell is computed, conditional formatting, the filter,
+    /// the download's share sheet, choosing a dropdown's value, dropdown options, a custom format.
+    private func parityPanels<Content: View>(_ content: Content) -> some View {
+        content
+        .sheet(item: $explainTarget) { target in
+            SheetExplainView(artifactId: artifact.id, start: target, version: preview?.number,
+                             tabName: { id in shownTabs.first(where: { $0.id == id })?.name ?? "" },
+                             go: { tabRef, range in goTo(tab: tabRef, range: range) })
+                #if os(macOS)
+                .frame(minWidth: 440, minHeight: 480)
+                #endif
+        }
+        .sheet(isPresented: $rulesOpen) {
+            SheetRulesView(rules: tab?.rules ?? [], range: box.text, add: { addRule($0) }, delete: { deleteRule($0) })
+                #if os(macOS)
+                .frame(minWidth: 460, minHeight: 520)
+                #endif
+        }
+        .sheet(isPresented: $filterOpen) {
+            if let t = tab {
+                let col = activeFilter?.col ?? selC
+                let head = activeFilter?.head ?? SheetFormat.filterHead(t)
+                SheetFilterView(column: SheetFormat.colName(col), head: head,
+                                values: SheetFormat.filterValues(col: col, head: head, tab: t, shown: shownComputed[t.id] ?? [:]),
+                                hide: activeFilter?.hide ?? [],
+                                apply: { hide in filter = hide.isEmpty ? nil : SheetFilter(tab: t.id, col: col, head: head, hide: hide) })
+                    #if os(macOS)
+                    .frame(minWidth: 360, minHeight: 440)
+                    #endif
+            }
+        }
+        .sheet(item: $exported) { f in
+            ShareSheet(items: [f.url])
+        }
+        .confirmationDialog("Choose a value", isPresented: $picking, titleVisibility: .visible) {
+            ForEach(selCell.opts, id: \.self) { o in
+                Button(o) { setValue(o) }
+            }
+            if !selCell.v.isEmpty { Button("Clear", role: .destructive) { setValue("") } }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert("Dropdown options for \(box.text)", isPresented: $optionsOpen) {
+            TextField("To do, Doing, Done", text: $optionsText)
+            Button("Apply") {
+                let opts = optionsText.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+                if !opts.isEmpty { style(["type": .string("dropdown"), "opts": .array(opts.map(JSONValue.string))]) }
+            }
+            if selCell.type == "dropdown" { Button("Remove", role: .destructive) { style(["type": .null, "opts": .null]) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The options, separated by commas. Each gets a colour by its place in the list.")
+        }
+        .alert("Custom number format", isPresented: $patternOpen) {
+            TextField("#,##0.00", text: $patternText)
+            Button("Apply") {
+                let p = patternText.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !p.isEmpty { style(["n": .string("custom"), "p": .string(String(p.prefix(80)))]) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("As in Excel: 0 and # for digits, a comma for thousands, % for percent, [Red] for a colour, a semicolon between positive, negative and zero.")
+        }
     }
 
     // MARK: - Layout
@@ -119,6 +236,7 @@ struct SheetEditorView: View {
                     Image(systemName: "tablecells").foregroundStyle(ArtifactKinds.tint("sheet"))
                     Text(title.isEmpty ? artifact.title : title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
                     Spacer()
+                    downloadMenu
                     historyMenu
                 }
                 .padding(.horizontal, 10).padding(.vertical, 6)
@@ -148,11 +266,29 @@ struct SheetEditorView: View {
             }
             formulaBar
             Divider()
+            if let hint {
+                SheetHintStrip(hint: hint, pick: { name in barText = SheetFormat.pickFunction(barText, word: hint.word, name: name); barFocused = true })
+                Divider()
+            } else if !barFocused, let shown = selShown, shown.k == "e" {
+                SheetErrorStrip(shown: shown, canEdit: canEdit, goToSource: { goToRef($0) },
+                                explain: { if let t = tab { explainTarget = SheetExplainTarget(tab: t.id, cell: selKey) } },
+                                fix: { Task { await fixErrors() } })
+                Divider()
+            }
+            if let f = activeFilter {
+                HStack(spacing: 8) {
+                    let n = hiddenRows.count
+                    Text("Filtered by column \(SheetFormat.colName(f.col)): \(n) row\(n == 1 ? "" : "s") hidden. Only you see this filter.")
+                        .font(.system(size: 12.5)).lineLimit(2)
+                    Spacer()
+                    Button("Clear filter") { filter = nil }.buttonStyle(.bordered).controlSize(.small)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Theme.accentTint)
+                Divider()
+            }
             if loaded, let tab {
-                SheetGridView(tab: tab, shown: shownComputed[tab.id] ?? [:], selC: selC, selR: selR,
-                              marked: markedCells(tab.id),
-                              select: { c, r in select(c, r) }, edit: { c, r in select(c, r); if canEdit { barFocused = true } },
-                              toggle: { c, r in toggleCheckbox(c, r) })
+                grid(tab)
                     .id(tab.id)
                     .overlay {
                         if isEmpty {
@@ -160,13 +296,21 @@ struct SheetEditorView: View {
                         }
                     }
                     .overlay(alignment: .top) { ArtifactWorkingPill(artifactId: artifact.id).padding(.top, 8) }
+                    .overlay(alignment: .topTrailing) {
+                        if let stop = guideStop, let g = guide, let i = guideStep {
+                            SheetGuideCard(stop: stop, index: i, count: g.stops.count,
+                                           place: guidePlace(stop),
+                                           step: { next in showStop(next) })
+                                .padding(12)
+                        }
+                    }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             Divider()
             tabStrip
             if asking {
-                ArtifactAskBar(artifactId: artifact.id, placeholder: "Describe a change to \(selKey)",
+                ArtifactAskBar(artifactId: artifact.id, placeholder: "Describe a change to \(box.text)",
                                onAsk: { text in try await ask(text) }, onClose: { asking = false })
                     .padding(.horizontal, 12).padding(.vertical, 6)
             }
@@ -174,6 +318,33 @@ struct SheetEditorView: View {
             formatBar
         }
         .background(Theme.bg)
+    }
+
+    private func grid(_ tab: SheetTabModel) -> SheetGridView {
+        SheetGridView(tab: tab, shown: shownComputed[tab.id] ?? [:], selC: selC, selR: selR,
+                      marked: markedCells(tab.id),
+                      select: { c, r in tapCell(c, r) },
+                      edit: { c, r in select(c, r); if canEdit { barFocused = true } },
+                      toggle: { c, r in toggleCheckbox(c, r) },
+                      box: box, lit: litCells, hidden: hiddenRows, filterCol: activeFilter?.col,
+                      extend: { c, r in extend(c, r) },
+                      pick: { c, r in pickValue(c, r) },
+                      chartSource: SheetChartSource(artifactId: artifact.id, stamp: stamp ?? "", version: preview?.number, canEdit: canEdit),
+                      chartAction: { chart, action in chartAct(chart, action) })
+    }
+
+    /// Where a walkthrough's stop is: its range, with its tab's name when the sheet has several.
+    private func guidePlace(_ stop: SheetGuideStop) -> String {
+        guard shownTabs.count > 1 else { return stop.range }
+        let name = shownTabs.first(where: { $0.id == stop.tab })?.name ?? ""
+        return name + "!" + stop.range
+    }
+
+    /// A tap on a selected dropdown cell: the choice of its options.
+    private func pickValue(_ c: Int, _ r: Int) {
+        select(c, r)
+        let opts = tab?.cells[SheetFormat.addr(c, r)]?.opts ?? []
+        if canEdit && !opts.isEmpty { picking = true }
     }
 
     /// An empty sheet's import bar, as Claude's: Ask, a CSV, an Excel file, a Google Sheets link.
@@ -207,6 +378,8 @@ struct SheetEditorView: View {
                 barButton("bold", on: selCell.b) { style(["b": selCell.b ? JSONValue.null : JSONValue.bool(true)]) }
                 barButton("italic", on: selCell.i) { style(["i": selCell.i ? JSONValue.null : JSONValue.bool(true)]) }
                 barButton("underline", on: selCell.u) { style(["u": selCell.u ? JSONValue.null : JSONValue.bool(true)]) }
+                barButton("strikethrough", on: selCell.s) { style(["s": selCell.s ? JSONValue.null : JSONValue.bool(true)]) }
+                    .accessibilityLabel("Strikethrough")
                 Menu {
                     Button("Left") { style(["a": .string("left")]) }
                     Button("Center") { style(["a": .string("center")]) }
@@ -217,9 +390,17 @@ struct SheetEditorView: View {
                     ForEach(0..<SheetFormat.numberFormats.count, id: \.self) { k in
                         Button(SheetFormat.numberFormats[k].1) {
                             let n = SheetFormat.numberFormats[k].0
-                            style(["n": n == "general" ? JSONValue.null : JSONValue.string(n)])
+                            style(["n": n == "general" ? JSONValue.null : JSONValue.string(n), "p": .null])
                         }
                     }
+                    Button("Text") { style(["n": .string("text"), "p": .null]) }
+                    Divider()
+                    Menu("Formats") {
+                        ForEach(0..<SheetFormat.patterns.count, id: \.self) { k in
+                            Button(SheetFormat.patterns[k].1) { style(["n": .string("custom"), "p": .string(SheetFormat.patterns[k].0)]) }
+                        }
+                    }
+                    Button("Custom format\u{2026}") { patternText = selCell.p ?? "#,##0.00"; patternOpen = true }
                     Divider()
                     Button("More decimals") { style(["d": .number(Double(min(8, (selCell.d ?? 2) + 1)))]) }
                     Button("Fewer decimals") { style(["d": .number(Double(max(0, (selCell.d ?? 2) - 1)))]) }
@@ -238,23 +419,36 @@ struct SheetEditorView: View {
                     Button("All borders") { style(["bd": .string("all")]) }
                     Button("Outer border") { style(["bd": .string("outer")]) }
                     Button("Bottom border") { style(["bd": .string("bottom")]) }
-                    Button("No border") { style(["bd": .null]) }
+                    Button("No border") { style(["bd": .string("none")]) }
                 } label: { Image(systemName: "square.dashed").frame(width: 30, height: 28) }
-                barButton("checkmark.square", on: selCell.type == "checkbox") { setCheckbox() }
-                barButton("calendar", on: selCell.n == "date") { setDate() }
-                Divider().frame(height: 18)
                 Menu {
-                    Button("Insert row above") { structural("insert_rows", at: .number(Double(selR + 1))) }
-                    Button("Insert row below") { structural("insert_rows", at: .number(Double(selR + 2))) }
-                    Button("Delete row \(selR + 1)", role: .destructive) { structural("delete_rows", at: .number(Double(selR + 1))) }
-                    Divider()
-                    Button("Insert column left") { structural("insert_cols", at: .string(SheetFormat.colName(selC))) }
-                    Button("Insert column right") { structural("insert_cols", at: .string(SheetFormat.colName(selC + 1))) }
-                    Button("Delete column \(SheetFormat.colName(selC))", role: .destructive) { structural("delete_cols", at: .string(SheetFormat.colName(selC))) }
-                    Divider()
-                    Button("Add 100 rows") { if let t = tab { send(.object(["op": .string("extent"), "tab": .string(t.id), "rows": .number(Double(t.rows + 100))])) } }
-                    Button("Add 5 columns") { if let t = tab { send(.object(["op": .string("extent"), "tab": .string(t.id), "cols": .number(Double(t.cols + 5))])) } }
-                } label: { Image(systemName: "tablecells.badge.ellipsis").frame(width: 30, height: 28) }
+                    ForEach(0..<SheetFormat.chartTypes.count, id: \.self) { k in
+                        Button(SheetFormat.chartTypes[k].1 + " of " + chartRange.text) { addChart(SheetFormat.chartTypes[k].0) }
+                    }
+                } label: { Image(systemName: "chart.bar").frame(width: 30, height: 28) }
+                    .accessibilityLabel("Insert a chart from the selection")
+                Divider().frame(height: 18)
+                barButton("square.grid.3x3.fill", on: !(tab?.rules.isEmpty ?? true)) { rulesOpen = true }
+                    .accessibilityLabel("Conditional formatting")
+                Button { filterOpen = true } label: {
+                    Image(systemName: activeFilter == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+                        .frame(width: 30, height: 28)
+                        .background(activeFilter != nil ? Theme.selected : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.borderless)
+                .disabled(!loaded)
+                .accessibilityLabel("Filter by this column")
+                Divider().frame(height: 18)
+                barButton("chevron.down.square", on: selCell.type == "dropdown") {
+                    optionsText = selCell.opts.joined(separator: ", ")
+                    optionsOpen = true
+                }
+                .accessibilityLabel("Dropdown")
+                barButton("person.crop.circle", on: selCell.type == "person") { setPerson() }
+                    .accessibilityLabel("Person")
+                barButton("calendar", on: selCell.n == "date") { setDate() }
+                barButton("checkmark.square", on: selCell.type == "checkbox") { setCheckbox() }
+                moreMenu
                 Divider().frame(height: 18)
                 Button { showComments = true } label: {
                     Label(openCount > 0 ? "\(openCount)" : "Comment", systemImage: "text.bubble")
@@ -270,6 +464,65 @@ struct SheetEditorView: View {
             .disabled(!loaded)
         }
         .background(.bar)
+    }
+
+    /// The web's "More" menu: rows and columns, decimals, wrap, clear formatting, sort, fill,
+    /// freeze, gridlines, "How is this computed?", and deleting rows and columns.
+    private var moreMenu: some View {
+        let n = box.rowCount, m = box.colCount
+        let frozenRows = tab?.freezeRows ?? 0, frozenCols = tab?.freezeCols ?? 0
+        return Menu {
+            Button("Insert \(n) row\(n > 1 ? "s" : "") above") { structural("insert_rows", at: .number(Double(box.r1 + 1)), count: n) }
+            Button("Insert \(n) row\(n > 1 ? "s" : "") below") { structural("insert_rows", at: .number(Double(box.r2 + 2)), count: n) }
+            Button("Insert \(m) column\(m > 1 ? "s" : "") left") { structural("insert_cols", at: .string(SheetFormat.colName(box.c1)), count: m) }
+            Button("Insert \(m) column\(m > 1 ? "s" : "") right") { structural("insert_cols", at: .string(SheetFormat.colName(box.c2 + 1)), count: m) }
+            Button("Add 100 rows") { if let t = tab { send(.object(["op": .string("extent"), "tab": .string(t.id), "rows": .number(Double(t.rows + 100))])) } }
+            Button("Add 5 columns") { if let t = tab { send(.object(["op": .string("extent"), "tab": .string(t.id), "cols": .number(Double(t.cols + 5))])) } }
+            Divider()
+            Toggle("Wrap text", isOn: Binding(get: { selCell.w }, set: { on in style(["w": on ? JSONValue.bool(true) : JSONValue.null]) }))
+            Button("Clear formatting") {
+                var change: [String: JSONValue] = [:]
+                for k in ["b", "i", "u", "s", "w", "c", "f", "a", "bd", "n", "p", "d", "cur"] { change[k] = .null }
+                style(change)
+            }
+            Divider()
+            Button("Sort A to Z by column \(SheetFormat.colName(selC))") { sortBy(desc: false) }
+            Button("Sort Z to A by column \(SheetFormat.colName(selC))") { sortBy(desc: true) }
+            Button("Fill down") { fill(down: true) }.disabled(box.r2 == box.r1)
+            Button("Fill right") { fill(down: false) }.disabled(box.c2 == box.c1)
+            Divider()
+            Button(frozenRows == box.r2 + 1 ? "Unfreeze rows" : "Freeze rows 1 to \(box.r2 + 1)") {
+                freeze(rows: frozenRows == box.r2 + 1 ? 0 : box.r2 + 1, cols: nil)
+            }
+            Button(frozenCols == box.c2 + 1 ? "Unfreeze columns" : "Freeze columns A to \(SheetFormat.colName(box.c2))") {
+                freeze(rows: nil, cols: frozenCols == box.c2 + 1 ? 0 : box.c2 + 1)
+            }
+            Button((tab?.grid ?? true) ? "Hide gridlines" : "Show gridlines") {
+                if let t = tab { send(.object(["op": .string("grid"), "tab": .string(t.id), "show": .bool(!t.grid)])); setTabLocal { $0.grid.toggle() } }
+            }
+            Button("How is this computed?") { if let t = tab { explainTarget = SheetExplainTarget(tab: t.id, cell: selKey) } }
+            Divider()
+            Button(n > 1 ? "Delete rows \(box.r1 + 1)-\(box.r2 + 1)" : "Delete row \(box.r1 + 1)", role: .destructive) {
+                structural("delete_rows", at: .number(Double(box.r1 + 1)), count: n)
+            }
+            Button(m > 1 ? "Delete columns \(SheetFormat.colName(box.c1))-\(SheetFormat.colName(box.c2))" : "Delete column \(SheetFormat.colName(box.c1))", role: .destructive) {
+                structural("delete_cols", at: .string(SheetFormat.colName(box.c1)), count: m)
+            }
+        } label: { Image(systemName: "ellipsis").frame(width: 30, height: 28) }
+        .disabled(!canEdit)
+        .accessibilityLabel("More")
+    }
+
+    /// Download: the workbook as .xlsx, or the tab on show as .csv (of an earlier version when one is on show).
+    private var downloadMenu: some View {
+        Menu {
+            Button("Excel workbook (.xlsx)") { Task { await download("xlsx") } }
+            Button("This tab as CSV (.csv)") { Task { await download("csv") } }
+        } label: {
+            if exporting { ProgressView().controlSize(.small) } else { Label("Download", systemImage: "arrow.down.to.line") }
+        }
+        .disabled(!loaded || exporting)
+        .accessibilityLabel("Download")
     }
 
     private func barButton(_ symbol: String, on: Bool, action: @escaping () -> Void) -> some View {
@@ -294,6 +547,8 @@ struct SheetEditorView: View {
         case "percent": return "%"
         case "currency": return selCell.cur ?? "$"
         case "date": return "Date"
+        case "custom": return "#,##"
+        case "text": return "Abc"
         default: return "123"
         }
     }
@@ -301,11 +556,23 @@ struct SheetEditorView: View {
 
     private var formulaBar: some View {
         HStack(spacing: 8) {
-            Text(selKey)
+            // The name box: the selection, or a cell or range typed to go to it ("B2:D9").
+            TextField("", text: Binding(get: { nameFocused ? nameText : box.text }, set: { nameText = $0 }))
+                .textFieldStyle(.plain)
                 .font(.system(size: 12.5, design: .monospaced))
-                .frame(minWidth: 52)
+                .multilineTextAlignment(.center)
+                .focused($nameFocused)
+                .autocorrectionDisabled()
+                #if os(iOS)
+                .textInputAutocapitalization(.characters)
+                #endif
+                .onSubmit { goToName() }
+                .onChange(of: nameFocused) { _, focused in if focused { nameText = box.text } }
+                .frame(width: box.isSingle ? 56 : 92)
                 .padding(.vertical, 4).padding(.horizontal, 4)
                 .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 6))
+                .accessibilityLabel("Cell")
+                .accessibilityIdentifier("sheet.name")
             Text("fx").font(.system(size: 13, weight: .semibold, design: .serif)).italic().foregroundStyle(Theme.tertiary)
             TextField("", text: $barText)
                 .textFieldStyle(.plain)
@@ -347,6 +614,10 @@ struct SheetEditorView: View {
                     .contextMenu {
                         if canEdit {
                             Button("Rename") { renameText = t.name; renaming = t }
+                            if let i = shownTabs.firstIndex(where: { $0.id == t.id }) {
+                                if i > 0 { Button("Move left") { send(.object(["op": .string("move_tab"), "tab": .string(t.id), "to": .number(Double(i - 1))])) } }
+                                if i < shownTabs.count - 1 { Button("Move right") { send(.object(["op": .string("move_tab"), "tab": .string(t.id), "to": .number(Double(i + 1))])) } }
+                            }
                             if shownTabs.count > 1 {
                                 Button("Delete", role: .destructive) {
                                     send(.object(["op": .string("delete_tab"), "tab": .string(t.id)]))
@@ -382,12 +653,66 @@ struct SheetEditorView: View {
     private func select(_ c: Int, _ r: Int) {
         if barFocused { commitBar(down: false) }
         selC = c; selR = r
+        selC2 = c; selR2 = r
         barText = tab?.cells[SheetFormat.addr(c, r)]?.v ?? ""
+    }
+
+    /// A tap on a cell: selects it, or (shift-click on the Mac) extends the selection to it.
+    private func tapCell(_ c: Int, _ r: Int) {
+        #if os(macOS)
+        if NSEvent.modifierFlags.contains(.shift) { extend(c, r); return }
+        #endif
+        select(c, r)
+    }
+
+    /// The selection runs from the active cell to this one.
+    private func extend(_ c: Int, _ r: Int) {
+        if barFocused { commitBar(down: false) }
+        selC2 = c; selR2 = r
+    }
+
+    /// Selects a range (the active cell is its top-left one).
+    private func selectBox(_ b: SheetBox) {
+        select(b.c1, b.r1)
+        selC2 = b.c2; selR2 = b.r2
+    }
+
+    /// The name box's text: a cell or a range to select.
+    private func goToName() {
+        let text = nameText.trimmingCharacters(in: .whitespaces)
+        nameFocused = false
+        if text.contains("!") { goToRef(text); return }
+        if let b = SheetBox.parse(text.uppercased()) { selectBox(b) }
+    }
+
+    /// "B4", "Sheet2!B4" or "'Q1 plan'!B4:C9" (where an error began): that tab and those cells.
+    private func goToRef(_ text: String) {
+        var name: String?
+        var range = text
+        if let bang = text.lastIndex(of: "!") {
+            var n = String(text[..<bang])
+            if n.hasPrefix("'") && n.hasSuffix("'") && n.count >= 2 { n = String(n.dropFirst().dropLast()).replacingOccurrences(of: "''", with: "'") }
+            name = n
+            range = String(text[text.index(after: bang)...])
+        }
+        if let name {
+            guard let t = shownTabs.first(where: { $0.name.lowercased() == name.lowercased() }) else { return }
+            goTo(tab: t.id, range: range)
+        } else if let t = tab {
+            goTo(tab: t.id, range: range)
+        }
+    }
+
+    /// A tab (by id) and a cell or range of it.
+    private func goTo(tab id: String, range: String) {
+        if barFocused { commitBar(down: false) }
+        if shownTabs.contains(where: { $0.id == id }) { tabId = id }
+        if let b = SheetBox.parse(range.uppercased()) { selectBox(b) }
     }
 
     private func switchTab(_ id: String) {
         if barFocused { commitBar(down: false) }
-        tabId = id; selC = 0; selR = 0
+        tabId = id; selC = 0; selR = 0; selC2 = 0; selR2 = 0
         barText = tab?.cells["A1"]?.v ?? ""
     }
 
@@ -401,6 +726,7 @@ struct SheetEditorView: View {
         }
         if down {
             selR = min(max(0, t.rows - 1), selR + 1)
+            selC2 = selC; selR2 = selR
             barText = tab?.cells[SheetFormat.addr(selC, selR)]?.v ?? ""
         }
     }
@@ -416,12 +742,37 @@ struct SheetEditorView: View {
         computed[tabId] = shown
     }
 
+    /// A style change to the selected range: shown at once, sent as one op.
     private func style(_ change: [String: JSONValue]) {
         guard canEdit, let t = tab, let i = tabs.firstIndex(where: { $0.id == t.id }) else { return }
-        var cell = tabs[i].cells[selKey] ?? SheetCellModel()
-        cell.apply(change)
-        tabs[i].cells[selKey] = cell
-        send(.object(["op": .string("style"), "tab": .string(t.id), "range": .string(selKey), "s": .object(change)]))
+        for key in box.keys(limit: 2000) {
+            var cell = tabs[i].cells[key] ?? SheetCellModel()
+            cell.apply(change)
+            tabs[i].cells[key] = cell
+        }
+        send(.object(["op": .string("style"), "tab": .string(t.id), "range": .string(box.text), "s": .object(change)]))
+    }
+
+    /// The active cell's raw input (a dropdown's choice).
+    private func setValue(_ raw: String) {
+        guard canEdit, let t = tab else { return }
+        setLocal(tabId: t.id, key: selKey, raw: raw)
+        barText = raw
+        send(.object(["op": .string("set"), "tab": .string(t.id), "cell": .string(selKey), "v": .string(raw)]))
+    }
+
+    /// The selected cells hold a person (drawn as a chip), or plain values again.
+    private func setPerson() {
+        guard canEdit else { return }
+        if selCell.type == "person" { style(["type": .null]); return }
+        style(["type": .string("person"), "opts": .null])
+        if selCell.v.isEmpty { barFocused = true }
+    }
+
+    /// A change to the tab on show, before the server answers.
+    private func setTabLocal(_ change: (inout SheetTabModel) -> Void) {
+        guard let t = tab, let i = tabs.firstIndex(where: { $0.id == t.id }) else { return }
+        change(&tabs[i])
     }
 
     /// The selected cell becomes a checkbox (FALSE when empty), or a plain cell again.
@@ -470,9 +821,99 @@ struct SheetEditorView: View {
         send(.object(["op": .string("set"), "tab": .string(t.id), "cell": .string(key), "v": .string(next)]))
     }
 
-    private func structural(_ op: String, at: JSONValue) {
+    private func structural(_ op: String, at: JSONValue, count: Int = 1) {
         guard canEdit, let t = tab else { return }
-        send(.object(["op": .string(op), "tab": .string(t.id), "at": at, "count": .number(1)]))
+        send(.object(["op": .string(op), "tab": .string(t.id), "at": at, "count": .number(Double(max(1, count)))]))
+    }
+
+    /// Sorts the selection, or the whole table when one row is selected, by the active cell's column.
+    private func sortBy(desc: Bool) {
+        guard canEdit, let t = tab else { return }
+        let plan = SheetFormat.sortPlan(tab: t, shown: computed[t.id] ?? [:], box: box, col: selC)
+        send(.object(["op": .string("sort"), "tab": .string(t.id), "range": .string(plan.range),
+                      "by": .array([.object(["column": .string(SheetFormat.colName(selC)), "desc": .bool(desc)])]), "header": .bool(plan.header)]))
+    }
+
+    /// Fill down (the first row of the selection over the rest) or right (the first column).
+    private func fill(down: Bool) {
+        guard canEdit, let t = tab else { return }
+        let b = box
+        if down, b.r2 > b.r1 {
+            send(.object(["op": .string("copy"), "tab": .string(t.id), "from": .string(SheetFormat.addr(b.c1, b.r1) + ":" + SheetFormat.addr(b.c2, b.r1)),
+                          "to": .string(SheetFormat.addr(b.c1, b.r1 + 1) + ":" + SheetFormat.addr(b.c2, b.r2))]))
+        } else if !down, b.c2 > b.c1 {
+            send(.object(["op": .string("copy"), "tab": .string(t.id), "from": .string(SheetFormat.addr(b.c1, b.r1) + ":" + SheetFormat.addr(b.c1, b.r2)),
+                          "to": .string(SheetFormat.addr(b.c1 + 1, b.r1) + ":" + SheetFormat.addr(b.c2, b.r2))]))
+        }
+    }
+
+    /// Frozen rows or columns (nil leaves that one as it is; 0 unfreezes).
+    private func freeze(rows: Int?, cols: Int?) {
+        guard canEdit, let t = tab else { return }
+        var op: [String: JSONValue] = ["op": .string("freeze"), "tab": .string(t.id)]
+        if let rows { op["rows"] = .number(Double(rows)) }
+        if let cols { op["cols"] = .number(Double(cols)) }
+        send(.object(op))
+        setTabLocal { tab in
+            if let rows { tab.freezeRows = min(50, rows) }
+            if let cols { tab.freezeCols = min(20, cols) }
+        }
+    }
+
+    /// What a new chart draws: the selection, or the tab's table when one cell is selected.
+    private var chartRange: SheetBox {
+        guard box.isSingle, let t = tab else { return box }
+        var lastC = 0, lastR = 0
+        for (key, cell) in t.cells where !cell.v.isEmpty {
+            if let p = SheetFormat.parse(key) { lastC = max(lastC, p.0); lastR = max(lastR, p.1) }
+        }
+        return SheetBox((0, 0), (max(lastC, 1), max(lastR, 1)))
+    }
+
+    /// A chart of the selection, two columns to its right.
+    private func addChart(_ type: String) {
+        guard canEdit, let t = tab else { return }
+        let r = chartRange
+        let chart = SheetChartModel(id: SheetFormat.newId("c"), type: type, range: SheetFormat.addr(r.c1, r.r1) + ":" + SheetFormat.addr(r.c2, r.r2),
+                                    at: SheetFormat.addr(min(t.cols - 1, r.c2 + 2), r.r1))
+        setTabLocal { $0.charts.append(chart) }
+        send(.object(["op": .string("add_chart"), "tab": .string(t.id), "id": .string(chart.id), "type": .string(type), "range": .string(chart.range),
+                      "title": .string(""), "at": .string(chart.at), "w": .number(chart.w), "h": .number(chart.h)]))
+    }
+
+    private func chartAct(_ chart: SheetChartModel, _ action: SheetChartAction) {
+        guard canEdit, let t = tab else { return }
+        switch action {
+        case .delete:
+            setTabLocal { $0.charts.removeAll { $0.id == chart.id } }
+            send(.object(["op": .string("delete_chart"), "tab": .string(t.id), "chart": .string(chart.id)]))
+        case .moveToSelection:
+            let at = SheetFormat.addr(box.c1, box.r1)
+            setTabLocal { tab in
+                if let k = tab.charts.firstIndex(where: { $0.id == chart.id }) { tab.charts[k].at = at }
+            }
+            send(.object(["op": .string("update_chart"), "tab": .string(t.id), "chart": .string(chart.id), "at": .string(at)]))
+        }
+    }
+
+    private func addRule(_ rule: SheetRuleModel) {
+        guard canEdit, let t = tab else { return }
+        setTabLocal { $0.rules.append(rule) }
+        send(.object(["op": .string("add_rule"), "tab": .string(t.id), "rule": rule.json]))
+    }
+
+    private func deleteRule(_ id: String) {
+        guard canEdit, let t = tab else { return }
+        setTabLocal { $0.rules.removeAll { $0.id == id } }
+        send(.object(["op": .string("delete_rule"), "tab": .string(t.id), "rule": .string(id)]))
+    }
+
+    /// A walkthrough's stop: its tab and cells selected, its card shown (nil closes it).
+    private func showStop(_ i: Int?) {
+        guard let i, let g = guide, g.stops.indices.contains(i) else { guideStep = nil; return }
+        guideStep = i
+        let stop = g.stops[i]
+        goTo(tab: stop.tab, range: stop.range)
     }
 
     private func addTab() {
@@ -507,6 +948,7 @@ struct SheetEditorView: View {
 
     private func run() async {
         await load()
+        await loadFunctions()
         while !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 2_500_000_000)
             if Task.isCancelled { break }
@@ -519,6 +961,13 @@ struct SheetEditorView: View {
             let v = try await store.rpc.http("GET", "api/artifacts/sheet", query: ["id": artifact.id])
             adopt(v)
         } catch { self.error = error.localizedDescription }
+    }
+
+    /// The formula engine's functions with their help, for the hints while a formula is typed (an
+    /// older server has none: no hints).
+    @MainActor private func loadFunctions() async {
+        guard functions.isEmpty, let v = try? await store.rpc.http("GET", "api/artifacts/sheet/functions") else { return }
+        functions = (v["functions"]?.array ?? []).compactMap { f in f["name"]?.string.map { SheetFunction(name: $0, help: f["help"]?.string ?? "") } }
     }
 
     @MainActor private func poll() async {
@@ -548,6 +997,18 @@ struct SheetEditorView: View {
         }
         loaded = true
         if !barFocused { barText = tab?.cells[selKey]?.v ?? "" }
+        adoptGuide(SheetGuide(v["guide"]))
+    }
+
+    /// A walkthrough the agent sends shows once, from its first stop; one already there when the
+    /// editor opens shows only if it is recent.
+    @MainActor private func adoptGuide(_ g: SheetGuide?) {
+        guard let g else { return }
+        guide = g
+        if seenGuide == nil && !g.isFresh() { seenGuide = g.seq; return }
+        if seenGuide == g.seq { return }
+        seenGuide = g.seq
+        showStop(0)
     }
 
     /// Queues an op and sends the queue, one request at a time.
@@ -597,9 +1058,35 @@ struct SheetEditorView: View {
     @MainActor private func ask(_ input: String) async throws {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, let t = tab else { return }
-        _ = try await store.rpc.http("POST", "api/artifacts/sheet/ask", json: .object(["id": .string(artifact.id), "text": .string(text), "tab": .string(t.id), "range": .string(selKey)]))
+        _ = try await store.rpc.http("POST", "api/artifacts/sheet/ask", json: .object(["id": .string(artifact.id), "text": .string(text), "tab": .string(t.id), "range": .string(box.text)]))
         waiting = true
         Task { try? await Task.sleep(nanoseconds: 90_000_000_000); waiting = false }
+    }
+
+    /// "Ask Vertex to fix": the errors of the selection, with why each shows, go to the agent.
+    @MainActor private func fixErrors() async {
+        guard let t = tab else { return }
+        do {
+            _ = try await store.rpc.http("POST", "api/artifacts/sheet/ask", json: .object(["id": .string(artifact.id), "fix": .bool(true), "tab": .string(t.id), "range": .string(box.text)]))
+            waiting = true
+            Task { try? await Task.sleep(nanoseconds: 90_000_000_000); waiting = false }
+        } catch { self.error = error.localizedDescription }
+    }
+
+    /// The workbook (.xlsx) or the tab on show (.csv), downloaded, then shared or saved.
+    @MainActor private func download(_ format: String) async {
+        exporting = true
+        defer { exporting = false }
+        var query = ["id": artifact.id, "format": format]
+        if format == "csv", let t = tab { query["tab"] = t.id }
+        if let p = preview { query["version"] = String(p.number) }
+        let base = SheetFormat.exportName(title.isEmpty ? artifact.title : title)
+        let name = format == "csv" && shownTabs.count > 1 ? base + " - " + SheetFormat.exportName(tab?.name ?? "") : base
+        do {
+            let url = try await store.rpc.download("api/artifacts/sheet/export", query: query, filename: name + "." + format,
+                                                    folder: "sheet-\(artifact.id)", htmlIsSignIn: false)
+            exported = SheetExportFile(url: url)
+        } catch { self.error = error.localizedDescription }
     }
 
     /// A CSV, TSV or Excel file into the sheet (POST api/artifacts/sheet/import).
@@ -654,7 +1141,10 @@ struct SheetEditorView: View {
 // MARK: - The grid
 
 /// The cells of one tab: a header row of column letters, a column of row numbers, cells drawn
-/// with their format. Tap selects, double tap edits in the formula bar.
+/// with their format, their type (checkbox, person chip, dropdown pill) and the conditional
+/// formats the server applied. Frozen rows stay pinned under the header; the charts of the tab sit
+/// on the grid at their cell. Tap selects, double tap edits in the formula bar, a long press (or a
+/// shift-click on the Mac) extends the selection to a range.
 struct SheetGridView: View {
     var tab: SheetTabModel
     var shown: [String: SheetShown]
@@ -665,37 +1155,72 @@ struct SheetGridView: View {
     var edit: (Int, Int) -> Void
     /// A tap on a checkbox cell.
     var toggle: (Int, Int) -> Void = { _, _ in }
+    /// The selected range (nil or one cell: only the active cell).
+    var box: SheetBox? = nil
+    /// Cells the walkthrough lights.
+    var lit: Set<String> = []
+    /// Rows a filter hides.
+    var hidden: Set<Int> = []
+    /// The column a filter reads, marked in the header.
+    var filterCol: Int? = nil
+    /// A long press: the selection runs from the active cell to this one.
+    var extend: (Int, Int) -> Void = { _, _ in }
+    /// A tap on a selected dropdown cell: choose its value.
+    var pick: (Int, Int) -> Void = { _, _ in }
+    var chartSource: SheetChartSource? = nil
+    var chartAction: (SheetChartModel, SheetChartAction) -> Void = { _, _ in }
 
     private let rowH: CGFloat = 26
     private let headW: CGFloat = 44
 
     private func width(_ c: Int) -> CGFloat { CGFloat(tab.widths[SheetFormat.colName(c)] ?? 100) }
+    private var frozen: Int { min(tab.freezeRows, tab.rows) }
+    private var lineColor: Color { tab.grid ? Theme.hairline : Color.clear }
+    private var tint: Color { ArtifactKinds.tint("sheet") }
 
     var body: some View {
+        let first = frozen
+        let bodyRows = (first..<max(first, tab.rows)).filter { !hidden.contains($0) }
         ScrollViewReader { proxy in
             ScrollView([.horizontal, .vertical]) {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    Section(header: header) {
-                        ForEach(0..<max(1, tab.rows), id: \.self) { r in
+                    Section(header: pinned) {
+                        ForEach(bodyRows, id: \.self) { r in
                             row(r).id(r)
                         }
                     }
                 }
+                .overlay(alignment: .topLeading) { chartLayer }
             }
             .onChange(of: selR) { _, r in withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(r) } }
         }
         .accessibilityIdentifier("sheet.grid")
     }
 
+    /// The column letters, then the frozen rows, with a heavier line under the last of them.
+    private var pinned: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            ForEach(0..<frozen, id: \.self) { r in
+                row(r)
+            }
+        }
+        .background(Theme.bg)
+        .overlay(alignment: .bottom) {
+            if frozen > 0 { Rectangle().fill(Theme.borderStrong).frame(height: 2).allowsHitTesting(false) }
+        }
+    }
+
     private var header: some View {
         HStack(spacing: 0) {
             Color.clear.frame(width: headW, height: rowH)
             ForEach(0..<max(1, tab.cols), id: \.self) { c in
-                Text(SheetFormat.colName(c))
+                let on = box.map { c >= $0.c1 && c <= $0.c2 } ?? (c == selC)
+                Text(SheetFormat.colName(c) + (filterCol == c ? " \u{25bf}" : ""))
                     .font(.system(size: 11.5))
-                    .foregroundStyle(c == selC ? ArtifactKinds.tint("sheet") : Theme.secondary)
+                    .foregroundStyle(on ? tint : Theme.secondary)
                     .frame(width: width(c), height: rowH)
-                    .background(c == selC ? ArtifactKinds.tint("sheet").opacity(0.15) : Theme.sunken)
+                    .background(on ? tint.opacity(0.15) : Theme.sunken)
                     .overlay(Rectangle().stroke(Theme.hairline, lineWidth: 0.5))
             }
         }
@@ -703,12 +1228,13 @@ struct SheetGridView: View {
     }
 
     private func row(_ r: Int) -> some View {
-        HStack(spacing: 0) {
+        let on = box.map { r >= $0.r1 && r <= $0.r2 } ?? (r == selR)
+        return HStack(spacing: 0) {
             Text("\(r + 1)")
                 .font(.system(size: 11))
-                .foregroundStyle(r == selR ? ArtifactKinds.tint("sheet") : Theme.secondary)
+                .foregroundStyle(on ? tint : Theme.secondary)
                 .frame(width: headW, height: rowH)
-                .background(r == selR ? ArtifactKinds.tint("sheet").opacity(0.15) : Theme.sunken)
+                .background(on ? tint.opacity(0.15) : Theme.sunken)
                 .overlay(Rectangle().stroke(Theme.hairline, lineWidth: 0.5))
             ForEach(0..<max(1, tab.cols), id: \.self) { c in
                 cell(c, r)
@@ -720,39 +1246,99 @@ struct SheetGridView: View {
         let key = SheetFormat.addr(c, r)
         let model = tab.cells[key]
         let value = shown[key]
+        let fillHex = value?.x?.f ?? model?.f
         let isSel = c == selC && r == selR
+        let inBox = box.map { !$0.isSingle && $0.contains(c, r) } ?? false
         let checkbox = model?.type == "checkbox"
-        return cellText(value, model: model, checkbox: checkbox)
+        let dropdown = model?.type == "dropdown"
+        let isError = value?.k == "e"
+        return cellText(value, model: model, checkbox: checkbox, fill: fillHex)
             .padding(.horizontal, 5)
-            .frame(width: width(c), height: rowH, alignment: checkbox ? .center : SheetFormat.alignment(model?.a, kind: value?.k ?? "s"))
-            .background(SheetFormat.color(model?.f) ?? Theme.bg)
-            .overlay(Rectangle().stroke(Theme.hairline, lineWidth: 0.5))
+            .frame(width: width(c), height: rowH, alignment: checkbox ? Alignment.center : (dropdown ? Alignment.leading : SheetFormat.alignment(model?.a, kind: value?.k ?? "s")))
+            .background(SheetFormat.color(fillHex) ?? Theme.bg)
+            .overlay {
+                if inBox { tint.opacity(0.1).allowsHitTesting(false) }
+            }
+            .overlay {
+                if lit.contains(key) {
+                    Rectangle().fill(Color(hex: 0x2a62d1).opacity(0.12))
+                        .overlay(Rectangle().stroke(Color(hex: 0x2a62d1).opacity(0.55), lineWidth: 1))
+                        .allowsHitTesting(false)
+                }
+            }
+            .overlay(Rectangle().stroke(lineColor, lineWidth: 0.5))
             .overlay { SheetBorder(kind: model?.bd ?? "") }
+            .overlay(alignment: .trailing) {
+                if tab.freezeCols > 0 && c == tab.freezeCols - 1 { Rectangle().fill(Theme.borderStrong).frame(width: 2).allowsHitTesting(false) }
+            }
             .overlay(alignment: .topTrailing) {
                 if marked.contains(key) {
                     Image(systemName: "triangle.fill").font(.system(size: 6)).rotationEffect(.degrees(90)).foregroundStyle(Theme.warn)
                 }
             }
-            .overlay(Rectangle().stroke(isSel ? ArtifactKinds.tint("sheet") : Color.clear, lineWidth: 2))
+            .overlay(Rectangle().stroke(isSel ? tint : Color.clear, lineWidth: 2))
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { edit(c, r) }
-            .onTapGesture { if checkbox && isSel { toggle(c, r) } else { select(c, r) } }
+            .onTapGesture {
+                if checkbox && isSel { toggle(c, r) } else if dropdown && isSel { pick(c, r) } else { select(c, r) }
+            }
+            .onLongPressGesture(minimumDuration: 0.4) { extend(c, r) }
+            .help(isError ? "\(value?.t ?? ""): \(value?.why ?? "an error")" : "")
             .accessibilityLabel("\(key) \(value?.t ?? "")")
     }
 
-    @ViewBuilder private func cellText(_ value: SheetShown?, model: SheetCellModel?, checkbox: Bool) -> some View {
+    @ViewBuilder private func cellText(_ value: SheetShown?, model: SheetCellModel?, checkbox: Bool, fill: String?) -> some View {
+        let text = value?.t ?? ""
+        let look = value?.x
         if checkbox {
             let on = (value?.t ?? model?.v ?? "").uppercased() == "TRUE"
             Image(systemName: on ? "checkmark.square.fill" : "square")
                 .font(.system(size: 14))
-                .foregroundStyle(on ? ArtifactKinds.tint("sheet") : Theme.secondary)
+                .foregroundStyle(on ? tint : Theme.secondary)
+        } else if model?.type == "person" && !text.isEmpty {
+            HStack(spacing: 4) {
+                Text(String(text.trimmingCharacters(in: .whitespaces).prefix(1)).uppercased())
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .frame(width: 15, height: 15)
+                    .background(Color(hex: 0x2a62d1), in: Circle())
+                Text(text).font(.system(size: 12)).lineLimit(1)
+            }
+            .padding(.leading, 2).padding(.trailing, 7).padding(.vertical, 1)
+            .background(Theme.sunken, in: Capsule())
+        } else if model?.type == "dropdown" {
+            HStack(spacing: 3) {
+                if !text.isEmpty {
+                    Text(text).font(.system(size: 12)).lineLimit(1)
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 7).padding(.vertical, 1)
+                        .background(SheetFormat.pillColor(text, options: model?.opts ?? []), in: Capsule())
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)).foregroundStyle(Theme.tertiary)
+            }
         } else {
-            Text(value?.t ?? "")
-                .font(.system(size: 13, weight: model?.b == true ? .semibold : .regular))
-                .italic(model?.i == true)
+            let ink: Color = SheetFormat.color(look?.c) ?? SheetFormat.color(model?.c) ?? SheetFormat.color(value?.c) ?? SheetFormat.inkOn(fill) ?? Theme.ink
+            let wrap = model?.w == true
+            Text(text)
+                .font(.system(size: wrap ? 11 : 13, weight: (model?.b == true || look?.b == true) ? .semibold : .regular))
+                .italic(model?.i == true || look?.i == true)
                 .underline(model?.u == true)
-                .foregroundStyle(value?.k == "e" ? Theme.danger : (SheetFormat.color(model?.c) ?? Theme.ink))
-                .lineLimit(1)
+                .strikethrough(model?.s == true || look?.s == true)
+                .foregroundStyle(value?.k == "e" ? Theme.danger : ink)
+                .lineLimit(wrap ? 2 : 1)
+        }
+    }
+
+    /// The tab's charts, each at the top-left corner of its cell.
+    @ViewBuilder private var chartLayer: some View {
+        if let source = chartSource {
+            ForEach(tab.charts) { ch in
+                let o = SheetFormat.origin(of: ch.at, widths: tab.widths, headW: Double(headW), rowH: Double(rowH), hidden: hidden)
+                SheetChartCard(chart: ch, tabId: tab.id, source: source, act: { chartAction(ch, $0) })
+                    .frame(width: CGFloat(ch.w), height: CGFloat(ch.h))
+                    .offset(x: o.x, y: o.y)
+            }
         }
     }
 }
@@ -866,6 +1452,14 @@ struct SheetCellModel: Equatable {
     var bd: String?
     /// The cell's type: checkbox, date, person or dropdown (nil: a plain value).
     var type: String?
+    /// Strikethrough.
+    var s = false
+    /// Wrapped text.
+    var w = false
+    /// An Excel number pattern (with `n` "custom"), as "#,##0;(#,##0)".
+    var p: String?
+    /// A dropdown's options, in order (each option's pill colour follows its place).
+    var opts: [String] = []
 
     init() {}
 
@@ -882,6 +1476,10 @@ struct SheetCellModel: Equatable {
         cur = j["cur"]?.string
         bd = j["bd"]?.string
         type = j["ty"]?.string ?? j["type"]?.string
+        s = j["s"]?.bool ?? false
+        w = j["w"]?.bool ?? false
+        p = j["p"]?.string
+        opts = (j["opts"]?.array ?? []).compactMap(\.string)
     }
 
     /// A style change as the editor sends it (null removes a prop).
@@ -898,7 +1496,11 @@ struct SheetCellModel: Equatable {
             case "d": d = value.int
             case "cur": cur = value.string
             case "bd": bd = value.string
-            case "type": type = value.string
+            case "type", "ty": type = value.string
+            case "s": s = value.bool ?? false
+            case "w": w = value.bool ?? false
+            case "p": p = value.string
+            case "opts": opts = (value.array ?? []).compactMap(\.string)
             default: break
             }
         }
@@ -912,11 +1514,25 @@ struct SheetTabModel: Identifiable, Equatable {
     var cols: Int
     var widths: [String: Double]
     var cells: [String: SheetCellModel]
+    /// Frozen rows and columns (`freeze`): they stay in view while the grid scrolls.
+    var freezeRows = 0
+    var freezeCols = 0
+    /// false: the gridlines are hidden (`grid: false`).
+    var grid = true
+    var charts: [SheetChartModel] = []
+    /// Conditional formats (`cf`), in order: the first a cell meets gives its look.
+    var rules: [SheetRuleModel] = []
 }
 
+/// A cell as the server computed it: its text and kind (n, s, b, e), why it shows an error and
+/// the cell the error began in, the colour of a [Red] pattern, and a conditional format's look.
 struct SheetShown: Equatable {
     var t: String
     var k: String
+    var why: String? = nil
+    var src: String? = nil
+    var c: String? = nil
+    var x: SheetLook? = nil
 }
 
 struct SheetVersion: Identifiable, Equatable {
@@ -1004,7 +1620,9 @@ enum SheetFormat {
             for (key, value) in t["cells"]?.object ?? [:] { cells[key] = SheetCellModel(value) }
             var widths: [String: Double] = [:]
             for (key, value) in t["widths"]?.object ?? [:] { if let w = value.double { widths[key] = w } }
-            return SheetTabModel(id: id, name: t["name"]?.string ?? "Sheet", rows: max(1, t["rows"]?.int ?? 100), cols: max(1, t["cols"]?.int ?? 26), widths: widths, cells: cells)
+            var tab = SheetTabModel(id: id, name: t["name"]?.string ?? "Sheet", rows: max(1, t["rows"]?.int ?? 100), cols: max(1, t["cols"]?.int ?? 26), widths: widths, cells: cells)
+            readExtras(t, into: &tab)
+            return tab
         }
     }
 
@@ -1012,7 +1630,9 @@ enum SheetFormat {
         var out: [String: [String: SheetShown]] = [:]
         for (tabId, cells) in value.object ?? [:] {
             var row: [String: SheetShown] = [:]
-            for (key, v) in cells.object ?? [:] { row[key] = SheetShown(t: v["t"]?.string ?? "", k: v["k"]?.string ?? "s") }
+            for (key, v) in cells.object ?? [:] {
+                row[key] = SheetShown(t: v["t"]?.string ?? "", k: v["k"]?.string ?? "s", why: v["why"]?.string, src: v["src"]?.string, c: v["c"]?.string, x: SheetLook(v["x"]))
+            }
             out[tabId] = row
         }
         return out

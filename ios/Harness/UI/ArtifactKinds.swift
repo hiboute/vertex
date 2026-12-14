@@ -37,6 +37,68 @@ enum ArtifactKinds {
         }
     }
 
+    /// The types the `artifact` tool publishes (artifacts/pages.js PLAIN_TYPES): the page viewer
+    /// shows them, and their versions can be compared, restored and fixed.
+    static let plain: Set<String> = ["html", "react", "markdown", "mermaid", "svg", "code", "text", "file"]
+
+    /// The word under a plain artifact's title, as the web's TYPES: Page, Component, Document,
+    /// Diagram, Image, Code, Text, File; nil for another type.
+    static func plainLabel(_ type: String) -> String? {
+        switch type {
+        case "html": "Page"
+        case "react": "Component"
+        case "markdown": "Document"
+        case "mermaid": "Diagram"
+        case "svg": "Image"
+        case "code": "Code"
+        case "text": "Text"
+        case "file": "File"
+        default: nil
+        }
+    }
+
+    /// A plain artifact's icon (the web's Icon: a window, React's atom, linked boxes...); nil for another type.
+    static func plainSymbol(_ type: String) -> String? {
+        switch type {
+        case "html": "macwindow"
+        case "react": "atom"
+        case "markdown": "doc.text"
+        case "mermaid": "point.3.connected.trianglepath.dotted"
+        case "svg": "photo"
+        case "code": "chevron.left.forwardslash.chevron.right"
+        case "text": "text.alignleft"
+        case "file": "doc"
+        default: nil
+        }
+    }
+
+    /// The plain type a version's content is, from its mime type (pages.js typeOfVersion), for lists
+    /// that carry the mime type but not the artifact's type.
+    static func plainType(mime: String) -> String? {
+        switch mime {
+        case "text/html": "html"
+        case "text/jsx": "react"
+        case "text/markdown": "markdown"
+        case "text/vnd.mermaid": "mermaid"
+        case "image/svg+xml": "svg"
+        default: nil
+        }
+    }
+
+    /// What a version's source downloads as, as the web's Download menu says it.
+    static func sourceLabel(_ type: String) -> String {
+        switch type {
+        case "html": "HTML file"
+        case "react": "Component source"
+        case "markdown": "Markdown file"
+        case "mermaid": "Mermaid source"
+        case "svg": "SVG image"
+        case "code": "Source file"
+        case "text": "Text file"
+        default: "File"
+        }
+    }
+
     /// The tile colour of a kind on the Artifacts page.
     static func tint(_ type: String) -> Color {
         switch type {

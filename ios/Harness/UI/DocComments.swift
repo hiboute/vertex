@@ -14,7 +14,7 @@ struct DocCommentsPanel: View {
     @State private var deleting: DocComment?
 
     private var shown: [DocComment] {
-        let order = Dictionary(model.blocks.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { a, _ in a })
+        let order = Dictionary(model.allBlocks.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { a, _ in a })
         return model.comments.filter { showResolved || !$0.resolved }
             .sorted { (order[$0.blockId] ?? Int.max, $0.createdAt ?? .distantPast) < (order[$1.blockId] ?? Int.max, $1.createdAt ?? .distantPast) }
     }
@@ -83,6 +83,13 @@ struct DocCommentsPanel: View {
 
     private func card(_ c: DocComment) -> some View {
         VStack(alignment: .leading, spacing: 10) {
+            if model.hasTabs, let t = model.tab(holding: c.blockId), t.id != model.tabId {
+                Button { model.openTab(t.id) } label: {
+                    Label("In \(t.name)", systemImage: "rectangle.stack").font(.caption)
+                }
+                .buttonStyle(.borderless)
+                .help("Open the tab")
+            }
             if !c.quote.isEmpty { quote(c.quote) }
             ForEach(c.messages) { m in message(m) }
             if model.waiting?.commentId == c.id {

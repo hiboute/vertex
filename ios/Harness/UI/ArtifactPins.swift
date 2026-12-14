@@ -225,7 +225,7 @@ struct ArtifactPinPicker: View {
                         picked(a)
                         dismiss()
                     } label: {
-                        Label(a.title, systemImage: "star").foregroundStyle(Theme.ink)
+                        Label(a.title, systemImage: ArtifactKinds.plainSymbol(a.type) ?? ArtifactKinds.symbol(a.type) ?? "doc").foregroundStyle(Theme.ink)
                     }
                     .accessibilityIdentifier("artifact.pick.\(a.id)")
                 }

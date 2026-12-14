@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The native Design editor (ArtifactKinds.swift), as Claude's Design: the page picker (switch,
 /// add, rename, delete), the artboard picker, the artboard drawn with SwiftUI shapes and text
@@ -7,7 +8,10 @@ import SwiftUI
 /// size, the layers list, the bottom toolbar (select, hand, text, artboard, sticky, pen,
 /// rectangle, comment, Ask) with its zoom menu, an empty page's "Add an artboard" with the tips,
 /// comments on a frame or a layer (@Vertex asks the agent), the inline Ask bar with its Working
-/// pill, and restoring a version.
+/// pill, and restoring a version. Live artboards (HTML and CSS, design.js) are drawn by their own
+/// page in a web view: Interact, the inspector's tweaks and picture slots, Edit code, Play (one
+/// artboard on its own, prototype links followed, a page at desktop, tablet or phone width) and
+/// Print or save as PDF (GET api/artifacts/design/print).
 /// It reads and writes the routes of artifacts/kinds/design.js (`api/artifacts/design...`), and
 /// polls like the web editor so the agent's edits show while the person works.
 struct DesignEditorView: View {
@@ -51,6 +55,18 @@ struct DesignEditorView: View {
     @State private var imageURL = "https://"
     @State private var commentDraft = ""
     @State private var replyDrafts: [String: String] = [:]
+    /// The design system of the design (GET api/artifacts/design's designSystem), for live artboards.
+    @State private var system: JSONValue?
+    /// The live artboard the person clicks and types in (its web view takes the pointer).
+    @State private var interacting: String?
+    @State private var play: DesignPlayTarget?
+    @State private var codeTarget: DesignCodeTarget?
+    @State private var printTarget: DesignPrintTarget?
+    @State private var pickingPicture = false
+    @State private var pictureFrame: String?
+    @State private var pictureSlot: String?
+
+    private static let liveNote = "This artboard is live HTML: change it with Edit code, its tweaks, or Ask."
 
     private let space = "designCanvas"
     private var wide: Bool { width >= 720 }
@@ -117,6 +133,26 @@ struct DesignEditorView: View {
         } message: {
             Text("An https address of a PNG, JPEG, GIF or WebP image.")
         }
+        .fullScreenCover(item: $play) { t in
+            DesignPlayView(pages: currentPages, system: system, start: t.id,
+                           drawn: { f, s in AnyView(staticFrame(f, scale: s)) }, close: { play = nil })
+        }
+        .sheet(item: $codeTarget) { t in
+            DesignCodeSheet(target: t, readOnly: false) { html in setHtml(t.id, html) }
+        }
+        .sheet(item: $printTarget) { t in
+            DesignPrintSheet(target: t)
+        }
+        .fileImporter(isPresented: $pickingPicture, allowedContentTypes: [.png, .jpeg, .gif, .webP]) { result in
+            pickedPicture(result)
+        }
+    }
+
+    /// The pages with the shown page's artboards as they are now (Play).
+    private var currentPages: [DesignPage] {
+        var list = pages
+        if let i = list.firstIndex(where: { $0.id == pageId }) { list[i].frames = frames }
+        return list
     }
 
     // MARK: - Layout
@@ -170,12 +206,25 @@ struct DesignEditorView: View {
                 Button { addLayer("line") } label: { Label("Line", systemImage: "line.diagonal") }
                 Button { imageURL = "https://"; imagePrompt = true } label: { Label("Image from a link", systemImage: "photo") }
                 Divider()
+                Menu("Live HTML") {
+                    Button("Web page, responsive") { addLiveFrame(page: true) }
+                    Button("App screen  390 \u{00d7} 844") { addLiveFrame(page: false) }
+                }
                 Menu("Artboard") {
                     ForEach(DesignDoc.presets) { p in
                         Button(p.title) { addFrame(p.key) }
                     }
                 }
             } label: { Label("Add", systemImage: "plus") }
+            Button { openPlay(frame?.id) } label: { Label("Play", systemImage: "play") }
+                .disabled(frames.isEmpty)
+                .help("Play: the artboards on their own, links followed")
+                .accessibilityIdentifier("design.play.open")
+            if wide {
+                Menu { printItems } label: { Label("Print or save as PDF", systemImage: "printer") }
+                    .disabled(frames.isEmpty)
+                    .accessibilityIdentifier("design.print")
+            }
             if !wide {
                 Button { showLayers = true } label: { Label("Layers", systemImage: "square.3.layers.3d") }
                 Button { showInspector = true } label: { Label("Inspector", systemImage: "slider.horizontal.3") }
@@ -184,6 +233,9 @@ struct DesignEditorView: View {
                 Label(commentsTitle, systemImage: openComments.isEmpty ? "bubble.left" : "bubble.left.fill")
             }
             Menu {
+                if !wide && !frames.isEmpty {
+                    Section("Print or save as PDF") { printItems }
+                }
                 Text(status.isEmpty ? "Version \(info?.version ?? artifact.version)" : status)
                 ForEach(Array((info?.versions ?? []).reversed())) { v in
                     if v.number != (info?.version ?? 0) {
@@ -191,6 +243,15 @@ struct DesignEditorView: View {
                     }
                 }
             } label: { Label("Versions", systemImage: "clock.arrow.circlepath") }
+        }
+    }
+
+    /// Print or save as PDF: the page (one sheet per artboard) or the shown artboard.
+    @ViewBuilder
+    private var printItems: some View {
+        Button { printDesign(nil) } label: { Label("This page, one sheet per artboard", systemImage: "doc.on.doc") }
+        if let f = frame {
+            Button { printDesign(f) } label: { Label("This artboard", systemImage: "doc") }
         }
     }
 
@@ -231,12 +292,23 @@ struct DesignEditorView: View {
             } else {
                 Picker("Frame", selection: Binding<String>(
                     get: { frame?.id ?? "" },
-                    set: { frameId = $0; selected = nil })) {
+                    set: { frameId = $0; selected = nil; interacting = nil })) {
                     ForEach(frames) { f in Text(f.name).tag(f.id) }
                 }
                 .pickerStyle(.menu)
                 .labelsHidden()
                 if let f = frame { Text("\(Int(f.w)) \u{00d7} \(Int(f.h))").font(.caption).foregroundStyle(.secondary) }
+                if let f = frame, f.isLive {
+                    Text(f.responsive ? "Page" : "Live")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Color.accentColor.opacity(0.14), in: Capsule())
+                    Button(interacting == f.id ? "Done" : "Interact") { interacting = interacting == f.id ? nil : f.id }
+                        .buttonStyle(.bordered).controlSize(.small)
+                        .help(interacting == f.id ? "Back to the canvas" : "Click, type and scroll in this artboard")
+                        .accessibilityIdentifier("design.interact")
+                }
             }
             Spacer()
             Text(status).font(.caption).foregroundStyle(.secondary)
@@ -318,8 +390,14 @@ struct DesignEditorView: View {
     /// The artboard sizes, as a menu with the given label.
     private func artboardMenu<MenuLabel: View>(@ViewBuilder label: () -> MenuLabel) -> some View {
         Menu {
-            ForEach(DesignDoc.presets) { p in
-                Button(p.title) { addFrame(p.key) }
+            Section("Live HTML") {
+                Button("Web page, responsive") { addLiveFrame(page: true) }
+                Button("App screen  390 \u{00d7} 844") { addLiveFrame(page: false) }
+            }
+            Section("Drawn") {
+                ForEach(DesignDoc.presets) { p in
+                    Button(p.title) { addFrame(p.key) }
+                }
             }
         } label: {
             label()
@@ -392,20 +470,48 @@ struct DesignEditorView: View {
                 .fill(DesignColor.parse(f.fill) ?? Color.white)
                 .frame(width: f.w, height: f.h)
                 .onTapGesture { selected = nil }
-            ForEach(f.layers) { l in
-                placed(l, scale: scale, top: true)
-            }
-            .allowsHitTesting(tool == "select")
-            if let l = layer, tool == "select" {
-                selectionOverlay(l, scale: scale, in: f)
-            }
-            if tool == "pen" {
-                penLayer(scale: scale)
+            if f.isLive {
+                DesignLiveArtboard(frame: f, systemCss: DesignArtboard.systemCss(system), edit: true,
+                                   interactive: interacting == f.id, onMessage: { m in onLive(f.id, m) })
+                    .frame(width: CGFloat(f.w), height: CGFloat(f.h))
+                if interacting == f.id {
+                    Rectangle()
+                        .stroke(Color.accentColor, lineWidth: 3 / scale)
+                        .frame(width: CGFloat(f.w), height: CGFloat(f.h))
+                        .allowsHitTesting(false)
+                }
+            } else {
+                ForEach(f.layers) { l in
+                    placed(l, scale: scale, top: true)
+                }
+                .allowsHitTesting(tool == "select")
+                if let l = layer, tool == "select" {
+                    selectionOverlay(l, scale: scale, in: f)
+                }
+                if tool == "pen" {
+                    penLayer(scale: scale)
+                }
             }
         }
         .frame(width: CGFloat(f.w), height: CGFloat(f.h), alignment: .topLeading)
         .clipped()
         .scaleEffect(scale, anchor: .topLeading)
+    }
+
+    /// A drawn artboard as it looks, without selection or gestures (Play).
+    private func staticFrame(_ f: DesignFrame, scale: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            Rectangle()
+                .fill(DesignColor.parse(f.fill) ?? Color.white)
+                .frame(width: f.w, height: f.h)
+            ForEach(f.layers) { l in
+                placed(l, scale: scale, top: true)
+            }
+        }
+        .frame(width: CGFloat(f.w), height: CGFloat(f.h), alignment: .topLeading)
+        .clipped()
+        .scaleEffect(scale, anchor: .topLeading)
+        .allowsHitTesting(false)
     }
 
     /// The pen: a drag on the artboard draws a line from where it starts to where it ends.
@@ -576,11 +682,14 @@ struct DesignEditorView: View {
                     }
                 } header: {
                     Button {
-                        frameId = f.id; selected = nil
+                        frameId = f.id; selected = nil; interacting = nil
                     } label: {
                         HStack {
                             Image(systemName: "number")
                             Text(f.name).fontWeight(frame?.id == f.id ? .bold : .regular)
+                            if f.isLive {
+                                Text(f.responsive ? "Page" : "Live").font(.caption2).foregroundStyle(.secondary)
+                            }
                         }
                     }
                     .buttonStyle(.plain)
@@ -626,7 +735,7 @@ struct DesignEditorView: View {
         if let l = layer {
             layerInspector(l)
         } else if let f = frame {
-            frameInspector(f)
+            if f.isLive { liveInspector(f) } else { frameInspector(f) }
         } else {
             Text("Add an artboard to start.").foregroundStyle(.secondary)
         }
@@ -799,6 +908,13 @@ struct DesignEditorView: View {
                     }
                 }
             }
+            section("Export") {
+                HStack {
+                    Button("PDF") { printDesign(f) }
+                    Button("Play") { openPlay(f.id) }
+                }
+                .buttonStyle(.bordered).controlSize(.small)
+            }
             section("Frame actions") {
                 HStack {
                     Button("Comment") { showInspector = false; showComments = true }
@@ -809,6 +925,137 @@ struct DesignEditorView: View {
             Text("Tap a layer to select it, drag to move it, drag the round handle to resize it.")
                 .font(.caption).foregroundStyle(.secondary)
         }
+    }
+
+    /// A live artboard: its name, its size on the canvas and kind, its tweaks, its picture slots,
+    /// Play, Interact and Edit code, and its export as HTML or PDF.
+    private func liveInspector(_ f: DesignFrame) -> some View {
+        let slots = DesignArtboard.pictureSlots(f.html)
+        return VStack(alignment: .leading, spacing: 4) {
+            section(f.responsive ? "Page" : "Live artboard") {
+                TextField("Name", text: Binding<String>(get: { frame?.name ?? "" }, set: { v in changeFrame(f.id) { $0.name = v } }))
+                    .textFieldStyle(.roundedBorder)
+            }
+            section("Size on the canvas") {
+                Grid(horizontalSpacing: 8) {
+                    GridRow {
+                        numberField("W", Binding<Double>(get: { frame?.w ?? 1 }, set: { v in changeFrame(f.id) { $0.w = max(40, min(8000, v)) } }))
+                        numberField("H", Binding<Double>(get: { frame?.h ?? 1 }, set: { v in changeFrame(f.id) { $0.h = max(40, min(8000, v)) } }))
+                    }
+                }
+                Toggle("Page: lays out at any width", isOn: Binding<Bool>(
+                    get: { frame?.responsive ?? false },
+                    set: { on in changeFrame(f.id) { $0.responsive = on } }))
+                    .accessibilityIdentifier("design.responsive")
+                Text(f.responsive ? "Shown at this width on the canvas; Play shows it at desktop, tablet and phone widths."
+                                  : "A fixed format: a device screen, a poster, a post.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if !f.tweaks.isEmpty {
+                section("Tweaks") {
+                    ForEach(f.tweaks) { p in tweakRow(f.id, p) }
+                }
+                .accessibilityIdentifier("design.tweaks")
+            }
+            if !slots.isEmpty {
+                section("Pictures") {
+                    ForEach(slots, id: \.self) { slot in pictureRow(f, slot) }
+                    Text("Choose a picture for a slot here, or tap the slot in the artboard while you interact with it.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            section("Artboard") {
+                HStack {
+                    Button("Play") { openPlay(f.id) }
+                        .buttonStyle(.borderedProminent)
+                    Button(interacting == f.id ? "Done" : "Interact") {
+                        interacting = interacting == f.id ? nil : f.id
+                        if interacting != nil { showInspector = false }
+                    }
+                    Button("Edit code") { afterInspector { codeTarget = DesignCodeTarget(id: f.id, name: f.name, html: f.html) } }
+                        .accessibilityIdentifier("design.code")
+                }
+                .buttonStyle(.bordered).controlSize(.small)
+            }
+            section("Export") {
+                HStack {
+                    ShareLink(item: DesignHTMLExport(html: DesignArtboard.doc(html: f.html, props: f.tweaks, pictures: f.pictures,
+                                                                             systemCss: DesignArtboard.systemCss(system), edit: false)),
+                              preview: SharePreview(f.name)) {
+                        Text("HTML")
+                    }
+                    Button("PDF") { printDesign(f) }
+                }
+                .buttonStyle(.bordered).controlSize(.small)
+            }
+            section("Frame actions") {
+                HStack {
+                    Button("Comment") { showInspector = false; showComments = true }
+                    Button("Ask") { showInspector = false; asking = true }
+                    Button("Delete artboard", role: .destructive) { removeFrame(f.id) }
+                }
+                .buttonStyle(.bordered).controlSize(.small)
+            }
+        }
+    }
+
+    /// One tweak's control: a colour, a slider, a switch, a menu or a text field.
+    @ViewBuilder
+    private func tweakRow(_ fid: String, _ p: DesignProp) -> some View {
+        switch p.type {
+        case "color":
+            HStack {
+                ColorPicker(p.label, selection: Binding<Color>(
+                    get: { DesignColor.parse(p.text) ?? Color.black },
+                    set: { c in setProp(fid, p.key, .string(DesignColor.hex(c))) }), supportsOpacity: false)
+                Text(p.text).font(.caption.monospaced()).foregroundStyle(.secondary)
+            }
+        case "number":
+            HStack {
+                Text(p.label).font(.callout).lineLimit(1)
+                Slider(value: Binding<Double>(get: { p.number }, set: { v in setProp(fid, p.key, .number(v)) }),
+                       in: p.lower...max(p.upper, p.lower + p.step), step: p.step)
+                Text(DesignArtboard.number((p.number * 100).rounded() / 100) + p.unit)
+                    .font(.caption).monospacedDigit().frame(minWidth: 40, alignment: .trailing)
+            }
+        case "boolean":
+            Toggle(p.label, isOn: Binding<Bool>(get: { p.isOn }, set: { on in setProp(fid, p.key, .bool(on)) }))
+        case "select":
+            Picker(p.label, selection: Binding<String>(get: { p.text }, set: { v in setProp(fid, p.key, .string(v)) })) {
+                ForEach(p.options, id: \.self) { o in Text(o).tag(o) }
+            }
+        default:
+            HStack {
+                Text(p.label).font(.callout).lineLimit(1)
+                TextField(p.label, text: Binding<String>(get: { p.text }, set: { v in setProp(fid, p.key, .string(v)) }))
+                    .textFieldStyle(.roundedBorder)
+            }
+        }
+    }
+
+    /// A picture slot: its picture, Choose or Replace, and Remove.
+    private func pictureRow(_ f: DesignFrame, _ slot: String) -> some View {
+        let src = f.pictures[slot]
+        return HStack(spacing: 8) {
+            Group {
+                if let src {
+                    DesignImage(src: src, contain: false, placeholder: Color.gray.opacity(0.15))
+                } else {
+                    RoundedRectangle(cornerRadius: 5).fill(Color.gray.opacity(0.1))
+                        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3])))
+                }
+            }
+            .frame(width: 36, height: 28)
+            .clipShape(RoundedRectangle(cornerRadius: 5))
+            Text(slot).fontWeight(.medium).lineLimit(1)
+            Spacer()
+            Button(src == nil ? "Choose" : "Replace") { pickPicture(f.id, slot) }
+            if src != nil {
+                Button { setPicture(f.id, slot, nil) } label: { Image(systemName: "xmark") }
+                    .accessibilityLabel("Remove the picture of \(slot)")
+            }
+        }
+        .buttonStyle(.bordered).controlSize(.small)
     }
 
     // MARK: - Comments
@@ -900,6 +1147,7 @@ struct DesignEditorView: View {
 
     private func addLayer(_ kind: String) {
         guard let fi = frameIndex else { error = "Add an artboard first."; return }
+        guard !frames[fi].isLive else { error = Self.liveNote; return }
         let l = DesignLayer.make(kind, in: frames[fi])
         let after: JSONValue = frames[fi].layers.last.map { JSONValue.string($0.id) } ?? JSONValue.null
         frames[fi].layers.append(l)
@@ -911,6 +1159,7 @@ struct DesignEditorView: View {
     /// A sticky note: a yellow text box.
     private func addSticky() {
         guard let fi = frameIndex else { error = "Add an artboard first."; return }
+        guard !frames[fi].isLive else { error = Self.liveNote; return }
         var l = DesignLayer.make("text", in: frames[fi])
         l.name = "Sticky note"
         l.w = 220; l.h = 220
@@ -929,7 +1178,7 @@ struct DesignEditorView: View {
 
     /// The pen's stroke as a line layer (in the artboard's points).
     private func addPenLine(from a: CGPoint, to b: CGPoint) {
-        guard let fi = frameIndex else { return }
+        guard let fi = frameIndex, !frames[fi].isLive else { return }
         let dx = Double(b.x - a.x), dy = Double(b.y - a.y)
         guard abs(dx) + abs(dy) >= 2 else { return }
         var l = DesignLayer(id: DesignDoc.newId("l"), kind: "line", name: "Pen", x: Double(a.x).rounded(), y: Double(a.y).rounded(),
@@ -986,6 +1235,7 @@ struct DesignEditorView: View {
         let link = url.trimmingCharacters(in: .whitespaces)
         guard link.hasPrefix("https://"), link.count > 8 else { error = "Use an https:// image address."; return }
         guard let fi = frameIndex else { error = "Add an artboard first."; return }
+        guard !frames[fi].isLive else { error = Self.liveNote; return }
         var l = DesignLayer.make("image", in: frames[fi])
         l.src = link
         l.w = (frames[fi].w * 0.6).rounded(); l.h = (l.w * 0.66).rounded()
@@ -1008,6 +1258,113 @@ struct DesignEditorView: View {
         selected = nil
     }
 
+    /// A new live artboard, as the web's Add menu: a responsive web page or an app screen.
+    private func addLiveFrame(page: Bool) {
+        let f = DesignArtboard.starter(page: page)
+        let after: JSONValue = frames.last.map { JSONValue.string($0.id) } ?? JSONValue.null
+        frames.append(f)
+        var op: [String: JSONValue] = ["op": "add_frame", "after": after, "frame": f.json]
+        if !legacyPages, let pageId { op["page"] = .string(pageId) }
+        queue("af:" + f.id, .object(op))
+        frameId = f.id
+        selected = nil
+        interacting = nil
+    }
+
+    /// The person's own edit of a live artboard's code (set_html); an empty one is refused.
+    private func setHtml(_ fid: String, _ html: String) {
+        guard !html.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let fi = frames.firstIndex(where: { $0.id == fid }), frames[fi].isLive else { return }
+        frames[fi].html = html
+        queue("fh:" + fid, .object(["op": "set_html", "id": .string(fid), "html": .string(html)]))
+    }
+
+    /// A tweak's value (set_props sends them all, merged into the artboard's own on the server).
+    private func setProp(_ fid: String, _ key: String, _ value: JSONValue) {
+        guard let fi = frames.firstIndex(where: { $0.id == fid }),
+              let pi = frames[fi].tweaks.firstIndex(where: { $0.key == key }) else { return }
+        frames[fi].tweaks[pi].value = frames[fi].tweaks[pi].checked(value)
+        var values: [String: JSONValue] = [:]
+        for p in frames[fi].tweaks { values[p.key] = p.value }
+        queue("fp:" + fid, .object(["op": "set_props", "id": .string(fid), "values": .object(values)]))
+    }
+
+    /// The picture of a slot (nil empties it).
+    private func setPicture(_ fid: String, _ slot: String, _ src: String?) {
+        guard let fi = frames.firstIndex(where: { $0.id == fid }), frames[fi].isLive, DesignArtboard.isSlot(slot) else { return }
+        if let src, !src.isEmpty { frames[fi].pictures[slot] = src } else { frames[fi].pictures.removeValue(forKey: slot) }
+        queue("pic:" + fid + ":" + slot, .object(["op": "set_picture", "id": .string(fid), "slot": .string(slot), "src": .string(src ?? "")]))
+    }
+
+    private func pickPicture(_ fid: String, _ slot: String) {
+        pictureFrame = fid
+        pictureSlot = slot
+        afterInspector { pickingPicture = true }
+    }
+
+    /// Runs what presents another sheet once the phone's inspector sheet is away (one sheet at a time).
+    private func afterInspector(_ action: @escaping () -> Void) {
+        guard showInspector else { action(); return }
+        showInspector = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            action()
+        }
+    }
+
+    private func pickedPicture(_ result: Result<URL, Error>) {
+        guard let fid = pictureFrame, let slot = pictureSlot else { return }
+        pictureFrame = nil
+        pictureSlot = nil
+        switch result {
+        case .failure(let e):
+            error = e.localizedDescription
+        case .success(let url):
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            guard let data = try? Data(contentsOf: url) else { error = "That picture could not be read."; return }
+            let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? ""
+            guard let src = DesignArtboard.pictureSource(data, mime: mime) else { error = "Pick a PNG, JPEG, GIF or WebP image."; return }
+            setPicture(fid, slot, src)
+        }
+    }
+
+    /// What a live artboard says: a prototype link, a slot tapped, a picture dropped on a slot.
+    private func onLive(_ fid: String, _ m: DesignLiveMessage) {
+        switch m {
+        case .go(let ref):
+            syncPage()
+            guard let to = DesignArtboard.find(ref, in: pages.flatMap { $0.frames }) else { return }
+            interacting = nil
+            if let p = pages.first(where: { pg in pg.frames.contains { $0.id == to.id } }), p.id != pageId { switchPage(p.id) }
+            frameId = to.id
+            selected = nil
+        case .pick(let slot):
+            pickPicture(fid, slot)
+        case .picture(let slot, let src):
+            if src.count <= DesignArtboard.maxPicture { setPicture(fid, slot, src) } else { error = "That picture is too big: pick a smaller one." }
+        }
+    }
+
+    private func openPlay(_ fid: String?) {
+        guard let start = fid ?? frames.first?.id else { return }
+        interacting = nil
+        afterInspector { play = DesignPlayTarget(id: start) }
+    }
+
+    /// Print or save as PDF: the page's artboards (or one), each a sheet of its own size.
+    private func printDesign(_ f: DesignFrame?) {
+        let title = info?.title ?? artifact.title
+        let page = legacyPages ? nil : pageId
+        let query = DesignArtboard.printQuery(id: id, page: page, frame: f?.id)
+        afterInspector {
+            Task {
+                await flush()
+                printTarget = DesignPrintTarget(title: title, query: query)
+            }
+        }
+    }
+
     private func removeLayer(_ layerId: String) {
         guard let fi = frameIndex else { return }
         DesignDoc.remove(&frames[fi].layers, id: layerId)
@@ -1019,6 +1376,7 @@ struct DesignEditorView: View {
     }
 
     private func removeFrame(_ fid: String) {
+        if interacting == fid { interacting = nil }
         frames.removeAll { $0.id == fid }
         queue("df:" + fid, .object(["op": "delete_frame", "id": .string(fid)]))
         frameId = frames.first?.id
@@ -1096,6 +1454,11 @@ struct DesignEditorView: View {
             if let s = selected, let f = frame, DesignDoc.find(f.layers, id: s) == nil { selected = nil }
         }
         if let c = v["comments"]?.array { comments = c }
+        if let s = v["designSystem"] {
+            system = s.isNull ? nil : s
+        } else if let s = v["design"]?["system"] {
+            system = s.isNull ? nil : s
+        }
         loaded = true
     }
 
