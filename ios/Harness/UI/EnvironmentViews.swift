@@ -1026,7 +1026,20 @@ struct EnvironmentEditor: View {
         }
     }
 
-    private var sshSection: some View {
+    @ViewBuilder private var sshSection: some View {
+        if let by = draft.managedBy {
+            // Kept by a plugin (the Coder dev box): no destination to edit; the Coder one picks its template.
+            VStack(alignment: .leading, spacing: 10) {
+                Text("\(draft.managedLabel ?? by) keeps this machine: it starts it and fills in the connection for each session. Its setup script and variables are yours to edit.")
+                    .font(EnvUI.font(12)).foregroundStyle(Theme.secondary)
+                if by == "coder" { CoderDevboxTemplatePicker() }
+            }
+        } else {
+            sshFields
+        }
+    }
+
+    private var sshFields: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 labeled("Host") { FilledField(text: $draft.ssh.host, prompt: "server.example.com") }
@@ -1052,7 +1065,7 @@ struct EnvironmentEditor: View {
         switch draft.kind {
         case "repos": draft.repos.isEmpty ? "Add at least one repository." : nil
         case "server": draft.folders.isEmpty ? "Add at least one folder." : nil
-        case "ssh": draft.ssh.host.isEmpty || draft.ssh.user.isEmpty || draft.ssh.root.isEmpty ? "Fill in host, user and workspace." : nil
+        case "ssh": draft.managedBy == nil && (draft.ssh.host.isEmpty || draft.ssh.user.isEmpty || draft.ssh.root.isEmpty) ? "Fill in host, user and workspace." : nil
         default: nil
         }
     }
@@ -1212,5 +1225,123 @@ struct SandboxProgressCard: View {
     static func clock(from: Date, to: Date) -> String {
         let t = max(0, Int(to.timeIntervalSince(from)))
         return "\(t / 60):" + String(format: "%02d", t % 60)
+    }
+}
+
+/// The Coder dev box's template, or one of the person's workspaces, as the web's Edit environment
+/// dialog offers it: coder-devbox's `api/coder-devbox/templates` and `devbox-template` (2.2).
+/// Nothing shows where the routes do not answer (an older plugin).
+struct CoderDevboxTemplatePicker: View {
+    @Environment(HarnessStore.self) private var store
+    @State private var data: JSONValue?
+    @State private var loaded = false
+    @State private var selection = ""
+    @State private var busy = false
+    @State private var note: String?
+
+    private var templates: [JSONValue] { (data?["templates"]?.array ?? []).filter { $0["name"]?.string != nil } }
+    private var workspaces: [JSONValue] { (data?["workspaces"]?.array ?? []).filter { $0["name"]?.string != nil } }
+
+    var body: some View {
+        Group {
+            if !loaded {
+                Text("Loading the templates of your Coder\u{2026}").font(EnvUI.font(12)).foregroundStyle(Theme.secondary)
+            } else if data != nil {
+                VStack(alignment: .leading, spacing: 6) {
+                    if templates.isEmpty && workspaces.isEmpty {
+                        Text(data?["error"]?.string ?? "Your Coder has no template that can be a dev box.")
+                            .font(EnvUI.font(12)).foregroundStyle(Theme.danger)
+                    } else {
+                        HStack {
+                            Text("Dev box").font(EnvUI.font(13))
+                            Spacer(minLength: 8)
+                            Picker("Dev box", selection: $selection) {
+                                if selection.isEmpty { Text("Choose").tag("") }
+                                if !templates.isEmpty {
+                                    Section("A dev box made from a template") {
+                                        ForEach(Array(templates.enumerated()), id: \.offset) { _, t in
+                                            Text(label(t)).tag("t:" + (t["name"]?.string ?? ""))
+                                        }
+                                    }
+                                }
+                                if !workspaces.isEmpty {
+                                    Section("One of your workspaces") {
+                                        ForEach(Array(workspaces.enumerated()), id: \.offset) { _, w in
+                                            Text(CoderWorkspaceSection.workspaceLine(w)).tag("w:" + (w["name"]?.string ?? ""))
+                                        }
+                                    }
+                                }
+                            }
+                            .pickerStyle(.menu)
+                            .disabled(busy)
+                            .accessibilityIdentifier("coder.devbox.template")
+                        }
+                        if let d = chosenTemplate?["description"]?.string, !d.isEmpty {
+                            Text(d).font(EnvUI.font(11)).foregroundStyle(Theme.secondary)
+                        }
+                        Text("A template gets its own dev box workspace, kept when you switch. One of your workspaces is used as it is; it gets the plugin\u{2019}s SSH key at its next start.")
+                            .font(EnvUI.font(11)).foregroundStyle(Theme.tertiary)
+                    }
+                    if let note { Text(note).font(EnvUI.font(12)).foregroundStyle(Theme.secondary) }
+                }
+            }
+        }
+        .task { await load() }
+        .onChange(of: selection) { old, new in
+            guard loaded, !new.isEmpty, new != current else { return }
+            Task { await save(new, back: old) }
+        }
+    }
+
+    private var chosenTemplate: JSONValue? {
+        guard selection.hasPrefix("t:") else { return nil }
+        return templates.first { "t:" + ($0["name"]?.string ?? "") == selection }
+    }
+
+    private func label(_ t: JSONValue) -> String {
+        let shown = t["displayName"]?.string ?? ""
+        return shown.isEmpty ? (t["name"]?.string ?? "") : shown
+    }
+
+    /// The saved choice as a selection tag.
+    private var current: String {
+        if let w = data?["workspace"]?.string, workspaces.contains(where: { $0["name"]?.string == w }) { return "w:" + w }
+        if let t = data?["template"]?.string, templates.contains(where: { $0["name"]?.string == t }) { return "t:" + t }
+        return ""
+    }
+
+    private func load() async {
+        do {
+            data = try await store.rpc.http("GET", "api/coder-devbox/templates")
+        } catch {
+            data = nil
+        }
+        selection = current
+        loaded = true
+    }
+
+    private func save(_ value: String, back: String) async {
+        busy = true
+        defer { busy = false }
+        let name = String(value.dropFirst(2))
+        let body: JSONValue = value.hasPrefix("w:") ? .object(["workspace": .string(name)]) : .object(["template": .string(name)])
+        do {
+            let v = try await store.rpc.http("POST", "api/coder-devbox/devbox-template", json: body, headers: ["x-harness": "1"])
+            if var o = data?.object {
+                o["template"] = v["template"] ?? .null
+                o["workspace"] = v["workspace"] ?? .null
+                data = .object(o)
+            }
+            if let w = v["workspace"]?.string {
+                note = "Saved. The next session started here uses your workspace \(w)."
+            } else {
+                let t = v["template"]?.string ?? name
+                let shown = templates.first { $0["name"]?.string == t }.map(label) ?? t
+                note = "Saved. The next session started here uses a \(shown) workspace."
+            }
+        } catch {
+            note = error.localizedDescription
+            selection = back
+        }
     }
 }

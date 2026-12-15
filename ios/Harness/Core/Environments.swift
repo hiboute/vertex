@@ -30,6 +30,10 @@ struct HarnessEnvironment: Identifiable, Equatable {
     var sandboxed = false
     /// What a session can start from here (`modes` of the state); nil from an older harness (see `modes`).
     var sourceModes: [SessionSourceMode]?
+    /// The plugin that keeps this environment (`managed.by`, "coder" for the Coder dev box) and its
+    /// name: its kind and destination are the plugin's, so they are never sent back.
+    var managedBy: String?
+    var managedLabel: String?
 
     init(kind: String = "server") { id = ""; name = ""; self.kind = kind }
 
@@ -54,6 +58,8 @@ struct HarnessEnvironment: Identifiable, Equatable {
         setup = v["setup"]?.string ?? ""
         sandboxed = v["sandbox"]?.object != nil
         sourceModes = SessionSourceMode.parse(v["modes"])
+        managedBy = v["managed"]?["by"]?.string
+        managedLabel = v["managed"]?["label"]?.string
     }
 
     /// A Mac running Vertex ("This Mac" on the Mac itself); its folder is
@@ -94,6 +100,8 @@ struct HarnessEnvironment: Identifiable, Equatable {
                            "root": .string(root ?? Self.defaultRoot)]
         default: break
         }
+        // A plugin's environment: the server refuses its kind or destination from anyone else.
+        if managedBy != nil { o["kind"] = nil; o["ssh"] = nil }
         return .object(o)
     }
 
