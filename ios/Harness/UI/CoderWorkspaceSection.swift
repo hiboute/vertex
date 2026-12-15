@@ -21,6 +21,31 @@ struct CoderWorkspaceSection: View {
     private static let harness = ["x-harness": "1"]
     static let templateLabels: [String: String] = ["docker-node": "Node", "docker-python": "Python", "docker-go": "Go", "docker-universal": "Universal"]
 
+    /// A template of the person's Coder that can hold a project: `{name, displayName, description}`
+    /// from coder-devbox 2.2, a bare name from an older plugin.
+    struct Template: Hashable {
+        var name: String
+        var label: String
+        var description: String
+        static func list(_ v: JSONValue?) -> [Template] {
+            (v?.array ?? []).compactMap { t in
+                if let n = t.string { return Template(name: n, label: templateLabels[n] ?? n, description: "") }
+                guard let n = t["name"]?.string else { return nil }
+                let shown = t["displayName"]?.string ?? ""
+                return Template(name: n, label: shown.isEmpty ? n : shown, description: t["description"]?.string ?? "")
+            }
+        }
+    }
+
+    /// One of the person's existing workspaces a project can use (coder-devbox 2.2).
+    static func workspaceLine(_ w: JSONValue) -> String {
+        let name = w["name"]?.string ?? ""
+        let template = w["templateDisplayName"]?.string ?? w["template"]?.string ?? ""
+        let status = w["status"]?.string ?? ""
+        let extra = [template, status].filter { !$0.isEmpty }.joined(separator: ", ")
+        return extra.isEmpty ? name : "\(name) (\(extra))"
+    }
+
     private var workspace: JSONValue? { data?["workspace"] }
     private var exists: Bool { workspace?["exists"]?.bool ?? false }
     private var state: String { workspace?["state"]?.string ?? "" }
@@ -54,14 +79,34 @@ struct CoderWorkspaceSection: View {
 
     @ViewBuilder private var create: some View {
         let d = data?["defaults"]
-        let templates = (data?["templates"]?.array ?? []).compactMap(\.string)
+        let templates = Template.list(data?["templates"])
+        let mine = (data?["workspaces"]?.array ?? []).filter { $0["name"]?.string != nil }
         VStack(alignment: .leading, spacing: Space.s) {
-            Text(summary(d)).font(Typo.callout).foregroundStyle(Theme.secondary)
-            Picker("Template", selection: $template) {
-                ForEach(templates, id: \.self) { Text(Self.templateLabels[$0] ?? $0).tag($0) }
+            Text(summary(d, templates)).font(Typo.callout).foregroundStyle(Theme.secondary)
+            if templates.isEmpty {
+                Text(data?["templatesError"]?.string ?? "Your Coder has no template for a project workspace.")
+                    .font(Typo.footnote).foregroundStyle(Theme.danger)
+            } else if templates.count <= 4 && templates.allSatisfy({ $0.label.count <= 10 }) {
+                Picker("Template", selection: $template) {
+                    ForEach(templates, id: \.name) { Text($0.label).tag($0.name) }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("coder.template")
+            } else {
+                // Templates by the name Coder shows: too long or too many for a segmented control.
+                HStack {
+                    Text("Template").font(Typo.callout)
+                    Spacer(minLength: Space.s)
+                    Picker("Template", selection: $template) {
+                        ForEach(templates, id: \.name) { Text($0.label).tag($0.name) }
+                    }
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("coder.template")
+                }
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("coder.template")
+            if let t = templates.first(where: { $0.name == template }), !t.description.isEmpty {
+                Text(t.description).font(Typo.caption).foregroundStyle(Theme.tertiary)
+            }
             Button { Task { await createWorkspace(d) } } label: {
                 HStack(spacing: Space.s) {
                     if acting == "create" { RingSpinner(size: 14, color: Theme.onAccent) }
@@ -70,17 +115,36 @@ struct CoderWorkspaceSection: View {
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.ds(.primary))
-            .disabled(acting != nil || template.isEmpty)
+            .disabled(acting != nil || !templates.contains { $0.name == template })
             .accessibilityIdentifier("coder.create")
+            if !mine.isEmpty {
+                // Or one of the person's existing workspaces: Coder is not changed.
+                Menu {
+                    ForEach(Array(mine.enumerated()), id: \.offset) { _, w in
+                        Button(Self.workspaceLine(w)) { Task { await adopt(w["name"]?.string ?? "") } }
+                    }
+                } label: {
+                    HStack(spacing: Space.s) {
+                        if acting == "adopt" { RingSpinner(size: 14, color: Theme.brand) }
+                        Text(acting == "adopt" ? "Linking" : "Use one of your existing workspaces")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .menuStyle(.button)
+                .buttonStyle(.ds(.secondary))
+                .disabled(acting != nil)
+                .accessibilityIdentifier("coder.adopt")
+            }
         }
         .padding(.vertical, Space.xs)
-        .onAppear { if template.isEmpty { template = d?["template"]?.string ?? templates.first ?? "" } }
+        .onAppear { if template.isEmpty { template = d?["template"]?.string ?? templates.first?.name ?? "" } }
     }
 
-    private func summary(_ d: JSONValue?) -> String {
+    private func summary(_ d: JSONValue?, _ templates: [Template]) -> String {
         var parts: [String] = []
         let repo = d?["repoUrl"]?.string ?? ""
         parts.append(repo.isEmpty ? "No repository" : repo.replacingOccurrences(of: "https://github.com/", with: "").replacingOccurrences(of: ".git", with: ""))
+        if let t = templates.first(where: { $0.name == template }) { parts.append(t.label) }
         parts.append("Claude Code on the Spark")
         var brings: [String] = []
         if data?["context"]?["instructions"]?.bool == true { brings.append("instructions") }
@@ -230,6 +294,7 @@ struct CoderWorkspaceSection: View {
             } else {
                 Button { Task { await act("start") } } label: { Label("Start", systemImage: "play") }
             }
+            Button { Task { await act("forget") } } label: { Label("Unlink from this project", systemImage: "minus.circle") }
             Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
         } label: {
             Image(systemName: "ellipsis").padding(.horizontal, Space.xs)
@@ -262,6 +327,11 @@ struct CoderWorkspaceSection: View {
         var choices = d?.object ?? [:]
         choices["template"] = .string(template)
         await send(["action": .string("create"), "choices": .object(choices)], acting: "create")
+    }
+
+    private func adopt(_ name: String) async {
+        guard !name.isEmpty else { return }
+        await send(["action": .string("adopt"), "workspace": .string(name)], acting: "adopt")
     }
 
     private func act(_ action: String) async {
