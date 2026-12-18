@@ -71,9 +71,20 @@ struct PadRootView: View {
     @AppStorage(PadBrowser.widthKey) private var browserWidth = PadBrowser.defaultWidth
     @State private var windowWidth: CGFloat = 1376
 
+    /// The iPhone Duo opened like a book: the fold between the left and right pages.
+    @State private var hinge: DuoHinge?
+
+    /// The sidebar's width: the left page on an open Duo, narrower on another wide iPhone.
+    private var sidebarWidth: CGFloat {
+        if let hinge { return hinge.minX }
+        return DuoLayout.isPhone ? DuoLayout.sidebarWidth(window: windowWidth) : PadLayout.sidebarWidth
+    }
+
     /// Whether sidebar, chat and browser fit side by side (landscape, not portrait).
+    /// Never on the Duo's two pages: the browser takes the sidebar's page there.
     private var threePanesFit: Bool {
-        Double(windowWidth) - PadBrowser.minDetail - Double(PadLayout.sidebarWidth) >= PadBrowser.minWidth
+        guard hinge == nil else { return false }
+        return Double(windowWidth) - PadBrowser.minDetail - Double(sidebarWidth) >= PadBrowser.minWidth
     }
 
     /// Where they do not fit, the open browser takes the sidebar's place. Worked
@@ -82,35 +93,14 @@ struct PadRootView: View {
 
     /// The widest the browser can be while the chat keeps its minimum room.
     private var browserMax: Double {
-        Double(windowWidth) - PadBrowser.minDetail - (showSidebar ? Double(PadLayout.sidebarWidth) : 0)
+        Double(windowWidth) - PadBrowser.minDetail - (showSidebar ? Double(sidebarWidth) : 0)
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            if showSidebar {
-                DrawerView(open: { sid in leavePage(); store.open(sid) },
-                           newSession: { newSession() },
-                           openPanel: { webPage = $0; page = nil },
-                           show: { show($0) }, tabbed: true, mode: drawerMode,
-                           openProject: { id in openProject(id) },
-                           padTabs: true, padTab: tabRowSelection, selectTab: { select($0) })
-                    .frame(width: PadLayout.sidebarWidth)
-                    .overlay(alignment: .trailing) {
-                        Rectangle().fill(Theme.hairline).frame(width: 0.5).ignoresSafeArea()
-                    }
-                    .transition(.move(edge: .leading))
-            }
-            detail
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.bg.ignoresSafeArea())
-                .overlay(alignment: .top) { ConnectionBanner() }
-            if browserOpen {
-                PadPanelDivider(width: $browserWidth, maxWidth: max(PadBrowser.minWidth, browserMax))
-                PadBrowserPanel(close: toggleBrowser)
-                    .frame(width: max(PadBrowser.minWidth, min(browserWidth, browserMax)))
-                    .transition(.move(edge: .trailing))
-            }
+        Group {
+            if let hinge { book(hinge) } else { columns }
         }
+        .readsDuoHinge($hinge)
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { windowWidth = $0 }
         .background(Theme.bg.ignoresSafeArea())
         .environment(\.padLayout, true)
@@ -152,6 +142,62 @@ struct PadRootView: View {
         .alert("Something went wrong", isPresented: Binding(get: { store.lastError != nil }, set: { if !$0 { store.lastError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(store.lastError ?? "") }
+    }
+
+    /// The iPad (and a wide iPhone with no fold): sidebar, chat, then the browser on the right.
+    private var columns: some View {
+        HStack(spacing: 0) {
+            if showSidebar {
+                sidebar
+                    .frame(width: sidebarWidth)
+                    .overlay(alignment: .trailing) {
+                        Rectangle().fill(Theme.hairline).frame(width: 0.5).ignoresSafeArea()
+                    }
+                    .transition(.move(edge: .leading))
+            }
+            detail
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.bg.ignoresSafeArea())
+                .overlay(alignment: .top) { ConnectionBanner() }
+            if browserOpen {
+                PadPanelDivider(width: $browserWidth, maxWidth: max(PadBrowser.minWidth, browserMax))
+                PadBrowserPanel(close: toggleBrowser)
+                    .frame(width: max(PadBrowser.minWidth, min(browserWidth, browserMax)))
+                    .transition(.move(edge: .trailing))
+            }
+        }
+    }
+
+    /// The open iPhone Duo: two pages split at the fold. The left page holds the
+    /// sidebar, or the browser while it is open; the chat fills the right page,
+    /// and both pages when the left one is hidden.
+    private func book(_ hinge: DuoHinge) -> some View {
+        HStack(spacing: 0) {
+            if browserOpen {
+                PadBrowserPanel(close: toggleBrowser)
+                    .frame(width: hinge.minX)
+                    .transition(.move(edge: .leading))
+                DuoCrease(width: hinge.maxX - hinge.minX)
+            } else if showSidebar {
+                sidebar
+                    .frame(width: hinge.minX)
+                    .transition(.move(edge: .leading))
+                DuoCrease(width: hinge.maxX - hinge.minX)
+            }
+            detail
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.bg.ignoresSafeArea())
+                .overlay(alignment: .top) { ConnectionBanner() }
+        }
+    }
+
+    private var sidebar: some View {
+        DrawerView(open: { sid in leavePage(); store.open(sid) },
+                   newSession: { newSession() },
+                   openPanel: { webPage = $0; page = nil },
+                   show: { show($0) }, tabbed: true, mode: drawerMode,
+                   openProject: { id in openProject(id) },
+                   padTabs: true, padTab: tabRowSelection, selectTab: { select($0) })
     }
 
     @ViewBuilder private var detail: some View {
