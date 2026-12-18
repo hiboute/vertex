@@ -134,12 +134,7 @@ struct ChatView: View {
             // Chat and Trajectory, as the web's session tabs.
             HStack(spacing: Space.l) {
                 ForEach(["Chat", "Trajectory", "Versions"], id: \.self) { t in
-                    Button { tab = t } label: {
-                        Text(t).font(Typo.callout)
-                            .foregroundStyle(tab == t ? Theme.ink : Theme.secondary)
-                            .padding(.vertical, 6)
-                            .overlay(alignment: .bottom) { if tab == t { Rectangle().fill(Theme.ink).frame(height: 2) } }
-                    }
+                    Button { tab = t } label: { SessionTabLabel(title: t, on: tab == t) }
                 }
                 // The web's plugin actions beside the session tabs.
                 Menu {
@@ -837,6 +832,20 @@ struct ShareSheet: View {
 #if os(iOS)
 /// Follow the measured end of the rendered conversation. The streaming row,
 /// final Markdown, footer and keyboard can all change height independently.
+/// One of the Mac's session tabs (Chat, Trajectory, Versions), underlined when open.
+/// Its own view so the compiler checks it apart from the long chat body.
+private struct SessionTabLabel: View {
+    let title: String
+    let on: Bool
+
+    var body: some View {
+        Text(title).font(Typo.callout)
+            .foregroundStyle(on ? Theme.ink : Theme.secondary)
+            .padding(.vertical, 6)
+            .overlay(alignment: .bottom) { Rectangle().fill(on ? Theme.ink : Color.clear).frame(height: 2) }
+    }
+}
+
 private struct TranscriptViewport<Rows: View>: View {
     @Binding var following: Bool
     @ViewBuilder var rows: () -> Rows
