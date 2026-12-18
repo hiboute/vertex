@@ -2,8 +2,9 @@ import SwiftUI
 
 /// OpenBot as a native screen (web: the openbot plugin's page). The Bots of the
 /// self-hosted OpenBot (CopilotKit's AI coworkers), recent conversations and what
-/// needs you; a conversation with its replies, approvals and questions. Same routes
-/// as the web page: /api/openbot/overview, conversation, send, approve, respond, stop.
+/// needs you; a conversation with its replies, approvals and questions; then
+/// Routines, Memory, Skills, Artifacts and Apps (OpenBotSectionsView.swift). Same
+/// routes as the web page: /api/openbot/overview, conversation, send, approve, respond, stop.
 struct OpenBotView: View {
     @Environment(HarnessStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -71,6 +72,13 @@ struct OpenBotView: View {
                         }
                     }
                 } header: { Text("Conversations") }
+                Section {
+                    NavigationLink(value: OpenBotRoute.routines) { Label("Routines", systemImage: "calendar.badge.clock") }
+                    NavigationLink(value: OpenBotRoute.memory) { Label("Memory", systemImage: "brain") }
+                    NavigationLink(value: OpenBotRoute.skills) { Label("Skills", systemImage: "wand.and.stars") }
+                    NavigationLink(value: OpenBotRoute.artifacts) { Label("Artifacts", systemImage: "doc.richtext") }
+                    NavigationLink(value: OpenBotRoute.apps) { Label("Apps", systemImage: "square.grid.2x2") }
+                } header: { Text("Workspace") }
             }
             .refreshable { await load() }
             .background(Theme.bg)
@@ -78,6 +86,11 @@ struct OpenBotView: View {
                 switch route {
                 case .conversation(let id): OpenBotConversationView(conversationId: id, botId: nil, bots: botsById)
                 case .newConversation(let bot): OpenBotConversationView(conversationId: nil, botId: bot, bots: botsById)
+                case .routines: OpenBotRoutinesView(bots: botsById)
+                case .memory: OpenBotMemoryView(bots: botsById)
+                case .skills: OpenBotSkillsView()
+                case .artifacts: OpenBotArtifactsView(site: site)
+                case .apps: OpenBotAppsView(site: site)
                 }
             }
             #if os(macOS)
@@ -137,6 +150,7 @@ struct OpenBotView: View {
 enum OpenBotRoute: Hashable {
     case conversation(String)
     case newConversation(String)
+    case routines, memory, skills, artifacts, apps
 }
 
 /// A Bot's initial on a color picked from its seed, as on the web page.
