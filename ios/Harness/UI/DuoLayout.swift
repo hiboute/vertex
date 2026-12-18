@@ -61,7 +61,12 @@ private struct DuoHingeReader: View {
             let _ = pass
             Color.clear
                 .onChange(of: DuoHinge.vertical(in: proxy), initial: true) { _, new in
-                    if hinge != new { hinge = new }
+                    guard hinge != new else { return }
+                    // The pages appear in place: a late report must not slide the drawer
+                    // in over the chat page.
+                    var t = Transaction()
+                    t.disablesAnimations = true
+                    withTransaction(t) { hinge = new }
                 }
                 .onChange(of: proxy.size, initial: true) { _, new in size = new }
         }
