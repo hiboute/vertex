@@ -39,14 +39,22 @@ struct RootView: View {
 
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// The iPhone Duo opened like a book: the fold between its two pages (DuoLayout).
+    @State private var hinge: DuoHinge?
     #endif
+    /// The open Duo's drawer, put away with the header's sessions button.
+    @State private var duoDrawerHidden = false
 
     var body: some View {
         #if os(iOS)
         // The iPad at full width or a wide split: a sidebar beside the chat.
         // Narrow splits and Slide Over keep the phone's drawer.
-        if sizeClass == .regular {
+        // The iPhone Duo's inner display is regular width too, but stays an
+        // iPhone: the phone's screens, the drawer pinned on the left page.
+        if sizeClass == .regular && !DuoLayout.isPhone {
             PadRootView()
+        } else if DuoLayout.isPhone {
+            phone.environment(\.horizontalSizeClass, .compact)
         } else {
             phone
         }
@@ -55,42 +63,72 @@ struct RootView: View {
         #endif
     }
 
-    @ViewBuilder private var phone: some View {
-        let offset = max(0, min(width, (drawerOpen ? width : 0) + drag))
-        ZStack(alignment: .leading) {
-            Theme.drawerScrim.ignoresSafeArea()
+    /// The sessions drawer: slid over from the left on a phone, the left page of an open Duo.
+    private var drawer: some View {
+        DrawerView(open: { sid in store.open(sid); close() },
+                   newSession: { store.closeCurrent(); close() },
+                   openPanel: { webPanel = WebPanelLabel(label: $0) },
+                   newSessionClose: { close() },
+                   show: { show($0) }, tabbed: true, mode: drawerMode,
+                   openProject: { id in openProject(id) })
+    }
 
-            DrawerView(open: { sid in store.open(sid); close() },
-                       newSession: { store.closeCurrent(); close() },
-                       openPanel: { webPanel = WebPanelLabel(label: $0) },
-                       newSessionClose: { close() },
-                       show: { show($0) }, tabbed: true, mode: drawerMode,
-                       openProject: { id in openProject(id) })
-                .frame(width: width)
-                .offset(x: offset - width)
+    /// The open iPhone Duo's fold (DuoLayout), nil on any other screen.
+    private var book: DuoHinge? {
+        #if os(iOS)
+        hinge
+        #else
+        nil
+        #endif
+    }
 
-            main
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.bg.ignoresSafeArea())
-                // Closed, the clip reaches past the safe areas so the page's background runs under the
-                // status bar and the home indicator (clipping to the frame showed the drawer's scrim there).
-                .clipShape(RoundedRectangle(cornerRadius: offset > 0 ? Radius.panel : 0, style: .continuous)
-                    .inset(by: offset > 0 ? 0 : -200))
-                .shadow(color: .black.opacity(offset > 0 ? 0.08 : 0), radius: 16, x: -2)
-                .overlay {
-                    if offset > 0 {
-                        Color.black.opacity(0.18 * offset / width).ignoresSafeArea()
-                            .onTapGesture { close() }
-                            .accessibilityLabel("Close sessions")
-                    }
+    /// The phone: the drawer slides over from the left edge. On the open iPhone Duo
+    /// the drawer is pinned on the left page up to the fold and the tabs fill the
+    /// right page (both pages while the drawer is put away). One view tree for both,
+    /// so folding or turning the phone keeps the screens' state (a draft being typed).
+    private var phoneLayout: some View {
+        let pinned = book
+        let offset = pinned == nil ? max(0, min(width, (drawerOpen ? width : 0) + drag)) : 0
+        return HStack(spacing: 0) {
+            if let pinned, !duoDrawerHidden {
+                drawer
+                    .frame(width: pinned.minX)
+                    .transition(.move(edge: .leading))
+                DuoCrease(width: pinned.maxX - pinned.minX)
+            }
+            ZStack(alignment: .leading) {
+                if pinned == nil {
+                    Theme.drawerScrim.ignoresSafeArea()
+
+                    drawer
+                        .frame(width: width)
+                        .offset(x: offset - width)
                 }
-                .offset(x: offset)
+
+                main
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.bg.ignoresSafeArea())
+                    // Closed, the clip reaches past the safe areas so the page's background runs under the
+                    // status bar and the home indicator (clipping to the frame showed the drawer's scrim there).
+                    .clipShape(RoundedRectangle(cornerRadius: offset > 0 ? Radius.panel : 0, style: .continuous)
+                        .inset(by: offset > 0 ? 0 : -200))
+                    .shadow(color: .black.opacity(offset > 0 ? 0.08 : 0), radius: 16, x: -2)
+                    .overlay {
+                        if offset > 0 {
+                            Color.black.opacity(0.18 * offset / width).ignoresSafeArea()
+                                .onTapGesture { close() }
+                                .accessibilityLabel("Close sessions")
+                        }
+                    }
+                    .offset(x: offset)
+            }
         }
         // Lists on the Code screen also recognize drags. Let an edge swipe
         // open the drawer there without taking over vertical scrolling.
         .simultaneousGesture(
             DragGesture(minimumDistance: 18)
                 .onChanged { g in
+                    guard book == nil else { return }
                     guard drag != 0 || abs(g.translation.width) > abs(g.translation.height) else { return }
                     // Open from the left edge, close from anywhere when open.
                     if !drawerOpen && g.startLocation.x < 32 && drag == 0 { dismissKeyboard() }
@@ -105,6 +143,15 @@ struct RootView: View {
                     }
                 }
         )
+    }
+
+    @ViewBuilder private var phone: some View {
+        phoneLayout
+        #if os(iOS)
+        .readsDuoHinge($hinge)
+        .onChange(of: hinge) { _, _ in drawerOpen = false; drag = 0 }
+        #endif
+
         .sheet(item: $sheet) { s in
             Group {
             switch s {
@@ -145,6 +192,9 @@ struct RootView: View {
             guard Demo.isOn, let screen = Demo.screen else { return }
             switch screen {
             case "drawer": drawerOpen = true
+            #if os(iOS)
+            case "nosidebar": duoDrawerHidden = true
+            #endif
             case "workspaces": sheet = .workspaces
             case "archived": sheet = .archived
             case "settings": sheet = .settings
@@ -328,6 +378,10 @@ struct RootView: View {
 
     private func openDrawer() {
         dismissKeyboard()
+        #if os(iOS)
+        // The open Duo keeps the drawer on its left page: the button puts it away and back.
+        if hinge != nil { withAnimation(Motion.slow) { duoDrawerHidden.toggle() }; return }
+        #endif
         withAnimation(Motion.slow) { drawerOpen = true }
     }
 
