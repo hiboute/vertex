@@ -1,6 +1,7 @@
-#if os(iOS)
 import SwiftUI
+#if os(iOS)
 import UIKit
+#endif
 
 /// The fold of the iPhone Duo's inner display, in the root view's coordinates.
 /// Opened like a book (landscape, 951 x 669 pt), the fold runs down the middle
@@ -18,7 +19,7 @@ struct DuoHinge: Equatable {
     /// held upright), or a system before iOS 27.1. Inactive folds count too, so
     /// the pages keep their widths while the phone is held flat.
     static func vertical(in proxy: GeometryProxy) -> DuoHinge? {
-        #if compiler(>=6.3)
+        #if os(iOS) && compiler(>=6.3)
         if #available(iOS 27.1, *) {
             let width = proxy.size.width
             for region in proxy.reservedRegions(kind: .division, options: .includeInactive) {
@@ -33,6 +34,7 @@ struct DuoHinge: Equatable {
     }
 }
 
+#if os(iOS)
 enum DuoLayout {
     /// The iPhone idiom: on the Duo's inner display (regular width) the app keeps
     /// the phone's screens rather than the iPad's sidebar layout (RootView).
@@ -52,6 +54,8 @@ extension View {
     }
 }
 
+#endif
+
 /// The fold between the two pages: the chat's background with a hairline on
 /// the crease, so the pages read as two sheets of one book.
 struct DuoCrease: View {
@@ -65,4 +69,3 @@ struct DuoCrease: View {
             .accessibilityHidden(true)
     }
 }
-#endif

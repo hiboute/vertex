@@ -41,9 +41,9 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// The iPhone Duo opened like a book: the fold between its two pages (DuoLayout).
     @State private var hinge: DuoHinge?
+    #endif
     /// The open Duo's drawer, put away with the header's sessions button.
     @State private var duoDrawerHidden = false
-    #endif
 
     var body: some View {
         #if os(iOS)
