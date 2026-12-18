@@ -44,11 +44,32 @@ enum DuoLayout {
 extension View {
     /// Keeps `hinge` set to the vertical fold under this view (DuoHinge.vertical).
     func readsDuoHinge(_ hinge: Binding<DuoHinge?>) -> some View {
-        background {
-            GeometryReader { proxy in
-                Color.clear.onChange(of: DuoHinge.vertical(in: proxy), initial: true) { _, new in
-                    if hinge.wrappedValue != new { hinge.wrappedValue = new }
+        background { DuoHingeReader(hinge: hinge) }
+    }
+}
+
+/// Reads the fold under its area. The system reports the fold a few layout passes
+/// after a launch or a size change (open, fold, turn), and a later report brings no
+/// new size, so the reader asks again a few times after each size change.
+private struct DuoHingeReader: View {
+    @Binding var hinge: DuoHinge?
+    @State private var pass = 0
+    @State private var size: CGSize = .zero
+
+    var body: some View {
+        GeometryReader { proxy in
+            let _ = pass
+            Color.clear
+                .onChange(of: DuoHinge.vertical(in: proxy), initial: true) { _, new in
+                    if hinge != new { hinge = new }
                 }
+                .onChange(of: proxy.size, initial: true) { _, new in size = new }
+        }
+        .task(id: size) {
+            for _ in 0..<8 {
+                try? await Task.sleep(for: .milliseconds(250))
+                if Task.isCancelled { return }
+                pass += 1
             }
         }
     }
