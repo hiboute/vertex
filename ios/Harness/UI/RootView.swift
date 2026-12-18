@@ -73,56 +73,62 @@ struct RootView: View {
                    openProject: { id in openProject(id) })
     }
 
-    #if os(iOS)
-    /// The open iPhone Duo: the phone's drawer on the left page, the fold, then the
-    /// phone's tabs on the right page; both pages for the tabs while the drawer is put away.
-    private func book(_ hinge: DuoHinge) -> some View {
-        HStack(spacing: 0) {
-            if !duoDrawerHidden {
-                drawer
-                    .frame(width: hinge.minX)
-                    .transition(.move(edge: .leading))
-                DuoCrease(width: hinge.maxX - hinge.minX)
-            }
-            main
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.bg.ignoresSafeArea())
-        }
+    /// The open iPhone Duo's fold (DuoLayout), nil on any other screen.
+    private var book: DuoHinge? {
+        #if os(iOS)
+        hinge
+        #else
+        nil
+        #endif
     }
-    #endif
 
-    /// The phone: the drawer slides over from the left edge.
-    private var sliding: some View {
-        let offset = max(0, min(width, (drawerOpen ? width : 0) + drag))
-        return ZStack(alignment: .leading) {
-            Theme.drawerScrim.ignoresSafeArea()
+    /// The phone: the drawer slides over from the left edge. On the open iPhone Duo
+    /// the drawer is pinned on the left page up to the fold and the tabs fill the
+    /// right page (both pages while the drawer is put away). One view tree for both,
+    /// so folding or turning the phone keeps the screens' state (a draft being typed).
+    private var phoneLayout: some View {
+        let pinned = book
+        let offset = pinned == nil ? max(0, min(width, (drawerOpen ? width : 0) + drag)) : 0
+        return HStack(spacing: 0) {
+            if let pinned, !duoDrawerHidden {
+                drawer
+                    .frame(width: pinned.minX)
+                    .transition(.move(edge: .leading))
+                DuoCrease(width: pinned.maxX - pinned.minX)
+            }
+            ZStack(alignment: .leading) {
+                if pinned == nil {
+                    Theme.drawerScrim.ignoresSafeArea()
 
-            drawer
-                .frame(width: width)
-                .offset(x: offset - width)
-
-            main
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.bg.ignoresSafeArea())
-                // Closed, the clip reaches past the safe areas so the page's background runs under the
-                // status bar and the home indicator (clipping to the frame showed the drawer's scrim there).
-                .clipShape(RoundedRectangle(cornerRadius: offset > 0 ? Radius.panel : 0, style: .continuous)
-                    .inset(by: offset > 0 ? 0 : -200))
-                .shadow(color: .black.opacity(offset > 0 ? 0.08 : 0), radius: 16, x: -2)
-                .overlay {
-                    if offset > 0 {
-                        Color.black.opacity(0.18 * offset / width).ignoresSafeArea()
-                            .onTapGesture { close() }
-                            .accessibilityLabel("Close sessions")
-                    }
+                    drawer
+                        .frame(width: width)
+                        .offset(x: offset - width)
                 }
-                .offset(x: offset)
+
+                main
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.bg.ignoresSafeArea())
+                    // Closed, the clip reaches past the safe areas so the page's background runs under the
+                    // status bar and the home indicator (clipping to the frame showed the drawer's scrim there).
+                    .clipShape(RoundedRectangle(cornerRadius: offset > 0 ? Radius.panel : 0, style: .continuous)
+                        .inset(by: offset > 0 ? 0 : -200))
+                    .shadow(color: .black.opacity(offset > 0 ? 0.08 : 0), radius: 16, x: -2)
+                    .overlay {
+                        if offset > 0 {
+                            Color.black.opacity(0.18 * offset / width).ignoresSafeArea()
+                                .onTapGesture { close() }
+                                .accessibilityLabel("Close sessions")
+                        }
+                    }
+                    .offset(x: offset)
+            }
         }
         // Lists on the Code screen also recognize drags. Let an edge swipe
         // open the drawer there without taking over vertical scrolling.
         .simultaneousGesture(
             DragGesture(minimumDistance: 18)
                 .onChanged { g in
+                    guard book == nil else { return }
                     guard drag != 0 || abs(g.translation.width) > abs(g.translation.height) else { return }
                     // Open from the left edge, close from anywhere when open.
                     if !drawerOpen && g.startLocation.x < 32 && drag == 0 { dismissKeyboard() }
@@ -140,13 +146,7 @@ struct RootView: View {
     }
 
     @ViewBuilder private var phone: some View {
-        Group {
-            #if os(iOS)
-            if let hinge { book(hinge) } else { sliding }
-            #else
-            sliding
-            #endif
-        }
+        phoneLayout
         #if os(iOS)
         .readsDuoHinge($hinge)
         .onChange(of: hinge) { _, _ in drawerOpen = false; drag = 0 }
