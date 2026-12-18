@@ -4,8 +4,8 @@ import UIKit
 
 /// The fold of the iPhone Duo's inner display, in the root view's coordinates.
 /// Opened like a book (landscape, 951 x 669 pt), the fold runs down the middle
-/// and splits the screen into two phone-sized pages: PadRootView puts the
-/// sidebar (or the browser) on the left page and the chat on the right one.
+/// and splits the screen into two phone-sized pages: RootView pins the phone's
+/// drawer on the left page and shows the phone's tabs on the right one.
 /// Folded, the outer display is a compact iPhone screen and the phone layout applies.
 struct DuoHinge: Equatable {
     /// Where the left page ends: the fold's region starts here.
@@ -34,16 +34,9 @@ struct DuoHinge: Equatable {
 }
 
 enum DuoLayout {
-    /// An iPhone at regular width: the Duo's inner display, which reports the
-    /// phone idiom while being nearly as wide as an iPad mini.
+    /// The iPhone idiom: on the Duo's inner display (regular width) the app keeps
+    /// the phone's screens rather than the iPad's sidebar layout (RootView).
     @MainActor static var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
-
-    /// The sidebar on a wide iPhone with no fold between two pages (the open Duo
-    /// held upright, 669 pt wide): narrower than the iPad's, so the chat keeps
-    /// about a phone's width beside it.
-    static func sidebarWidth(window: CGFloat) -> CGFloat {
-        min(PadLayout.sidebarWidth, max(280, (window * 0.42).rounded()))
-    }
 }
 
 extension View {
