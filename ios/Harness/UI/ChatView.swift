@@ -265,13 +265,7 @@ struct ChatView: View {
         }
         .onChange(of: text) { _, new in draftSync?.changed(new) }
         // A reply to one of the coordinator's messages, as Claude's Reply.
-        .alert("Reply to this message", isPresented: Binding(get: { replyTarget != nil }, set: { if !$0 { replyTarget = nil } }), presenting: replyTarget) { target in
-            TextField("Your reply", text: $replyText)
-            Button("Cancel", role: .cancel) { replyTarget = nil }
-            Button("Send") { sendReply(target) }
-        } message: { target in
-            Text(String(target.text.prefix(140)))
-        }
+        .coordinatorReplyAlert(target: $replyTarget, text: $replyText) { sendReply($0) }
         // A thread of a project shows its steps at the end; a project chat its thread links and reactions.
         .task(id: controller.sessionId) {
             guard controller.subagent == nil else { projectRole = nil; return }
@@ -924,5 +918,21 @@ private struct SessionTabLabel: View {
             .foregroundStyle(on ? Theme.ink : Theme.secondary)
             .padding(.vertical, 6)
             .overlay(alignment: .bottom) { Rectangle().fill(on ? Theme.ink : Color.clear).frame(height: 2) }
+    }
+}
+
+/// The Reply alert of a coordinator message, as its own modifier: inline in the
+/// chat body it pushed that expression past the type checker's time limit.
+private extension View {
+    func coordinatorReplyAlert(target: Binding<CoordinatorMessageTarget?>, text: Binding<String>,
+                               send: @escaping (CoordinatorMessageTarget) -> Void) -> some View {
+        let shown = Binding<Bool>(get: { target.wrappedValue != nil }, set: { if !$0 { target.wrappedValue = nil } })
+        return alert("Reply to this message", isPresented: shown, presenting: target.wrappedValue) { (t: CoordinatorMessageTarget) in
+            TextField("Your reply", text: text)
+            Button("Cancel", role: .cancel) { target.wrappedValue = nil }
+            Button("Send") { send(t) }
+        } message: { (t: CoordinatorMessageTarget) in
+            Text(String(t.text.prefix(140)))
+        }
     }
 }
