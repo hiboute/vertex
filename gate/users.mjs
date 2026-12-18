@@ -89,13 +89,14 @@ const PASS_ENV = [
 ]
 
 // What the plugins people install from an index read, handed to admins only: the addresses and
-// keys of the deployment's own services (Coder's address, Nod, the Spark Console, Steel's admin
+// keys of the deployment's own services (Coder's address, Nod, OpenBot, the Spark Console, Steel's admin
 // viewer, the studio, Voicebox). A member's dsh never gets one; each person adds their own key in
 // the plugin's settings where a plugin offers that (Steel, Coder). The list is fixed here, not read from the plugins, so a plugin
 // a person installs never decides which of the deployment's variables reach a dsh.
 export const ADMIN_ENV = [
   'CODER_URL',
   'NOD_URL', 'NOD_PUBLIC_HOST', 'NOD_AUTH_TOKEN',
+  'OPENBOT_URL', 'OPENBOT_PUBLIC_HOST', 'OPENBOT_API_KEY',
   'SPARK_CONSOLE_URL', 'SPARK_CONSOLE_TOKEN', 'SPARK_CONSOLE_ACCESS_ID', 'SPARK_CONSOLE_ACCESS_SECRET',
   'STEEL_API_URL', 'STEEL_VIEWER_URL',
   'STUDIO_CONSOLE_URL', 'STUDIO_CONSOLE_TOKEN', 'STUDIO_MAX_GB', 'STUDIO_COMFY_URL', 'STUDIO_COMFY_PAIR_URL', 'STUDIO_PAIR',
