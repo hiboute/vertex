@@ -12,7 +12,7 @@ struct RootView: View {
     struct WebPanelLabel: Identifiable { var label: String; var id: String { label } }
 
     enum Sheet: String, Identifiable, CaseIterable {
-        case settings, workspaces, jobs, plugins, archived, connectors, automation, sparks, studio, voice, train, projects, artifacts, knowledge, runners, capabilities, nod, investigations, today, compute, redteam
+        case settings, workspaces, jobs, plugins, archived, connectors, automation, sparks, studio, voice, train, projects, artifacts, knowledge, runners, capabilities, nod, openbot, investigations, today, compute, redteam
         var id: String { rawValue }
 
         /// The optional plugin behind a page, nil for the pages every harness has.
@@ -123,6 +123,7 @@ struct RootView: View {
             case .today: TodayView()
             case .investigations: InvestigationsView()
             case .nod: NodView()
+            case .openbot: OpenBotView()
             case .capabilities: CapabilitiesView()
             case .runners: RunnersView()
             case .automation: AutomationTasksView(onOpen: { sid in sheet = nil; store.open(sid); close() })
