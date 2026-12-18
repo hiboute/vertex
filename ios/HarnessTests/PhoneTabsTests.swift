@@ -60,6 +60,7 @@ final class PhoneTabsTests: XCTestCase {
         XCTAssertEqual(WebSidebar.native("Runners & previews"), .runners)
         XCTAssertEqual(WebSidebar.native("Capabilities"), .capabilities)
         XCTAssertEqual(WebSidebar.native("Nod"), .nod)
+        XCTAssertEqual(WebSidebar.native("OpenBot"), .openbot)
         XCTAssertEqual(WebSidebar.native("Investigations"), .investigations)
         XCTAssertEqual(WebSidebar.native("Today"), .today)
         XCTAssertEqual(WebSidebar.native("Compute"), .compute)
