@@ -77,7 +77,22 @@ struct RootView: View {
                    openPanel: { webPanel = WebPanelLabel(label: $0) },
                    newSessionClose: { close() },
                    show: { show($0) }, tabbed: true, mode: drawerMode,
-                   openProject: { id in openProject(id) })
+                   openProject: { id in openProject(id) },
+                   padTabs: true,
+                   padTab: store.current == nil ? PhoneTab.shown(tab, FeatureAvailability.shared) : nil,
+                   selectTab: { selectFromDrawer($0) })
+    }
+
+    /// A tab row of the drawer: the same as tapping that tab in the tab bar, then the drawer closes.
+    private func selectFromDrawer(_ t: PhoneTab) {
+        if store.current != nil { store.closeCurrent() }
+        if t == tab {
+            if t == .code { withAnimation(Motion.standard) { composingCode = false } }
+            if t == .projects { projectsHome += 1 }
+        } else {
+            withAnimation(Motion.standard) { tab = t }
+        }
+        close()
     }
 
     /// The open Duo's drawer is pinned on its left page, except while a project

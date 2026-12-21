@@ -19,8 +19,9 @@ struct DrawerView: View {
     /// Open a pinned project (its page, where its sessions are).
     var openProject: (String) -> Void = { _ in }
     #if os(iOS)
-    /// The iPad sidebar: the iPhone's tabs as its first rows (as the Claude app on the iPad),
-    /// the one on screen highlighted (none while a page is open), and what a tap does.
+    /// The app's tabs as the side menu's first rows (as the Claude app's side menu), on the iPad
+    /// sidebar and the phone and Duo drawer: the one on screen highlighted (none while a page or
+    /// conversation is open), and what a tap does.
     var padTabs = false
     var padTab: PhoneTab? = nil
     var selectTab: (PhoneTab) -> Void = { _ in }
@@ -654,7 +655,7 @@ struct DrawerView: View {
     }
 
     #if os(iOS)
-    /// A tab of the iPad sidebar: its icon and name, highlighted while on screen.
+    /// A tab of the side menu (iPad sidebar, phone and Duo drawer): its icon and name, highlighted while on screen.
     private func tabRow(_ t: PhoneTab) -> some View {
         let selected = padTab == t
         return Button { selectTab(t) } label: {
