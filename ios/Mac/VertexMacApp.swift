@@ -174,7 +174,7 @@ struct MacContent: View {
         }
         .onChange(of: phase) { _, p in
             store.notifier.isActive = p == .active
-            if p == .active, store.auth.state == .signedIn { store.mux.kick(); Task { await store.refresh() } }
+            if p == .active, store.auth.state == .signedIn { store.resume() }
         }
     }
 }
@@ -215,6 +215,10 @@ struct VertexCommands: Commands {
             Button("Toggle Sidebar") { flip("mac.sidebarOpen", default: true) }.keyboardShortcut("s", modifiers: [.command, .control])
             Button("Toggle Browser") { flip("mac.browserOpen", default: false); off("mac.logOpen") }.keyboardShortcut("b", modifiers: [.command, .option])
             Button("Toggle Session Log") { flip("mac.logOpen", default: false); off("mac.browserOpen") }.keyboardShortcut("l", modifiers: [.command, .option])
+            Divider()
+            Button("Bigger Text") { TextSize.change(by: 1, store: connection.store) }.keyboardShortcut("+")
+            Button("Smaller Text") { TextSize.change(by: -1, store: connection.store) }.keyboardShortcut("-")
+            Button("Actual Size") { TextSize.change(by: 0, store: connection.store) }.keyboardShortcut("0")
             Divider()
         }
         // The web's session shortcuts.

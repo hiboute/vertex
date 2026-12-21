@@ -6,6 +6,9 @@ struct ApprovalCard: View {
     var toolArgs: JSONValue?
     var decide: (_ allow: Bool) -> Void
     @State private var busy = false
+    #if os(macOS)
+    @State private var keys = QuietKeyboard()
+    #endif
 
     var body: some View {
         if case .approval(let tool, _, let reason) = request.kind {
@@ -36,12 +39,12 @@ struct ApprovalCard: View {
                     Button("Reject") { busy = true; Haptics.reject(); decide(false) }
                         .buttonStyle(.ds(.secondary))
                         #if os(macOS)
-                        .keyboardShortcut(.cancelAction).help("Reject (Esc)")
+                        .keyboardShortcut(keys.isQuiet ? .cancelAction : nil).help("Reject (Esc)")
                         #endif
                     Button("Allow once") { busy = true; Haptics.approve(); decide(true) }
                         .buttonStyle(.ds(.primary))
                         #if os(macOS)
-                        .keyboardShortcut(.defaultAction).help("Allow once (Return)")
+                        .keyboardShortcut(keys.isQuiet ? .defaultAction : nil).help("Allow once (Return)")
                         #endif
                 }
                 .disabled(busy)
@@ -53,6 +56,13 @@ struct ApprovalCard: View {
             .padding(.horizontal, Space.m).padding(.bottom, Space.s)
             .foregroundStyle(Theme.ink)
             .onChange(of: request.id) { _, _ in busy = false }
+            #if os(macOS)
+            // The card takes the composer's place, maybe in the middle of a sentence:
+            // Return and Esc answer it only once the typing has stopped.
+            .onAppear { keys.start() }
+            .onChange(of: request.id) { _, _ in keys.start() }
+            .onDisappear { keys.stop() }
+            #endif
         }
     }
 

@@ -47,6 +47,15 @@ mode and `TEST_RUNNER_VERTEX_LOOK_THEME` for a local theme directory.
 The gallery uses the demo account. Optional tabs in the app depend on the
 connected profile.
 
+Keyboard and reading in a Mac chat: the caret is in the composer when a chat
+opens. Return sends, Shift-Return starts a new line, ⌘Return does the other busy
+behavior. In the `@` and `/` lists, the arrows move, Return or Tab picks and Esc
+closes. The conversation follows the newest message until you scroll up, and the
+arrow button goes back to it (`TranscriptViewport`, `Mac/PersonScroll.swift`).
+Return and Esc answer a permission request only once no key was pressed for a
+second (`Mac/QuietKeyboard.swift`). ⌘+, ⌘- and ⌘0 change the text size, the same
+setting as Settings > General > Font size.
+
 The browser panel (the header's globe, ⌥⌘B) is the server's own Steel panel,
 the web app's "Steel browser" tab (`Mac/SteelPanel.swift`, shared logic in
 `Harness/Core/SteelWebPanel.swift`, as the iPad's `PadBrowserPanel`). It loads the

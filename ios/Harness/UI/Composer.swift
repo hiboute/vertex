@@ -39,6 +39,9 @@ struct Composer: View {
     /// The highlighted row of the @ list, and the text Esc closed it on.
     @State private var mentionPick = 0
     @State private var mentionDismissed: String?
+    /// The same for the slash command list.
+    @State private var commandPick = 0
+    @State private var commandDismissed: String?
     /// ⌘V of a picture or of copied files while the field has focus.
     @State private var paste = ComposerPaste()
     #endif
@@ -75,6 +78,7 @@ struct Composer: View {
             paste.count = { files.wrappedValue.count }
             paste.active = focused
             paste.start()
+            focusField()
         }
         .onDisappear { paste.stop() }
         // Dropped on the card around the field: Finder files, or a picture from another app.
@@ -91,6 +95,7 @@ struct Composer: View {
             }
             if Mentions.query(in: old) != Mentions.query(in: new) { mentionPick = 0 }
             if mentionQuery != nil { mentions?.loadIfNeeded() }
+            if text.hasPrefix("/") { commandPick = 0 } else { commandDismissed = nil }
         }
         #else
         .sheet(isPresented: $showMenu, onDismiss: performPicked) {
@@ -203,22 +208,26 @@ struct Composer: View {
                 .focused($focused)
                 .padding(.horizontal, 6).padding(.top, 6).padding(.bottom, 4)
                 .frame(minHeight: 40, alignment: .topLeading)
-                // The @ list: arrows move, Return or Tab picks, Esc closes it.
+                // The @ and / lists: arrows move, Return or Tab picks, Esc closes them.
                 // Keys that an input method is composing with stay with it.
-                .onKeyPress(.downArrow) { composing ? .ignored : moveMention(1) }
-                .onKeyPress(.upArrow) { composing ? .ignored : moveMention(-1) }
-                .onKeyPress(.tab) { !composing && acceptMention() ? .handled : .ignored }
+                .onKeyPress(.downArrow) { composing ? .ignored : movePick(1) }
+                .onKeyPress(.upArrow) { composing ? .ignored : movePick(-1) }
+                .onKeyPress(.tab) { !composing && (acceptMention() || acceptCommand()) ? .handled : .ignored }
                 .onKeyPress(.return, phases: .down) { press in
-                    guard press.modifiers.isEmpty, !composing, acceptMention() else { return .ignored }
+                    guard !composing else { return .ignored }
+                    // Shift-Return starts a new line, as on the web.
+                    if press.modifiers.contains(.shift) { return newLine() }
+                    guard press.modifiers.isEmpty, acceptMention() || completeCommand() else { return .ignored }
                     return .handled
                 }
                 .onKeyPress(.escape) {
-                    guard showMentionList, !composing else { return .ignored }
-                    mentionDismissed = text
-                    return .handled
+                    guard !composing else { return .ignored }
+                    if showMentionList { mentionDismissed = text; return .handled }
+                    if !matchingCommands.isEmpty { commandDismissed = text; return .handled }
+                    return .ignored
                 }
                 .onSubmit {
-                    if acceptMention() { return }
+                    if acceptMention() || completeCommand() { return }
                     if canSend { stopTalking(); onSend(running && AppPrefs.steerWhileBusy) }
                 }
                 .accessibilityIdentifier("composer.field")
@@ -389,6 +398,50 @@ struct Composer: View {
         return mentions.loading || !matchingMentions.isEmpty
     }
 
+    /// The caret in the field as the composer appears (a chat opens, a request was answered),
+    /// unless the person is typing somewhere else.
+    private func focusField() {
+        Task { @MainActor in
+            // After the view that was there has gone, with its field.
+            try? await Task.sleep(for: .milliseconds(50))
+            if !(NSApp.keyWindow?.firstResponder is NSText) { focused = true }
+        }
+    }
+
+    private func newLine() -> KeyPress.Result {
+        if let field = NSApp.keyWindow?.firstResponder as? NSTextView {
+            field.insertNewlineIgnoringFieldEditor(nil)
+        } else {
+            // Never let it go on as a plain Return, which sends.
+            text += "\n"
+        }
+        return .handled
+    }
+
+    private func movePick(_ by: Int) -> KeyPress.Result {
+        if moveMention(by) == .handled { return .handled }
+        let n = matchingCommands.count
+        guard n > 0 else { return .ignored }
+        commandPick = ((commandPick + by) % n + n) % n
+        return .handled
+    }
+
+    /// Put the highlighted command in the field; false when no list is shown.
+    private func acceptCommand() -> Bool {
+        let rows = matchingCommands
+        guard !rows.isEmpty else { return false }
+        pickCommand(rows[min(max(commandPick, 0), rows.count - 1)])
+        return true
+    }
+
+    /// Return completes an unfinished command; one typed in full is sent as it is.
+    private func completeCommand() -> Bool {
+        let rows = matchingCommands
+        guard !rows.isEmpty else { return false }
+        let c = rows[min(max(commandPick, 0), rows.count - 1)]
+        return text == "/" + c.name ? false : acceptCommand()
+    }
+
     private func moveMention(_ by: Int) -> KeyPress.Result {
         let n = matchingMentions.count
         guard n > 0 else { return .ignored }
@@ -538,21 +591,47 @@ struct Composer: View {
     // MARK: Slash commands
 
     private var matchingCommands: [SlashCommand] {
-        guard text.hasPrefix("/"), !text.contains(" ") else { return [] }
+        guard text.hasPrefix("/"), !text.contains(where: \.isWhitespace) else { return [] }
+        #if os(macOS)
+        if text == commandDismissed { return [] }
+        #endif
         let q = text.dropFirst().lowercased()
         return commands.filter { q.isEmpty || $0.name.lowercased().hasPrefix(q) }
     }
 
+    private func pickCommand(_ c: SlashCommand) {
+        text = "/\(c.name) "
+        #if os(macOS)
+        focused = true
+        #endif
+    }
+
+    /// The rows on show: five on the phone; on the Mac eight, which follow the highlighted one.
+    static func visible(_ count: Int, pick: Int, limit: Int) -> Range<Int> {
+        let start = min(max(0, pick - limit + 1), max(0, count - limit))
+        return start..<min(count, start + limit)
+    }
+
     private var commandList: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(matchingCommands.prefix(5)) { c in
-                Button { text = "/\(c.name) " } label: {
+        let all = matchingCommands
+        #if os(macOS)
+        let pick = min(max(commandPick, 0), max(0, all.count - 1))
+        let rows = Self.visible(all.count, pick: pick, limit: 8)
+        #else
+        let pick = -1
+        let rows = Self.visible(all.count, pick: 0, limit: 5)
+        #endif
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(zip(rows, all[rows])), id: \.1.id) { i, c in
+                Button { pickCommand(c) } label: {
                     HStack {
                         Text("/\(c.name)").font(.scaled(size: 15, weight: .medium, design: .monospaced))
                         Text(c.summary ?? "").font(Typo.footnote).foregroundStyle(Theme.tertiary).lineLimit(1)
                         Spacer()
                     }
-                    .padding(.horizontal, 6).frame(minHeight: 36).contentShape(Rectangle())
+                    .padding(.horizontal, 6).frame(minHeight: 36)
+                    .background(i == pick ? Theme.sunken : Color.clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .contentShape(Rectangle())
                 }
                 .foregroundStyle(Theme.ink)
             }
