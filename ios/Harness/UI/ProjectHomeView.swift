@@ -62,6 +62,9 @@ struct ProjectHomeView: View {
     @State private var threadSplitDrag: CGFloat = 0
     @State private var pageWidth: CGFloat = 0
     private var columns: Bool { duoInner && close != nil }
+    /// The open Duo: the Threads list on the right page beside the project chat, as Claude's.
+    @State private var threadsPanel = false
+    private var threadsInPanel: Bool { columns && threadsPanel && tab != .threads }
     @State private var model: ProjectThreadsModel
     @State private var tab: ProjectHomeTab
     /// The thread open over the tabs (iPhone).
@@ -137,7 +140,7 @@ struct ProjectHomeView: View {
             Group {
                 // A thread shows above the bar, as a chat above the app's tabs: a tap on the bar
                 // leaves the thread for the projects list or another tab of the app.
-                if let thread, columns {
+                if columns, thread != nil || threadsPanel {
                     threadColumns(thread)
                 } else if let thread {
                     threadScreen(thread)
@@ -165,7 +168,7 @@ struct ProjectHomeView: View {
             PhoneTabBar(tab: .constant(.projects), tapped: leaveProject, vertical: TabMetrics.railBar(rail))
         }
         // The open Duo: the chat and the thread take both pages, the app's drawer slides over them.
-        .preference(key: DuoColumnsKey.self, value: columns && thread != nil)
+        .preference(key: DuoColumnsKey.self, value: columns && (thread != nil || threadsPanel))
         .background(Theme.bg.ignoresSafeArea())
         .environment(\.projectThreadNavigation, ProjectThreadNavigation(openThread: { openThread($0) }, openProjectChat: {
             closeThread()
@@ -203,7 +206,7 @@ struct ProjectHomeView: View {
         // Sheets, the file picker and confirmations hang on the page, never inside a List section.
         .sheet(isPresented: $newThread) {
             NewThreadSheet(projectId: project.id) { sid in
-                tab = .threads
+                if columns { threadsPanel = true } else { tab = .threads }
                 openThread(sid)
                 Task { await model.load(store) }
             }
@@ -372,7 +375,12 @@ struct ProjectHomeView: View {
             .accessibilityLabel("\(project.name), project menu")
             .accessibilityIdentifier("project.titleMenu")
             Spacer(minLength: Space.s)
-            Button { withAnimation(Motion.standard) { tab = .threads } } label: {
+            Button {
+                withAnimation(Motion.standard) {
+                    // The open Duo: the list opens on the right page, the chat stays on the left.
+                    if columns { threadsPanel = true } else { tab = .threads }
+                }
+            } label: {
                 // A narrow column (the open Duo's divider dragged in) drops the count, then the word,
                 // rather than truncating both the pill and the project's name.
                 ViewThatFits(in: .horizontal) {
@@ -455,8 +463,13 @@ struct ProjectHomeView: View {
     private var threadsHeader: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.s) {
-                IconButton(systemName: "chevron.left", label: "Back to the project chat") { withAnimation(Motion.standard) { tab = .chat } }
-                    .accessibilityIdentifier("project.backToChat")
+                if threadsInPanel {
+                    IconButton(systemName: "xmark", label: "Close threads") { withAnimation(Motion.standard) { threadsPanel = false } }
+                        .accessibilityIdentifier("project.closeThreads")
+                } else {
+                    IconButton(systemName: "chevron.left", label: "Back to the project chat") { withAnimation(Motion.standard) { tab = .chat } }
+                        .accessibilityIdentifier("project.backToChat")
+                }
                 Spacer()
                 if threadsPage == .threads && pinnedPage == nil {
                     IconButton(systemName: "magnifyingglass", label: threadsSearch ? "Hide the search" : "Search threads") {
@@ -767,9 +780,9 @@ struct ProjectHomeView: View {
         if let close { close() } else { dismiss() }
     }
 
-    /// The open Duo: the project chat on the left, the thread on the right, split at the
-    /// fold; the divider between them drags either way and a double tap puts it back.
-    private func threadColumns(_ c: SessionController) -> some View {
+    /// The open Duo: the project chat on the left, the thread (or the Threads list) on the
+    /// right, split at the fold; the divider between them drags either way and a double tap puts it back.
+    private func threadColumns(_ c: SessionController?) -> some View {
         let chat = chatColumnWidth(offset: threadSplit + threadSplitDrag)
         let fold = duoFold
         let atFold = fold.map { abs(chat - $0.minX) < 1 } ?? false
@@ -788,7 +801,11 @@ struct ProjectHomeView: View {
                        step: { s in
                            withAnimation(Motion.standard) { threadSplit = chatColumnWidth(offset: threadSplit + s) - foldX }
                        })
-            threadScreen(c).frame(maxWidth: .infinity)
+            // The thread, else the Threads list (Back from a thread returns to the list).
+            Group {
+                if let c { threadScreen(c) } else { threadsTab }
+            }
+            .frame(maxWidth: .infinity)
         }
         .transition(.move(edge: .trailing))
     }
