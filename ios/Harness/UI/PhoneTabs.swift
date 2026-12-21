@@ -382,7 +382,7 @@ struct ProjectsTabView: View {
         ProjectHomeView(project: p, content: index.content(p.id), openChat: { sid in ProjectRouting.keepOutside(sid); opened = nil; store.open(sid) },
                         newCode: { start in opened = nil; newCode(start) },
                         switchTab: { t in opened = nil; switchTab(t) }, startThread: openedThread,
-                        close: inline ? { withAnimation(Motion.standard) { opened = nil }; closed() } : nil)
+                        close: inline ? { withAnimation(Motion.standard) { opened = nil }; closed() } : nil, openSidebar: inline ? openDrawer : nil)
     }
 
     private func openRequested() async {

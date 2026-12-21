@@ -44,6 +44,9 @@ struct ProjectHomeView: View {
     /// Shown inside the app's tabs rather than over them (the open iPhone Duo): leaves the
     /// project, and the app's own bar and side strip stay.
     var close: (() -> Void)?
+    /// The app's sessions drawer: a button on the project chat's header while the open Duo
+    /// shows the chat and a thread side by side (the drawer slides over them).
+    var openSidebar: (() -> Void)?
 
     @Environment(HarnessStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -102,13 +105,14 @@ struct ProjectHomeView: View {
     private let startThread: String?
 
     init(project: HarnessProject, content: ProjectContent, openChat: @escaping (String) -> Void, newCode: @escaping (ProjectCodeStart) -> Void,
-         switchTab: @escaping (PhoneTab) -> Void = { _ in }, startThread: String? = nil, close: (() -> Void)? = nil) {
+         switchTab: @escaping (PhoneTab) -> Void = { _ in }, startThread: String? = nil, close: (() -> Void)? = nil, openSidebar: (() -> Void)? = nil) {
         _project = State(initialValue: project)
         self.openChat = openChat
         self.newCode = newCode
         self.switchTab = switchTab
         self.startThread = startThread
         self.close = close
+        self.openSidebar = openSidebar
         _model = State(initialValue: ProjectThreadsModel(content: content))
         var first: ProjectHomeTab = .chat
         #if DEBUG
@@ -326,6 +330,10 @@ struct ProjectHomeView: View {
 
     private var chatHeader: some View {
         HStack(spacing: Space.s) {
+            if columns, thread != nil, let openSidebar {
+                IconButton(systemName: "sidebar.left", label: "Show sessions", action: openSidebar)
+                    .accessibilityIdentifier("project.sidebar")
+            }
             IconButton(systemName: "chevron.left", label: "Close the project") { leave() }
                 .accessibilityIdentifier("project.close")
             // As Claude's: the project's tile and name, a menu for the project and how its chat reads.
