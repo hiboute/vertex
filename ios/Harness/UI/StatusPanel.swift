@@ -5,12 +5,20 @@ struct StatusPanel: View {
     var status: SessionStatus
     /// Runs a slash command ("/goal pause", "/plan off"); nil hides the actions.
     var run: ((String) -> Void)? = nil
-    @AppStorage("statusPanelOpen") private var open = false
+    @AppStorage("statusPanelOpen") private var wanted = false
+    /// The phone's keyboard is up: with the panel open too, one line of the chat was left.
+    @State private var typing = false
+
+    private var open: Bool { wanted && !typing }
 
     var body: some View {
         if status.hasPanel {
             VStack(alignment: .leading, spacing: 8) {
-                Button { UIApplication.dismissKeyboard(); withAnimation(.snappy(duration: 0.2)) { open.toggle() } } label: {
+                Button {
+                    let show = !open
+                    UIApplication.dismissKeyboard()
+                    withAnimation(.snappy(duration: 0.2)) { wanted = show; typing = false }
+                } label: {
                     HStack(spacing: 8) {
                         Image(systemName: icon).foregroundStyle(Theme.accentText)
                         Text(headline).lineLimit(1)
@@ -42,6 +50,17 @@ struct StatusPanel: View {
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: Size.cardRadius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Size.cardRadius, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
             .padding(.horizontal, 12).padding(.bottom, 6)
+            #if os(iOS)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
+                // A real keyboard only: rotating the open iPhone Duo announces one that never appears.
+                let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero
+                guard UIDevice.current.userInterfaceIdiom == .phone, end.height > 120 else { return }
+                withAnimation(Motion.standard) { typing = true }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                withAnimation(Motion.standard) { typing = false }
+            }
+            #endif
         }
     }
 
