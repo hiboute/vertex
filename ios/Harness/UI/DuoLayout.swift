@@ -95,3 +95,108 @@ struct DuoCrease: View {
             .accessibilityHidden(true)
     }
 }
+
+/// The iPhone Duo's side strip: the band on the trailing edge that holds the clock
+/// and the camera, on both screens. iOS keeps it out of the safe area; Vertex puts
+/// the header's actions and the tab bar in it, as the system's vertical bars do,
+/// so the screens keep their full height.
+struct DuoRail: Equatable {
+    /// The strip's width (the trailing safe-area inset).
+    var width: CGFloat
+
+    /// From the top of the screen to the actions, past the clock and the status icons.
+    static let actionsTop: CGFloat = 168
+
+    /// The strip under a view whose trailing safe-area inset is `trailing`: on an
+    /// iPhone held upright, only the Duo leaves a trailing inset this wide.
+    @MainActor static func under(trailing: CGFloat) -> DuoRail? {
+        #if os(iOS)
+        DuoLayout.isPhone && trailing >= 44 ? DuoRail(width: trailing.rounded(.down)) : nil
+        #else
+        nil
+        #endif
+    }
+}
+
+private struct DuoRailKey: EnvironmentKey { static let defaultValue: DuoRail? = nil }
+
+extension EnvironmentValues {
+    /// The side strip the header actions and the tab bar move into (DuoRail), nil elsewhere.
+    var duoRail: DuoRail? {
+        get { self[DuoRailKey.self] }
+        set { self[DuoRailKey.self] = newValue }
+    }
+}
+
+/// A screen header's actions, laid out for the side strip (a column).
+struct DuoRailActions {
+    var view: AnyView
+}
+
+/// The actions of the screen on top: the last header that publishes them wins.
+struct DuoRailActionsKey: PreferenceKey {
+    static let defaultValue: DuoRailActions? = nil
+    static func reduce(value: inout DuoRailActions?, nextValue: () -> DuoRailActions?) {
+        if let next = nextValue() { value = next }
+    }
+}
+
+extension View {
+    /// Hosts the side strip over this screen: measures it, tells the headers below
+    /// (\.duoRail) and draws their actions and `bar` (a vertical tab bar) in it.
+    func duoRailHost<Bar: View>(@ViewBuilder bar: @escaping (DuoRail) -> Bar) -> some View {
+        modifier(DuoRailHost(bar: bar))
+    }
+
+    /// A header's actions: in the side strip when there is one (published as a column).
+    func duoRailActions<Actions: View>(_ rail: DuoRail?, @ViewBuilder _ actions: () -> Actions) -> some View {
+        preference(key: DuoRailActionsKey.self, value: rail.map { rail in
+            DuoRailActions(view: AnyView(
+                VStack(spacing: Space.m) { actions() }
+                    .padding(.vertical, Space.s)
+                    .frame(width: min(rail.width - Space.s * 2, Size.iconButton + Space.s * 2))
+                    .background(Theme.surface, in: Capsule())
+                    .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
+                    .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
+                    .foregroundStyle(Theme.ink)))
+        })
+    }
+}
+
+private struct DuoRailHost<Bar: View>: ViewModifier {
+    var bar: (DuoRail) -> Bar
+    @State private var rail: DuoRail?
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.duoRail, rail)
+            .overlayPreferenceValue(DuoRailActionsKey.self) { actions in
+                if let rail {
+                    VStack(spacing: Space.m) {
+                        if let actions { actions.view }
+                        Spacer(minLength: 0)
+                        bar(rail)
+                    }
+                    .padding(.top, DuoRail.actionsTop)
+                    .frame(width: rail.width)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .ignoresSafeArea(.container, edges: [.top, .trailing])
+                }
+            }
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.onChange(of: proxy.safeAreaInsets.trailing, initial: true) { _, inset in
+                        let new = DuoRail.under(trailing: inset)
+                        if rail != new { rail = new }
+                    }
+                }
+            }
+    }
+}
+
+/// Hands its content the side strip it is in (DuoRail), nil elsewhere.
+struct DuoRailReader<Content: View>: View {
+    @Environment(\.duoRail) private var rail
+    @ViewBuilder var content: (DuoRail?) -> Content
+    var body: some View { content(rail) }
+}

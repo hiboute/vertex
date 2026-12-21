@@ -62,17 +62,26 @@ enum TabMetrics {
     static let barHeight: CGFloat = 68
     static let barBottom: CGFloat = 4
     static var reserved: CGFloat { barHeight + barBottom + Space.s }
+    /// One tab in the side strip's column (DuoRail), and the column's widest.
+    static let railItem: CGFloat = 54
+    static let railBarWidth: CGFloat = 62
+
+    /// The tab column's width in `rail`.
+    static func railBar(_ rail: DuoRail) -> CGFloat { min(railBarWidth, rail.width - Space.s) }
 }
 
-/// The floating, rounded tab bar.
+/// The floating, rounded tab bar. `vertical`: a column for the iPhone Duo's side strip (DuoRail).
 struct PhoneTabBar: View {
     @Binding var tab: PhoneTab
     /// Every tap, before the tab changes (an open conversation closes).
     var tapped: (PhoneTab) -> Void = { _ in }
     var reselect: (PhoneTab) -> Void = { _ in }
+    /// The column's width in the side strip; nil for the usual bar along the bottom.
+    var vertical: CGFloat? = nil
 
     var body: some View {
-        HStack(spacing: 0) {
+        let layout = vertical == nil ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        let bar = layout {
             ForEach(PhoneTab.offered(FeatureAvailability.shared)) { t in
                 Button {
                     tapped(t)
@@ -82,6 +91,7 @@ struct PhoneTabBar: View {
                     Image(systemName: t.icon).font(.scaled(size: 20))
                         .frame(height: 24)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(height: vertical == nil ? nil : TabMetrics.railItem)
                     .background(tab == t ? Theme.selected : .clear, in: Capsule())
                     .contentShape(Capsule())
                 }
@@ -92,12 +102,16 @@ struct PhoneTabBar: View {
             }
         }
         .padding(5)
-        .frame(height: TabMetrics.barHeight)
         .background(.regularMaterial, in: Capsule())
         .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
         .shadow(color: .black.opacity(0.08), radius: 14, y: 4)
-        .padding(.horizontal, Space.l)
-        .padding(.bottom, TabMetrics.barBottom)
+        if let vertical {
+            bar.frame(width: vertical).padding(.bottom, TabMetrics.barBottom)
+        } else {
+            bar.frame(height: TabMetrics.barHeight)
+                .padding(.horizontal, Space.l)
+                .padding(.bottom, TabMetrics.barBottom)
+        }
     }
 }
 
@@ -108,6 +122,7 @@ struct TabHeader<Trailing: View>: View {
 
     @Environment(\.padLayout) private var pad
     @Environment(\.padSidebarOpen) private var sidebarOpen
+    @Environment(\.duoRail) private var rail
 
     var body: some View {
         HStack {
@@ -120,14 +135,22 @@ struct TabHeader<Trailing: View>: View {
                 IconButton(systemName: "line.3.horizontal", label: "Open sessions", action: openDrawer)
             }
             Spacer()
-            HStack(spacing: Space.xl) { trailing }
+            if rail == nil {
+                HStack(spacing: Space.xl) { trailing }
+                    .font(.scaled(size: Size.iconGlyph))
+                    .padding(.horizontal, Space.l)
+                    .frame(height: Size.iconButton)
+                    .background(Theme.surface, in: Capsule())
+                    .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
+                    .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
+                    .foregroundStyle(Theme.ink)
+            }
+        }
+        // The iPhone Duo: the actions go to the side strip, under the clock.
+        .duoRailActions(rail) {
+            VStack(spacing: Space.l) { trailing }
                 .font(.scaled(size: Size.iconGlyph))
-                .padding(.horizontal, Space.l)
-                .frame(height: Size.iconButton)
-                .background(Theme.surface, in: Capsule())
-                .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
-                .foregroundStyle(Theme.ink)
+                .padding(.vertical, Space.s)
         }
         .padding(.horizontal, Space.l)
         .padding(.top, Space.xs)
