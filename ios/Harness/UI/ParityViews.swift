@@ -846,7 +846,7 @@ struct PluginRowLabel: View {
                         badges
                     }
                     VStack(alignment: .leading, spacing: Space.xs) {
-                        name.lineLimit(2)
+                        name
                         HStack(spacing: 6) { badges }
                     }
                 }
