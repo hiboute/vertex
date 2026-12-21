@@ -678,13 +678,7 @@ struct ProjectHomeView: View {
         case .done: .done
         case .idle: .idle
         }
-        var parts: [String] = []
-        switch t.state {
-        case .blocked: parts.append("Waiting for you")
-        case .failed, .done: parts.append(t.state.title)
-        default: break
-        }
-        if let line = t.codeSubline { parts.append(line) }
+        var parts = t.codeStatus
         if let d = t.updatedAt { parts.append(Ago.text(d)) }
         return CodeLine(id: t.id, kind: .thread(t), title: t.title, subtitle: parts.joined(separator: " · "), mark: mark,
                         pinned: t.pinnedAt != nil, updatedAt: t.updatedAt)

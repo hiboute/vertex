@@ -118,6 +118,36 @@ final class TranscriptTests: XCTestCase {
     }
 }
 
+#if os(iOS)
+final class FollowPaceTests: XCTestCase {
+    /// Heights that answer each scroll by switching between two values must come to rest.
+    func testHeightsGoingBackAndForthComeToRest() {
+        let pace = FollowPace()
+        var now = Date(timeIntervalSince1970: 0), scrolls = 0
+        for i in 0..<200 {
+            if pace.next(height: i.isMultiple(of: 2) ? 900 : 1100, now: now) != .skip { scrolls += 1 }
+            pace.waiting = false
+            now += 0.03
+        }
+        XCTAssertLessThanOrEqual(scrolls, 4)
+    }
+
+    /// A reply that keeps growing is followed to its end.
+    func testGrowingReplyIsFollowed() {
+        let pace = FollowPace()
+        var now = Date(timeIntervalSince1970: 0)
+        XCTAssertEqual(pace.next(height: 900, now: now), .now)
+        for i in 1...50 {
+            now += 0.05
+            XCTAssertEqual(pace.next(height: 900 + CGFloat(i) * 20, now: now), .soon)
+            pace.waiting = false
+        }
+        now += 1
+        XCTAssertEqual(pace.next(height: 900, now: now), .now)
+    }
+}
+#endif
+
 final class TranscriptBatchTests: XCTestCase {
     /// Frames applied in batches give the transcript that one by one gave.
     func testBatchesMatchSingleFrames() throws {
@@ -133,6 +163,29 @@ final class TranscriptBatchTests: XCTestCase {
             XCTAssertEqual(many.meta, one.meta)
             XCTAssertEqual(many.turnOpen, one.turnOpen)
         }
+    }
+
+    private func said(_ seq: Int) -> JSONValue {
+        ["type": "event", "event": ["seq": .number(Double(seq)), "type": "session/title", "time": 0, "data": ["title": .string("t\(seq)")]]]
+    }
+
+    private func snapshot(_ seqs: ClosedRange<Int>, hasMore: Bool) -> JSONValue {
+        ["type": "snapshot", "cursor": .number(Double(seqs.upperBound)), "hasMore": .bool(hasMore), "records": .array(seqs.map(said))]
+    }
+
+    /// A reconnection keeps the older pages already loaded, unless a gap separates them from the new one.
+    func testReconnectionKeepsOlderPages() {
+        var t = Transcript()
+        t.apply(frame: snapshot(10...20, hasMore: true))
+        t.prepend(page: ["hasMore": false, "records": .array((1...9).map(said))])
+        t.apply(frame: snapshot(15...25, hasMore: true))
+        XCTAssertEqual(t.firstSeq, 1)
+        XCTAssertFalse(t.hasMore)
+        XCTAssertEqual(t.events.count, 25)
+        t.apply(frame: snapshot(40...50, hasMore: true))
+        XCTAssertEqual(t.firstSeq, 40)
+        XCTAssertTrue(t.hasMore)
+        XCTAssertEqual(t.events.count, 11)
     }
 }
 
@@ -180,6 +233,10 @@ final class MarkdownTests: XCTestCase {
             .rule,
             .table([["a", "b"], ["1", "2"]]),
         ])
+    }
+
+    func testEscapedBarStaysInItsCell() {
+        XCTAssertEqual(MarkdownBlock.parse("| a | b |\n|---|---|\n| x \\| y | 2 |"), [.table([["a", "b"], ["x | y", "2"]])])
     }
 
     /// Bullets under a numbered item, blank lines and code between items: the numbers go on.

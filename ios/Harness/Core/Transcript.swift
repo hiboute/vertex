@@ -276,6 +276,7 @@ struct Transcript: Equatable {
     private mutating func take(_ v: JSONValue) -> (changed: Bool, folds: Bool) {
         switch v["type"]?.string {
         case "snapshot":
+            let before = (events: events, arguments: readArguments, first: firstSeq, hasMore: hasMore)
             events = [:]
             readArguments = [:]
             lastSeq = -1
@@ -283,6 +284,14 @@ struct Transcript: Equatable {
             cursor = v["cursor"]?.int
             hasMore = v["hasMore"]?.bool ?? false
             insert(records: v["records"]?.array ?? [])
+            // A reconnection sends the newest page only. When it joins what was already read,
+            // the older pages stay: the chat jumped away from the person reading them.
+            if let first = firstSeq, let old = before.first, old < first, before.events[first] != nil {
+                events.merge(before.events.filter { $0.key < first }) { new, _ in new }
+                readArguments = before.arguments
+                firstSeq = old
+                hasMore = before.hasMore
+            }
             if let a = v.at("assistantStream.activeAttempt") { restoreLive(a) }
             return (true, true)
         case "event":

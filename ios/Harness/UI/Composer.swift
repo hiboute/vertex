@@ -409,8 +409,12 @@ struct Composer: View {
     }
 
     private func newLine() -> KeyPress.Result {
-        guard let field = NSApp.keyWindow?.firstResponder as? NSTextView else { return .ignored }
-        field.insertNewlineIgnoringFieldEditor(nil)
+        if let field = NSApp.keyWindow?.firstResponder as? NSTextView {
+            field.insertNewlineIgnoringFieldEditor(nil)
+        } else {
+            // Never let it go on as a plain Return, which sends.
+            text += "\n"
+        }
         return .handled
     }
 

@@ -27,6 +27,7 @@ final class ChatComfortTests: XCTestCase {
     @Observable final class Chat {
         var rows = Array(0..<60)
         var tail = "Hello"
+        var hasMore = false
         var following = true
         var keep: String?
     }
@@ -36,6 +37,7 @@ final class ChatComfortTests: XCTestCase {
         var body: some View {
             TranscriptViewport(following: $chat.following, keep: $chat.keep) {
                 LazyVStack(alignment: .leading, spacing: 16) {
+                    if chat.hasMore { Button("Load earlier messages") {}.frame(maxWidth: .infinity, minHeight: 44) }
                     ForEach(chat.rows, id: \.self) { n in
                         Text("Message \(n)").frame(height: CGFloat(40 + (n * 37) % 90)).id("m\(n)")
                     }
@@ -102,6 +104,26 @@ final class ChatComfortTests: XCTestCase {
         chat.following = true
         try await Task.sleep(for: .seconds(1))
         XCTAssertLessThan(gap(s), 2)
+    }
+
+    /// Scrolling to the end draws other rows, whose heights move the end: in a short
+    /// window with an older page to load this never settled on the phone.
+    func testAShortWindowSettles() async throws {
+        for height in stride(from: CGFloat(60), through: 220, by: 32) {
+            let chat = Chat()
+            chat.hasMore = true
+            let window = show(ChatHost(chat: chat), size: CGSize(width: 480, height: height))
+            defer { window.contentView = nil }
+            let start = Date()
+            for n in 0..<6 {
+                chat.tail += String(repeating: "More words. ", count: 20)
+                chat.rows.append(200 + n)
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            try await Task.sleep(for: .milliseconds(700))
+            XCTAssertLessThan(Date().timeIntervalSince(start), 4, "the main thread stays free at \(height)")
+            XCTAssertLessThan(gap(try XCTUnwrap(scrollView(in: window.contentView))), 2, "at the end at \(height)")
+        }
     }
 
     func testAScrollBackToTheEndFollowsAgain() async throws {
@@ -181,8 +203,12 @@ final class ChatComfortTests: XCTestCase {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         defer { window.close() }
-        try await Task.sleep(for: .seconds(1))
-        XCTAssertTrue(NSApp.keyWindow === window, "the test needs the keyboard")
+        for _ in 0..<20 where NSApp.keyWindow !== window {
+            try await Task.sleep(for: .milliseconds(200))
+            window.makeKeyAndOrderFront(nil)
+        }
+        guard NSApp.keyWindow === window else { return XCTFail("the test needs the keyboard, and another app has it") }
+        try await Task.sleep(for: .milliseconds(500))
 
         // The caret is in the field without a click.
         try await press(window, "h", code: 4)

@@ -527,7 +527,7 @@ private struct PickerRow: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(row.title).font(EnvUI.font(13)).lineLimit(1)
                         if let s = row.subtitle {
-                            Text(s).font(EnvUI.font(11)).foregroundStyle(Theme.tertiary).lineLimit(1).truncationMode(.middle)
+                            Text(s).font(EnvUI.font(11)).foregroundStyle(row.disabled ? Theme.secondary : Theme.tertiary).lineLimit(1).truncationMode(.middle)
                         }
                     }
                     Spacer(minLength: 0)
@@ -540,14 +540,16 @@ private struct PickerRow: View {
             }
             .buttonStyle(.plain)
             .disabled(row.disabled)
-            .opacity(row.disabled ? 0.5 : 1)
+            .opacity(row.disabled ? 0.65 : 1)
             if let edit {
                 Button(action: edit) {
                     Image(systemName: "pencil").font(EnvUI.font(11)).foregroundStyle(Theme.secondary)
-                        .frame(width: 22, height: 22).contentShape(Rectangle())
+                        .frame(width: EnvUI.isMac ? 22 : 44, height: EnvUI.isMac ? 22 : 36).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .opacity(hovered ? 1 : 0)
+                // Shown under the pointer on the Mac; a touch screen has none, so always.
+                .opacity(hovered || !EnvUI.isMac ? 1 : 0)
+                .accessibilityLabel("Edit \(row.title)")
                 .help("Edit")
             }
         }

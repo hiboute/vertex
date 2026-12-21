@@ -130,7 +130,8 @@ struct ConnectorsView: View {
                 }
             }
             .disabled(busy.contains(c.id))
-            if let e = c.error, c.state == "error" {
+            // Without a sign-in the server's error only repeats the line below.
+            if let e = c.error, c.state == "error", !c.needsAuthorization {
                 Text(e).font(Typo.footnote).foregroundStyle(Theme.danger).lineLimit(3)
             }
             if c.retrying && c.attempts > 0 {
@@ -838,11 +839,16 @@ struct PluginRowLabel: View {
         HStack(alignment: .top, spacing: Space.m) {
             PluginArtwork(source: artwork)
             VStack(alignment: .leading, spacing: 2) {
-                // The web's inline pill: the title gives way before the badge wraps.
-                HStack(spacing: 6) {
-                    Text(title).font(.scaled(size: 17, weight: .medium)).lineLimit(1).truncationMode(.tail)
-                    if experimental { DSBadge(text: "Experimental", tone: .info).fixedSize().layoutPriority(1) }
-                    if problem != nil { DSBadge(text: "Problem", tone: .danger).fixedSize().layoutPriority(1) }
+                // The web's inline pill, or under the title when both do not fit: a phone cut the name.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        name.fixedSize()
+                        badges
+                    }
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        name
+                        HStack(spacing: 6) { badges }
+                    }
                 }
                 if let summary, !summary.isEmpty {
                     Text(summary).font(Typo.footnote).foregroundStyle(Theme.secondary).lineLimit(2)
@@ -851,6 +857,15 @@ struct PluginRowLabel: View {
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
+    }
+
+    private var name: some View {
+        Text(title).font(.scaled(size: 17, weight: .medium)).lineLimit(1).truncationMode(.tail)
+    }
+
+    @ViewBuilder private var badges: some View {
+        if experimental { DSBadge(text: "Experimental", tone: .info).fixedSize() }
+        if problem != nil { DSBadge(text: "Problem", tone: .danger).fixedSize() }
     }
 }
 
