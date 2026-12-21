@@ -44,8 +44,8 @@ struct ProjectHomeView: View {
     /// Shown inside the app's tabs rather than over them (the open iPhone Duo): leaves the
     /// project, and the app's own bar and side strip stay.
     var close: (() -> Void)?
-    /// The app's sessions drawer: a button on the project chat's header while the open Duo
-    /// shows the chat and a thread side by side (the drawer slides over them).
+    /// The app's sessions drawer: a button on the project chat's header on the open Duo. It hides
+    /// or shows the pinned list, or slides it over while the chat and a thread share the pages.
     var openSidebar: (() -> Void)?
     /// The open thread changed: the page that shows the project next (folding or unfolding
     /// the Duo moves it between a cover and the tabs) opens on the same thread.
@@ -331,8 +331,9 @@ struct ProjectHomeView: View {
 
     private var chatHeader: some View {
         HStack(spacing: Space.s) {
-            if columns, thread != nil, let openSidebar {
-                IconButton(systemName: "sidebar.left", label: "Show sessions", action: openSidebar)
+            // As Claude's: hides or shows the pinned sessions list, or slides it over the chat and thread.
+            if columns, let openSidebar {
+                IconButton(systemName: "sidebar.left", label: thread == nil ? "Show or hide sessions" : "Show sessions", action: openSidebar)
                     .accessibilityIdentifier("project.sidebar")
             }
             IconButton(systemName: "chevron.left", label: "Close the project") { leave() }
