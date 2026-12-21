@@ -653,9 +653,16 @@ struct ProjectContextView: View {
         .task(id: project.id) { await loadContext() }
     }
 
+    /// A finger's size on a touch screen.
+    #if os(macOS)
+    private static let barTarget: CGFloat = 30
+    #else
+    private static let barTarget: CGFloat = 44
+    #endif
+
     // The bar: "All files" or the search field, then +, search and sort.
     private var bar: some View {
-        HStack(spacing: Space.xs) {
+        HStack(spacing: Self.barTarget > 30 ? 0 : Space.xs) {
             if query != nil {
                 TextField("Search files", text: Binding(get: { query ?? "" }, set: { query = $0 }))
                     .textFieldStyle(.plain).font(Typo.callout).focused($searchFocused)
@@ -679,8 +686,8 @@ struct ProjectContextView: View {
                 Divider()
                 Button("Edit details", systemImage: "pencil", action: editDetails)
             } label: {
-                Image(systemName: "line.3.horizontal.decrease").font(.scaled(size: 14, weight: .medium))
-                    .foregroundStyle(Theme.ink).frame(width: 30, height: 30).contentShape(Rectangle())
+                Image(systemName: "line.3.horizontal.decrease").font(.scaled(size: Self.barTarget > 30 ? 17 : 14, weight: .medium))
+                    .foregroundStyle(Theme.ink).frame(width: Self.barTarget, height: Self.barTarget).contentShape(Rectangle())
             }
             .menuIndicator(.hidden).fixedSize()
             .accessibilityLabel("Sort and options")
@@ -690,8 +697,8 @@ struct ProjectContextView: View {
 
     private func barButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.scaled(size: 14, weight: .medium)).foregroundStyle(Theme.ink)
-                .frame(width: 30, height: 30).contentShape(Rectangle())
+            Image(systemName: symbol).font(.scaled(size: Self.barTarget > 30 ? 17 : 14, weight: .medium)).foregroundStyle(Theme.ink)
+                .frame(width: Self.barTarget, height: Self.barTarget).contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityLabel(label).help(label)
     }
@@ -714,11 +721,19 @@ struct ProjectContextView: View {
         .accessibilityIdentifier("project.context.instructions")
     }
 
+    /// There is nothing to drag a file from on a phone.
+    private static var pinHint: String {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .phone { return "Pin a file from its menu to give it to every chat" }
+        #endif
+        return "Drag a file here to pin it"
+    }
+
     // Files given to every chat; a file dragged here is pinned.
     private var pinnedZone: some View {
         VStack(spacing: 0) {
             if pinned.isEmpty {
-                Text("Drag a file here to pin it").font(Typo.footnote).foregroundStyle(Theme.secondary)
+                Text(Self.pinHint).font(Typo.footnote).foregroundStyle(Theme.secondary)
                     .frame(maxWidth: .infinity).padding(.vertical, Space.l)
             } else {
                 ForEach(pinned) { f in fileRow(f) }

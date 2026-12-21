@@ -41,8 +41,15 @@ struct DirectoryView: View {
         List {
             Group {
                 if let error {
-                    EmptyState("Cannot open this folder", systemImage: "folder.badge.questionmark",
-                                           description: Text(error))
+                    EmptyState {
+                        Label("Cannot open this folder", systemImage: "folder.badge.questionmark")
+                    } description: {
+                        Text(error)
+                    } actions: {
+                        Button("Try again") { loaded = false; Task { await load() } }
+                            .buttonStyle(.borderless).foregroundStyle(Theme.accentText)
+                            .accessibilityIdentifier("files.retry")
+                    }
                 }
                 ForEach(visible) { e in
                     if e.kind == .directory {

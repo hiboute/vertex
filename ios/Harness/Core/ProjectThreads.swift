@@ -244,6 +244,19 @@ struct ProjectThread: Identifiable, Equatable {
         return s.isEmpty || s == state.title ? nil : s
     }
 
+    /// The Code tab's grey line: what the state asks for, said once ("Waiting for you ·
+    /// Waiting on you: approve the write" repeated itself), then what it is doing.
+    var codeStatus: [String] {
+        let line = codeSubline
+        switch state {
+        case .blocked:
+            guard let line else { return ["Waiting for you"] }
+            return line.lowercased().hasPrefix("waiting") ? [line] : ["Waiting for you", line]
+        case .failed, .done: return [state.title] + [line].compactMap { $0 }
+        default: return [line].compactMap { $0 }
+        }
+    }
+
     /// The grey line, or what the state says when the server gave none.
     var statusLine: String {
         if !status.isEmpty { return status }

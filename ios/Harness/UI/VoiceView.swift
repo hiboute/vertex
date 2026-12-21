@@ -357,7 +357,8 @@ struct VoiceView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(j.name).font(Typo.bodyStrong).lineLimit(1)
-                    Text(jobDetail(j)).font(Typo.caption).foregroundStyle(Theme.secondary).lineLimit(1)
+                    Text(([jobDetail(j)] + [j.createdAt.map { Ago.text($0) }].compactMap { $0 }).filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(Typo.caption).foregroundStyle(Theme.secondary).lineLimit(1)
                 }
                 Text(j.statusText).font(Typo.footnote)
                     .foregroundStyle(j.status == "failed" ? Theme.danger : j.status == "done" ? Theme.success : Theme.secondary)
@@ -371,7 +372,6 @@ struct VoiceView: View {
                     .disabled(busy)
                     .accessibilityIdentifier("voice.job.cancel")
             }
-            if let d = j.createdAt { Text(d, style: .relative).font(Typo.caption).foregroundStyle(Theme.tertiary) }
         }
         .padding(.vertical, Space.xs)
     }
@@ -401,7 +401,7 @@ struct VoiceView: View {
                 Text([t.language, VoiceStudio.clock(t.seconds)].compactMap { $0 }.joined(separator: " · "))
                     .font(Typo.caption).foregroundStyle(Theme.secondary)
                 Spacer()
-                if let d = t.createdAt { Text(d, style: .relative).font(Typo.caption).foregroundStyle(Theme.tertiary) }
+                if let d = t.createdAt { Text(Ago.text(d)).font(Typo.caption).foregroundStyle(Theme.tertiary) }
             }
             Text(t.text).font(Typo.callout).foregroundStyle(Theme.secondary).lineLimit(2)
             if t.isRunning {

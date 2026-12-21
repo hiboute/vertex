@@ -68,11 +68,13 @@ struct MarkdownView: View {
             Rectangle().fill(Theme.hairline).frame(height: 1).padding(.vertical, 4)
         case .table(let rows):
             ScrollView(.horizontal) {
-                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
+                Grid(alignment: .topLeading, horizontalSpacing: 14, verticalSpacing: 6) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { r, cells in
                         GridRow {
                             ForEach(Array(cells.enumerated()), id: \.offset) { _, c in
-                                inline(c).font(r == 0 ? Typo.footnoteStrong : Typo.footnote)
+                                CappedWidth(max: Self.widestCell) {
+                                    inline(c, font: r == 0 ? Typo.footnoteStrong : Typo.footnote)
+                                }
                             }
                         }
                         if r == 0 { Divider().gridCellUnsizedAxes(.horizontal) }
@@ -83,8 +85,11 @@ struct MarkdownView: View {
         }
     }
 
-    private func inline(_ s: String, cursor: Bool = false) -> Text {
-        var t = Text(Self.attributed(s)).font(Typo.content)
+    /// A table's cell wraps at this width; a sentence in one line ran far off the screen.
+    private static let widestCell: CGFloat = 240
+
+    private func inline(_ s: String, cursor: Bool = false, font: Font = Typo.content) -> Text {
+        var t = Text(Self.attributed(s)).font(font)
         if cursor { t = t + Text(" ▍").foregroundColor(Theme.brand) }
         return t
     }
@@ -166,6 +171,22 @@ struct CodeBlock: View {
     }
 }
 
+/// Its content on one line up to `max` points wide, then wrapped, whatever width is
+/// proposed (a sideways scroll view proposes none, so text there never wraps by itself).
+private struct CappedWidth: Layout {
+    var max: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let view = subviews.first else { return .zero }
+        let oneLine = view.sizeThatFits(.unspecified)
+        return oneLine.width <= max ? oneLine : view.sizeThatFits(ProposedViewSize(width: max, height: nil))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: Swift.min(bounds.width, max), height: nil))
+    }
+}
+
 enum MarkdownBlock: Equatable {
     struct Item: Equatable {
         var indent: Int
@@ -225,8 +246,11 @@ enum MarkdownBlock: Equatable {
             if ["---", "***", "___"].contains(trimmed) { flush(); out.append(.rule); i += 1; continue }
             if trimmed.hasPrefix("|"), trimmed.hasSuffix("|") {
                 if !para.isEmpty || list != nil || !quote.isEmpty { flush() }
-                let cells = trimmed.dropFirst().dropLast().split(separator: "|", omittingEmptySubsequences: false)
-                    .map { $0.trimmingCharacters(in: .whitespaces) }
+                // A bar after a backslash is text of the cell, not its end.
+                let bar = "\u{1}"
+                let cells = trimmed.dropFirst().dropLast().replacingOccurrences(of: "\\|", with: bar)
+                    .split(separator: "|", omittingEmptySubsequences: false)
+                    .map { $0.replacingOccurrences(of: bar, with: "|").trimmingCharacters(in: .whitespaces) }
                 if !cells.allSatisfy({ $0.allSatisfy { "-: ".contains($0) } }) { table.append(cells) }
                 i += 1; continue
             }

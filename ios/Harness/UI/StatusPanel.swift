@@ -5,12 +5,20 @@ struct StatusPanel: View {
     var status: SessionStatus
     /// Runs a slash command ("/goal pause", "/plan off"); nil hides the actions.
     var run: ((String) -> Void)? = nil
-    @AppStorage("statusPanelOpen") private var open = false
+    @AppStorage("statusPanelOpen") private var wanted = false
+    /// The phone's keyboard is up: with the panel open too, one line of the chat was left.
+    @State private var typing = false
+
+    private var open: Bool { wanted && !typing }
 
     var body: some View {
         if status.hasPanel {
             VStack(alignment: .leading, spacing: 8) {
-                Button { UIApplication.dismissKeyboard(); withAnimation(.snappy(duration: 0.2)) { open.toggle() } } label: {
+                Button {
+                    let show = !open
+                    UIApplication.dismissKeyboard()
+                    withAnimation(.snappy(duration: 0.2)) { wanted = show; typing = false }
+                } label: {
                     HStack(spacing: 8) {
                         Image(systemName: icon).foregroundStyle(Theme.accentText)
                         Text(headline).lineLimit(1)
@@ -28,28 +36,53 @@ struct StatusPanel: View {
                 .accessibilityHint(open ? "Hides the session status" : "Shows goal, plan and tasks")
 
                 if open {
-                    if let g = status.goal { goalView(g) }
-                    if status.planActive || status.planPending {
-                        Label(status.planPending ? "Plan mode starting" : "Plan mode: the agent plans before it edits",
-                              systemImage: "list.bullet.clipboard")
-                            .font(.scaled(size: 15)).foregroundStyle(Theme.secondary)
-                        if let run, status.planActive {
-                            Button("Turn off plan mode") { run("/plan off") }
-                                .buttonStyle(.borderless).font(Typo.caption)
-                        }
+                    #if os(iOS)
+                    // A long task list scrolls in its card: open, it left a phone no room for the chat.
+                    CappedHeight(max: 200) {
+                        ScrollView { details }.scrollBounceBehavior(.basedOnSize)
                     }
-                    if !status.todos.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            ForEach(status.todos) { t in todoRow(t) }
-                        }
-                    }
+                    #else
+                    details
+                    #endif
                 }
             }
             .padding(.horizontal, 14).padding(.vertical, 4)
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: Size.cardRadius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Size.cardRadius, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
             .padding(.horizontal, 12).padding(.bottom, 6)
+            #if os(iOS)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
+                // A real keyboard only: rotating the open iPhone Duo announces one that never appears.
+                let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero
+                guard UIDevice.current.userInterfaceIdiom == .phone, end.height > 120 else { return }
+                withAnimation(Motion.standard) { typing = true }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                withAnimation(Motion.standard) { typing = false }
+            }
+            #endif
         }
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let g = status.goal { goalView(g) }
+            if status.planActive || status.planPending {
+                Label(status.planPending ? "Plan mode starting" : "Plan mode: the agent plans before it edits",
+                      systemImage: "list.bullet.clipboard")
+                    .font(.scaled(size: 15)).foregroundStyle(Theme.secondary)
+                if let run, status.planActive {
+                    Button("Turn off plan mode") { run("/plan off") }
+                        .buttonStyle(.borderless).font(Typo.caption)
+                }
+            }
+            if !status.todos.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(status.todos) { t in todoRow(t) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var icon: String {
@@ -204,5 +237,20 @@ struct QueueDock: View {
                 }
             }
         }
+    }
+}
+
+/// As tall as its content (a scroll view: its rows), up to `max`.
+private struct CappedHeight: Layout {
+    var max: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let view = subviews.first else { return .zero }
+        let whole = view.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: proposal.width ?? whole.width, height: Swift.min(whole.height, max))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
