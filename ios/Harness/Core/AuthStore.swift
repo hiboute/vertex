@@ -16,7 +16,9 @@ import WebKit
 final class AuthStore {
     enum State: Equatable { case checking, signedOut(HarnessError?), signedIn }
 
-    private(set) var state: State = .checking
+    private(set) var state: State = .checking {
+        didSet { if state == .signedIn { move = nil } }
+    }
     private(set) var cookieHeader: String?
     /// The gate answered 503 while this person's dsh starts: shown as "Starting your harness".
     var starting: Bool {
@@ -25,6 +27,11 @@ final class AuthStore {
     }
     private var gateStarting = false
     private var demoStarting = false
+
+    /// The old address of a server that moved, once the app switched to the new one
+    /// (`followMove`): the sign-in screen says so.
+    var movedFrom: String? { move.flatMap { $0.to == Config.server ? $0.from.host() : nil } }
+    private var move: (from: URL, to: URL)?
 
     private var host: String { Config.baseURL.host() ?? "" }
 
@@ -53,6 +60,19 @@ final class AuthStore {
             return
         }
         state = hasDshCookie ? .signedIn : .signedOut(nil)
+    }
+
+    /// A server that moved redirects every call for good. The app never follows a
+    /// redirect with its cookies, so it would only see an expired sign-in, and signing in
+    /// again at the old address could not finish. Signed out, switch to the new address.
+    func followMove(session: URLSession = .shared) async {
+        guard state != .signedIn, !Demo.isOn, let old = Config.server, old.scheme == "https",
+              let new = await ServerProbe.moved(from: old, session: session),
+              // The person may have changed the server, or signed in, meanwhile.
+              Config.server == old, state != .signedIn else { return }
+        Config.setServer(new)
+        move = (old, new)
+        await reloadCookies()
     }
 
     /// Called by the sign-in web view whenever a page finishes loading.

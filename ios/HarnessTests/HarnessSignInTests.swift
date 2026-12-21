@@ -130,6 +130,41 @@ final class HarnessSignInTests: XCTestCase {
     }
 }
 
+/// A server that moved for good: signed out, the app switches to its new address.
+final class ServerMoveTests: XCTestCase {
+    private var saved: String?
+
+    override func setUp() {
+        saved = UserDefaults.standard.string(forKey: Config.serverKey)
+        Config.setServer(URL(string: "https://old.example.com")!)
+    }
+
+    override func tearDown() {
+        if let saved { UserDefaults.standard.set(saved, forKey: Config.serverKey) } else { Config.setServer(nil) }
+    }
+
+    @MainActor func testFollowsAServerThatMoved() async {
+        GateStub.script = [(308, ["Location": "https://new.example.com/__harness/api/server"], Data()),
+                           (200, ["Content-Type": "application/json"], Data(#"{"product":"vertex-harness","name":"Vertex"}"#.utf8))]
+        let auth = AuthStore()
+        await auth.followMove(session: URLSession(configuration: GateStub.configuration()))
+        XCTAssertEqual(Config.server?.absoluteString, "https://new.example.com")
+        XCTAssertEqual(auth.movedFrom, "old.example.com")
+        XCTAssertTrue(GateStub.seen.allSatisfy { $0.0.value(forHTTPHeaderField: "Cookie") == nil })
+        // Another server typed since: nothing to say about a move.
+        Config.setServer(URL(string: "https://other.example.com")!)
+        XCTAssertNil(auth.movedFrom)
+    }
+
+    @MainActor func testStaysWhenTheNewAddressIsNotVertex() async {
+        GateStub.script = [(308, ["Location": "https://new.example.com/"], Data()), (404, [:], Data()), (404, [:], Data())]
+        let auth = AuthStore()
+        await auth.followMove(session: URLSession(configuration: GateStub.configuration()))
+        XCTAssertEqual(Config.server?.absoluteString, "https://old.example.com")
+        XCTAssertNil(auth.movedFrom)
+    }
+}
+
 /// Answers requests from a script, in order.
 final class GateStub: URLProtocol {
     nonisolated(unsafe) static var script: [(Int, [String: String], Data)] = [] { didSet { requests = 0; seen = [] } }

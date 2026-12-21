@@ -19,6 +19,8 @@ final class CloudSignIn {
         signingIn = true
         Task {
             defer { signingIn = false }
+            // At its old address the sign-in would finish on the new one, which this app then refuses.
+            await auth.followMove()
             let handoff = AppHandoff()
             let opened = Date()
             do {

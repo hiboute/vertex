@@ -62,7 +62,8 @@ struct SignInView: View {
                 VStack(spacing: 18) {
                     Spacer()
                     HarnessWordmark(size: 34, builtIn: true)
-                    Text(reason?.errorDescription.map { "\($0) Sign in to continue." } ?? "Your agent, on \(Config.baseURL.host() ?? "your server").")
+                    Text(store.auth.movedFrom.map { "Your server moved from \($0) to \(Config.baseURL.host() ?? "a new address"). Sign in to continue." }
+                         ?? reason?.errorDescription.map { "\($0) Sign in to continue." } ?? "Your agent, on \(Config.baseURL.host() ?? "your server").")
                         .font(Typo.body).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
                         .padding(.horizontal, 32)
                     Spacer()
