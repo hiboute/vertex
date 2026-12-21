@@ -56,6 +56,7 @@ struct ProjectHomeView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.duoInner) private var duoInner
     @Environment(\.duoFold) private var duoFold
+    @Environment(\.duoMenuPinned) private var menuPinned
     /// The open Duo: the project chat and the open thread side by side, split at the fold
     /// unless the divider was dragged (an offset from the fold, kept between launches).
     @AppStorage("duoThreadSplitOffset") private var threadSplit: Double = 0
@@ -335,8 +336,9 @@ struct ProjectHomeView: View {
     private var chatHeader: some View {
         HStack(spacing: Space.s) {
             // As Claude's: hides or shows the pinned sessions list, or slides it over the chat and thread.
-            if columns, let openSidebar {
-                IconButton(systemName: "sidebar.left", label: thread == nil ? "Show or hide sessions" : "Show sessions", action: openSidebar)
+            // The pinned menu has its own sidebar button beside the logo.
+            if columns, !menuPinned, let openSidebar {
+                IconButton(systemName: "sidebar.left", label: "Show sidebar", action: openSidebar)
                     .accessibilityIdentifier("project.sidebar")
             }
             IconButton(systemName: "chevron.left", label: "Close the project") { leave() }

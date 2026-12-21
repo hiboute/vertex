@@ -64,6 +64,8 @@ struct NewSessionView: View {
     @Environment(Connection.self) private var connection
     #else
     @Environment(\.padLayout) private var pad
+    @Environment(\.duoMenuPinned) private var menuPinned
+    @Environment(\.duoInner) private var duoInner
     /// The Macs running Vertex, for a Mac's recent folders in the Work in sheet.
     @State private var devices: [HarnessDevice] = []
     #endif
@@ -233,6 +235,11 @@ struct NewSessionView: View {
                     if let back {
                         IconButton(systemName: "chevron.left", label: "Back", action: back)
                             .accessibilityIdentifier("newSession.back")
+                    } else if menuPinned {
+                        // The open Duo's pinned menu has the sidebar button in its own header.
+                        EmptyView()
+                    } else if duoInner {
+                        IconButton(systemName: "sidebar.left", label: "Show sidebar", action: openDrawer)
                     } else if pad {
                         IconButton(systemName: "sidebar.left", label: "Show or hide the sidebar", action: openDrawer)
                             .accessibilityIdentifier("pad.sidebarToggle")

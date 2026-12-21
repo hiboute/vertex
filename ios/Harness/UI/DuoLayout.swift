@@ -275,6 +275,17 @@ extension EnvironmentValues {
     }
 }
 
+private struct DuoMenuPinnedKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// The open Duo's side menu is pinned on the left page: its header carries the sidebar
+    /// button (as in Claude), so the screens beside it show none.
+    var duoMenuPinned: Bool {
+        get { self[DuoMenuPinnedKey.self] }
+        set { self[DuoMenuPinnedKey.self] = newValue }
+    }
+}
+
 private struct DuoInnerKey: EnvironmentKey { static let defaultValue = false }
 
 extension EnvironmentValues {

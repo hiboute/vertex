@@ -79,6 +79,7 @@ struct RootView: View {
                    newSessionClose: { close() },
                    show: { show($0) }, tabbed: true, mode: drawerMode,
                    openProject: { id in openProject(id) },
+                   hideSidebar: book == nil ? nil : { hideDuoMenu() },
                    padTabs: true,
                    padTab: store.current == nil ? PhoneTab.shown(tab, FeatureAvailability.shared) : nil,
                    selectTab: { selectFromDrawer($0) })
@@ -171,6 +172,7 @@ struct RootView: View {
                 main
                     // The fold, for the project's chat and thread columns on the open Duo.
                     .environment(\.duoFold, pinned == nil ? book : nil)
+                    .environment(\.duoMenuPinned, pinned != nil && !duoDrawerHidden)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Theme.bg.ignoresSafeArea())
                     // Closed, the clip reaches past the safe areas so the page's background runs under the
@@ -476,6 +478,11 @@ struct RootView: View {
         close()
     }
 
+    /// The open Duo's side menu button: puts the pinned menu away, or closes it when slid over.
+    private func hideDuoMenu() {
+        if duoColumns { close() } else { withAnimation(Motion.slow) { duoDrawerHidden = true } }
+    }
+
     private func openDrawer() {
         dismissKeyboard()
         #if os(iOS)
@@ -561,6 +568,8 @@ struct TopBar<Center: View>: View {
     @Environment(\.padSidebarOpen) private var sidebarOpen
     @Environment(\.padBrowser) private var browser
     @Environment(\.duoRail) private var rail
+    @Environment(\.duoMenuPinned) private var menuPinned
+    @Environment(\.duoInner) private var duoInner
     @Environment(HarnessStore.self) private var store
     /// The iPhone's Steel browser, full screen over the chat (PadBrowserPanel).
     /// `-HarnessDemoOpen browser` opens it for the demo screenshots.
@@ -621,7 +630,12 @@ struct TopBar<Center: View>: View {
     private var phoneBar: some View {
         HStack(spacing: Space.s) {
             #if os(iOS)
-            if pad {
+            if menuPinned {
+                // The open Duo's pinned menu has the sidebar button in its own header.
+                EmptyView()
+            } else if duoInner {
+                IconButton(systemName: "sidebar.left", label: "Show sidebar", action: openDrawer)
+            } else if pad {
                 // The iPad keeps the sessions in a sidebar: this button shows or hides it.
                 IconButton(systemName: "sidebar.left", label: sidebarOpen ? "Hide sidebar" : "Show sidebar", action: openDrawer)
                     .accessibilityIdentifier("pad.sidebarToggle")
