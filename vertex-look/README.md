@@ -4,7 +4,7 @@ The `@local/vertex-look` bundle gives DeepSeek Harness (`dsh web`) the Vertex lo
 
 | Where | What changes |
 | --- | --- |
-| Left sidebar | White like the page, parted from it by a hairline. "New session" is a plain row with its icon. The links (Plugins, Automation tasks, More) sit at the foot of the sidebar, under the sessions, and stay in view while the list scrolls. A selected session or link has a faint tint. |
+| Left sidebar | White like the page, parted from it by a hairline. "New session" is a plain row with its icon. The links (Plugins, Automation tasks, More) sit at the foot of the sidebar, under the sessions, and stay in view while the list scrolls; their icons share one size, so icons and names line up. A selected session or link has a faint tint. |
 | Pages (Plugins, Automation tasks, other global pages) | Serif page titles. The main action stays a black button with 8 px corners; the other buttons, search fields, recommendation cards and plugin icons are white with a hairline. Filters (Enabled, Paused...) are pills, the chosen one outlined. |
 | New session | The headline is in the serif of the page titles. |
 | Session | The user's message is on a faint neutral tint; the chosen tab (Chat, Trajectory) is underlined in ink. |

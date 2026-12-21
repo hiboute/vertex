@@ -107,6 +107,8 @@ window.__ModuleLoader__.load({
 				// sidebar, under the sessions, and always in view.
 				`${OPEN} ${c("scrollArea")}{grid-template-rows:4px 0 0 1fr max-content;align-content:stretch}`,
 				`${OPEN} ${c("panelList")}{grid-row:5;position:sticky;bottom:0;z-index:2;margin:0;padding:8px 0 4px;background:var(--dsw-specific-sidebar-fill);box-shadow:0 -1px 0 var(--vertex-look-rule)}`,
+				// Every link's icon at one size, so the icons and the names line up.
+				`${OPEN} ${c("panelGlyph")} svg{width:16px;height:16px}`,
 				`${OPEN} ${c("regionArea")}{grid-row:4;min-height:0}`,
 				// Selected rows: a faint tint, no accent.
 				`${SIDEBAR} ${c("sessionRow")}${c("selected")},${SIDEBAR} ${c("panelEntryActive")} ${c("panelRow")}{background-color:var(--vertex-look-selected)}`,

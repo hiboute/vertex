@@ -16,6 +16,9 @@ window.__ModuleLoader__.load({
 	id: '@local/harness-account',
 	factory: (require) => {
 		const React = require('react');
+		/** dsh's icon set; without it the sections keep dsh's gear. */
+		let icons = {};
+		try { icons = require('@deepseek-ai/dsh-client-ui-primitives'); } catch { /* dsh's gear */ }
 		const h = React.createElement;
 		const NS = 'harness-account';
 
@@ -545,7 +548,7 @@ window.__ModuleLoader__.load({
 		const css = {
 			row: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '16px 0', borderTop: '1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.2))' },
 			hint: { fontSize: 12, color: 'var(--dsw-alias-label-tertiary, #6b7280)', marginTop: 4 },
-			btn: { height: 34, padding: '0 14px', borderRadius: 10, border: '1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.3))', background: 'var(--dsw-alias-interactive-bg-hover, transparent)', color: 'inherit', font: 'inherit', fontSize: 14, cursor: 'pointer', whiteSpace: 'nowrap' },
+			btn: { height: 34, padding: '0 14px', borderRadius: 10, border: '1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.3))', background: 'var(--dsw-alias-bg-base, transparent)', color: 'inherit', font: 'inherit', fontSize: 14, cursor: 'pointer', whiteSpace: 'nowrap' },
 			chip: { fontSize: 12, padding: '2px 8px', borderRadius: 999, marginLeft: 8, background: 'rgba(77,107,254,.12)', color: 'var(--dsw-alias-state-business-primary,#4d6bfe)' },
 		};
 
@@ -1194,19 +1197,21 @@ window.__ModuleLoader__.load({
 				result = parts.length ? parts.join('; ') : t('autoNothing');
 			}
 			const row = { display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' };
+			// The box stays beside the first line of a label that wraps.
+			const check = { ...row, flexWrap: 'nowrap', alignItems: 'flex-start' };
 			return h('div', { 'data-plugin-auto-update': '', style: { marginTop: 24, paddingTop: 16, borderTop: '1px solid var(--dsw-alias-separator-primary, rgba(0,0,0,0.1))' } },
 				h('div', { style: { fontWeight: 600, marginBottom: 6 } }, t('autoTitle')),
 				h('div', { style: { fontSize: 13, color: 'var(--dsw-alias-label-secondary, #6b7280)', lineHeight: 1.5 } }, t('autoIntro')),
-				h('label', { style: row },
-					h('input', { type: 'checkbox', checked: value.on, disabled: busy, 'data-auto-on': '', onChange: (event) => { const on = event.target.checked; setDraft((d) => ({ ...d, on })); } }),
-					t('autoOn')),
+				h('label', { style: check },
+					h('input', { type: 'checkbox', style: { flex: 'none', margin: '3px 0 0' }, checked: value.on, disabled: busy, 'data-auto-on': '', onChange: (event) => { const on = event.target.checked; setDraft((d) => ({ ...d, on })); } }),
+					h('span', null, t('autoOn'))),
 				h('div', { style: row },
 					h('span', { style: css.hint }, t('autoEvery')),
 					h('select', { value: String(value.everyHours), disabled: busy || !value.on, 'aria-label': t('autoEvery'), 'data-auto-every': '', onChange: (event) => { const everyHours = Number(event.target.value); setDraft((d) => ({ ...d, everyHours })); }, style: { ...usersCss.input, flex: '0 1 200px' } },
 						[1, 6, 24].map((hours) => h('option', { key: hours, value: String(hours) }, t('every' + hours))))),
-				h('label', { style: row },
-					h('input', { type: 'checkbox', checked: value.people, disabled: busy || !value.on, 'data-auto-people': '', onChange: (event) => { const people = event.target.checked; setDraft((d) => ({ ...d, people })); } }),
-					t('autoPeople')),
+				h('label', { style: check },
+					h('input', { type: 'checkbox', style: { flex: 'none', margin: '3px 0 0' }, checked: value.people, disabled: busy || !value.on, 'data-auto-people': '', onChange: (event) => { const people = event.target.checked; setDraft((d) => ({ ...d, people })); } }),
+					h('span', null, t('autoPeople'))),
 				value.people && value.on && h('div', { style: { ...css.hint, marginTop: 4 } }, t('autoPeopleHint')),
 				h('div', { style: row },
 					h('button', { type: 'button', style: css.btn, 'data-auto-save': '', disabled: busy || !dirty, onClick: () => send('PUT', value, t('autoSaved')) }, t('autoSave')),
@@ -1339,6 +1344,18 @@ window.__ModuleLoader__.load({
 				wide && h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, login));
 		}
 
+		/** A section under its name, in the size of dsh's own section titles (General, Models). */
+		const titled = (t, body) => h(React.Fragment, null,
+			h('h2', { style: { margin: '8px 0 16px', fontSize: 18, lineHeight: '28px', fontWeight: 500, color: 'var(--dsw-alias-label-primary, inherit)' } }, t('nav')),
+			body);
+
+		/** The icon of a section in the Settings menu; without one dsh shows a gear for each. */
+		function sectionIcon(ctx, id, name) {
+			const Icon = icons[name];
+			if (!Icon) return;
+			ctx.slots.inject('settings.section.icon', () => ctx.slots.register({ name: 'settings.section.icon', id }, ({ size }) => h(Icon, { size })));
+		}
+
 		function apply(ctx) {
 			ctx.effect(() => {
 				const disposers = [];
@@ -1346,7 +1363,11 @@ window.__ModuleLoader__.load({
 				return () => { for (const dispose of disposers) dispose(); };
 			}, 'harness-account: dictionaries');
 			const t = ctx.locale.bind(NS);
-			const Section = () => h(AccountSection, { t });
+			const Section = () => titled(t, h(AccountSection, { t }));
+			sectionIcon(ctx, NS, 'IconUserOutlineMedium');
+			sectionIcon(ctx, USERS_NS, 'IconUsersOutlineMedium');
+			sectionIcon(ctx, BRAND_NS, 'IconPersonalizationOutlineMedium');
+			sectionIcon(ctx, VERSIONS_NS, 'IconPluginPinwheelOutlineMedium');
 			ctx.slots.inject('settings.section', () => ctx.slots.register({
 				name: 'settings.section',
 				id: NS,
@@ -1360,7 +1381,7 @@ window.__ModuleLoader__.load({
 				let live = true, unregister = null;
 				loadMe().then((me) => {
 					if (!live || !me || me.role !== 'admin') return;
-					const Users = () => h(UsersSection, { t: tUsers, me });
+					const Users = () => titled(tUsers, h(UsersSection, { t: tUsers, me }));
 					unregister = ctx.slots.register({
 						name: 'settings.section',
 						id: USERS_NS,
@@ -1383,7 +1404,7 @@ window.__ModuleLoader__.load({
 						order: 3,
 						label: () => tBrand('nav'),
 						locale: BRAND_NS,
-					}, () => h(BrandSection, { t: tBrand }));
+					}, () => titled(tBrand, h(BrandSection, { t: tBrand })));
 				});
 				return () => { live = false; if (typeof unregister === 'function') unregister(); };
 			});
@@ -1399,7 +1420,7 @@ window.__ModuleLoader__.load({
 						order: 4,
 						label: () => tVersions('nav'),
 						locale: VERSIONS_NS,
-					}, () => h(PluginVersionsSection, { t: tVersions }));
+					}, () => titled(tVersions, h(PluginVersionsSection, { t: tVersions })));
 				});
 				return () => { live = false; if (typeof unregister === 'function') unregister(); };
 			});

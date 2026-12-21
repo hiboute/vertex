@@ -27,7 +27,7 @@ body[data-ds-dark-theme]{--dsw-alias-bg-base:#151517;--dsw-specific-sidebar-fill
 const PAGE = `<!doctype html><html><head></head><body>
 <div data-plugin="@deepseek-ai/dsh-client-ui-sidebar"><div class="hHd-Xa_root hHd-Xa_quietBars" id="sidebar">
   <div class="hHd-Xa_newSessionRow"><button class="hHd-Xa_newSession"><span class="hHd-Xa_newSessionContent" id="new"><span class="hHd-Xa_newSessionLabel hHd-Xa_wide">New Session</span></span></button></div>
-  <div class="hHd-Xa_scrollArea"><nav class="hHd-Xa_panelList" id="links"></nav><div class="hHd-Xa_regionArea"></div></div>
+  <div class="hHd-Xa_scrollArea"><nav class="hHd-Xa_panelList" id="links"><span class="hHd-Xa_panelGlyph"><svg id="glyph" width="20" height="20"></svg></span></nav><div class="hHd-Xa_regionArea"></div></div>
 </div></div>
 <div class="pI_x6G_sidebarCol" id="col"></div>
 <h1 class="X_2TxG_pageTitle" id="title">Plugins</h1>
@@ -59,7 +59,7 @@ const read = (page) => page.evaluate(() => {
   const token = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
   return { base: token('--dsw-alias-bg-base'), sidebar: token('--dsw-specific-sidebar-fill'), primary: token('--dsw-alias-button-primary-fill'), accent: token('--dsw-alias-state-business-primary'),
     newSession: style('new').justifyContent, linksRow: style('links').gridRowStart, linksPosition: style('links').position, rule: style('col').borderRightColor,
-    title: style('title').fontFamily, titleWeight: style('title').fontWeight, refresh: style('refresh').boxShadow };
+    title: style('title').fontFamily, titleWeight: style('title').fontWeight, refresh: style('refresh').boxShadow, glyph: style('glyph').width };
 });
 
 for (const dshFirst of [true, false]) {
@@ -73,6 +73,7 @@ for (const dshFirst of [true, false]) {
       assert.match(got.newSession, /^(flex|flow)-start$/, 'left-aligned');
       assert.equal(got.linksRow, '5');
       assert.equal(got.linksPosition, 'sticky');
+      assert.equal(got.glyph, '16px', 'every link has its icon at one size');
       assert.equal(got.rule, dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(31, 30, 29, 0.12)', 'a hairline parts sidebar and page');
       assert.match(got.title, /^ui-serif, "New York"/);
       assert.equal(got.titleWeight, '400');

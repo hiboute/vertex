@@ -203,8 +203,7 @@ window.__ModuleLoader__.load({
             role: "status",
             style: {
               display: "flex",
-              alignItems: "center",
-              flexWrap: "wrap",
+              alignItems: "flex-start",
               gap: 8,
               boxSizing: "border-box",
               width: "100%",
@@ -219,14 +218,16 @@ window.__ModuleLoader__.load({
           h("span", {
             "aria-hidden": true,
             style: {
+              flex: "none",
               width: 6,
               height: 6,
+              marginTop: 6,
               borderRadius: 6,
               background: "currentColor",
               opacity: 0.6,
             },
           }),
-          ...children,
+          h("span", { style: { display: "flex", flexWrap: "wrap", columnGap: 8, flex: 1, minWidth: 0 } }, ...children),
         );
       return h(
         React.Fragment,

@@ -133,6 +133,7 @@ test('User access: each person with badge, last seen and seven days, and allowin
   const section = page.locator('#root [data-harness-users]');
   await section.waitFor();
   assert.deepEqual(await page.evaluate(() => window.__sections), [{id: 'harness-account', order: 1, label: 'Account'}, {id: 'harness-users', order: 2, label: 'User access'}, {id: 'harness-brand', order: 3, label: 'Brand'}, {id: 'harness-plugin-versions', order: 4, label: 'Plugins for everyone'}]);
+  for (const {label} of await page.evaluate(() => window.__sections)) await page.getByRole('heading', {name: label, exact: true, level: 2}).waitFor();
   const person = (login) => page.locator(`#root [data-person="${login}"]`);
   assert.deepEqual(await page.locator('#root [data-person]').evaluateAll((rows) => rows.map((row) => row.dataset.person)), ['ada', 'carol', 'bob', 'dave']);
   assert.match(await person('ada').textContent(), /^AadaAdmin@adaYouActive now/);

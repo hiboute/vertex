@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-21-tidier-screens",
+    "date": "2026-12-21",
+    "title": "Tidier settings, sidebar and phone screens",
+    "items": [
+      "In Settings, Account, User access, Brand and Plugins for everyone each have a title and an icon of their own.",
+      "The icons at the foot of the sidebar share one size, so icons and names line up.",
+      "On a phone, the line about the last turn keeps its dot beside the text, and the checkboxes of Automatic updates stay beside their labels."
+    ]
+  },
+  {
     "id": "2026-12-09-plugins-for-everyone",
     "date": "2026-12-09",
     "title": "Admins can keep everyone on the same plugin versions",
