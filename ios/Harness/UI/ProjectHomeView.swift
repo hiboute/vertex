@@ -334,76 +334,95 @@ struct ProjectHomeView: View {
     }
 
     private var chatHeader: some View {
-        HStack(spacing: Space.s) {
-            // As Claude's: hides or shows the pinned sessions list, or slides it over the chat and thread.
-            // The pinned menu has its own sidebar button beside the logo.
-            if columns, !menuPinned, let openSidebar {
-                IconButton(systemName: "sidebar.left", label: "Show sidebar", action: openSidebar)
-                    .accessibilityIdentifier("project.sidebar")
-            }
-            IconButton(systemName: "chevron.left", label: "Close the project") { leave() }
-                .accessibilityIdentifier("project.close")
-            // As Claude's: the project's tile and name, a menu for the project and how its chat reads.
-            Menu {
-                Button { settingsOpen = true } label: { Label("Project settings", systemImage: "gearshape") }
-                Button { editing = .instructions } label: { Label("Instructions", systemImage: "text.alignleft") }
-                Button { withAnimation(Motion.standard) { tab = .code } } label: { Label("Code", systemImage: ProjectHomeTab.code.icon) }
-                    .accessibilityIdentifier("project.menu.code")
-                Button { withAnimation(Motion.standard) { tab = .artifacts } } label: { Label("Context: files and memories", systemImage: ProjectHomeTab.artifacts.icon) }
-                    .accessibilityIdentifier("project.menu.context")
-                Divider()
-                Toggle(isOn: $chatDetails) { Label("Show activity and stats", systemImage: "list.bullet.rectangle") }
-            } label: {
-                // Too narrow for the name (the open Duo's chat column at its narrowest, with the
-                // sidebar button): the tile alone, rather than a name cut to a letter or two.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Space.s) {
-                        ProjectTile(project: project, size: 36)
-                        Text(project.name).font(Typo.bodyStrong).foregroundStyle(Theme.ink).lineLimit(1)
-                        Image(systemName: "chevron.down").font(.scaled(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
+        DuoRailReader { rail in
+            HStack(spacing: Space.s) {
+                // As Claude's: hides or shows the pinned sessions list, or slides it over the chat and thread.
+                // The pinned menu has its own sidebar button beside the logo.
+                if columns, !menuPinned, let openSidebar {
+                    IconButton(systemName: "sidebar.left", label: "Show sidebar", action: openSidebar)
+                        .accessibilityIdentifier("project.sidebar")
+                }
+                IconButton(systemName: "chevron.left", label: "Close the project") { leave() }
+                    .accessibilityIdentifier("project.close")
+                // As Claude's: the project's tile and name, a menu for the project and how its chat reads.
+                Menu {
+                    Button { settingsOpen = true } label: { Label("Project settings", systemImage: "gearshape") }
+                    Button { editing = .instructions } label: { Label("Instructions", systemImage: "text.alignleft") }
+                    Button { withAnimation(Motion.standard) { tab = .code } } label: { Label("Code", systemImage: ProjectHomeTab.code.icon) }
+                        .accessibilityIdentifier("project.menu.code")
+                    Button { withAnimation(Motion.standard) { tab = .artifacts } } label: { Label("Context: files and memories", systemImage: ProjectHomeTab.artifacts.icon) }
+                        .accessibilityIdentifier("project.menu.context")
+                    Divider()
+                    Toggle(isOn: $chatDetails) { Label("Show activity and stats", systemImage: "list.bullet.rectangle") }
+                } label: {
+                    // Too narrow for the name (the open Duo's chat column at its narrowest, with the
+                    // sidebar button): the tile alone, rather than a name cut to a letter or two.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Space.s) {
+                            ProjectTile(project: project, size: 36)
+                            Text(project.name).font(Typo.bodyStrong).foregroundStyle(Theme.ink).lineLimit(1)
+                            Image(systemName: "chevron.down").font(.scaled(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
+                        }
+                        .fixedSize()
+                        HStack(spacing: Space.s) {
+                            ProjectTile(project: project, size: 36)
+                            Image(systemName: "chevron.down").font(.scaled(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
+                        }
+                        .fixedSize()
                     }
-                    .fixedSize()
-                    HStack(spacing: Space.s) {
-                        ProjectTile(project: project, size: 36)
-                        Image(systemName: "chevron.down").font(.scaled(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
+                    .contentShape(Rectangle())
+                }
+                .menuIndicator(.hidden)
+                // The name keeps its room before the Threads pill does (the pill shortens instead).
+                .layoutPriority(1)
+                .accessibilityLabel("\(project.name), project menu")
+                .accessibilityIdentifier("project.titleMenu")
+                Spacer(minLength: Space.s)
+                // The iPhone Duo, as Claude's: Threads is an icon in the side strip under the clock, and
+                // the settings are only in the title's menu.
+                if rail == nil {
+                    Button { openThreads() } label: {
+                        // A narrow column (the open Duo's divider dragged in) drops the count, then the word,
+                        // rather than truncating both the pill and the project's name.
+                        ViewThatFits(in: .horizontal) {
+                            threadsPillLabel(word: true, count: true)
+                            threadsPillLabel(word: true, count: false)
+                            threadsPillLabel(word: false, count: false)
+                        }
+                        .padding(.horizontal, Space.m).frame(height: 40)
+                        .background(Theme.surface, in: Capsule())
+                        .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
+                        .contentShape(Capsule())
                     }
-                    .fixedSize()
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityIdentifier("project.threadsPill")
+                    IconButton(systemName: "gearshape", label: "Project settings") { settingsOpen = true }
+                        .accessibilityIdentifier("project.settings")
                 }
-                .contentShape(Rectangle())
             }
-            .menuIndicator(.hidden)
-            // The name keeps its room before the Threads pill does (the pill shortens instead).
-            .layoutPriority(1)
-            .accessibilityLabel("\(project.name), project menu")
-            .accessibilityIdentifier("project.titleMenu")
-            Spacer(minLength: Space.s)
-            Button {
-                withAnimation(Motion.standard) {
-                    // The open Duo: the list opens on the right page (in place of an open thread),
-                    // the chat stays on the left.
-                    if columns { threadsPanel = true; closeOverlay() } else { tab = .threads }
-                }
-            } label: {
-                // A narrow column (the open Duo's divider dragged in) drops the count, then the word,
-                // rather than truncating both the pill and the project's name.
-                ViewThatFits(in: .horizontal) {
-                    threadsPillLabel(word: true, count: true)
-                    threadsPillLabel(word: true, count: false)
-                    threadsPillLabel(word: false, count: false)
-                }
-                .padding(.horizontal, Space.m).frame(height: 40)
-                .background(Theme.surface, in: Capsule())
-                .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
-                .contentShape(Capsule())
+            .padding(.horizontal, Space.l)
+            .padding(.top, Space.xs).padding(.bottom, Space.s)
+            .duoRailActions(rail) {
+                IconButton(systemName: "checklist", label: "Threads") { openThreads() }
+                    .overlay(alignment: .topTrailing) {
+                        // Something is running or waiting on the person, as the pill's icon says.
+                        if model.counts.blocked > 0 || model.counts.working > 0 {
+                            Circle().fill(model.counts.blocked > 0 ? Theme.warn : Theme.brand)
+                                .frame(width: 8, height: 8).offset(x: -6, y: 6)
+                        }
+                    }
+                    .accessibilityIdentifier("project.threadsRail")
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(Theme.ink)
-            .accessibilityIdentifier("project.threadsPill")
-            IconButton(systemName: "gearshape", label: "Project settings") { settingsOpen = true }
-                .accessibilityIdentifier("project.settings")
         }
-        .padding(.horizontal, Space.l)
-        .padding(.top, Space.xs).padding(.bottom, Space.s)
+    }
+
+    /// The Threads pill or strip icon: on the open Duo the list opens on the right page
+    /// (in place of an open thread), the chat stays on the left.
+    private func openThreads() {
+        withAnimation(Motion.standard) {
+            if columns { threadsPanel = true; closeOverlay() } else { tab = .threads }
+        }
     }
 
     // MARK: Threads
