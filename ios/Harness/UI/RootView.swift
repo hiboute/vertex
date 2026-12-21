@@ -72,13 +72,39 @@ struct RootView: View {
 
     /// The sessions drawer: slid over from the left on a phone, the left page of an open Duo.
     private var drawer: some View {
+        #if os(iOS)
+        DrawerView(open: { sid in store.open(sid); close() },
+                   newSession: { store.closeCurrent(); close() },
+                   openPanel: { webPanel = WebPanelLabel(label: $0) },
+                   newSessionClose: { close() },
+                   show: { show($0) }, tabbed: true, mode: drawerMode,
+                   openProject: { id in openProject(id) },
+                   padTabs: true,
+                   padTab: store.current == nil ? PhoneTab.shown(tab, FeatureAvailability.shared) : nil,
+                   selectTab: { selectFromDrawer($0) })
+        #else
         DrawerView(open: { sid in store.open(sid); close() },
                    newSession: { store.closeCurrent(); close() },
                    openPanel: { webPanel = WebPanelLabel(label: $0) },
                    newSessionClose: { close() },
                    show: { show($0) }, tabbed: true, mode: drawerMode,
                    openProject: { id in openProject(id) })
+        #endif
     }
+
+    #if os(iOS)
+    /// A tab row of the drawer: the same as tapping that tab in the tab bar, then the drawer closes.
+    private func selectFromDrawer(_ t: PhoneTab) {
+        if store.current != nil { store.closeCurrent() }
+        if t == tab {
+            if t == .code { withAnimation(Motion.standard) { composingCode = false } }
+            if t == .projects { projectsHome += 1 }
+        } else {
+            withAnimation(Motion.standard) { tab = t }
+        }
+        close()
+    }
+    #endif
 
     /// The open Duo's drawer is pinned on its left page, except while a project
     /// shows a thread beside its chat: then it slides over, as on a phone.
