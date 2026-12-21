@@ -208,8 +208,14 @@ struct ProjectsTabView: View {
     var newCode: (ProjectCodeStart) -> Void = { _ in }
     /// The app bar inside a project: leave it for another tab.
     var switchTab: (PhoneTab) -> Void = { _ in }
+    /// Bumped when Projects is tapped again on the app's bar: the open project closes.
+    var home: Int = 0
 
     @Environment(HarnessStore.self) private var store
+    /// The open iPhone Duo: a project shows inside the tabs, beside the app's drawer and
+    /// under its side strip, rather than over the whole screen.
+    @Environment(\.duoInner) private var duoInner
+    @Environment(\.duoRail) private var rail
     private var index: ProjectIndex { store.projectIndex }
     private var projects: [HarnessProject] { index.projects }
     private var unavailable: String? { index.unavailable }
@@ -220,6 +226,10 @@ struct ProjectsTabView: View {
     @State private var naming = false
     @State private var newName = ""
     @State private var opened: HarnessProject?
+    @State private var covered: HarnessProject?
+    /// `duoInner` as it is now: the cover's binding outlives the view value it was made from,
+    /// and read from there the environment is stale (unfolding then closed the project).
+    @State private var innerNow = false
     /// The project whose Delete project sheet is open (a row's menu).
     @State private var deleting: HarnessProject?
     /// The thread the project opens on (a thread opened from the side menu or the Code tab).
@@ -332,17 +342,54 @@ struct ProjectsTabView: View {
         // The project takes the whole screen, never a card over the list: on the iPhone its pages
         // (Project chat, Threads, Code, Artifacts), on the iPad the project chat with its right panel.
         // A repository linked on the project's page changes the project: read the list again.
-        .fullScreenCover(item: $opened, onDismiss: { openedThread = nil; Task { await load() } }) { p in
+        // Under an open project the list's header keeps its actions out of the side strip.
+        .environment(\.duoRail, duoInner && opened != nil ? nil : rail)
+        // The cover follows `opened` while the Duo is folded or upright. Unfolding takes the
+        // project out of the cover into the tabs: the cover going then must not close it
+        // (SwiftUI clears the cover's binding as it dismisses), so the binding never clears it.
+        // A dismissal by the person (the project's Back) clears it all.
+        .fullScreenCover(item: Binding(get: { covered }, set: { p in
+                            if let p { covered = p } else if !innerNow { covered = nil; opened = nil }
+                         }),
+                         onDismiss: { if opened == nil { closed() } }) { p in
             projectHome(p).themeGlowOverCover()
+        }
+        .onChange(of: opened?.id, initial: true) { _, _ in syncCover() }
+        .onChange(of: duoInner, initial: true) { _, now in innerNow = now; syncCover() }
+        .overlay {
+            if duoInner, let p = opened {
+                projectHome(p, inline: true)
+                    .id(p.id)
+                    .transition(.move(edge: .trailing))
+            }
+        }
+        .onChange(of: home) { _, _ in
+            guard duoInner, opened != nil else { return }
+            withAnimation(Motion.standard) { opened = nil }
+            closed()
         }
     }
 
+    /// The project in the full-screen cover: the open one, except on the open Duo's inner screen.
+    private func syncCover() {
+        let want = duoInner ? nil : opened
+        if covered?.id != want?.id { covered = want }
+    }
 
-    private func projectHome(_ p: HarnessProject) -> some View {
+    /// The project's page was left: read the list again (a linked repository changes it).
+    private func closed() {
+        openedThread = nil
+        Task { await load() }
+    }
+
+
+    private func projectHome(_ p: HarnessProject, inline: Bool = false) -> some View {
         // Leaving the project for one of its sessions is on purpose: it stays in the app's tabs.
         ProjectHomeView(project: p, content: index.content(p.id), openChat: { sid in ProjectRouting.keepOutside(sid); opened = nil; store.open(sid) },
                         newCode: { start in opened = nil; newCode(start) },
-                        switchTab: { t in opened = nil; switchTab(t) }, startThread: openedThread)
+                        switchTab: { t in opened = nil; switchTab(t) }, startThread: openedThread,
+                        close: inline ? { withAnimation(Motion.standard) { opened = nil }; closed() } : nil, openSidebar: inline ? openDrawer : nil,
+                        threadChanged: { openedThread = $0 })
     }
 
     private func openRequested() async {

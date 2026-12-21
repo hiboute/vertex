@@ -86,13 +86,31 @@ private struct DuoHingeReader: View {
 /// the crease, so the pages read as two sheets of one book.
 struct DuoCrease: View {
     var width: CGFloat
+    /// The divider is being dragged: its grip stands out.
+    var dragging = false
+
+    /// The divider's width away from the fold.
+    static let divider: CGFloat = 16
+    /// How close to the fold a dragged split sticks to it.
+    static let snap: CGFloat = 32
+    /// The narrowest drawer and the narrowest tabs page a drag leaves.
+    static let minDrawer: CGFloat = 260
+    static let minMain: CGFloat = 360
+    /// A project's chat and its open thread side by side (the open Duo's columns).
+    static let minChat: CGFloat = 260
+    static let minThread: CGFloat = 300
 
     var body: some View {
         Theme.bg
             .overlay { Rectangle().fill(Theme.hairline).frame(width: 0.5) }
+            .overlay {
+                Capsule()
+                    .fill(dragging ? Theme.tertiary : Theme.borderStrong)
+                    .frame(width: dragging ? 6 : 4, height: 44)
+            }
             .frame(width: width)
+            .contentShape(Rectangle().inset(by: -8))
             .ignoresSafeArea()
-            .accessibilityHidden(true)
     }
 }
 
@@ -116,6 +134,40 @@ struct DuoRail: Equatable {
         nil
         #endif
     }
+}
+
+/// A draggable divider between two columns on the open Duo: `moved` gets the drag's
+/// horizontal translation while it moves, `ended` once at its end; a double tap
+/// resets the split and VoiceOver steps it with `step`.
+struct DuoDivider: View {
+    var width: CGFloat = DuoCrease.divider
+    var label: String
+    var moved: (CGFloat) -> Void
+    var ended: (CGFloat) -> Void
+    var reset: () -> Void
+    var step: (CGFloat) -> Void
+    @State private var dragging = false
+
+    var body: some View {
+        DuoCrease(width: width, dragging: dragging)
+            .gesture(
+                DragGesture(minimumDistance: 2, coordinateSpace: .global)
+                    .onChanged { dragging = true; moved($0.translation.width) }
+                    .onEnded { dragging = false; ended($0.translation.width) }
+            )
+            .onTapGesture(count: 2) { reset() }
+            .accessibilityElement()
+            .accessibilityLabel(label)
+            .accessibilityHint("Drag to resize. Double-tap to reset.")
+            .accessibilityAdjustableAction { step($0 == .increment ? 40 : -40) }
+    }
+}
+
+/// The open Duo shows a project's chat and a thread side by side, across both
+/// pages: the drawer stops being pinned and slides over them (RootView).
+struct DuoColumnsKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
 private struct DuoRailKey: EnvironmentKey { static let defaultValue: DuoRail? = nil }
@@ -144,8 +196,9 @@ struct DuoRailActionsKey: PreferenceKey {
 extension View {
     /// Hosts the side strip over this screen: measures it, tells the headers below
     /// (\.duoRail) and draws their actions and `bar` (a vertical tab bar) in it.
-    func duoRailHost<Bar: View>(@ViewBuilder bar: @escaping (DuoRail) -> Bar) -> some View {
-        modifier(DuoRailHost(bar: bar))
+    /// `enabled` false: a screen shown inside another host's screen draws nothing.
+    func duoRailHost<Bar: View>(_ enabled: Bool = true, @ViewBuilder bar: @escaping (DuoRail) -> Bar) -> some View {
+        modifier(DuoRailHost(enabled: enabled, bar: bar))
     }
 
     /// A header's actions: in the side strip when there is one (published as a column).
@@ -166,11 +219,16 @@ extension View {
 }
 
 private struct DuoRailHost<Bar: View>: ViewModifier {
+    var enabled: Bool
     var bar: (DuoRail) -> Bar
     @State private var rail: DuoRail?
     @Environment(\.duoInner) private var inner
 
-    func body(content: Content) -> some View {
+    @ViewBuilder func body(content: Content) -> some View {
+        if enabled { host(content) } else { content }
+    }
+
+    private func host(_ content: Content) -> some View {
         content
             .environment(\.duoRail, rail)
             .overlayPreferenceValue(DuoRailActionsKey.self) { actions in
@@ -204,6 +262,17 @@ struct DuoRailReader<Content: View>: View {
     @Environment(\.duoRail) private var rail
     @ViewBuilder var content: (DuoRail?) -> Content
     var body: some View { content(rail) }
+}
+
+private struct DuoFoldKey: EnvironmentKey { static let defaultValue: DuoHinge? = nil }
+
+extension EnvironmentValues {
+    /// The open Duo's fold, in the coordinates of a screen that spans both pages
+    /// (nil while the drawer is pinned on the left page, and on any other screen).
+    var duoFold: DuoHinge? {
+        get { self[DuoFoldKey.self] }
+        set { self[DuoFoldKey.self] = newValue }
+    }
 }
 
 private struct DuoInnerKey: EnvironmentKey { static let defaultValue = false }
