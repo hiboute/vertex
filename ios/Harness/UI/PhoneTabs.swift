@@ -344,7 +344,10 @@ struct ProjectsTabView: View {
         // The cover follows `opened` while the Duo is folded or upright. Unfolding takes the
         // project out of the cover into the tabs: the cover going then must not close it
         // (SwiftUI clears the cover's binding as it dismisses), so the binding never clears it.
-        .fullScreenCover(item: Binding(get: { covered }, set: { if $0 != nil { covered = $0 } }),
+        // A dismissal by the person (the project's Back) clears it all.
+        .fullScreenCover(item: Binding(get: { covered }, set: { p in
+                            if let p { covered = p } else if !duoInner { covered = nil; opened = nil }
+                         }),
                          onDismiss: { if opened == nil { closed() } }) { p in
             projectHome(p).themeGlowOverCover()
         }
@@ -382,7 +385,8 @@ struct ProjectsTabView: View {
         ProjectHomeView(project: p, content: index.content(p.id), openChat: { sid in ProjectRouting.keepOutside(sid); opened = nil; store.open(sid) },
                         newCode: { start in opened = nil; newCode(start) },
                         switchTab: { t in opened = nil; switchTab(t) }, startThread: openedThread,
-                        close: inline ? { withAnimation(Motion.standard) { opened = nil }; closed() } : nil, openSidebar: inline ? openDrawer : nil)
+                        close: inline ? { withAnimation(Motion.standard) { opened = nil }; closed() } : nil, openSidebar: inline ? openDrawer : nil,
+                        threadChanged: { openedThread = $0 })
     }
 
     private func openRequested() async {

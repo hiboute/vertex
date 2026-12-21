@@ -47,6 +47,9 @@ struct ProjectHomeView: View {
     /// The app's sessions drawer: a button on the project chat's header while the open Duo
     /// shows the chat and a thread side by side (the drawer slides over them).
     var openSidebar: (() -> Void)?
+    /// The open thread changed: the page that shows the project next (folding or unfolding
+    /// the Duo moves it between a cover and the tabs) opens on the same thread.
+    var threadChanged: (String?) -> Void = { _ in }
 
     @Environment(HarnessStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -105,7 +108,8 @@ struct ProjectHomeView: View {
     private let startThread: String?
 
     init(project: HarnessProject, content: ProjectContent, openChat: @escaping (String) -> Void, newCode: @escaping (ProjectCodeStart) -> Void,
-         switchTab: @escaping (PhoneTab) -> Void = { _ in }, startThread: String? = nil, close: (() -> Void)? = nil, openSidebar: (() -> Void)? = nil) {
+         switchTab: @escaping (PhoneTab) -> Void = { _ in }, startThread: String? = nil, close: (() -> Void)? = nil, openSidebar: (() -> Void)? = nil,
+         threadChanged: @escaping (String?) -> Void = { _ in }) {
         _project = State(initialValue: project)
         self.openChat = openChat
         self.newCode = newCode
@@ -113,6 +117,7 @@ struct ProjectHomeView: View {
         self.startThread = startThread
         self.close = close
         self.openSidebar = openSidebar
+        self.threadChanged = threadChanged
         _model = State(initialValue: ProjectThreadsModel(content: content))
         var first: ProjectHomeTab = .chat
         #if DEBUG
@@ -138,12 +143,7 @@ struct ProjectHomeView: View {
                     threadScreen(thread)
                         .transition(.move(edge: .trailing))
                 } else {
-                    switch tab {
-                    case .chat: chatTab
-                    case .threads: threadsTab
-                    case .code: codeTab
-                    case .artifacts: artifactsTab
-                    }
+                    page
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -177,6 +177,7 @@ struct ProjectHomeView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             withAnimation(Motion.standard) { keyboardUp = false }
         }
+        .onChange(of: thread?.sessionId) { _, id in threadChanged(id) }
         .task { await model.openChat(store) }
         .task { await model.poll(store) }
         .task(id: project.revision) {
@@ -750,6 +751,16 @@ struct ProjectHomeView: View {
 
     // MARK: A thread
 
+    /// The project's page for `tab`.
+    @ViewBuilder private var page: some View {
+        switch tab {
+        case .chat: chatTab
+        case .threads: threadsTab
+        case .code: codeTab
+        case .artifacts: artifactsTab
+        }
+    }
+
     /// Leaves the project: back to the projects list.
     private func leave() {
         if let close { close() } else { dismiss() }
@@ -762,7 +773,8 @@ struct ProjectHomeView: View {
         let fold = duoFold
         let atFold = fold.map { abs(chat - $0.minX) < 1 } ?? false
         return HStack(spacing: 0) {
-            chatColumn.frame(width: chat)
+            // The project's page the person is on (the chat, or Threads, Code, Context from its header).
+            page.frame(width: chat)
             DuoDivider(width: atFold ? (fold.map { $0.maxX - $0.minX } ?? DuoCrease.divider) : DuoCrease.divider,
                        label: "Project chat width",
                        moved: { threadSplitDrag = $0 },
@@ -840,7 +852,6 @@ struct ProjectHomeView: View {
         // The project chat is the Project chat tab, not a thread.
         if sessionId == model.chat?.sessionId { closeThread(); tab = .chat; return }
         // The open Duo opens it beside the project chat.
-        if columns { tab = .chat }
         if hasPanel {
             // The iPad opens it in the right panel, beside the project chat.
             closeOverlay()
