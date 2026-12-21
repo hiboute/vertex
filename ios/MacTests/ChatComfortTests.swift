@@ -171,7 +171,7 @@ final class ChatComfortTests: XCTestCase {
         XCTAssertFalse(keys.isQuiet, "the next request waits again")
     }
 
-    // MARK: Typing (needs the keyboard, so only when asked: TEST_RUNNER_VERTEX_KEYS=1)
+    // MARK: Typing (key events sent to a window that is never shown: it takes no keyboard)
 
     @Observable final class Field { var text = ""; var sent: [String] = [] }
 
@@ -190,25 +190,16 @@ final class ChatComfortTests: XCTestCase {
             let e = try XCTUnwrap(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime,
                                                    windowNumber: window.windowNumber, context: nil, characters: chars,
                                                    charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code))
-            NSApp.sendEvent(e)
+            window.sendEvent(e)
         }
         try await Task.sleep(for: .milliseconds(150))
     }
 
     func testTypingWithoutTheMouse() async throws {
-        guard ProcessInfo.processInfo.environment["VERTEX_KEYS"] != nil else { throw XCTSkip("Takes the keyboard for a moment.") }
-        NSApp.setActivationPolicy(.accessory)
         let field = Field()
         let window = show(FieldHost(field: field))
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
-        defer { window.close() }
-        for _ in 0..<20 where NSApp.keyWindow !== window {
-            try await Task.sleep(for: .milliseconds(200))
-            window.makeKeyAndOrderFront(nil)
-        }
-        guard NSApp.keyWindow === window else { return XCTFail("the test needs the keyboard, and another app has it") }
-        try await Task.sleep(for: .milliseconds(500))
+        defer { window.contentView = nil }
+        try await Task.sleep(for: .seconds(1))
 
         // The caret is in the field without a click.
         try await press(window, "h", code: 4)

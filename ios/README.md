@@ -54,8 +54,7 @@ closes. The conversation follows the newest message until you scroll up, and the
 arrow button goes back to it (`TranscriptViewport`, `Mac/PersonScroll.swift`).
 Return and Esc answer a permission request only once no key was pressed for a
 second (`Mac/QuietKeyboard.swift`). ⌘+, ⌘- and ⌘0 change the text size, the same
-setting as Settings > General > Font size. `TEST_RUNNER_VERTEX_KEYS=1` also runs
-the test that types in a real window, which takes the keyboard for a few seconds.
+setting as Settings > General > Font size.
 
 The browser panel (the header's globe, ⌥⌘B) is the server's own Steel panel,
 the web app's "Steel browser" tab (`Mac/SteelPanel.swift`, shared logic in
