@@ -52,7 +52,7 @@ struct HarnessApp: App {
                 switch p {
                 case .active:
                     endBackgroundTime()
-                    store.mux.kick(); Task { await store.refresh() }
+                    store.resume()
                 case .background:
                     keepAliveBriefly()
                     Self.scheduleRefresh()

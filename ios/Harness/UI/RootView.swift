@@ -512,10 +512,24 @@ struct RootView: View {
     }
 }
 
-/// Shown only while the socket is down, so a dead connection is never silent.
+/// Shown while the socket stays down, so a dead connection is never silent. The first
+/// seconds are quiet: coming back to the app reconnects at once, and the banner flashed each time.
 struct ConnectionBanner: View {
     @Environment(HarnessStore.self) private var store
+    @State private var down = false
+    private static let grace: Double = 3
+
     var body: some View {
+        banner
+            .animation(Motion.standard, value: down)
+            .task(id: store.mux.downSince) {
+                guard let since = store.mux.downSince else { down = false; return }
+                try? await Task.sleep(for: .seconds(max(0, Self.grace + since.timeIntervalSinceNow)))
+                if !Task.isCancelled { down = true }
+            }
+    }
+
+    @ViewBuilder private var banner: some View {
         if store.auth.starting {
             HStack(spacing: Space.s) {
                 ProgressView().controlSize(.small)
@@ -529,7 +543,7 @@ struct ConnectionBanner: View {
             .padding(.top, 4)
             .transition(.move(edge: .top).combined(with: .opacity))
             .accessibilityIdentifier("banner.starting")
-        } else if case .waiting = store.mux.status {
+        } else if down {
             Button { store.mux.kick() } label: {
                 Label("Reconnecting… tap to retry", systemImage: "wifi.exclamationmark")
                     .font(Typo.footnoteStrong)

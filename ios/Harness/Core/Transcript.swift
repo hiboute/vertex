@@ -257,31 +257,46 @@ struct Transcript: Equatable {
 
     /// Apply one `session/follow` item. Returns true when the visible state changed.
     @discardableResult
-    mutating func apply(frame v: JSONValue) -> Bool {
+    mutating func apply(frame v: JSONValue) -> Bool { apply(frames: [v]) }
+
+    /// Apply several items in order, folding the log once at the end.
+    @discardableResult
+    mutating func apply(frames: [JSONValue]) -> Bool {
+        var changed = false, folds = false
+        for v in frames {
+            let r = take(v)
+            changed = changed || r.changed
+            folds = folds || r.folds
+        }
+        if folds { rebuild() }
+        return changed
+    }
+
+    /// Take one item in: whether something visible changed, and whether the log must be folded again.
+    private mutating func take(_ v: JSONValue) -> (changed: Bool, folds: Bool) {
         switch v["type"]?.string {
         case "snapshot":
             events = [:]
+            readArguments = [:]
             lastSeq = -1
             live = nil
             cursor = v["cursor"]?.int
             hasMore = v["hasMore"]?.bool ?? false
             insert(records: v["records"]?.array ?? [])
             if let a = v.at("assistantStream.activeAttempt") { restoreLive(a) }
-            rebuild()
-            return true
+            return (true, true)
         case "event":
-            guard let e = v["event"], let seq = e["seq"]?.int, events[seq] == nil else { return false }
+            guard let e = v["event"], let seq = e["seq"]?.int, events[seq] == nil else { return (false, false) }
             events[seq] = e
             lastSeq = max(lastSeq, seq)
             if let c = live?.committedSeq, seq >= c { live = nil }
-            rebuild()
-            return true
+            return (true, true)
         case "assistant-stream":
-            guard let f = v["frame"] else { return false }
+            guard let f = v["frame"] else { return (false, false) }
             applyStream(f)
-            return true
+            return (true, false)
         default:
-            return false
+            return (false, false)
         }
     }
 
@@ -371,6 +386,8 @@ struct Transcript: Equatable {
         var turnStart: Double?
         var turnTokens = 0
         var lastTextId: String?
+        /// Approval id -> the call it was asked for.
+        var askedCall: [String: String] = [:]
         func date(_ ms: Double?) -> Date? { ms.map { Date(timeIntervalSince1970: $0 / 1000) } }
 
         func flush() {
@@ -441,7 +458,7 @@ struct Transcript: Equatable {
                         guard let id = b["id"]?.string, !group.tools.contains(where: { $0.id == id }) else { continue }
                         startGroup(seq)
                         group.tools.append(ToolRow(id: id, name: b["name"]?.string ?? "tool",
-                                                   arguments: Self.parseArgs(b["arguments"])))
+                                                   arguments: arguments("\(seq).\(i)", b["arguments"])))
                         group.entries.append(.tool(id))
                     case "text":
                         guard let s = b["text"]?.string, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
@@ -465,7 +482,7 @@ struct Transcript: Equatable {
                 if !exists { updateTool(id) { _ in exists = true } }
                 if !exists {
                     startGroup(seq)
-                    group.tools.append(ToolRow(id: id, name: d["name"]?.string ?? "tool", arguments: Self.parseArgs(d["arguments"])))
+                    group.tools.append(ToolRow(id: id, name: d["name"]?.string ?? "tool", arguments: arguments("\(seq)", d["arguments"])))
                     group.entries.append(.tool(id))
                 }
             case "tool/result":
@@ -481,14 +498,15 @@ struct Transcript: Equatable {
                     if let detail { t.detail = detail }
                 }
             case "approval/asked":
-                if let id = d["callId"]?.string { updateTool(id) { $0.approval = "Waiting for approval" } }
+                if let id = d["callId"]?.string {
+                    if let ask = d["id"]?.string { askedCall[ask] = id }
+                    updateTool(id) { $0.approval = "Waiting for approval" }
+                }
             case "approval/decided":
                 let outcome = d["outcome"]?.string ?? ""
                 let label = outcome == "allowed-once" ? "Allowed once" : outcome == "rejected" ? "Rejected" : outcome
                 // approval/decided carries the approval id; match it to the asked event's callId.
-                if let askId = d["id"]?.string,
-                   let asked = events.values.first(where: { $0["type"]?.string == "approval/asked" && $0.at("data.id")?.string == askId }),
-                   let callId = asked.at("data.callId")?.string {
+                if let askId = d["id"]?.string, let callId = askedCall[askId] {
                     updateTool(callId) { $0.approval = label }
                 }
             case "turn/end":
@@ -549,6 +567,18 @@ struct Transcript: Equatable {
         stats = newStats
         turnStartedAt = open ? date(turnStart) : nil
         if let newTitle { title = newTitle }
+    }
+
+    /// Tool arguments already read from their JSON text, by event and block: the log is
+    /// folded again on every event, and a long session has thousands of calls.
+    private var readArguments: [String: JSONValue] = [:]
+
+    private mutating func arguments(_ key: String, _ v: JSONValue?) -> JSONValue {
+        guard case .string? = v else { return v ?? .null }
+        if let known = readArguments[key] { return known }
+        let read = Self.parseArgs(v)
+        readArguments[key] = read
+        return read
     }
 
     static func parseArgs(_ v: JSONValue?) -> JSONValue {

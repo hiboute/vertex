@@ -68,6 +68,13 @@ enum JSONValue: Codable, Equatable, Sendable {
         from(any: try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]))
     }
 
+    /// `parse` away from the caller's actor for a large answer: turning the server's
+    /// half-megabyte lists into values on the main actor froze the screen for seconds.
+    static func parseInBackground(_ data: Data) async throws -> JSONValue {
+        guard data.count > 16 * 1024 else { return try parse(data) }
+        return try await Task.detached(priority: .userInitiated) { try parse(data) }.value
+    }
+
     static func from(any v: Any) -> JSONValue {
         switch v {
         case is NSNull: return .null
