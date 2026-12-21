@@ -98,6 +98,9 @@ struct ArtifactMakeRow: View {
     /// Wider tiles with a soft wave behind the icon, as claude.ai's Artifacts page; nil keeps them square.
     var width: CGFloat? = nil
     var make: (String) -> Void
+    #if os(iOS)
+    @Environment(\.duoRail) private var rail
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -114,6 +117,10 @@ struct ArtifactMakeRow: View {
                 }
                 .padding(.vertical, 2)
             }
+            #if os(iOS)
+            // The iPhone Duo: the tiles stop at the side strip instead of running under the clock.
+            .modifier(ClipInRail(rail: rail))
+            #endif
         }
     }
 

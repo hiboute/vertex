@@ -103,9 +103,9 @@ struct DuoCrease: View {
 struct DuoRail: Equatable {
     /// The strip's width (the trailing safe-area inset).
     var width: CGFloat
-
-    /// From the top of the screen to the actions, past the clock and the status icons.
-    static let actionsTop: CGFloat = 168
+    /// From the top of the screen to the actions, past the clock and the status icons:
+    /// those end 150 pt down on the outer screen and 98 pt down on the inner one (open flat).
+    static func actionsTop(inner: Bool) -> CGFloat { inner ? 116 : 168 }
 
     /// The strip under a view whose trailing safe-area inset is `trailing`: on an
     /// iPhone held upright, only the Duo leaves a trailing inset this wide.
@@ -152,7 +152,9 @@ extension View {
     func duoRailActions<Actions: View>(_ rail: DuoRail?, @ViewBuilder _ actions: () -> Actions) -> some View {
         preference(key: DuoRailActionsKey.self, value: rail.map { rail in
             DuoRailActions(view: AnyView(
-                VStack(spacing: Space.m) { actions() }
+                VStack(spacing: Space.xs) { actions() }
+                    // Plain glyphs in the pill, as the system's vertical bars draw them.
+                    .environment(\.roundIconBare, true)
                     .padding(.vertical, Space.s)
                     .frame(width: min(rail.width - Space.s * 2, Size.iconButton + Space.s * 2))
                     .background(Theme.surface, in: Capsule())
@@ -166,6 +168,7 @@ extension View {
 private struct DuoRailHost<Bar: View>: ViewModifier {
     var bar: (DuoRail) -> Bar
     @State private var rail: DuoRail?
+    @Environment(\.duoInner) private var inner
 
     func body(content: Content) -> some View {
         content
@@ -177,10 +180,12 @@ private struct DuoRailHost<Bar: View>: ViewModifier {
                         Spacer(minLength: 0)
                         bar(rail)
                     }
-                    .padding(.top, DuoRail.actionsTop)
+                    .padding(.top, DuoRail.actionsTop(inner: inner))
                     .frame(width: rail.width)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                     .ignoresSafeArea(.container, edges: [.top, .trailing])
+                    // The keyboard covers the strip's foot: the actions keep their place under the clock.
+                    .ignoresSafeArea(.keyboard)
                 }
             }
             .background {
@@ -199,4 +204,32 @@ struct DuoRailReader<Content: View>: View {
     @Environment(\.duoRail) private var rail
     @ViewBuilder var content: (DuoRail?) -> Content
     var body: some View { content(rail) }
+}
+
+private struct DuoInnerKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// The iPhone Duo is open flat (the inner screen, its two pages): set by RootView.
+    var duoInner: Bool {
+        get { self[DuoInnerKey.self] }
+        set { self[DuoInnerKey.self] = newValue }
+    }
+}
+
+private struct RoundIconBareKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// Header buttons drawn without their round face (inside the iPhone Duo's side strip pill).
+    var roundIconBare: Bool {
+        get { self[RoundIconBareKey.self] }
+        set { self[RoundIconBareKey.self] = newValue }
+    }
+}
+
+/// Clips a horizontal scroller to its frame on the iPhone Duo, so it stops at the side strip.
+struct ClipInRail: ViewModifier {
+    var rail: DuoRail?
+    func body(content: Content) -> some View {
+        if rail != nil { content.clipped() } else { content }
+    }
 }

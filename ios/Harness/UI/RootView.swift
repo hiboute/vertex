@@ -149,6 +149,8 @@ struct RootView: View {
         phoneLayout
         #if os(iOS)
         .readsDuoHinge($hinge)
+        // The side strip's actions sit higher on the inner screen, under its clock.
+        .environment(\.duoInner, hinge != nil)
         .onChange(of: hinge) { _, _ in drawerOpen = false; drag = 0 }
         #endif
 
@@ -319,7 +321,8 @@ struct RootView: View {
         }
         // The iPhone Duo: the header's actions and the tab bar in the side strip, beside the clock.
         .duoRailHost { rail in
-            if showsTabBar { tabBar(vertical: TabMetrics.railBar(rail)) }
+            // Hidden under the keyboard, as the bottom bar is.
+            if showsTabBar && !keyboardUp { tabBar(vertical: TabMetrics.railBar(rail)) }
         }
         // A plugin removed since (or known missing at launch): its tab goes, and the bar shows the first tab left.
         .onChange(of: FeatureAvailability.shared.states, initial: true) { _, _ in
@@ -492,7 +495,20 @@ struct TopBar<Center: View>: View {
 
     /// Whether the header has buttons after the title (else the side strip shows none).
     private var hasActions: Bool {
+        #if os(iOS)
         trailing != nil || newSession != nil || browser != nil || phoneBrowserOffered
+        #else
+        trailing != nil || newSession != nil
+        #endif
+    }
+
+    /// Whether the actions sit in the iPhone Duo's side strip (never on the Mac).
+    private var inRail: Bool {
+        #if os(iOS)
+        rail != nil
+        #else
+        false
+        #endif
     }
 
     /// The header's buttons after the title: in the row, or in the iPhone Duo's side strip.
@@ -511,7 +527,7 @@ struct TopBar<Center: View>: View {
         #endif
         if let newSession {
             IconButton(systemName: "square.and.pencil", label: "New session", action: newSession)
-        } else if trailing == nil && rail == nil {
+        } else if trailing == nil && !inRail {
             // Keeps the title centered against the menu button.
             Color.clear.frame(width: Size.iconButton, height: Size.iconButton)
         }
