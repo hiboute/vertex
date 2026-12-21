@@ -122,7 +122,8 @@ struct MacRootView: View {
             page = nil; webPage = nil; chatProject = nil
         }
         .onReceive(NotificationCenter.default.publisher(for: .vertexShowSheet)) { n in
-            if let s = n.object as? RootView.Sheet { show(s) }
+            // Every window hears it: only the one in front opens the page.
+            if host.isFront, let s = n.object as? RootView.Sheet { show(s) }
         }
         .onChange(of: store.current?.sessionId) { _, id in
             if id != nil { page = nil; webPage = nil; chatProject = nil; codeStart = nil }

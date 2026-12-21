@@ -585,14 +585,10 @@ struct ChatView: View {
             if controller.transcript.hasMore {
                 Button(controller.loadingOlder ? "Loading…" : "Load earlier messages") {
                     Task {
-                        #if os(iOS)
                         // The older messages go above what is on screen: stay where the person was reading.
                         let top = firstMessageId
                         await controller.loadOlder()
                         if top != firstMessageId { readingFrom = top }
-                        #else
-                        await controller.loadOlder()
-                        #endif
                     }
                 }
                 .disabled(controller.loadingOlder)
@@ -684,16 +680,12 @@ struct ChatView: View {
             if let role = projectRole, role.role == .thread, let p = role.progress {
                 ThreadStepsCard(progress: p)
             }
-            #if os(macOS)
-            Color.clear.frame(height: 1).id("bottom")
-            #endif
         }
         .padding(.horizontal, Space.xl).padding(.top, Space.m).padding(.bottom, Space.m)
         .macColumn()
         .foregroundStyle(Theme.ink)
     }
 
-    #if os(iOS)
     @State private var followsReplies = true
     /// The message to keep at the top once older ones are added above it.
     @State private var readingFrom: String?
@@ -713,37 +705,6 @@ struct ChatView: View {
                 if new > old { UIApplication.dismissKeyboard() }
             }
     }
-    #else
-    private var transcript: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                transcriptRows
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .defaultScrollAnchor(.bottom)
-            .modifier(StickToBottom(onResize: { scrollToEnd(proxy) }))
-            // Rows measure their text after the first layout (footers, selectable
-            // text), so the anchor alone can stop short: settle on the end again.
-            .onAppear { scrollToEnd(proxy) }
-            .onChange(of: controller.loaded) { _, _ in scrollToEnd(proxy) }
-            .onChange(of: controller.transcript.items.last?.id) { _, _ in scrollToEnd(proxy) }
-            .onChange(of: controller.transcript.items.count) { _, _ in withAnimation { proxy.scrollTo("bottom", anchor: .bottom) } }
-            .onChange(of: controller.transcript.live?.text.count) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
-            .onChange(of: pending.count) { old, new in
-                // An approval or question needs the user: put the keyboard away so it is visible.
-                if new > old { UIApplication.dismissKeyboard() }
-                withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
-            }
-        }
-    }
-
-    private func scrollToEnd(_ proxy: ScrollViewProxy) {
-        proxy.scrollTo("bottom", anchor: .bottom)
-        for delay in [0.05, 0.3] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { proxy.scrollTo("bottom", anchor: .bottom) }
-        }
-    }
-    #endif
 
     private func toolArgs(for p: PendingRequest) -> JSONValue? {
         guard case .approval(_, let callId?, _) = p.kind else { return nil }
@@ -765,9 +726,7 @@ struct ChatView: View {
     }
 
     private func send(steer: Bool) {
-        #if os(iOS)
         followsReplies = true
-        #endif
         let t = text, a = attachments
         text = ""; attachments = []
         Task {
@@ -854,10 +813,9 @@ struct ShareSheet: View {
 }
 #endif
 
-#if os(iOS)
 /// Follow the measured end of the rendered conversation. The streaming row,
 /// final Markdown, footer and keyboard can all change height independently.
-private struct TranscriptViewport<Rows: View>: View {
+struct TranscriptViewport<Rows: View>: View {
     @Binding var following: Bool
     /// A row to put back at the top, after older ones were added above it.
     @Binding var keep: String?
@@ -883,9 +841,16 @@ private struct TranscriptViewport<Rows: View>: View {
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { _ in
                         if following { proxy.scrollTo("end", anchor: .bottom) }
                     }
+                    #if os(macOS)
+                    .background(PersonScroll(following: $following))
+                    #endif
                 }
                 .scrollDismissesKeyboard(.interactively)
+                #if os(iOS)
                 .modifier(ReadingPosition(following: $following, nearEnd: nearEnd))
+                #else
+                .defaultScrollAnchor(.bottom)
+                #endif
                 .onChange(of: viewport.size.height) { _, _ in
                     if following { proxy.scrollTo("end", anchor: .bottom) }
                 }
@@ -923,6 +888,8 @@ private struct TranscriptViewport<Rows: View>: View {
                         }
                         .padding(.bottom, Space.xs)
                         .transition(.opacity)
+                        .buttonStyle(.plain)
+                        .help("Go to the latest message")
                         .accessibilityLabel("Go to the latest message")
                         .accessibilityIdentifier("chat.latest")
                     }
@@ -933,6 +900,7 @@ private struct TranscriptViewport<Rows: View>: View {
     }
 }
 
+#if os(iOS)
 /// Pause while reading older messages and resume on returning to the end.
 private struct ReadingPosition: ViewModifier {
     @Binding var following: Bool
@@ -951,25 +919,6 @@ private struct ReadingPosition: ViewModifier {
         } else {
             content.simultaneousGesture(DragGesture().onChanged { value in
                 if !nearEnd && value.translation.height > 0 { following = false }
-            })
-        }
-    }
-}
-#else
-/// Keeps the transcript on its newest message when the window or the docks
-/// under it change size (the web stays pinned to the bottom the same way).
-private struct StickToBottom: ViewModifier {
-    var onResize: () -> Void
-
-    func body(content: Content) -> some View {
-        if #available(iOS 18.0, macOS 15.0, *) {
-            content.defaultScrollAnchor(.bottom, for: .sizeChanges)
-                .onScrollGeometryChange(for: CGFloat.self, of: { $0.containerSize.height }) { old, new in
-                    if old != new { onResize() }
-                }
-        } else {
-            content.background(GeometryReader { g in
-                Color.clear.onChange(of: g.size.height) { _, _ in onResize() }
             })
         }
     }

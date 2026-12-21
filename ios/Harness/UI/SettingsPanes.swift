@@ -168,7 +168,13 @@ struct GeneralPane: View {
                         ForEach(WebSettings.busyEnters) { Text($0.label).tag($0.value) }
                     }
                     .accessibilityIdentifier("general.busyEnter")
-                } footer: { Text("What Send does while the agent is running. Touch and hold Send for the other behavior.") }
+                } footer: {
+                    #if os(macOS)
+                    Text("What Return does while the agent is running. ⌘Return does the other one.")
+                    #else
+                    Text("What Send does while the agent is running. Touch and hold Send for the other behavior.")
+                    #endif
+                }
 
                 Section {
                     Picker("Performance & usage", selection: string(WebSettings.Key.performanceUsage, fallback: "detailed")) {
@@ -348,9 +354,14 @@ struct AgentPresetsPane: View {
 // MARK: Notify me, Message Edit (per browser on the web)
 
 /// Settings > Notify me: the web plugin keeps its options per browser. The app's
-/// equivalent is iOS notifications for approvals, questions and finished turns.
+/// equivalent is the system's notifications for approvals, questions and finished turns.
 struct NotifyMePane: View {
     @AppStorage("notifications") private var notifications = true
+    #if os(macOS)
+    private static let system = "macOS"
+    #else
+    private static let system = "iOS"
+    #endif
 
     var body: some View {
         Form {
@@ -358,11 +369,11 @@ struct NotifyMePane: View {
                 Section {
                     Toggle("Enable reminders", isOn: $notifications)
                         .accessibilityIdentifier("notify.enabled")
-                    Button("Open iOS notification settings") {
+                    Button("Open \(Self.system) notification settings") {
                         if let u = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(u) }
                     }
                 } footer: {
-                    Text("Get told when the agent needs your input (an approval or a question), or when a reply finishes in the background. Sound, banners and focus modes follow iOS settings.")
+                    Text("Get told when the agent needs your input (an approval or a question), or when a reply finishes in the background. Sound, banners and focus modes follow \(Self.system) settings.")
                 }
                 Section {
                     Text("The web app's Notify me options (sounds, toasts, webhooks) are kept per browser, so they are set in each browser and do not change the app.")
@@ -386,7 +397,11 @@ struct MessageEditPane: View {
                     LabeledContent("Remember the version I was viewing", value: "On")
                     LabeledContent("Stop the running reply when I edit", value: "On")
                 } footer: {
+                    #if os(macOS)
+                    Text("Defaults on this deployment. Message Edit keeps its options per browser: change them in the web app's Settings. Here, Edit and Retry are under your own messages.")
+                    #else
                     Text("Defaults on this deployment. Message Edit keeps its options per browser: change them in the web app's Settings. They apply to the web's edit and retry buttons, which the app does not have.")
+                    #endif
                 }
             }
             .dsRows()
