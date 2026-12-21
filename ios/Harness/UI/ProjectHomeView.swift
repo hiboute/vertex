@@ -347,10 +347,20 @@ struct ProjectHomeView: View {
                 Divider()
                 Toggle(isOn: $chatDetails) { Label("Show activity and stats", systemImage: "list.bullet.rectangle") }
             } label: {
-                HStack(spacing: Space.s) {
-                    ProjectTile(project: project, size: 36)
-                    Text(project.name).font(Typo.bodyStrong).foregroundStyle(Theme.ink).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.scaled(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
+                // Too narrow for the name (the open Duo's chat column at its narrowest, with the
+                // sidebar button): the tile alone, rather than a name cut to a letter or two.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Space.s) {
+                        ProjectTile(project: project, size: 36)
+                        Text(project.name).font(Typo.bodyStrong).foregroundStyle(Theme.ink).lineLimit(1)
+                        Image(systemName: "chevron.down").font(.scaled(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
+                    }
+                    .fixedSize()
+                    HStack(spacing: Space.s) {
+                        ProjectTile(project: project, size: 36)
+                        Image(systemName: "chevron.down").font(.scaled(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
+                    }
+                    .fixedSize()
                 }
                 .contentShape(Rectangle())
             }
