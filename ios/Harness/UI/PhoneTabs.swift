@@ -123,10 +123,17 @@ struct TabHeader<Trailing: View>: View {
     @Environment(\.padLayout) private var pad
     @Environment(\.padSidebarOpen) private var sidebarOpen
     @Environment(\.duoRail) private var rail
+    @Environment(\.duoMenuPinned) private var menuPinned
+    @Environment(\.duoInner) private var duoInner
 
     var body: some View {
         HStack {
-            if pad {
+            if menuPinned {
+                // The open Duo's pinned menu has the sidebar button in its own header.
+                EmptyView()
+            } else if duoInner {
+                IconButton(systemName: "sidebar.left", label: "Show sidebar", action: openDrawer)
+            } else if pad {
                 // The iPad keeps the sessions in a sidebar: this button shows or hides it.
                 IconButton(systemName: "sidebar.left", label: sidebarOpen ? "Hide sidebar" : "Show sidebar", action: openDrawer)
                     .accessibilityIdentifier("pad.sidebarToggle")

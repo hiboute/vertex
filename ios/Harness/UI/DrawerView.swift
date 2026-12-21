@@ -18,6 +18,8 @@ struct DrawerView: View {
     var mode: DrawerMode = .all
     /// Open a pinned project (its page, where its sessions are).
     var openProject: (String) -> Void = { _ in }
+    /// The open Duo: a sidebar button beside the logo puts the menu away (nil elsewhere).
+    var hideSidebar: (() -> Void)? = nil
     #if os(iOS)
     /// The app's tabs as the side menu's first rows (as the Claude app's side menu), on the iPad
     /// sidebar and the phone and Duo drawer: the one on screen highlighted (none while a page or
@@ -56,6 +58,10 @@ struct DrawerView: View {
                 }
                 .clearsWindowControls(sizeToFit: true)
                 .accessibilityAddTraits(.isHeader)
+                if let hideSidebar {
+                    IconButton(systemName: "sidebar.left", label: "Hide sidebar", action: hideSidebar)
+                        .accessibilityIdentifier("drawer.hideSidebar")
+                }
             }
             .padding(.leading, Space.xl).padding(.trailing, Space.l)
 
