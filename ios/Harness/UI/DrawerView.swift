@@ -537,7 +537,8 @@ struct DrawerView: View {
     private func actionRow(_ title: String, icon: String, detail: String? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: Size.rowIconGap) {
-                Image(systemName: icon).font(.scaled(size: Size.rowIcon - 2)).frame(minWidth: Size.rowIcon)
+                // A fixed column, so wide symbols (folder, terminal) keep the titles in line.
+                Image(systemName: icon).font(.scaled(size: Size.rowIcon - 2)).frame(width: Size.rowIcon)
                     .accessibilityHidden(true)
                 Text(title).font(Typo.body)
                 Spacer()
