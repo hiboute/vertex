@@ -227,6 +227,9 @@ struct ProjectsTabView: View {
     @State private var newName = ""
     @State private var opened: HarnessProject?
     @State private var covered: HarnessProject?
+    /// `duoInner` as it is now: the cover's binding outlives the view value it was made from,
+    /// and read from there the environment is stale (unfolding then closed the project).
+    @State private var innerNow = false
     /// The project whose Delete project sheet is open (a row's menu).
     @State private var deleting: HarnessProject?
     /// The thread the project opens on (a thread opened from the side menu or the Code tab).
@@ -346,13 +349,13 @@ struct ProjectsTabView: View {
         // (SwiftUI clears the cover's binding as it dismisses), so the binding never clears it.
         // A dismissal by the person (the project's Back) clears it all.
         .fullScreenCover(item: Binding(get: { covered }, set: { p in
-                            if let p { covered = p } else if !duoInner { covered = nil; opened = nil }
+                            if let p { covered = p } else if !innerNow { covered = nil; opened = nil }
                          }),
                          onDismiss: { if opened == nil { closed() } }) { p in
             projectHome(p).themeGlowOverCover()
         }
         .onChange(of: opened?.id, initial: true) { _, _ in syncCover() }
-        .onChange(of: duoInner) { _, _ in syncCover() }
+        .onChange(of: duoInner, initial: true) { _, now in innerNow = now; syncCover() }
         .overlay {
             if duoInner, let p = opened {
                 projectHome(p, inline: true)
