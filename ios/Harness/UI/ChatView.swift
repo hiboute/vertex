@@ -34,6 +34,7 @@ struct ChatView: View {
     @State private var replyText = ""
     @State private var text = ""
     @State private var attachments: [SessionController.Attachment] = []
+    @State private var onScreen = false
     @State private var showModel = false
     @State private var showRename = false
     @State private var newTitle = ""
@@ -286,8 +287,9 @@ struct ChatView: View {
                 try? await Task.sleep(for: .seconds(controller.isRunning || role.role == .thread ? 5 : 15))
             }
         }
-        .onDisappear { draftSync?.leave() }
+        .onDisappear { onScreen = false; draftSync?.leave() }
         .onAppear {
+            onScreen = true
             if let d = store.drafts.removeValue(forKey: controller.sessionId), text.isEmpty { text = d }
             guard Demo.isOn, controller.subagent == nil, controller.sessionId == Demo.chatId else { return }
             switch Demo.screen {
@@ -582,8 +584,18 @@ struct ChatView: View {
         LazyVStack(alignment: .leading, spacing: Space.l) {
             if controller.transcript.hasMore {
                 Button(controller.loadingOlder ? "Loading…" : "Load earlier messages") {
-                    Task { await controller.loadOlder() }
+                    Task {
+                        #if os(iOS)
+                        // The older messages go above what is on screen: stay where the person was reading.
+                        let top = firstMessageId
+                        await controller.loadOlder()
+                        if top != firstMessageId { readingFrom = top }
+                        #else
+                        await controller.loadOlder()
+                        #endif
+                    }
                 }
+                .disabled(controller.loadingOlder)
                 .font(Typo.footnote).foregroundStyle(Theme.accentText)
                 .frame(maxWidth: .infinity, minHeight: 44)
             }
@@ -683,9 +695,18 @@ struct ChatView: View {
 
     #if os(iOS)
     @State private var followsReplies = true
+    /// The message to keep at the top once older ones are added above it.
+    @State private var readingFrom: String?
+
+    /// The oldest message on screen (a work group's id changes when older steps join it).
+    private var firstMessageId: String? {
+        controller.transcript.items.first {
+            switch $0 { case .user, .text: true; default: false }
+        }?.id
+    }
 
     private var transcript: some View {
-        TranscriptViewport(following: $followsReplies) { transcriptRows }
+        TranscriptViewport(following: $followsReplies, keep: $readingFrom) { transcriptRows }
             .id(controller.sessionId)
             .onChange(of: controller.sessionId) { followsReplies = true }
             .onChange(of: pending.count) { old, new in
@@ -750,7 +771,15 @@ struct ChatView: View {
         let t = text, a = attachments
         text = ""; attachments = []
         Task {
-            if !(await controller.send(t, attachments: a, steer: steer)) { text = t; attachments = a }
+            guard !(await controller.send(t, attachments: a, steer: steer)) else { return }
+            // Not sent: back in the field, before anything typed meanwhile. A chat left
+            // meanwhile finds it there when it opens again.
+            guard onScreen else {
+                if !t.isEmpty { store.drafts[controller.sessionId] = t }
+                return
+            }
+            text = text.isEmpty ? t : t + "\n" + text
+            attachments = a + attachments
         }
     }
 }
@@ -830,6 +859,8 @@ struct ShareSheet: View {
 /// final Markdown, footer and keyboard can all change height independently.
 private struct TranscriptViewport<Rows: View>: View {
     @Binding var following: Bool
+    /// A row to put back at the top, after older ones were added above it.
+    @Binding var keep: String?
     @ViewBuilder var rows: () -> Rows
     @State private var nearEnd = true
 
@@ -861,6 +892,34 @@ private struct TranscriptViewport<Rows: View>: View {
                 .onChange(of: following) { _, follow in
                     if follow { proxy.scrollTo("end", anchor: .bottom) }
                 }
+                .onChange(of: keep) { _, id in
+                    guard let id else { return }
+                    following = false
+                    proxy.scrollTo(id, anchor: .top)
+                    keep = nil
+                }
+                .overlay(alignment: .bottom) {
+                    if !following && !nearEnd {
+                        Button {
+                            withAnimation(Motion.standard) { proxy.scrollTo("end", anchor: .bottom) }
+                            following = true
+                        } label: {
+                            Image(systemName: "arrow.down").font(.scaled(size: 15, weight: .semibold))
+                                .foregroundStyle(Theme.ink)
+                                .frame(width: 36, height: 36)
+                                .background(Theme.surface, in: Circle())
+                                .overlay(Circle().stroke(Theme.hairline, lineWidth: 1))
+                                .shadow(color: .black.opacity(0.1), radius: 8, y: 2)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Circle())
+                        }
+                        .padding(.bottom, Space.xs)
+                        .transition(.opacity)
+                        .accessibilityLabel("Go to the latest message")
+                        .accessibilityIdentifier("chat.latest")
+                    }
+                }
+                .animation(Motion.standard, value: following || nearEnd)
             }
         }
     }

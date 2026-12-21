@@ -44,11 +44,13 @@ struct AttachmentThumb: View {
     var image: UserImage
     var controller: SessionController
     @State private var data: Data?
+    /// Small enough for the tile: the full picture was decoded again on every redraw of the chat.
+    @State private var thumb: UIImage?
     @State private var full = false
 
     var body: some View {
         Group {
-            if let data, let ui = UIImage(data: data) {
+            if let ui = thumb {
                 Image(uiImage: ui).resizable().scaledToFill()
             } else {
                 Theme.sunken.overlay { Image(systemName: "photo").foregroundStyle(Theme.secondary) }
@@ -58,7 +60,7 @@ struct AttachmentThumb: View {
         .clipShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).stroke(Theme.borderSoft))
         .contentShape(Rectangle())
-        .onTapGesture { if data.flatMap(UIImage.init(data:)) != nil { full = true } }
+        .onTapGesture { if thumb != nil { full = true } }
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Opens the image full screen")
         .fullScreenCover(isPresented: $full) {
@@ -66,6 +68,7 @@ struct AttachmentThumb: View {
         }
         .task {
             if data == nil, let ref = image.attachment { data = await controller.imageData(ref) }
+            if thumb == nil, let data { thumb = await ImageResize.thumbnail(data, maxSide: 252) }
         }
         .accessibilityLabel(image.name ?? "Image")
     }

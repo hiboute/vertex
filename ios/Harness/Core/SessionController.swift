@@ -54,7 +54,31 @@ final class SessionController {
         SessionStatus(store.projections[sessionId] ?? [:], fallbackWindow: store.model(for: sessionId).choice?.contextWindow)
     }
 
+    /// Frames received and not applied yet (`receive`).
+    @ObservationIgnored private var waitingFrames: [JSONValue] = []
+
+    /// Apply frames in small batches: a reply streams many a second, and each one rebuilt
+    /// the transcript and drew the reply again. The snapshot is applied at once.
+    private func receive(_ frame: JSONValue) {
+        if frame["type"]?.string == "snapshot" {
+            waitingFrames = []
+            transcript.apply(frame: frame)
+            loaded = true
+            return
+        }
+        waitingFrames.append(frame)
+        guard waitingFrames.count == 1 else { return }
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(50))
+            guard let self, !self.waitingFrames.isEmpty else { return }
+            let batch = self.waitingFrames
+            self.waitingFrames = []
+            self.transcript.apply(frames: batch)
+        }
+    }
+
     func reopen() {
+        waitingFrames = []
         #if DEBUG
         if Demo.isOn {
             for f in Demo.projectThreadFrames(sessionId) ?? Demo.frames("session-follow") { transcript.apply(frame: f) }
@@ -76,9 +100,11 @@ final class SessionController {
             ],
         ], onItem: { [weak self] v in
             guard let self else { return }
-            self.transcript.apply(frame: v)
-            if v["type"]?.string == "snapshot" { self.loaded = true }
+            self.receive(v)
+            #if os(macOS)
+            // The Mac's Session Log panel lists the streamed chunks too.
             if v["type"]?.string == "assistant-stream", let f = v["frame"] { self.logStream(f) }
+            #endif
         })
         jobStream = store.mux.open("job/list", ["request": ["sessionId": .string(sessionId)]], onItem: { [weak self] v in
             if v["type"]?.string == "rows" { self?.jobs = (v["jobs"]?.array ?? []).compactMap(Job.init) }
@@ -91,6 +117,7 @@ final class SessionController {
     }
 
     func close() {
+        waitingFrames = []
         follow?.cancel(); follow = nil
         jobStream?.cancel(); jobStream = nil
     }
@@ -168,8 +195,8 @@ final class SessionController {
             ]])
             return true
         } catch {
+            // Said in the chat, above the message put back in the field: no alert on top of it.
             sendError = error.localizedDescription
-            store.report(error)
             return false
         }
     }

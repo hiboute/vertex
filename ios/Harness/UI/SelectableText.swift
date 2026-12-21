@@ -172,11 +172,11 @@ enum MacMarkdown {
                 let sz: CGFloat = level == 1 ? 21 : level == 2 ? 19 : level == 3 ? 18 : 15
                 let f = NSFont.systemFont(ofSize: Theme.scale(sz * AppPrefs.contentScale), weight: level <= 3 ? .bold : .semibold)
                 add(inline(s, font: f, color: ink, style: style(before: Space.l + 4)))
-            case .list(let ordered, let items):
+            case .list(_, let items):
                 for (n, item) in items.enumerated() {
                     let indent = CGFloat(item.indent) * 16
                     let p = style(before: n == 0 ? Space.l : 6, indent: indent, hanging: indent + 22)
-                    let line = NSMutableAttributedString(string: (ordered ? "\(n + 1)." : "•") + "\t",
+                    let line = NSMutableAttributedString(string: item.marker + "\t",
                                                          attributes: [.font: base, .foregroundColor: NSColor(Theme.secondary), .paragraphStyle: p])
                     line.append(inline(item.text, font: base, color: ink, style: p))
                     add(line)

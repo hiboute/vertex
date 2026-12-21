@@ -190,8 +190,21 @@ final class HarnessStore {
         running = Set(next.values.filter(\.running).map(\.id))
     }
 
-    /// Pull the lists that have no stream. Cheap, so it runs on foreground too.
+    /// Refreshes under way, so the app coming to the front does not start a second one.
+    @ObservationIgnored private var refreshes = 0
+
+    /// The app came to the front: check the socket, then the lists. At launch `start()`
+    /// is already reading them (or is about to), and everything was fetched twice.
+    func resume() {
+        mux.resume()
+        guard refreshes == 0, !streams.isEmpty else { return }
+        Task { await refresh() }
+    }
+
+    /// Pull the lists that have no stream. It runs on foreground too.
     func refresh() async {
+        refreshes += 1
+        defer { refreshes -= 1 }
         // Who is signed in, then a theme plugin's colors, font and logo
         // (ServerTheme, keyed on the login): asked first, so a first launch does
         // not show the built-in look while the lists load.
@@ -217,7 +230,8 @@ final class HarnessStore {
             running = now
         } catch { report(error) }
         await reloadModels()
-        await loadNav()
+        // The plugin inventory is half a megabyte: only read while the web's own sidebar list is unknown.
+        if webPanels.isEmpty { await loadNav() } else if !Demo.isOn { Task { await settingsModel.load() } }
         loadWebSidebar()
         // Optional plugins (Projects, Artifacts, Today...): hide what this person has not installed.
         Task { await FeatureAvailability.shared.check(self) }

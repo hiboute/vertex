@@ -118,6 +118,24 @@ final class TranscriptTests: XCTestCase {
     }
 }
 
+final class TranscriptBatchTests: XCTestCase {
+    /// Frames applied in batches give the transcript that one by one gave.
+    func testBatchesMatchSingleFrames() throws {
+        let frames = try TranscriptTests.fixture("session-follow")
+        var one = Transcript()
+        for f in frames { one.apply(frame: f) }
+        for size in [2, 7, frames.count] {
+            var many = Transcript()
+            for start in stride(from: 0, to: frames.count, by: size) {
+                many.apply(frames: Array(frames[start..<min(start + size, frames.count)]))
+            }
+            XCTAssertEqual(many.items, one.items)
+            XCTAssertEqual(many.meta, one.meta)
+            XCTAssertEqual(many.turnOpen, one.turnOpen)
+        }
+    }
+}
+
 final class EventsTests: XCTestCase {
     func testWaterfallParsesApprovalAndQuestions() throws {
         let frames = try TranscriptTests.fixture("events")
@@ -157,11 +175,29 @@ final class MarkdownTests: XCTestCase {
             .paragraph("Some **bold** text\nthat wraps."),
             .code("swift", "let x = 1"),
             .list(ordered: false, [.init(indent: 0, text: "one"), .init(indent: 0, text: "two continued")]),
-            .list(ordered: true, [.init(indent: 0, text: "first")]),
+            .list(ordered: true, [.init(indent: 0, text: "first", number: 1)]),
             .quote("quoted"),
             .rule,
             .table([["a", "b"], ["1", "2"]]),
         ])
+    }
+
+    /// Bullets under a numbered item, blank lines and code between items: the numbers go on.
+    func testNumberedListKeepsItsNumbers() {
+        func markers(_ md: String) -> [String] {
+            MarkdownBlock.parse(md).flatMap { b -> [String] in
+                if case .list(_, let items) = b { return items.map { "\($0.indent)\($0.marker)" } }
+                return []
+            }
+        }
+        XCTAssertEqual(markers("1. a\n   - x\n   - y\n2. b\n   - z\n3. c"), ["01.", "1•", "1•", "02.", "1•", "03."])
+        XCTAssertEqual(markers("1. a\n\n2. b\n\n3. c"), ["01.", "02.", "03."])
+        XCTAssertEqual(markers("1. a\n```sh\nls\n```\n2. b"), ["01.", "02."])
+        XCTAssertEqual(markers("1. a\n1. b\n1. c"), ["01.", "02.", "03."])
+        XCTAssertEqual(markers("- a\n  1. x\n  2. y\n- b\n  1. z"), ["0•", "11.", "12.", "0•", "11."])
+        XCTAssertEqual(markers("- a\n\t- b"), ["0•", "1•"])
+        // A paragraph between two lists still separates them.
+        XCTAssertEqual(MarkdownBlock.parse("- a\n\ntext\n\n- b").count, 3)
     }
 
     func testUnclosedFenceWhileStreaming() {

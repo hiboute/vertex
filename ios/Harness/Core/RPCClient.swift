@@ -109,10 +109,10 @@ final class RPCClient {
             throw HarnessError.remote(code: Self.methodNotFoundCode, message: "This server does not have \(method).")
         }
         if type.contains("multipart/") {
-            return try Multipart.split(data: data, contentType: type)
+            return try await Task.detached(priority: .userInitiated) { try Multipart.split(data: data, contentType: type) }.value
         }
         let json: JSONValue
-        do { json = try JSONValue.parse(data) } catch {
+        do { json = try await JSONValue.parseInBackground(data) } catch {
             throw HarnessError.badResponse("HTTP \(http.statusCode)")
         }
         return (try Self.unwrap(json), [])
@@ -277,7 +277,7 @@ final class RPCClient {
             }
         }
         let type = http.value(forHTTPHeaderField: "Content-Type") ?? ""
-        let json = try? JSONValue.parse(data)
+        let json = try? await JSONValue.parseInBackground(data)
         if http.statusCode >= 400, let message = Self.errorMessage(json) {
             throw HarnessError.remote(code: "http-\(http.statusCode)", message: message)
         }

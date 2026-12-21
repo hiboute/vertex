@@ -14,6 +14,8 @@ final class MuxSocket {
     enum Status: Equatable { case idle, connecting, connected, waiting(retryIn: Double) }
 
     private(set) var status: Status = .idle
+    /// Since when the connection is down; nil while it is up or was never wanted.
+    private(set) var downSince: Date?
 
     @MainActor
     final class Stream {
@@ -43,6 +45,11 @@ final class MuxSocket {
     @ObservationIgnored private var reconnectTask: Task<Void, Never>?
     @ObservationIgnored private var pingTask: Task<Void, Never>?
     private var wanted = false
+    /// The ping whose answer is awaited (`checkAlive`).
+    @ObservationIgnored private var awaitedPong: UUID?
+    /// How long a ping may stay unanswered: generous while the app is open (a long
+    /// snapshot on a slow network holds the answer back), short on returning to it.
+    private static let pongDeadline: Double = 60, returnDeadline: Double = 6
 
     init(auth: AuthStore) {
         self.auth = auth
@@ -65,6 +72,17 @@ final class MuxSocket {
         task?.cancel(with: .goingAway, reason: nil)
         task = nil
         status = .idle
+        downSince = nil
+    }
+
+    /// The app is back on screen: a socket iOS froze or a network change killed can still
+    /// look connected, so ask it for an answer and reconnect without one.
+    func resume() {
+        // The time spent in the background is not an outage the person saw.
+        if downSince != nil { downSince = Date() }
+        attempt = 0
+        kick()
+        if status == .connected { checkAlive(gen: generation, within: Self.returnDeadline) }
     }
 
     /// Reconnect now (app came to the foreground, or the user tapped retry).
@@ -120,6 +138,7 @@ final class MuxSocket {
         if let error { fail(gen: gen, error: error); return }
         guard status != .connected else { return }
         status = .connected
+        downSince = nil
         auth.starting = false
         attempt = 0
         for s in streams.values { sendOpen(s) }
@@ -128,23 +147,45 @@ final class MuxSocket {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(25))
                 guard let self, gen == self.generation else { return }
-                self.task?.sendPing { _ in }
+                self.checkAlive(gen: gen, within: Self.pongDeadline)
             }
+        }
+    }
+
+    /// Ping the server; without an answer or any other frame in time the socket is dead: reconnect.
+    private func checkAlive(gen: Int, within seconds: Double) {
+        let ping = UUID()
+        awaitedPong = ping
+        task?.sendPing { [weak self] error in
+            Task { @MainActor in
+                guard let self, gen == self.generation else { return }
+                if let error { self.fail(gen: gen, error: error) } else { self.awaitedPong = nil }
+            }
+        }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard let self, gen == self.generation, self.awaitedPong == ping else { return }
+            self.fail(gen: gen, error: URLError(.timedOut))
         }
     }
 
     private func receive(gen: Int) {
         task?.receive { [weak self] result in
+            // Read on the socket's queue: a long session's snapshot is megabytes of JSON.
+            let frame = result.map { msg -> JSONValue? in
+                switch msg {
+                case .string(let s): try? JSONValue.parse(Data(s.utf8))
+                case .data(let d): try? JSONValue.parse(d)
+                @unknown default: nil
+                }
+            }
             Task { @MainActor in
                 guard let self, gen == self.generation else { return }
-                switch result {
-                case .success(let msg):
+                switch frame {
+                case .success(let frame):
+                    self.awaitedPong = nil
                     if self.status != .connected { self.handshake(gen: gen, error: nil) }
-                    switch msg {
-                    case .string(let s): self.handle(Data(s.utf8))
-                    case .data(let d): self.handle(d)
-                    @unknown default: break
-                    }
+                    if let frame { self.handle(frame) }
                     self.receive(gen: gen)
                 case .failure(let e):
                     self.fail(gen: gen, error: e)
@@ -153,9 +194,8 @@ final class MuxSocket {
         }
     }
 
-    private func handle(_ data: Data) {
-        guard let frame = try? JSONValue.parse(data), let id = frame["streamId"]?.string,
-              let s = streams[id] else { return }
+    private func handle(_ frame: JSONValue) {
+        guard let id = frame["streamId"]?.string, let s = streams[id] else { return }
         switch frame["type"]?.string {
         case "item":
             s.onItem(frame["value"] ?? .null)
@@ -172,6 +212,7 @@ final class MuxSocket {
     private func fail(gen: Int, error: Error) {
         guard gen == generation else { return }
         pingTask?.cancel()
+        awaitedPong = nil
         let code = (task?.response as? HTTPURLResponse)?.statusCode
         task?.cancel(with: .abnormalClosure, reason: nil)
         task = nil
@@ -180,7 +221,7 @@ final class MuxSocket {
         if code == 401 { auth.gateSignedOut() }
         auth.starting = code == 503
         if code == 403 || code == 302 { auth.markExpired(.accessExpired) }
-        if code == 401 || code == 403 || code == 302 { status = .idle; wanted = false; return }
+        if code == 401 || code == 403 || code == 302 { status = .idle; wanted = false; downSince = nil; return }
         scheduleReconnect()
     }
 
@@ -190,6 +231,7 @@ final class MuxSocket {
         let base = min(10, 0.5 * pow(2, Double(attempt)))
         let delay = base * Double.random(in: 0.8...1.2)
         attempt += 1
+        if downSince == nil { downSince = Date() }
         status = .waiting(retryIn: delay)
         reconnectTask?.cancel()
         reconnectTask = Task { [weak self] in

@@ -566,9 +566,8 @@ struct Composer: View {
             HStack(spacing: 8) {
                 ForEach(attachments) { a in
                     HStack(spacing: 6) {
-                        if case .image = a.kind, let img = UIImage(data: a.data) {
-                            Image(uiImage: img).resizable().scaledToFill().frame(width: 32, height: 32)
-                                .clipShape(RoundedRectangle(cornerRadius: Radius.sm))
+                        if case .image = a.kind {
+                            AttachmentPreview(data: a.data)
                         } else {
                             Image(systemName: "doc").frame(width: 32, height: 32)
                         }
@@ -835,7 +834,38 @@ struct ModelMenu: View {
 }
 #endif
 
+/// A picked picture in the composer's strip, decoded once and small.
+private struct AttachmentPreview: View {
+    var data: Data
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image { Image(uiImage: image).resizable().scaledToFill() } else { Theme.sunken }
+        }
+        .frame(width: 32, height: 32)
+        .clipShape(RoundedRectangle(cornerRadius: Radius.sm))
+        .task { image = await ImageResize.thumbnail(data, maxSide: 96) }
+    }
+}
+
 enum ImageResize {
+    /// A small picture for a tile, decoded away from the main actor.
+    static func thumbnail(_ data: Data, maxSide: Int) async -> UIImage? {
+        let cg = await Task.detached(priority: .userInitiated) { () -> CGImage? in
+            guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+            let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                         kCGImageSourceCreateThumbnailWithTransform: true,
+                                         kCGImageSourceThumbnailMaxPixelSize: maxSide]
+            return CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
+        }.value
+        #if os(macOS)
+        return cg.map { NSImage(cgImage: $0, size: NSSize(width: $0.width, height: $0.height)) }
+        #else
+        return cg.map { UIImage(cgImage: $0) }
+        #endif
+    }
+
     /// Re-encode as JPEG (dsh accepts png, jpeg, webp, gif; HEIC is not on the list).
     static func jpeg(_ data: Data, maxSide: CGFloat) -> Data? {
         #if os(macOS)
