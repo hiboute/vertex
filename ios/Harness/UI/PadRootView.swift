@@ -117,7 +117,7 @@ struct PadRootView: View {
         .environment(\.padSidebarOpen, showSidebar)
         .environment(\.padBrowser, PadBrowserToggle(open: browserOpen, toggle: toggleBrowser))
         .background { shortcuts }
-        .sheet(isPresented: $showSettings) { SettingsView().dsSheet() }
+        .sheet(isPresented: $showSettings) { SettingsView().dsSheet().modifier(PageSizedSheet()) }
         // Also at launch: a conversation restored before the sidebar appears picks its tab too.
         .onChange(of: store.current?.sessionId, initial: true) { old, id in
             guard let id else { return }
@@ -367,6 +367,14 @@ struct PadRootView: View {
         default:
             if let s = RootView.Sheet(rawValue: screen), s != .settings { page = s }
         }
+    }
+}
+
+/// A sheet as large as a page where the system offers it: the default one cut Settings
+/// off after a few rows with the rest of the screen free.
+private struct PageSizedSheet: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) { content.presentationSizing(.page) } else { content }
     }
 }
 #endif

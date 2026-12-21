@@ -82,6 +82,16 @@ final class ProjectThreadsTests: XCTestCase {
         XCTAssertNil(ProjectThread(["title": "no id"]))
     }
 
+    func testCodeStatusSaysWaitingOnce() {
+        func status(_ state: String, _ line: String) -> [String]? {
+            ProjectThread(["id": "a", "state": .string(state), "status": .string(line)])?.codeStatus
+        }
+        XCTAssertEqual(status("blocked", "Waiting on you: approve the write"), ["Waiting on you: approve the write"])
+        XCTAssertEqual(status("blocked", "Which branch?"), ["Waiting for you", "Which branch?"])
+        XCTAssertEqual(status("failed", "The build broke"), ["Failed", "The build broke"])
+        XCTAssertEqual(status("working", "Reading the logs"), ["Reading the logs"])
+    }
+
     func testThreadSaysWhereItRunsAndRunOnOffersTheOtherHosts() {
         XCTAssertEqual(ProjectThread(["id": "a"])?.host, ThreadHost.cloud)
         let t = ProjectThread(["id": "b", "repo": "acme/infra", "host": ["kind": "device", "name": "Mac mini", "deviceId": "m1", "path": "/Users/ada/Vertex/infra"]])

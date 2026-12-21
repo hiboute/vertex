@@ -134,6 +134,29 @@ final class TranscriptBatchTests: XCTestCase {
             XCTAssertEqual(many.turnOpen, one.turnOpen)
         }
     }
+
+    private func said(_ seq: Int) -> JSONValue {
+        ["type": "event", "event": ["seq": .number(Double(seq)), "type": "session/title", "time": 0, "data": ["title": .string("t\(seq)")]]]
+    }
+
+    private func snapshot(_ seqs: ClosedRange<Int>, hasMore: Bool) -> JSONValue {
+        ["type": "snapshot", "cursor": .number(Double(seqs.upperBound)), "hasMore": .bool(hasMore), "records": .array(seqs.map(said))]
+    }
+
+    /// A reconnection keeps the older pages already loaded, unless a gap separates them from the new one.
+    func testReconnectionKeepsOlderPages() {
+        var t = Transcript()
+        t.apply(frame: snapshot(10...20, hasMore: true))
+        t.prepend(page: ["hasMore": false, "records": .array((1...9).map(said))])
+        t.apply(frame: snapshot(15...25, hasMore: true))
+        XCTAssertEqual(t.firstSeq, 1)
+        XCTAssertFalse(t.hasMore)
+        XCTAssertEqual(t.events.count, 25)
+        t.apply(frame: snapshot(40...50, hasMore: true))
+        XCTAssertEqual(t.firstSeq, 40)
+        XCTAssertTrue(t.hasMore)
+        XCTAssertEqual(t.events.count, 11)
+    }
 }
 
 final class EventsTests: XCTestCase {
@@ -180,6 +203,10 @@ final class MarkdownTests: XCTestCase {
             .rule,
             .table([["a", "b"], ["1", "2"]]),
         ])
+    }
+
+    func testEscapedBarStaysInItsCell() {
+        XCTAssertEqual(MarkdownBlock.parse("| a | b |\n|---|---|\n| x \\| y | 2 |"), [.table([["a", "b"], ["x | y", "2"]])])
     }
 
     /// Bullets under a numbered item, blank lines and code between items: the numbers go on.
