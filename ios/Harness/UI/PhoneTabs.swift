@@ -208,8 +208,14 @@ struct ProjectsTabView: View {
     var newCode: (ProjectCodeStart) -> Void = { _ in }
     /// The app bar inside a project: leave it for another tab.
     var switchTab: (PhoneTab) -> Void = { _ in }
+    /// Bumped when Projects is tapped again on the app's bar: the open project closes.
+    var home: Int = 0
 
     @Environment(HarnessStore.self) private var store
+    /// The open iPhone Duo: a project shows inside the tabs, beside the app's drawer and
+    /// under its side strip, rather than over the whole screen.
+    @Environment(\.duoInner) private var duoInner
+    @Environment(\.duoRail) private var rail
     private var index: ProjectIndex { store.projectIndex }
     private var projects: [HarnessProject] { index.projects }
     private var unavailable: String? { index.unavailable }
@@ -332,17 +338,38 @@ struct ProjectsTabView: View {
         // The project takes the whole screen, never a card over the list: on the iPhone its pages
         // (Project chat, Threads, Code, Artifacts), on the iPad the project chat with its right panel.
         // A repository linked on the project's page changes the project: read the list again.
-        .fullScreenCover(item: $opened, onDismiss: { openedThread = nil; Task { await load() } }) { p in
+        // Under an open project the list's header keeps its actions out of the side strip.
+        .environment(\.duoRail, duoInner && opened != nil ? nil : rail)
+        .fullScreenCover(item: duoInner ? .constant(nil) : $opened, onDismiss: { if !duoInner { closed() } }) { p in
             projectHome(p).themeGlowOverCover()
+        }
+        .overlay {
+            if duoInner, let p = opened {
+                projectHome(p, inline: true)
+                    .id(p.id)
+                    .transition(.move(edge: .trailing))
+            }
+        }
+        .onChange(of: home) { _, _ in
+            guard duoInner, opened != nil else { return }
+            withAnimation(Motion.standard) { opened = nil }
+            closed()
         }
     }
 
+    /// The project's page was left: read the list again (a linked repository changes it).
+    private func closed() {
+        openedThread = nil
+        Task { await load() }
+    }
 
-    private func projectHome(_ p: HarnessProject) -> some View {
+
+    private func projectHome(_ p: HarnessProject, inline: Bool = false) -> some View {
         // Leaving the project for one of its sessions is on purpose: it stays in the app's tabs.
         ProjectHomeView(project: p, content: index.content(p.id), openChat: { sid in ProjectRouting.keepOutside(sid); opened = nil; store.open(sid) },
                         newCode: { start in opened = nil; newCode(start) },
-                        switchTab: { t in opened = nil; switchTab(t) }, startThread: openedThread)
+                        switchTab: { t in opened = nil; switchTab(t) }, startThread: openedThread,
+                        close: inline ? { withAnimation(Motion.standard) { opened = nil }; closed() } : nil)
     }
 
     private func openRequested() async {

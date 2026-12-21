@@ -48,6 +48,9 @@ struct RootView: View {
     /// fold (0: the drawer ends at the fold). Dragging the divider moves it.
     @AppStorage("duoSplitOffset") private var duoSplit: Double = 0
     @State private var duoSplitDrag: CGFloat = 0
+    /// A project's chat and a thread side by side on the open Duo (DuoColumnsKey):
+    /// they take both pages, the drawer slides over them as on a phone.
+    @State private var duoColumns = false
 
     var body: some View {
         #if os(iOS)
@@ -77,6 +80,10 @@ struct RootView: View {
                    openProject: { id in openProject(id) })
     }
 
+    /// The open Duo's drawer is pinned on its left page, except while a project
+    /// shows a thread beside its chat: then it slides over, as on a phone.
+    private var pinnedBook: DuoHinge? { duoColumns ? nil : book }
+
     /// The open iPhone Duo's fold (DuoLayout), nil on any other screen.
     private var book: DuoHinge? {
         #if os(iOS)
@@ -99,7 +106,7 @@ struct RootView: View {
     /// right page (both pages while the drawer is put away). One view tree for both,
     /// so folding or turning the phone keeps the screens' state (a draft being typed).
     private var phoneLayout: some View {
-        let pinned = book
+        let pinned = pinnedBook
         let offset = pinned == nil ? max(0, min(width, (drawerOpen ? width : 0) + drag)) : 0
         return HStack(spacing: 0) {
             if let pinned, !duoDrawerHidden {
@@ -107,28 +114,19 @@ struct RootView: View {
                 drawer
                     .frame(width: split)
                     .transition(.move(edge: .leading))
-                DuoCrease(width: abs(split - pinned.minX) < 1 ? pinned.maxX - pinned.minX : DuoCrease.divider,
-                          dragging: duoSplitDrag != 0)
-                    .gesture(
-                        DragGesture(minimumDistance: 2, coordinateSpace: .global)
-                            .onChanged { duoSplitDrag = $0.translation.width }
-                            .onEnded { g in
-                                var end = duoSplitWidth(pinned, offset: duoSplit + g.translation.width, snaps: false) - pinned.minX
-                                // Near the fold, the split goes back onto it.
-                                if abs(end) < DuoCrease.snap { end = 0 }
-                                withAnimation(Motion.standard) { duoSplit = end; duoSplitDrag = 0 }
-                            }
-                    )
-                    .onTapGesture(count: 2) { withAnimation(Motion.standard) { duoSplit = 0 } }
-                    .accessibilityElement()
-                    .accessibilityLabel("Sidebar width")
-                    .accessibilityHint("Drag to resize the sidebar. Double-tap to put it back at the fold.")
-                    .accessibilityAdjustableAction { dir in
-                        let step: CGFloat = dir == .increment ? 40 : -40
-                        withAnimation(Motion.standard) {
-                            duoSplit = duoSplitWidth(pinned, offset: duoSplit + step) - pinned.minX
-                        }
-                    }
+                DuoDivider(width: abs(split - pinned.minX) < 1 ? pinned.maxX - pinned.minX : DuoCrease.divider,
+                           label: "Sidebar width",
+                           moved: { duoSplitDrag = $0 },
+                           ended: { t in
+                               var end = duoSplitWidth(pinned, offset: duoSplit + t, snaps: false) - pinned.minX
+                               // Near the fold, the split goes back onto it.
+                               if abs(end) < DuoCrease.snap { end = 0 }
+                               withAnimation(Motion.standard) { duoSplit = end; duoSplitDrag = 0 }
+                           },
+                           reset: { withAnimation(Motion.standard) { duoSplit = 0 } },
+                           step: { s in
+                               withAnimation(Motion.standard) { duoSplit = duoSplitWidth(pinned, offset: duoSplit + s) - pinned.minX }
+                           })
             }
             ZStack(alignment: .leading) {
                 if pinned == nil {
@@ -140,6 +138,8 @@ struct RootView: View {
                 }
 
                 main
+                    // The fold, for the project's chat and thread columns on the open Duo.
+                    .environment(\.duoFold, pinned == nil ? book : nil)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Theme.bg.ignoresSafeArea())
                     // Closed, the clip reaches past the safe areas so the page's background runs under the
@@ -162,7 +162,7 @@ struct RootView: View {
         .simultaneousGesture(
             DragGesture(minimumDistance: 18)
                 .onChanged { g in
-                    guard book == nil else { return }
+                    guard pinnedBook == nil else { return }
                     guard drag != 0 || abs(g.translation.width) > abs(g.translation.height) else { return }
                     // Open from the left edge, close from anywhere when open.
                     if !drawerOpen && g.startLocation.x < 32 && drag == 0 { dismissKeyboard() }
@@ -186,6 +186,10 @@ struct RootView: View {
         // The side strip's actions sit higher on the inner screen, under its clock.
         .environment(\.duoInner, hinge != nil)
         .onChange(of: hinge) { _, _ in drawerOpen = false; drag = 0 }
+        .onChange(of: duoColumns) { _, _ in drawerOpen = false; drag = 0 }
+        .backgroundPreferenceValue(DuoColumnsKey.self) { on in
+            Color.clear.onChange(of: on, initial: true) { _, on in withAnimation(Motion.standard) { duoColumns = on } }
+        }
         #endif
 
         .sheet(item: $sheet) { s in
@@ -281,6 +285,8 @@ struct RootView: View {
     @State private var tab: PhoneTab = .chat
     /// The Code tab's new session screen, and the environment it starts in.
     @State private var composingCode = false
+    /// Projects tapped again on the bar: the open project (shown inline on the open Duo) closes.
+    @State private var projectsHome = 0
     private var showsTabBar: Bool { PhoneTab.showsBar(FeatureAvailability.shared) }
     @State private var codeEnvironment: HarnessEnvironment?
     /// A code session started from a project's page.
@@ -298,8 +304,9 @@ struct RootView: View {
             // Any tab leaves the open conversation for that tab's screen.
             if store.current != nil { store.closeCurrent() }
         }, reselect: { t in
-            // Tapping Code again leaves the new session screen.
+            // Tapping Code again leaves the new session screen; Projects again, the open project.
             if t == .code { withAnimation(Motion.standard) { composingCode = false } }
+            if t == .projects { projectsHome += 1 }
         }, vertical: vertical)
     }
 
@@ -323,7 +330,7 @@ struct RootView: View {
                         codeEnvironment = nil; codeStart = start; codeDraft = nil
                         tab = .code
                         withAnimation(Motion.standard) { composingCode = true }
-                    }, switchTab: { t in withAnimation(Motion.standard) { tab = t } })
+                    }, switchTab: { t in withAnimation(Motion.standard) { tab = t } }, home: projectsHome)
                 case .code:
                     if composingCode {
                         NewSessionView(openDrawer: openDrawer, style: .code,
@@ -434,7 +441,7 @@ struct RootView: View {
         dismissKeyboard()
         #if os(iOS)
         // The open Duo keeps the drawer on its left page: the button puts it away and back.
-        if hinge != nil { withAnimation(Motion.slow) { duoDrawerHidden.toggle() }; return }
+        if hinge != nil && !duoColumns { withAnimation(Motion.slow) { duoDrawerHidden.toggle() }; return }
         #endif
         withAnimation(Motion.slow) { drawerOpen = true }
     }

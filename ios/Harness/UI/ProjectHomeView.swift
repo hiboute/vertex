@@ -41,10 +41,21 @@ struct ProjectHomeView: View {
     var newCode: (ProjectCodeStart) -> Void
     /// The app's bar: leave the project for another tab of the app (Projects is the list itself).
     var switchTab: (PhoneTab) -> Void
+    /// Shown inside the app's tabs rather than over them (the open iPhone Duo): leaves the
+    /// project, and the app's own bar and side strip stay.
+    var close: (() -> Void)?
 
     @Environment(HarnessStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.duoInner) private var duoInner
+    @Environment(\.duoFold) private var duoFold
+    /// The open Duo: the project chat and the open thread side by side, split at the fold
+    /// unless the divider was dragged (an offset from the fold, kept between launches).
+    @AppStorage("duoThreadSplitOffset") private var threadSplit: Double = 0
+    @State private var threadSplitDrag: CGFloat = 0
+    @State private var pageWidth: CGFloat = 0
+    private var columns: Bool { duoInner && close != nil }
     @State private var model: ProjectThreadsModel
     @State private var tab: ProjectHomeTab
     /// The thread open over the tabs (iPhone).
@@ -91,12 +102,13 @@ struct ProjectHomeView: View {
     private let startThread: String?
 
     init(project: HarnessProject, content: ProjectContent, openChat: @escaping (String) -> Void, newCode: @escaping (ProjectCodeStart) -> Void,
-         switchTab: @escaping (PhoneTab) -> Void = { _ in }, startThread: String? = nil) {
+         switchTab: @escaping (PhoneTab) -> Void = { _ in }, startThread: String? = nil, close: (() -> Void)? = nil) {
         _project = State(initialValue: project)
         self.openChat = openChat
         self.newCode = newCode
         self.switchTab = switchTab
         self.startThread = startThread
+        self.close = close
         _model = State(initialValue: ProjectThreadsModel(content: content))
         var first: ProjectHomeTab = .chat
         #if DEBUG
@@ -116,7 +128,9 @@ struct ProjectHomeView: View {
             Group {
                 // A thread shows above the bar, as a chat above the app's tabs: a tap on the bar
                 // leaves the thread for the projects list or another tab of the app.
-                if let thread {
+                if let thread, columns {
+                    threadColumns(thread)
+                } else if let thread {
                     threadScreen(thread)
                         .transition(.move(edge: .trailing))
                 } else {
@@ -129,6 +143,7 @@ struct ProjectHomeView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { pageWidth = $0 }
             // Composers and lists end above the floating bar.
             // On the iPhone Duo the bar is in the side strip: nothing to leave room for.
             .safeAreaInset(edge: .bottom) { Color.clear.frame(height: keyboardUp || rail != nil ? 0 : TabMetrics.barHeight + TabMetrics.barBottom) }
@@ -142,9 +157,11 @@ struct ProjectHomeView: View {
         }
         }
         // The iPhone Duo: the app's bar in the side strip, beside the clock.
-        .duoRailHost { rail in
+        .duoRailHost(close == nil) { rail in
             PhoneTabBar(tab: .constant(.projects), tapped: leaveProject, vertical: TabMetrics.railBar(rail))
         }
+        // The open Duo: the chat and the thread take both pages, the app's drawer slides over them.
+        .preference(key: DuoColumnsKey.self, value: columns && thread != nil)
         .background(Theme.bg.ignoresSafeArea())
         .environment(\.projectThreadNavigation, ProjectThreadNavigation(openThread: { openThread($0) }, openProjectChat: {
             closeThread()
@@ -190,7 +207,7 @@ struct ProjectHomeView: View {
         }
         .sheet(isPresented: $settingsOpen) {
             ProjectSettingsView(projectId: project.id) { saved in
-                if let saved { project = saved } else { settingsOpen = false; dismiss() }
+                if let saved { project = saved } else { settingsOpen = false; leave() }
             }
             .dsSheet()
         }
@@ -210,7 +227,7 @@ struct ProjectHomeView: View {
             .dsSheet()
         }
         .sheet(isPresented: $confirmRemove) {
-            DeleteProjectSheet(project: project) { _ in dismiss() }.dsSheet()
+            DeleteProjectSheet(project: project) { _ in leave() }.dsSheet()
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { return }
@@ -261,7 +278,7 @@ struct ProjectHomeView: View {
 
     @ViewBuilder private var chatColumn: some View {
         if let c = model.chat {
-            ChatView(controller: c, openDrawer: { dismiss() }, newSession: {},
+            ChatView(controller: c, openDrawer: { leave() }, newSession: {},
                      composerPlaceholder: "Message the project", header: AnyView(chatHeader), quiet: !chatDetails)
                 .id(c.sessionId)
         } else {
@@ -289,7 +306,7 @@ struct ProjectHomeView: View {
 
     private var chatHeader: some View {
         HStack(spacing: Space.s) {
-            IconButton(systemName: "chevron.left", label: "Close the project") { dismiss() }
+            IconButton(systemName: "chevron.left", label: "Close the project") { leave() }
                 .accessibilityIdentifier("project.close")
             // As Claude's: the project's tile and name, a menu for the project and how its chat reads.
             Menu {
@@ -698,6 +715,48 @@ struct ProjectHomeView: View {
 
     // MARK: A thread
 
+    /// Leaves the project: back to the projects list.
+    private func leave() {
+        if let close { close() } else { dismiss() }
+    }
+
+    /// The open Duo: the project chat on the left, the thread on the right, split at the
+    /// fold; the divider between them drags either way and a double tap puts it back.
+    private func threadColumns(_ c: SessionController) -> some View {
+        let chat = chatColumnWidth(offset: threadSplit + threadSplitDrag)
+        let fold = duoFold
+        let atFold = fold.map { abs(chat - $0.minX) < 1 } ?? false
+        return HStack(spacing: 0) {
+            chatColumn.frame(width: chat)
+            DuoDivider(width: atFold ? (fold.map { $0.maxX - $0.minX } ?? DuoCrease.divider) : DuoCrease.divider,
+                       label: "Project chat width",
+                       moved: { threadSplitDrag = $0 },
+                       ended: { t in
+                           var end = chatColumnWidth(offset: threadSplit + t, snaps: false) - foldX
+                           if abs(end) < DuoCrease.snap { end = 0 }
+                           withAnimation(Motion.standard) { threadSplit = end; threadSplitDrag = 0 }
+                       },
+                       reset: { withAnimation(Motion.standard) { threadSplit = 0 } },
+                       step: { s in
+                           withAnimation(Motion.standard) { threadSplit = chatColumnWidth(offset: threadSplit + s) - foldX }
+                       })
+            threadScreen(c).frame(maxWidth: .infinity)
+        }
+        .transition(.move(edge: .trailing))
+    }
+
+    /// Where the open Duo's chat column ends with no drag: the fold, else half the screen.
+    private var foldX: CGFloat { duoFold?.minX ?? pageWidth / 2 }
+
+    /// The open Duo's project chat width for a divider `offset` from the fold: at least
+    /// `DuoCrease.minChat`, leaving at least `DuoCrease.minThread` to the thread; within
+    /// `DuoCrease.snap` of the fold while dragging, it sticks to the fold.
+    private func chatColumnWidth(offset: CGFloat, snaps: Bool = true) -> CGFloat {
+        let divider = abs(offset) < 1 ? (duoFold.map { $0.maxX - $0.minX } ?? DuoCrease.divider) : DuoCrease.divider
+        let fit = max(DuoCrease.minChat, min(pageWidth - divider - DuoCrease.minThread, foldX + offset))
+        return snaps && abs(fit - foldX) < DuoCrease.snap ? foldX : fit
+    }
+
     private func threadScreen(_ c: SessionController) -> some View {
         ChatView(controller: c, openDrawer: closeThread, newSession: closeThread, header: AnyView(threadHeader(c)))
             .id(c.sessionId)
@@ -745,6 +804,8 @@ struct ProjectHomeView: View {
     private func openThread(_ sessionId: String) {
         // The project chat is the Project chat tab, not a thread.
         if sessionId == model.chat?.sessionId { closeThread(); tab = .chat; return }
+        // The open Duo opens it beside the project chat.
+        if columns { tab = .chat }
         if hasPanel {
             // The iPad opens it in the right panel, beside the project chat.
             closeOverlay()
@@ -763,7 +824,7 @@ struct ProjectHomeView: View {
     /// another tab leaves the project for that tab.
     private func leaveProject(_ t: PhoneTab) {
         closeThread()
-        dismiss()
+        leave()
         if t != .projects { switchTab(t) }
     }
 
