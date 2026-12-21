@@ -377,8 +377,9 @@ struct ProjectHomeView: View {
             Spacer(minLength: Space.s)
             Button {
                 withAnimation(Motion.standard) {
-                    // The open Duo: the list opens on the right page, the chat stays on the left.
-                    if columns { threadsPanel = true } else { tab = .threads }
+                    // The open Duo: the list opens on the right page (in place of an open thread),
+                    // the chat stays on the left.
+                    if columns { threadsPanel = true; closeOverlay() } else { tab = .threads }
                 }
             } label: {
                 // A narrow column (the open Duo's divider dragged in) drops the count, then the word,
