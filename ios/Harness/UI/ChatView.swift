@@ -901,8 +901,16 @@ private struct TranscriptViewport<Rows: View>: View {
                 .overlay(alignment: .bottom) {
                     if !following && !nearEnd {
                         Button {
-                            withAnimation(Motion.standard) { proxy.scrollTo("end", anchor: .bottom) }
                             following = true
+                            // Rows not drawn yet only have a guessed height: the first jump can stop
+                            // short of the end, so go again once they are measured.
+                            Task {
+                                for _ in 0..<4 {
+                                    try? await Task.sleep(for: .milliseconds(80))
+                                    guard following else { return }
+                                    proxy.scrollTo("end", anchor: .bottom)
+                                }
+                            }
                         } label: {
                             Image(systemName: "arrow.down").font(.scaled(size: 15, weight: .semibold))
                                 .foregroundStyle(Theme.ink)
