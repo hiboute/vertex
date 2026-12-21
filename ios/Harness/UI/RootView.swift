@@ -44,6 +44,10 @@ struct RootView: View {
     #endif
     /// The open Duo's drawer, put away with the header's sessions button.
     @State private var duoDrawerHidden = false
+    /// The open Duo's split between the drawer and the tabs, as a distance from the
+    /// fold (0: the drawer ends at the fold). Dragging the divider moves it.
+    @AppStorage("duoSplitOffset") private var duoSplit: Double = 0
+    @State private var duoSplitDrag: CGFloat = 0
 
     var body: some View {
         #if os(iOS)
@@ -82,6 +86,14 @@ struct RootView: View {
         #endif
     }
 
+    /// The open Duo's drawer width for a split `offset` from the fold: at least
+    /// `DuoCrease.minDrawer`, leaving at least `DuoCrease.minMain` to the tabs;
+    /// within `DuoCrease.snap` of the fold while dragging, it sticks to the fold.
+    private func duoSplitWidth(_ fold: DuoHinge, offset: CGFloat, snaps: Bool = true) -> CGFloat {
+        let fit = max(DuoCrease.minDrawer, min(screenWidth - DuoCrease.minMain, fold.minX + offset))
+        return snaps && abs(fit - fold.minX) < DuoCrease.snap ? fold.minX : fit
+    }
+
     /// The phone: the drawer slides over from the left edge. On the open iPhone Duo
     /// the drawer is pinned on the left page up to the fold and the tabs fill the
     /// right page (both pages while the drawer is put away). One view tree for both,
@@ -91,10 +103,32 @@ struct RootView: View {
         let offset = pinned == nil ? max(0, min(width, (drawerOpen ? width : 0) + drag)) : 0
         return HStack(spacing: 0) {
             if let pinned, !duoDrawerHidden {
+                let split = duoSplitWidth(pinned, offset: duoSplit + duoSplitDrag)
                 drawer
-                    .frame(width: pinned.minX)
+                    .frame(width: split)
                     .transition(.move(edge: .leading))
-                DuoCrease(width: pinned.maxX - pinned.minX)
+                DuoCrease(width: abs(split - pinned.minX) < 1 ? pinned.maxX - pinned.minX : DuoCrease.divider,
+                          dragging: duoSplitDrag != 0)
+                    .gesture(
+                        DragGesture(minimumDistance: 2, coordinateSpace: .global)
+                            .onChanged { duoSplitDrag = $0.translation.width }
+                            .onEnded { g in
+                                var end = duoSplitWidth(pinned, offset: duoSplit + g.translation.width, snaps: false) - pinned.minX
+                                // Near the fold, the split goes back onto it.
+                                if abs(end) < DuoCrease.snap { end = 0 }
+                                withAnimation(Motion.standard) { duoSplit = end; duoSplitDrag = 0 }
+                            }
+                    )
+                    .onTapGesture(count: 2) { withAnimation(Motion.standard) { duoSplit = 0 } }
+                    .accessibilityElement()
+                    .accessibilityLabel("Sidebar width")
+                    .accessibilityHint("Drag to resize the sidebar. Double-tap to put it back at the fold.")
+                    .accessibilityAdjustableAction { dir in
+                        let step: CGFloat = dir == .increment ? 40 : -40
+                        withAnimation(Motion.standard) {
+                            duoSplit = duoSplitWidth(pinned, offset: duoSplit + step) - pinned.minX
+                        }
+                    }
             }
             ZStack(alignment: .leading) {
                 if pinned == nil {

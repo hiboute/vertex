@@ -86,13 +86,28 @@ private struct DuoHingeReader: View {
 /// the crease, so the pages read as two sheets of one book.
 struct DuoCrease: View {
     var width: CGFloat
+    /// The divider is being dragged: its grip stands out.
+    var dragging = false
+
+    /// The divider's width away from the fold.
+    static let divider: CGFloat = 16
+    /// How close to the fold a dragged split sticks to it.
+    static let snap: CGFloat = 32
+    /// The narrowest drawer and the narrowest tabs page a drag leaves.
+    static let minDrawer: CGFloat = 260
+    static let minMain: CGFloat = 360
 
     var body: some View {
         Theme.bg
             .overlay { Rectangle().fill(Theme.hairline).frame(width: 0.5) }
+            .overlay {
+                Capsule()
+                    .fill(dragging ? Theme.tertiary : Theme.borderStrong)
+                    .frame(width: dragging ? 6 : 4, height: 44)
+            }
             .frame(width: width)
+            .contentShape(Rectangle().inset(by: -8))
             .ignoresSafeArea()
-            .accessibilityHidden(true)
     }
 }
 
