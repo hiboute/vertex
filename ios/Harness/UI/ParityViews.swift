@@ -842,7 +842,7 @@ struct PluginRowLabel: View {
                 // The web's inline pill, or under the title when both do not fit: a phone cut the name.
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 6) {
-                        name.fixedSize()
+                        name.lineLimit(1).fixedSize()
                         badges
                     }
                     VStack(alignment: .leading, spacing: Space.xs) {
@@ -860,7 +860,7 @@ struct PluginRowLabel: View {
     }
 
     private var name: some View {
-        Text(title).font(.scaled(size: 17, weight: .medium)).lineLimit(1).truncationMode(.tail)
+        Text(title).font(.scaled(size: 17, weight: .medium)).truncationMode(.tail)
     }
 
     @ViewBuilder private var badges: some View {
