@@ -118,6 +118,36 @@ final class TranscriptTests: XCTestCase {
     }
 }
 
+#if os(iOS)
+final class FollowPaceTests: XCTestCase {
+    /// Heights that answer each scroll by switching between two values must come to rest.
+    func testHeightsGoingBackAndForthComeToRest() {
+        let pace = FollowPace()
+        var now = Date(timeIntervalSince1970: 0), scrolls = 0
+        for i in 0..<200 {
+            if pace.next(height: i.isMultiple(of: 2) ? 900 : 1100, now: now) != .skip { scrolls += 1 }
+            pace.waiting = false
+            now += 0.03
+        }
+        XCTAssertLessThanOrEqual(scrolls, 4)
+    }
+
+    /// A reply that keeps growing is followed to its end.
+    func testGrowingReplyIsFollowed() {
+        let pace = FollowPace()
+        var now = Date(timeIntervalSince1970: 0)
+        XCTAssertEqual(pace.next(height: 900, now: now), .now)
+        for i in 1...50 {
+            now += 0.05
+            XCTAssertEqual(pace.next(height: 900 + CGFloat(i) * 20, now: now), .soon)
+            pace.waiting = false
+        }
+        now += 1
+        XCTAssertEqual(pace.next(height: 900, now: now), .now)
+    }
+}
+#endif
+
 final class TranscriptBatchTests: XCTestCase {
     /// Frames applied in batches give the transcript that one by one gave.
     func testBatchesMatchSingleFrames() throws {

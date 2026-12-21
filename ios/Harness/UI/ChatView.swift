@@ -863,6 +863,24 @@ private struct TranscriptViewport<Rows: View>: View {
     @Binding var keep: String?
     @ViewBuilder var rows: () -> Rows
     @State private var nearEnd = true
+    @State private var pace = FollowPace()
+
+    /// Scrolls to the end after a height change. Scrolling draws other rows, whose measured
+    /// heights change the content's height again: done inside the layout each time, this
+    /// never ended in a short viewport and froze the app. Only the first of a burst is immediate.
+    private func follow(_ proxy: ScrollViewProxy, height: CGFloat? = nil) {
+        guard following else { return }
+        switch pace.next(height: height, now: .now) {
+        case .skip: break
+        case .now: proxy.scrollTo("end", anchor: .bottom)
+        case .soon:
+            Task {
+                try? await Task.sleep(for: .milliseconds(30))
+                pace.waiting = false
+                if following { proxy.scrollTo("end", anchor: .bottom) }
+            }
+        }
+    }
 
     var body: some View {
         GeometryReader { viewport in
@@ -880,14 +898,14 @@ private struct TranscriptViewport<Rows: View>: View {
                         nearEnd = near
                         if #unavailable(iOS 18), near { following = true }
                     }
-                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { _ in
-                        if following { proxy.scrollTo("end", anchor: .bottom) }
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
+                        follow(proxy, height: height)
                     }
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .modifier(ReadingPosition(following: $following, nearEnd: nearEnd))
                 .onChange(of: viewport.size.height) { _, _ in
-                    if following { proxy.scrollTo("end", anchor: .bottom) }
+                    follow(proxy)
                 }
                 .onChange(of: following) { _, follow in
                     if follow { proxy.scrollTo("end", anchor: .bottom) }
@@ -930,6 +948,32 @@ private struct TranscriptViewport<Rows: View>: View {
                 .animation(Motion.standard, value: following || nearEnd)
             }
         }
+    }
+}
+
+/// When the transcript scrolls to its end as its height changes: at once after a pause, then
+/// one at a time, and no more once the height only goes back and forth between the same values.
+final class FollowPace {
+    enum Step { case now, soon, skip }
+    /// A `soon` scroll is on its way; the changes until then are covered by it.
+    var waiting = false
+    private var last: Date?
+    private var heights: [Int] = []
+
+    func next(height: CGFloat?, now: Date) -> Step {
+        let burst = last.map { now.timeIntervalSince($0) < 0.25 } ?? false
+        if !burst { heights = [] }
+        if let height {
+            let h = Int(height.rounded())
+            guard heights.filter({ $0 == h }).count < 2 else { last = now; return .skip }
+            heights.append(h)
+            if heights.count > 24 { heights.removeFirst() }
+        }
+        guard burst else { last = now; return .now }
+        guard !waiting else { return .skip }
+        last = now
+        waiting = true
+        return .soon
     }
 }
 
