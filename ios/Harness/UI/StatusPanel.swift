@@ -28,21 +28,14 @@ struct StatusPanel: View {
                 .accessibilityHint(open ? "Hides the session status" : "Shows goal, plan and tasks")
 
                 if open {
-                    if let g = status.goal { goalView(g) }
-                    if status.planActive || status.planPending {
-                        Label(status.planPending ? "Plan mode starting" : "Plan mode: the agent plans before it edits",
-                              systemImage: "list.bullet.clipboard")
-                            .font(.scaled(size: 15)).foregroundStyle(Theme.secondary)
-                        if let run, status.planActive {
-                            Button("Turn off plan mode") { run("/plan off") }
-                                .buttonStyle(.borderless).font(Typo.caption)
-                        }
+                    #if os(iOS)
+                    // A long task list scrolls in its card: open, it left a phone no room for the chat.
+                    CappedHeight(max: 200) {
+                        ScrollView { details }.scrollBounceBehavior(.basedOnSize)
                     }
-                    if !status.todos.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            ForEach(status.todos) { t in todoRow(t) }
-                        }
-                    }
+                    #else
+                    details
+                    #endif
                 }
             }
             .padding(.horizontal, 14).padding(.vertical, 4)
@@ -50,6 +43,27 @@ struct StatusPanel: View {
             .overlay(RoundedRectangle(cornerRadius: Size.cardRadius, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
             .padding(.horizontal, 12).padding(.bottom, 6)
         }
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let g = status.goal { goalView(g) }
+            if status.planActive || status.planPending {
+                Label(status.planPending ? "Plan mode starting" : "Plan mode: the agent plans before it edits",
+                      systemImage: "list.bullet.clipboard")
+                    .font(.scaled(size: 15)).foregroundStyle(Theme.secondary)
+                if let run, status.planActive {
+                    Button("Turn off plan mode") { run("/plan off") }
+                        .buttonStyle(.borderless).font(Typo.caption)
+                }
+            }
+            if !status.todos.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(status.todos) { t in todoRow(t) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var icon: String {
@@ -204,5 +218,20 @@ struct QueueDock: View {
                 }
             }
         }
+    }
+}
+
+/// As tall as its content (a scroll view: its rows), up to `max`.
+private struct CappedHeight: Layout {
+    var max: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let view = subviews.first else { return .zero }
+        let whole = view.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: proposal.width ?? whole.width, height: Swift.min(whole.height, max))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
