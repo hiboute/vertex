@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ChatView: View {
+    @Environment(\.duoRail) private var duoRail
     // Redraw the transcript when Settings > General changes its sizes or detail level.
     @AppStorage(AppPrefs.fontSize) private var fontPx = 0
     @AppStorage(AppPrefs.codeFontSize) private var codePx = 0
@@ -411,7 +412,8 @@ struct ChatView: View {
 
     /// The threads-style subagents button (only when there are subagents), then the menu.
     private var trailingButtons: some View {
-        HStack(spacing: Space.s) {
+        // A row in the header, a column in the iPhone Duo's side strip (DuoRail).
+        (duoRail == nil ? AnyLayout(HStackLayout(spacing: Space.s)) : AnyLayout(VStackLayout(spacing: Space.m))) {
             let rows = store.subagentRows(of: controller.catalogRoot)
             if !rows.isEmpty {
                 SubagentsButton(count: rows.count, running: rows.filter(\.running).count) {

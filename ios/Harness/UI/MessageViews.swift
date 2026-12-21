@@ -416,12 +416,32 @@ struct ImageViewerScreen: View {
 /// the readable column on the iPad (the scroll view there is wider than the column).
 private struct BubbleWidth: ViewModifier {
     @Environment(\.padLayout) private var pad
+    @Environment(\.duoRail) private var rail
     func body(content: Content) -> some View {
         if pad {
             content.frame(maxWidth: PadLayout.column * Size.bubbleMaxWidthRatio, alignment: .trailing)
+        } else if rail != nil {
+            // The iPhone Duo: the chat is a page beside the drawer and the side strip,
+            // narrower than the scroll view's container, so take 85% of the row itself.
+            FractionOfRow(ratio: Size.bubbleMaxWidthRatio) { content }
         } else {
             content.containerRelativeFrame(.horizontal, alignment: .trailing) { w, _ in w * Size.bubbleMaxWidthRatio }
         }
+    }
+}
+#endif
+
+#if os(iOS)
+/// Proposes its content a fraction of the width it is offered and hugs the result.
+private struct FractionOfRow: Layout {
+    var ratio: CGFloat
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let s = subviews.first else { return .zero }
+        return s.sizeThatFits(ProposedViewSize(width: proposal.width.map { $0 * ratio }, height: proposal.height))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: CGPoint(x: bounds.maxX, y: bounds.minY), anchor: .topTrailing,
+                              proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
     }
 }
 #endif

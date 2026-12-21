@@ -360,6 +360,7 @@ struct IconButton: View {
 /// The round, bordered header button face, shared by buttons and menus.
 struct RoundIcon: View {
     var systemName: String
+    @Environment(\.roundIconBare) private var bare
     var body: some View {
         #if os(macOS)
         // A toolbar glyph, as Mac apps draw them: no round face.
@@ -369,8 +370,8 @@ struct RoundIcon: View {
         #else
         Image(systemName: systemName).font(.scaled(size: Size.iconGlyph, weight: .medium))
             .frame(width: Size.iconButton, height: Size.iconButton)
-            .background(Theme.surface, in: Circle())
-            .overlay(Circle().stroke(Theme.hairline, lineWidth: 1))
+            .background(Theme.surface.opacity(bare ? 0 : 1), in: Circle())
+            .overlay(Circle().stroke(Theme.hairline.opacity(bare ? 0 : 1), lineWidth: 1))
             .contentShape(Circle())
         #endif
     }

@@ -149,6 +149,8 @@ struct RootView: View {
         phoneLayout
         #if os(iOS)
         .readsDuoHinge($hinge)
+        // The side strip's actions sit higher on the inner screen, under its clock.
+        .environment(\.duoInner, hinge != nil)
         .onChange(of: hinge) { _, _ in drawerOpen = false; drag = 0 }
         #endif
 
@@ -256,7 +258,19 @@ struct RootView: View {
     /// Chat: the project a new chat starts in, from a project's New chat.
     @State private var chatProject: HarnessProject?
 
+    /// The app's tab bar: along the bottom, or a column of `vertical` width in the Duo's side strip.
+    private func tabBar(vertical: CGFloat?) -> some View {
+        PhoneTabBar(tab: $tab, tapped: { _ in
+            // Any tab leaves the open conversation for that tab's screen.
+            if store.current != nil { store.closeCurrent() }
+        }, reselect: { t in
+            // Tapping Code again leaves the new session screen.
+            if t == .code { withAnimation(Motion.standard) { composingCode = false } }
+        }, vertical: vertical)
+    }
+
     private var tabs: some View {
+        DuoRailReader { rail in
         ZStack(alignment: .bottom) {
             Group {
                 if let c = store.current {
@@ -296,18 +310,19 @@ struct RootView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             // Composers and lists end above the floating bar.
-            .safeAreaInset(edge: .bottom) { Color.clear.frame(height: keyboardUp || !showsTabBar ? 0 : TabMetrics.barHeight + TabMetrics.barBottom) }
+            // On the iPhone Duo the bar is in the side strip: nothing to leave room for.
+            .safeAreaInset(edge: .bottom) { Color.clear.frame(height: keyboardUp || !showsTabBar || rail != nil ? 0 : TabMetrics.barHeight + TabMetrics.barBottom) }
 
-            if !keyboardUp && showsTabBar {
-                PhoneTabBar(tab: $tab, tapped: { _ in
-                    // Any tab leaves the open conversation for that tab's screen.
-                    if store.current != nil { store.closeCurrent() }
-                }) { t in
-                    // Tapping Code again leaves the new session screen.
-                    if t == .code { withAnimation(Motion.standard) { composingCode = false } }
-                }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+            if !keyboardUp && showsTabBar && rail == nil {
+                tabBar(vertical: nil)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+        }
+        }
+        // The iPhone Duo: the header's actions and the tab bar in the side strip, beside the clock.
+        .duoRailHost { rail in
+            // Hidden under the keyboard, as the bottom bar is.
+            if showsTabBar && !keyboardUp { tabBar(vertical: TabMetrics.railBar(rail)) }
         }
         // A plugin removed since (or known missing at launch): its tab goes, and the bar shows the first tab left.
         .onChange(of: FeatureAvailability.shared.states, initial: true) { _, _ in
@@ -460,6 +475,7 @@ struct TopBar<Center: View>: View {
     @Environment(\.padLayout) private var pad
     @Environment(\.padSidebarOpen) private var sidebarOpen
     @Environment(\.padBrowser) private var browser
+    @Environment(\.duoRail) private var rail
     @Environment(HarnessStore.self) private var store
     /// The iPhone's Steel browser, full screen over the chat (PadBrowserPanel).
     /// `-HarnessDemoOpen browser` opens it for the demo screenshots.
@@ -476,6 +492,46 @@ struct TopBar<Center: View>: View {
         !pad && store.current != nil && SteelAvailability.offered(store)
     }
     #endif
+
+    /// Whether the header has buttons after the title (else the side strip shows none).
+    private var hasActions: Bool {
+        #if os(iOS)
+        trailing != nil || newSession != nil || browser != nil || phoneBrowserOffered
+        #else
+        trailing != nil || newSession != nil
+        #endif
+    }
+
+    /// Whether the actions sit in the iPhone Duo's side strip (never on the Mac).
+    private var inRail: Bool {
+        #if os(iOS)
+        rail != nil
+        #else
+        false
+        #endif
+    }
+
+    /// The header's buttons after the title: in the row, or in the iPhone Duo's side strip.
+    @ViewBuilder private var actions: some View {
+        if let trailing { trailing }
+        #if os(iOS)
+        if let browser {
+            // The remote Steel browser beside the chat (PadBrowserPanel).
+            IconButton(systemName: "globe",
+                       label: browser.open ? "Hide the browser" : "Show the browser", action: browser.toggle)
+                .accessibilityIdentifier("pad.browserToggle")
+        } else if phoneBrowserOffered {
+            IconButton(systemName: "globe", label: "Show the browser") { phoneBrowser = true }
+                .accessibilityIdentifier("phone.browserToggle")
+        }
+        #endif
+        if let newSession {
+            IconButton(systemName: "square.and.pencil", label: "New session", action: newSession)
+        } else if trailing == nil && !inRail {
+            // Keeps the title centered against the menu button.
+            Color.clear.frame(width: Size.iconButton, height: Size.iconButton)
+        }
+    }
 
     private var phoneBar: some View {
         HStack(spacing: Space.s) {
@@ -496,25 +552,16 @@ struct TopBar<Center: View>: View {
             // The title takes the room the buttons leave before it truncates.
             center.layoutPriority(1)
             Spacer(minLength: 0)
-            if let trailing { trailing }
             #if os(iOS)
-            if let browser {
-                // The remote Steel browser beside the chat (PadBrowserPanel).
-                IconButton(systemName: "globe",
-                           label: browser.open ? "Hide the browser" : "Show the browser", action: browser.toggle)
-                    .accessibilityIdentifier("pad.browserToggle")
-            } else if phoneBrowserOffered {
-                IconButton(systemName: "globe", label: "Show the browser") { phoneBrowser = true }
-                    .accessibilityIdentifier("phone.browserToggle")
-            }
+            if rail == nil { actions }
+            #else
+            actions
             #endif
-            if let newSession {
-                IconButton(systemName: "square.and.pencil", label: "New session", action: newSession)
-            } else if trailing == nil {
-                // Keeps the title centered against the menu button.
-                Color.clear.frame(width: Size.iconButton, height: Size.iconButton)
-            }
         }
+        #if os(iOS)
+        // The iPhone Duo: the actions go to the side strip, under the clock.
+        .duoRailActions(hasActions ? rail : nil) { actions }
+        #endif
         .padding(.horizontal, Space.l)
         .padding(.top, Space.xs).padding(.bottom, Space.s)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 0.5) }

@@ -111,6 +111,7 @@ struct ProjectHomeView: View {
     }
 
     var body: some View {
+        DuoRailReader { rail in
         ZStack(alignment: .bottom) {
             Group {
                 // A thread shows above the bar, as a chat above the app's tabs: a tap on the bar
@@ -129,14 +130,20 @@ struct ProjectHomeView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             // Composers and lists end above the floating bar.
-            .safeAreaInset(edge: .bottom) { Color.clear.frame(height: keyboardUp ? 0 : TabMetrics.barHeight + TabMetrics.barBottom) }
+            // On the iPhone Duo the bar is in the side strip: nothing to leave room for.
+            .safeAreaInset(edge: .bottom) { Color.clear.frame(height: keyboardUp || rail != nil ? 0 : TabMetrics.barHeight + TabMetrics.barBottom) }
 
-            if !keyboardUp {
+            if !keyboardUp && rail == nil {
                 // The app's own bar, on Projects: never a second bar that looks like it with other meanings.
                 PhoneTabBar(tab: .constant(.projects), tapped: leaveProject)
                     .frame(maxWidth: hasPanel ? 520 : .infinity)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+        }
+        }
+        // The iPhone Duo: the app's bar in the side strip, beside the clock.
+        .duoRailHost { rail in
+            PhoneTabBar(tab: .constant(.projects), tapped: leaveProject, vertical: TabMetrics.railBar(rail))
         }
         .background(Theme.bg.ignoresSafeArea())
         .environment(\.projectThreadNavigation, ProjectThreadNavigation(openThread: { openThread($0) }, openProjectChat: {
