@@ -304,6 +304,26 @@ struct ProjectHomeView: View {
         }
     }
 
+    private func threadsPillLabel(word: Bool, count: Bool) -> some View {
+        HStack(spacing: 6) {
+            if model.counts.blocked > 0 {
+                ThreadStateIcon(state: .blocked, size: 13)
+            } else if model.counts.working > 0 {
+                RingSpinner(size: 13, color: Theme.brand)
+            } else if !word {
+                Image(systemName: ProjectHomeTab.threads.icon).font(.scaled(size: 14, weight: .semibold))
+            }
+            if word { Text("Threads").font(Typo.calloutStrong) }
+            if count, let p = model.counts.pillText {
+                Text("· \(p)").font(Typo.callout).foregroundStyle(Theme.tertiary)
+            }
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(["Threads", model.counts.pillText].compactMap { $0 }.joined(separator: ", "))
+    }
+
     private var chatHeader: some View {
         HStack(spacing: Space.s) {
             IconButton(systemName: "chevron.left", label: "Close the project") { leave() }
@@ -327,22 +347,19 @@ struct ProjectHomeView: View {
                 .contentShape(Rectangle())
             }
             .menuIndicator(.hidden)
+            // The name keeps its room before the Threads pill does (the pill shortens instead).
+            .layoutPriority(1)
             .accessibilityLabel("\(project.name), project menu")
             .accessibilityIdentifier("project.titleMenu")
             Spacer(minLength: Space.s)
             Button { withAnimation(Motion.standard) { tab = .threads } } label: {
-                HStack(spacing: 6) {
-                    if model.counts.blocked > 0 {
-                        ThreadStateIcon(state: .blocked, size: 13)
-                    } else if model.counts.working > 0 {
-                        RingSpinner(size: 13, color: Theme.brand)
-                    }
-                    Text("Threads").font(Typo.calloutStrong)
-                    if let p = model.counts.pillText {
-                        Text("· \(p)").font(Typo.callout).foregroundStyle(Theme.tertiary)
-                    }
+                // A narrow column (the open Duo's divider dragged in) drops the count, then the word,
+                // rather than truncating both the pill and the project's name.
+                ViewThatFits(in: .horizontal) {
+                    threadsPillLabel(word: true, count: true)
+                    threadsPillLabel(word: true, count: false)
+                    threadsPillLabel(word: false, count: false)
                 }
-                .lineLimit(1)
                 .padding(.horizontal, Space.m).frame(height: 40)
                 .background(Theme.surface, in: Capsule())
                 .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))

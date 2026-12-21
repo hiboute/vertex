@@ -226,6 +226,7 @@ struct ProjectsTabView: View {
     @State private var naming = false
     @State private var newName = ""
     @State private var opened: HarnessProject?
+    @State private var covered: HarnessProject?
     /// The project whose Delete project sheet is open (a row's menu).
     @State private var deleting: HarnessProject?
     /// The thread the project opens on (a thread opened from the side menu or the Code tab).
@@ -340,9 +341,15 @@ struct ProjectsTabView: View {
         // A repository linked on the project's page changes the project: read the list again.
         // Under an open project the list's header keeps its actions out of the side strip.
         .environment(\.duoRail, duoInner && opened != nil ? nil : rail)
-        .fullScreenCover(item: duoInner ? .constant(nil) : $opened, onDismiss: { if !duoInner { closed() } }) { p in
+        // The cover follows `opened` while the Duo is folded or upright. Unfolding takes the
+        // project out of the cover into the tabs: the cover going then must not close it
+        // (SwiftUI clears the cover's binding as it dismisses), so the binding never clears it.
+        .fullScreenCover(item: Binding(get: { covered }, set: { if $0 != nil { covered = $0 } }),
+                         onDismiss: { if opened == nil { closed() } }) { p in
             projectHome(p).themeGlowOverCover()
         }
+        .onChange(of: opened?.id, initial: true) { _, _ in syncCover() }
+        .onChange(of: duoInner) { _, _ in syncCover() }
         .overlay {
             if duoInner, let p = opened {
                 projectHome(p, inline: true)
@@ -355,6 +362,12 @@ struct ProjectsTabView: View {
             withAnimation(Motion.standard) { opened = nil }
             closed()
         }
+    }
+
+    /// The project in the full-screen cover: the open one, except on the open Duo's inner screen.
+    private func syncCover() {
+        let want = duoInner ? nil : opened
+        if covered?.id != want?.id { covered = want }
     }
 
     /// The project's page was left: read the list again (a linked repository changes it).

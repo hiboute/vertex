@@ -128,8 +128,13 @@ struct RootView: View {
                                withAnimation(Motion.standard) { duoSplit = duoSplitWidth(pinned, offset: duoSplit + s) - pinned.minX }
                            })
             }
+            // On the open Duo (a project's two columns showing) the drawer slides over the
+            // pages and dims them, as in Claude, rather than pushing them aside: pushed, the
+            // pages left the side strip and its tabs fell back to two bottom bars.
+            let over = pinned == nil && book != nil
+            let shift = over ? 0 : offset
             ZStack(alignment: .leading) {
-                if pinned == nil {
+                if pinned == nil && !over {
                     Theme.drawerScrim.ignoresSafeArea()
 
                     drawer
@@ -144,9 +149,9 @@ struct RootView: View {
                     .background(Theme.bg.ignoresSafeArea())
                     // Closed, the clip reaches past the safe areas so the page's background runs under the
                     // status bar and the home indicator (clipping to the frame showed the drawer's scrim there).
-                    .clipShape(RoundedRectangle(cornerRadius: offset > 0 ? Radius.panel : 0, style: .continuous)
-                        .inset(by: offset > 0 ? 0 : -200))
-                    .shadow(color: .black.opacity(offset > 0 ? 0.08 : 0), radius: 16, x: -2)
+                    .clipShape(RoundedRectangle(cornerRadius: shift > 0 ? Radius.panel : 0, style: .continuous)
+                        .inset(by: shift > 0 ? 0 : -200))
+                    .shadow(color: .black.opacity(shift > 0 ? 0.08 : 0), radius: 16, x: -2)
                     .overlay {
                         if offset > 0 {
                             Color.black.opacity(0.18 * offset / width).ignoresSafeArea()
@@ -154,7 +159,15 @@ struct RootView: View {
                                 .accessibilityLabel("Close sessions")
                         }
                     }
-                    .offset(x: offset)
+                    .offset(x: shift)
+
+                if over {
+                    drawer
+                        .frame(width: width)
+                        .background(Theme.bg.ignoresSafeArea())
+                        .shadow(color: .black.opacity(offset > 0 ? 0.12 : 0), radius: 16, x: 2)
+                        .offset(x: offset - width)
+                }
             }
         }
         // Lists on the Code screen also recognize drags. Let an edge swipe
