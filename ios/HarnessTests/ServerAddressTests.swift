@@ -18,6 +18,22 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertNil(ServerAddress.parse("ftp://vertex.example.com"))
     }
 
+    func testOnlyAPermanentRedirectToAnotherServerIsAMove() {
+        let old = URL(string: "https://old.example.com")!
+        func moved(_ status: Int, _ location: String?) -> String? {
+            ServerProbe.movedAddress(from: old, status: status, location: location)?.absoluteString
+        }
+        XCTAssertEqual(moved(308, "https://new.example.com/__harness/api/server"), "https://new.example.com")
+        XCTAssertEqual(moved(301, "https://New.example.com/"), "https://new.example.com")
+        // A sign-in page, the same server, an address without https, no address at all.
+        XCTAssertNil(moved(302, "https://login.example.com/"))
+        XCTAssertNil(moved(308, "/elsewhere"))
+        XCTAssertNil(moved(308, "https://old.example.com/elsewhere"))
+        XCTAssertNil(moved(308, "http://new.example.com/"))
+        XCTAssertNil(moved(308, nil))
+        XCTAssertNil(moved(200, "https://new.example.com/"))
+    }
+
     func testAccountLinksAreOptional() {
         let plain = HarnessAccount(["login": "octocat", "role": "member"])
         XCTAssertNil(plain?.steelViewer)

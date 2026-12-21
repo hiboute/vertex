@@ -90,7 +90,10 @@ struct MacWelcomeView: View {
     private var chooser: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             Text("Sign in to Vertex").font(.system(size: 17, weight: .semibold))
-            if let r = reason?.errorDescription {
+            if let from = store.auth.movedFrom {
+                Text("Your server moved from \(from). Sign in at its new address.").font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if let r = reason?.errorDescription {
                 Text("\(r) Sign in to continue.").font(.system(size: 12)).foregroundStyle(Theme.secondary)
             }
             HStack(spacing: Space.m) {
@@ -103,6 +106,8 @@ struct MacWelcomeView: View {
             .padding(.bottom, Space.s)
             cloudActions
         }
+        // A server that moved: show its new address before the person signs in.
+        .task(id: reason) { await store.auth.followMove() }
     }
 
     @ViewBuilder private var cloudActions: some View {
