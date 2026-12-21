@@ -11,7 +11,7 @@ struct DrawerView: View {
     /// Close the drawer once a session the drawer started opens.
     var newSessionClose: () -> Void = {}
     var show: (RootView.Sheet) -> Void
-    /// The iPhone with tabs: Pinned and Recents, the app's pages behind More.
+    /// The iPhone with tabs: Pinned and Recents, then the app's pages as rows under More.
     /// The iPad sidebar keeps its pages as rows and every session by workspace.
     var tabbed = false
     /// The iPhone's tab: Code lists code sessions outside any project in Recents, Chat the chats.
@@ -55,7 +55,6 @@ struct DrawerView: View {
                 }
                 .clearsWindowControls(sizeToFit: true)
                 .accessibilityAddTraits(.isHeader)
-                if tabbed { moreMenu }
             }
             .padding(.leading, Space.xl).padding(.trailing, Space.l)
 
@@ -107,6 +106,7 @@ struct DrawerView: View {
                             nestedThreads(recentNest[s.id] ?? [], key: "r:" + s.id, inset: Space.m + 4)
                         }
                     }
+                    moreSection
                 } else {
                     if query.isEmpty && tabbed {
                         Button { withAnimation(Motion.standard) { showAll = false } } label: {
@@ -517,40 +517,36 @@ struct DrawerView: View {
         }
     }
 
-    /// The harness's own pages (Sparks, Automations, plugins, connectors, the web's
-    /// panels), Workspaces, Jobs and Archived: one round button in the header.
-    private var moreMenu: some View {
-        Menu {
-            Section {
-                ForEach(store.navEntries) { e in
-                    Button(e.title, systemImage: e.icon) { open(e) }
-                        .accessibilityIdentifier("drawer.\(e.identifier)")
-                }
-            }
-            let more = store.moreEntries
-            if !more.isEmpty {
-                Section {
-                    ForEach(more) { e in
-                        Button(e.title, systemImage: e.icon) { open(e) }
-                            .accessibilityIdentifier("drawer.more.\(e.identifier)")
-                    }
-                }
-            }
-            Section {
-                Button("Workspaces", systemImage: "folder") { show(.workspaces) }
-                Button(runningJobs.map { "Jobs (\($0))" } ?? "Jobs", systemImage: "terminal") { show(.jobs) }
-                Button(store.archived.isEmpty ? "Archived" : "Archived (\(store.archived.count))", systemImage: "archivebox") { show(.archived) }
-            }
-            Section {
-                Button("Browse other plugins", systemImage: "puzzlepiece.extension") { show(.plugins) }
-                Button("Create your plugin", systemImage: "plus") { Task { await store.startPluginSession() }; newSessionClose() }
-            }
-        } label: {
-            RoundIcon(systemName: "square.grid.2x2")
+    /// The harness's own pages (Sparks, Automations, plugins, connectors, the web's panels),
+    /// Workspaces, Jobs and Archived: rows under More after Recents, as the Claude app lists them.
+    @ViewBuilder private var moreSection: some View {
+        header("More")
+        ForEach(store.navEntries) { e in navEntry(e) { open(e) } }
+        ForEach(store.moreEntries) { e in
+            navEntry(e) { open(e) }.accessibilityIdentifier("drawer.more.\(e.identifier)")
         }
+        actionRow("Workspaces", icon: "folder") { show(.workspaces) }
+        actionRow("Jobs", icon: "terminal", detail: runningJobs) { show(.jobs) }
+        actionRow("Archived", icon: "archivebox", detail: store.archived.isEmpty ? nil : "\(store.archived.count)") { show(.archived) }
+        actionRow("Browse other plugins", icon: "puzzlepiece.extension") { show(.plugins) }
+        actionRow("Create your plugin", icon: "plus") { Task { await store.startPluginSession() }; newSessionClose() }
+    }
+
+    /// A row of the More section: an icon in the nav column, a title, an optional count.
+    private func actionRow(_ title: String, icon: String, detail: String? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: Size.rowIconGap) {
+                Image(systemName: icon).font(.scaled(size: Size.rowIcon - 2)).frame(minWidth: Size.rowIcon)
+                    .accessibilityHidden(true)
+                Text(title).font(Typo.body)
+                Spacer()
+                if let detail { Text(detail).font(Typo.callout).foregroundStyle(Theme.tertiary) }
+            }
+            .padding(.horizontal, Space.m).frame(minHeight: Size.rowHeight).contentShape(Rectangle())
+        }
+        .accessibilityElement(children: .combine)
         .foregroundStyle(Theme.ink)
-        .accessibilityLabel("More")
-        .accessibilityIdentifier("drawer.more")
+        .drawerRow()
     }
 
     /// "More": the web's two plugin actions, then the pages the web keeps elsewhere.
