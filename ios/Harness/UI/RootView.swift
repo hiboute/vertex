@@ -363,8 +363,13 @@ struct RootView: View {
             let shown = PhoneTab.shown(tab, FeatureAvailability.shared)
             if shown != tab { tab = shown }
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            withAnimation(Motion.standard) { keyboardUp = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
+            // Only a keyboard that takes real room: turning the open iPhone Duo upright and back
+            // posts a "will show" for a keyboard frame that never appears, which hid the tabs.
+            let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero
+            let screen = (note.object as? UIScreen)?.bounds ?? UIScreen.main.bounds
+            let up = end.height > 120 && end.intersects(screen)
+            if up != keyboardUp { withAnimation(Motion.standard) { keyboardUp = up } }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             withAnimation(Motion.standard) { keyboardUp = false }
