@@ -60,12 +60,13 @@ final class PhoneTabsTests: XCTestCase {
                                "steps": [["text": "a", "status": "succeeded"], ["text": "b", "status": "running"]],
                                "files": [["path": "Documents/a.pdf", "name": "a.pdf", "size": 3]]]
         let state = ComputerState([
-            "model": "m",
+            "models": [["id": "a", "name": "Astra", "note": "On the plan"], ["id": "b"]],
             "desks": [["id": "desk1", "name": "Desktop 1", "problem": .null, "task": task],
                       ["id": "desk2", "name": "Desktop 2", "problem": "Off", "task": .null]],
             "tasks": [["id": "t0", "text": "Old", "status": "done", "createdAt": 0, "endedAt": 75, "files": 2]],
         ])
         XCTAssertEqual(state.desks.map(\.id), ["desk1", "desk2"])
+        XCTAssertEqual(state.models.map(\.name), ["Astra", "b"])
         XCTAssertNil(state.desks[1].task)
         XCTAssertEqual(state.desks[0].task?.progress, 0.5)
         XCTAssertEqual(state.desks[0].task?.files.map(\.name), ["a.pdf"])

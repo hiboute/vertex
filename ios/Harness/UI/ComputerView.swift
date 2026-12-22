@@ -18,6 +18,7 @@ struct ComputerView: View {
     @State private var focus: String?
     @State private var past: ComputerTask?
     @State private var target = ""
+    @AppStorage("computer.model") private var pickedModel = ""
     @State private var seen = ""
 
     private var desks: [ComputerDesk] { state?.desks ?? [] }
@@ -159,7 +160,6 @@ struct ComputerView: View {
         if !asking.isEmpty { parts.append("\(asking.count) waiting for you") }
         if !queued.isEmpty { parts.append("\(queued.count) in line") }
         if parts.isEmpty { parts.append("Ready") }
-        if let model = state?.model { parts.append(model) }
         return parts.joined(separator: " · ")
     }
 
@@ -271,23 +271,53 @@ struct ComputerView: View {
                 .disabled(busy || draft.isEmpty)
                 .accessibilityLabel("Send")
             }
-            Menu {
-                if let verb { Button(verb == "answer" ? "Answer this task" : "Correct this task") { target = "task" } }
-                Button("New task, first free desktop") { target = "any" }
-                if desks.count > 1 {
-                    ForEach(desks) { d in Button("New task on \(d.name)") { target = d.id } }
+            HStack(spacing: Space.l) {
+                Menu {
+                    if let verb { Button(verb == "answer" ? "Answer this task" : "Correct this task") { target = "task" } }
+                    Button("New task, first free desktop") { target = "any" }
+                    if desks.count > 1 {
+                        ForEach(desks) { d in Button("New task on \(d.name)") { target = d.id } }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(targetLabel)
+                        Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                    }
+                    .font(Typo.caption).foregroundStyle(Theme.secondary)
                 }
-            } label: {
-                HStack(spacing: 4) {
-                    Text(targetLabel)
-                    Image(systemName: "chevron.up.chevron.down").imageScale(.small)
-                }
-                .font(Typo.caption).foregroundStyle(Theme.secondary)
+                .menuStyle(.borderlessButton).fixedSize()
+                Spacer(minLength: 0)
+                if to != "task", let model { modelMenu(model) }
             }
-            .menuStyle(.borderlessButton).fixedSize()
         }
         .padding(.horizontal, Space.l).padding(.vertical, Space.s)
         .background(Theme.bg)
+    }
+
+    /// The model of the next task: the last one picked on this device, else the first.
+    private var model: ComputerModel? {
+        let models = state?.models ?? []
+        return models.first { $0.id == pickedModel } ?? models.first
+    }
+
+    private func modelMenu(_ model: ComputerModel) -> some View {
+        Menu {
+            ForEach(state?.models ?? []) { m in
+                Button { pickedModel = m.id } label: {
+                    if m.id == model.id { Image(systemName: "checkmark") }
+                    Text(m.name)
+                    if !m.note.isEmpty { Text(m.note) }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(model.name).lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+            }
+            .font(Typo.caption).foregroundStyle(Theme.secondary)
+        }
+        .menuStyle(.borderlessButton).fixedSize()
+        .accessibilityLabel("Model").accessibilityValue(model.name)
     }
 
     private var draft: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -298,7 +328,7 @@ struct ComputerView: View {
     private var targetLabel: String {
         if to == "task" { return verb == "answer" ? "Answer this task" : "Correct this task" }
         if let d = desks.first(where: { $0.id == to }) { return "New task on \(d.name)" }
-        return "New task, first free desktop"
+        return "First free desktop"
     }
 
     // MARK: actions
@@ -386,6 +416,7 @@ struct ComputerView: View {
             } else {
                 var body: [String: JSONValue] = ["text": .string(value)]
                 if let place { body["desk"] = .string(place) }
+                if let model { body["model"] = .string(model.id) }
                 made = try await post("start", body)["id"]?.string
             }
         }
@@ -400,13 +431,22 @@ struct ComputerView: View {
 
 // MARK: - What the bridge says
 
+struct ComputerModel: Identifiable {
+    var id: String
+    var name: String
+    /// What it costs and how good it is.
+    var note: String
+}
+
 struct ComputerState {
-    var model: String?
+    var models: [ComputerModel]
     var desks: [ComputerDesk]
     var tasks: [ComputerTask]
 
     init(_ v: JSONValue) {
-        model = v["model"]?.string
+        models = (v["models"]?.array ?? []).compactMap { m in
+            m["id"]?.string.map { ComputerModel(id: $0, name: m["name"]?.string ?? $0, note: m["note"]?.string ?? "") }
+        }
         desks = (v["desks"]?.array ?? []).compactMap(ComputerDesk.init)
         tasks = (v["tasks"]?.array ?? []).compactMap(ComputerTask.init)
     }
@@ -450,6 +490,8 @@ struct ComputerTask: Identifiable {
 
     var id: String
     var text: String
+    /// The name of the model it runs on.
+    var model: String?
     var desk: String?
     var status: String
     var createdAt: Double
@@ -468,6 +510,7 @@ struct ComputerTask: Identifiable {
         guard let id = v["id"]?.string else { return nil }
         self.id = id
         text = v["text"]?.string ?? ""
+        model = v["model"]?.string
         desk = v["desk"]?.string
         status = v["status"]?.string ?? ""
         createdAt = v["createdAt"]?.double ?? 0
@@ -723,7 +766,7 @@ struct ComputerDetail: View {
                 .background(Theme.warnTint, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).stroke(Theme.warnBorder, lineWidth: 0.5))
             }
-            ComputerSection("Task") { Text(task.text).font(Typo.callout).foregroundStyle(Theme.ink).textSelection(.enabled) }
+            ComputerSection(task.model.map { "Task · \($0)" } ?? "Task") { Text(task.text).font(Typo.callout).foregroundStyle(Theme.ink).textSelection(.enabled) }
             if task.answer != nil || task.error != nil {
                 ComputerSection("Result") {
                     if let answer = task.answer { MarkdownView(text: answer) }

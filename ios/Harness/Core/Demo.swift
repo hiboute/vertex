@@ -794,7 +794,7 @@ extension Demo {
                                   "question": ["id": "q", "text": "There are two pictures with this name. Which one?"],
                                   "steps": [["text": "Find the picture", "status": "running"]]]
         return .object([
-            "model": "spark",
+            "models": [["id": "a", "name": "GPT-6.3 Astra", "note": "ChatGPT plan"], ["id": "b", "name": "Claude Opus 5.6", "note": "Fastest, paid by use"]],
             "desks": [["id": "desk1", "name": "Desktop 1", "task": booking], ["id": "desk2", "name": "Desktop 2", "task": picture], ["id": "desk3", "name": "Desktop 3"]],
             "tasks": [["id": "t3", "text": "Sort the Downloads folder.", "status": "queued", "createdAt": .number(now - 20)],
                       ["id": "t0", "text": "Write the notes and make a PDF.", "desk": "desk1", "status": "done", "answer": "notes.pdf is in Documents.",
