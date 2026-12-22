@@ -51,6 +51,15 @@ struct RootView: View {
     /// A project's chat and a thread side by side on the open Duo (DuoColumnsKey):
     /// they take both pages, the drawer slides over them as on a phone.
     @State private var duoColumns = false
+    /// The open Duo's Steel browser, on the left page in place of the drawer.
+    /// `-HarnessDemoOpen duoBrowser` opens it for the demo screenshots.
+    @State private var duoBrowserOpen: Bool = {
+        #if DEBUG
+        return Demo.openPicker == "duoBrowser"
+        #else
+        return false
+        #endif
+    }()
 
     var body: some View {
         #if os(iOS)
@@ -136,7 +145,13 @@ struct RootView: View {
         let pinned = pinnedBook
         let offset = pinned == nil ? max(0, min(width, (drawerOpen ? width : 0) + drag)) : 0
         return HStack(spacing: 0) {
-            if let pinned, !duoDrawerHidden {
+            if let pinned, duoBrowserOpen {
+                // The browser on the left page, the chat on the right page.
+                PadBrowserPanel(close: { closeDuoBrowser() })
+                    .frame(width: pinned.minX)
+                    .transition(.move(edge: .leading))
+                DuoCrease(width: pinned.maxX - pinned.minX, dragging: false)
+            } else if let pinned, !duoDrawerHidden {
                 let split = duoSplitWidth(pinned, offset: duoSplit + duoSplitDrag)
                 drawer
                     .frame(width: split)
@@ -173,7 +188,8 @@ struct RootView: View {
                 main
                     // The fold, for the project's chat and thread columns on the open Duo.
                     .environment(\.duoFold, pinned == nil ? book : nil)
-                    .environment(\.duoMenuPinned, pinned != nil && !duoDrawerHidden)
+                    .environment(\.duoMenuPinned, pinned != nil && !duoDrawerHidden && !duoBrowserOpen)
+                    .environment(\.duoBrowser, pinned == nil ? nil : PadBrowserToggle(open: duoBrowserOpen, toggle: toggleDuoBrowser))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Theme.bg.ignoresSafeArea())
                     // Closed, the clip reaches past the safe areas so the page's background runs under the
@@ -227,8 +243,12 @@ struct RootView: View {
         .readsDuoHinge($hinge)
         // The side strip's actions sit higher on the inner screen, under its clock.
         .environment(\.duoInner, hinge != nil)
-        .onChange(of: hinge) { _, _ in drawerOpen = false; drag = 0 }
-        .onChange(of: duoColumns) { _, _ in drawerOpen = false; drag = 0 }
+        .onChange(of: hinge) { _, new in
+            drawerOpen = false; drag = 0
+            // Folded, the browser no longer has a page of its own.
+            if new == nil { duoBrowserOpen = false }
+        }
+        .onChange(of: duoColumns) { _, _ in drawerOpen = false; drag = 0; duoBrowserOpen = false }
         .backgroundPreferenceValue(DuoColumnsKey.self) { on in
             Color.clear.onChange(of: on, initial: true) { _, on in withAnimation(Motion.standard) { duoColumns = on } }
         }
@@ -484,9 +504,21 @@ struct RootView: View {
         if duoColumns { close() } else { withAnimation(Motion.slow) { duoDrawerHidden = true } }
     }
 
+    /// The open Duo's globe: the browser takes the left page, or gives it back to the drawer.
+    private func toggleDuoBrowser() {
+        if duoBrowserOpen { closeDuoBrowser() } else { withAnimation(Motion.slow) { duoBrowserOpen = true } }
+    }
+
+    private func closeDuoBrowser() { withAnimation(Motion.slow) { duoBrowserOpen = false } }
+
     private func openDrawer() {
         dismissKeyboard()
         #if os(iOS)
+        // The open Duo's browser gives the left page back to the drawer.
+        if hinge != nil && !duoColumns && duoBrowserOpen {
+            withAnimation(Motion.slow) { duoBrowserOpen = false; duoDrawerHidden = false }
+            return
+        }
         // The open Duo keeps the drawer on its left page: the button puts it away and back.
         if hinge != nil && !duoColumns { withAnimation(Motion.slow) { duoDrawerHidden.toggle() }; return }
         #endif
@@ -585,6 +617,7 @@ struct TopBar<Center: View>: View {
     @Environment(\.duoRail) private var rail
     @Environment(\.duoMenuPinned) private var menuPinned
     @Environment(\.duoInner) private var duoInner
+    @Environment(\.duoBrowser) private var duoBrowser
     @Environment(HarnessStore.self) private var store
     /// The iPhone's Steel browser, full screen over the chat (PadBrowserPanel).
     /// `-HarnessDemoOpen browser` opens it for the demo screenshots.
@@ -629,6 +662,11 @@ struct TopBar<Center: View>: View {
             IconButton(systemName: "globe",
                        label: browser.open ? "Hide the browser" : "Show the browser", action: browser.toggle)
                 .accessibilityIdentifier("pad.browserToggle")
+        } else if phoneBrowserOffered, let duoBrowser {
+            // The open Duo: the browser on the left page, this chat on the right page.
+            IconButton(systemName: "globe",
+                       label: duoBrowser.open ? "Hide the browser" : "Show the browser", action: duoBrowser.toggle)
+                .accessibilityIdentifier("duo.browserToggle")
         } else if phoneBrowserOffered {
             IconButton(systemName: "globe", label: "Show the browser") { phoneBrowser = true }
                 .accessibilityIdentifier("phone.browserToggle")
