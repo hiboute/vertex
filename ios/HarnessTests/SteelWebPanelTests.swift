@@ -25,6 +25,16 @@ final class SteelWebPanelTests: XCTestCase {
         XCTAssertTrue(SteelWebPanel.openScript.contains("'ready'"))
     }
 
+    /// A wide panel shows the Steel tab alone, not the web app's sidebar and chat beside it.
+    func testOpenScriptShowsTheSteelTabAlone() {
+        let script = SteelWebPanel.openScript
+        XCTAssertTrue(script.contains("button[data-sidebar-right-mode=\"fullscreen\"]"))
+        XCTAssertTrue(script.contains("!== 'fullscreen'"), "a panel already full screen (under 768 pt) is left alone")
+        XCTAssertTrue(script.contains(SteelWebPanel.styleId))
+        XCTAssertTrue(script.contains(SteelWebPanel.onlySteelStyle))
+        XCTAssertTrue(SteelWebPanel.onlySteelStyle.contains("[data-dockkit-strip]"))
+    }
+
     // MARK: Opening the tab
 
     private final class Answers {

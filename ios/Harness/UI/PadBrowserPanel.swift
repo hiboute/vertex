@@ -9,8 +9,8 @@ import WebKit
 /// through the harness gate with the app's harness session, so there is no
 /// second sign-in; live video, Take control, inbox and comments are the web
 /// panel's own. Scripts, states and decisions are shared with the Mac's panel
-/// (SteelWebPanel, SteelAvailability). At a panel width under 768 pt the web's
-/// right sidebar opens full screen on its own.
+/// (SteelWebPanel, SteelAvailability). The Steel tab fills the panel alone,
+/// whatever its width: never the web app's own sidebar and chat.
 struct PadBrowserPanel: View {
     var close: () -> Void
     @Environment(HarnessStore.self) private var store
