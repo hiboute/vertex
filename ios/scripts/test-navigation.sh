@@ -11,52 +11,45 @@ if [ -e "$out/navigation.xcresult" ]; then
 fi
 xcodegen generate --quiet
 xcodebuild -version
-xcrun simctl list devices available -j > "$out/devices.json"
+xcrun simctl list runtimes -j > "$out/runtimes.json"
 # Keep the here-document outside command substitution for macOS Bash 3.2.
-python3 - "$layout" "$out/devices.json" > "$out/destination" <<'PY'
-import json, os, re, sys
+python3 - "$layout" "$out/runtimes.json" > "$out/destination" <<'PY'
+import json, re, sys
 layout, path = sys.argv[1:]
-devices = json.load(open(path))["devices"]
+runtimes = json.load(open(path))["runtimes"]
 duo = layout in ("book", "folded")
 candidates = []
-for runtime, rows in devices.items():
+for rt in runtimes:
+    if not rt.get("isAvailable"):
+        continue
+    runtime = rt["identifier"]
     m = re.search(r"\.iOS-(\d+(?:-\d+)*)(?:-|$)", runtime)
     if not m:
         continue
     version = tuple(map(int, m[1].split("-")))
     if version < ((27, 1) if duo else (17,)):
         continue
-    for d in rows:
-        kind = d.get("deviceTypeIdentifier", "")
+    for d in rt.get("supportedDeviceTypes", []):
+        kind = d["identifier"]
         model = kind.split(".")[-1]
-        if duo:
-            if ("duo" in model.lower() and d["udid"] == os.environ.get("DUO_UDID")
-                    and d["state"] == "Booted"):
-                print(d["udid"])
-                sys.exit(0)
+        if duo and model != "iPhone-Duo":
             continue
         if layout == "phone" and not re.fullmatch(r"iPhone-\d+[A-Za-z-]*", model):
             continue
         if layout == "pad" and not model.startswith("iPad"):
             continue
-        # A stock or custom device is only a source of type/runtime metadata.
-        # Always create a separate simulator. Never reset a developer's device.
         rank = (model == "iPhone-18-Pro", "iPad-Pro" in model, "11-inch" in model)
         candidates.append((version, rank, kind, runtime))
 if not candidates:
-    sys.exit(f"No suitable {layout} simulator. Duo requires a dedicated booted UDID on iOS 27.1+.")
+    sys.exit(f"No compatible runtime for {layout}. Duo needs iOS 27.1+ with iPhone Duo support.")
 _, _, kind, runtime = max(candidates)
 print(kind, runtime)
 PY
-case "$layout" in
-    phone|pad)
-        read -r kind runtime < "$out/destination"
-        udid="$(xcrun simctl create "Vertex-CI-$layout-$$" "$kind" "$runtime")"
-        trap 'xcrun simctl delete "$udid" || true' EXIT
-        xcrun simctl bootstatus "$udid" -b
-        ;;
-    folded|book) read -r udid < "$out/destination" ;;
-esac
+read -r kind runtime < "$out/destination"
+echo "Creating $kind on $runtime"
+udid="$(xcrun simctl create "Vertex-CI-$layout-$$" "$kind" "$runtime")"
+trap 'xcrun simctl delete "$udid" || true' EXIT
+xcrun simctl bootstatus "$udid" -b
 echo "UI tests on $layout ($udid)"
 tests=(
     SettingsUITests/testDrawerWithFullSidebar

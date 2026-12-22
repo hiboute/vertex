@@ -1,10 +1,32 @@
 import XCTest
 import UIKit
 
+/// Set the simulator hinge before any of the navigation suites launches the app.
+/// The layout assertions below also check which screen the app actually uses.
+class NavigationTestCase: XCTestCase {
+    override func setUp() async throws {
+        try await super.setUp()
+        let profile = ProcessInfo.processInfo.environment["VERTEX_LAYOUT"]
+        guard profile == "book" || profile == "folded" else { return }
+        #if targetEnvironment(simulator) && compiler(>=6.3)
+        if #available(iOS 27.1, *) {
+            try await MainActor.run {
+                let device = XCUIDevice.shared
+                let hinge = try XCTUnwrap(device.hinge, "Duo tests require an iPhone Duo simulator")
+                let angle: CGFloat = profile == "book" ? .pi : 0
+                if abs(hinge.angle - angle) > 0.01 { hinge.angle = angle }
+                device.orientation = profile == "book" ? .landscapeLeft : .portrait
+            }
+            return
+        }
+        #endif
+        XCTFail("Duo tests require a compatible simulator and iOS 27.1+ SDK")
+    }
+}
+
 /// CI specifies the expected layout independently of what the app renders.
 /// Example: TEST_RUNNER_VERTEX_LAYOUT=phone xcodebuild test …
-/// The Duo simulators must already be in the requested physical posture.
-final class NavigationUITests: XCTestCase {
+final class NavigationUITests: NavigationTestCase {
     private enum Layout: String {
         case phone, pad, folded, book
         var rail: Bool { self == .folded || self == .book }

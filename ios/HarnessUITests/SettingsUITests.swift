@@ -3,7 +3,7 @@ import XCTest
 /// Settings as the web dialog, on the offline demo host: every pane opens, General
 /// saves, presets and providers list; and the drawer's More with and without the
 /// web's sidebar trim (vertex-harness#18).
-final class SettingsUITests: XCTestCase {
+final class SettingsUITests: NavigationTestCase {
     private var app: XCUIApplication!
 
     override func setUpWithError() throws { continueAfterFailure = false }
