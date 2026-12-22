@@ -240,6 +240,7 @@ struct NewSessionView: View {
                         EmptyView()
                     } else if duoInner {
                         IconButton(systemName: "sidebar.left", label: "Show sidebar", action: openDrawer)
+                            .accessibilityIdentifier("duo.showSidebar")
                     } else if pad {
                         IconButton(systemName: "sidebar.left", label: "Show or hide the sidebar", action: openDrawer)
                             .accessibilityIdentifier("pad.sidebarToggle")

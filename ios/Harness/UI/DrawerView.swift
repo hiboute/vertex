@@ -12,7 +12,7 @@ struct DrawerView: View {
     var newSessionClose: () -> Void = {}
     var show: (RootView.Sheet) -> Void
     /// The iPhone with tabs: Pinned and Recents, then the app's pages as rows under More.
-    /// The iPad sidebar keeps its pages as rows and every session by workspace.
+    /// The regular iPad also uses this layout. A non-tabbed drawer keeps its Menu.
     var tabbed = false
     /// The iPhone's tab: Code lists code sessions outside any project in Recents, Chat the chats.
     var mode: DrawerMode = .all
@@ -161,6 +161,7 @@ struct DrawerView: View {
 
                 if !query.isEmpty { searchSection }
             }
+            .accessibilityIdentifier("drawer.list")
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .environment(\.defaultMinListRowHeight, 0)
@@ -530,17 +531,17 @@ struct DrawerView: View {
         header("More")
         ForEach(store.navEntries) { e in navEntry(e) { open(e) } }
         ForEach(store.moreEntries) { e in
-            navEntry(e) { open(e) }.accessibilityIdentifier("drawer.more.\(e.identifier)")
+            navEntry(e, prefix: "drawer.more") { open(e) }
         }
-        actionRow("Workspaces", icon: "folder") { show(.workspaces) }
-        actionRow("Jobs", icon: "terminal", detail: runningJobs) { show(.jobs) }
-        actionRow("Archived", icon: "archivebox", detail: store.archived.isEmpty ? nil : "\(store.archived.count)") { show(.archived) }
-        actionRow("Browse other plugins", icon: "puzzlepiece.extension") { show(.plugins) }
-        actionRow("Create your plugin", icon: "plus") { Task { await store.startPluginSession() }; newSessionClose() }
+        actionRow("Workspaces", id: "workspaces", icon: "folder") { show(.workspaces) }
+        actionRow("Jobs", id: "jobs", icon: "terminal", detail: runningJobs) { show(.jobs) }
+        actionRow("Archived", id: "archived", icon: "archivebox", detail: store.archived.isEmpty ? nil : "\(store.archived.count)") { show(.archived) }
+        actionRow("Browse other plugins", id: "browsePlugins", icon: "puzzlepiece.extension") { show(.plugins) }
+        actionRow("Create your plugin", id: "createPlugin", icon: "plus") { Task { await store.startPluginSession() }; newSessionClose() }
     }
 
     /// A row of the More section: an icon in the nav column, a title, an optional count.
-    private func actionRow(_ title: String, icon: String, detail: String? = nil, action: @escaping () -> Void) -> some View {
+    private func actionRow(_ title: String, id: String, icon: String, detail: String? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: Size.rowIconGap) {
                 // A fixed column, so wide symbols (folder, terminal) keep the titles in line.
@@ -554,6 +555,7 @@ struct DrawerView: View {
         }
         .accessibilityElement(children: .combine)
         .foregroundStyle(Theme.ink)
+        .accessibilityIdentifier("drawer.more.\(id)")
         .drawerRow()
     }
 
@@ -644,7 +646,7 @@ struct DrawerView: View {
     }
 
 
-    private func navEntry(_ e: NavEntry, action: @escaping () -> Void) -> some View {
+    private func navEntry(_ e: NavEntry, prefix: String = "drawer", action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: Size.rowIconGap) {
                 NavIcon(entry: e, size: Size.rowIcon - 2).frame(minWidth: Size.rowIcon)
@@ -657,7 +659,7 @@ struct DrawerView: View {
         .accessibilityElement(children: .combine)
         .foregroundStyle(Theme.ink)
         // On the button itself, before the list-row modifiers, so UI tests hit the button.
-        .accessibilityIdentifier("drawer.\(e.identifier)")
+        .accessibilityIdentifier("\(prefix).\(e.identifier)")
         .drawerRow()
     }
 

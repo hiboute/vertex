@@ -4,6 +4,7 @@ name: Apps
 #   mac  VertexMac tests, then a universal Release DMG, ad-hoc signed, kept as
 #        a workflow artifact (30 days) for testing.
 #   ios  Harness (iPhone and iPad): simulator build and the unit tests.
+#   navigation  Offline XCUITests on iPhone and iPad, plus configured Duo on main.
 # Signing, notarization and update feeds are not part of this workflow: see
 # ios/README.md for building a signed release with your own Apple team.
 #
@@ -109,7 +110,7 @@ jobs:
         run: |
           for d in /opt/homebrew/bin /usr/local/bin; do [ -d "$d" ] && echo "$d" >> "$GITHUB_PATH" && export PATH="$d:$PATH"; done
           command -v xcodegen >/dev/null || brew install xcodegen
-      - name: Build and unit tests (Harness, iPhone and iPad)
+      - name: Build and unit tests (Harness, iPhone simulator)
         working-directory: ios
         run: |
           xcodegen generate --quiet
@@ -145,3 +146,81 @@ jobs:
       - name: Clean up
         if: always()
         run: rm -rf ios/build
+
+  navigation:
+    runs-on: ${{ fromJSON((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && '"macos-latest"') || vars.APPS_RUNNER || '"macos-latest"') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [phone, pad]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Offline navigation tests
+        working-directory: ios
+        env:
+          LAYOUT: ${{ matrix.layout }}
+        run: |
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          command -v xcodegen >/dev/null || brew install xcodegen
+          bash scripts/test-navigation.sh "$LAYOUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: navigation-${{ matrix.layout }}-${{ github.run_attempt }}
+          path: |
+            ios/build/navigation-${{ matrix.layout }}/navigation.log
+            ios/build/navigation-${{ matrix.layout }}/navigation.xcresult
+            ios/build/navigation-${{ matrix.layout }}/summary.json
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Clean up
+        if: always()
+        run: rm -rf ios/build/navigation-${{ matrix.layout }}
+
+  # Only on main with a dedicated runner and two prepared simulators. No PR
+  # code runs here. An unconfigured runner produces an explicitly skipped job.
+  navigation-duo:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.APPS_DUO_RUNNER != ''
+    runs-on: ${{ fromJSON(vars.APPS_DUO_RUNNER || '"macos-latest"') }}
+    concurrency:
+      group: vertex-duo-${{ matrix.layout }}
+      cancel-in-progress: false
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include:
+          - layout: folded
+            variable: DUO_FOLDED_UDID
+          - layout: book
+            variable: DUO_BOOK_UDID
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Offline navigation tests
+        working-directory: ios
+        env:
+          LAYOUT: ${{ matrix.layout }}
+          DUO_UDID: ${{ vars[matrix.variable] }}
+        run: |
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          command -v xcodegen >/dev/null || brew install xcodegen
+          bash scripts/test-navigation.sh "$LAYOUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: navigation-${{ matrix.layout }}-${{ github.run_attempt }}
+          path: |
+            ios/build/navigation-${{ matrix.layout }}/navigation.log
+            ios/build/navigation-${{ matrix.layout }}/navigation.xcresult
+            ios/build/navigation-${{ matrix.layout }}/summary.json
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Clean up
+        if: always()
+        run: rm -rf ios/build/navigation-${{ matrix.layout }}

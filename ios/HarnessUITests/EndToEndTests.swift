@@ -66,12 +66,6 @@ final class EndToEndTests: XCTestCase {
         app.buttons["Open sessions"].tap()
     }
 
-    /// Drawer pages the web keeps under More (Workspaces, Jobs, Archived).
-    private func more(_ item: String) {
-        tapWhenReady(app.buttons["drawer.more"])
-        tapWhenReady(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", item)).firstMatch)
-    }
-
     private func send(_ message: String) {
         let field = app.textFields["composer.field"]
         waitFor(field)
@@ -214,23 +208,23 @@ final class EndToEndTests: XCTestCase {
         shot("15 session menu")
         app.buttons["Pin"].tap()
         openDrawer()
-        // Pinned sessions stay in their workspace folder, first, with a pin.
+        // The pinned session is in Pinned above Recents.
         let pinned = renamed.matching(NSPredicate(format: "value CONTAINS %@", "pinned")).firstMatch
-        waitFor(pinned, 10)
+        app.revealInDrawer(pinned, name: "pinned session")
         shot("16 drawer with pin")
         tapWhenReady(pinned)
         title.press(forDuration: 1.2)
         tapWhenReady(app.buttons["Archive"])
         waitFor(app.buttons["code.more"])
         openDrawer()
-        more("Archived")
+        tapWhenReady(app.drawerEntry("drawer.more.archived"))
         waitFor(app.navigationBars["Archived"], 10)
         XCTAssertTrue(renamed.firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 10))
         shot("16a archived session")
         tapWhenReady(app.buttons["Done"].firstMatch)
         XCTAssertTrue(app.navigationBars["Archived"].waitForNonExistence(timeout: 5))
-        if !app.buttons["drawer.more"].isHittable { openDrawer() }
-        more("Workspaces")
+        if !app.drawerIsReady(timeout: 2) { openDrawer() }
+        tapWhenReady(app.drawerEntry("drawer.more.workspaces"))
         waitFor(app.navigationBars["Workspaces"], 10)
         shot("17 workspaces")
         app.buttons["Done"].firstMatch.tap()
@@ -239,7 +233,7 @@ final class EndToEndTests: XCTestCase {
     func test08Settings() {
         launch()
         openDrawer()
-        tapWhenReady(app.buttons["Settings"])
+        tapWhenReady(app.buttons["drawer.account"])
         waitFor(app.navigationBars["Settings"], 10)
         shot("18 settings")
         app.buttons["All server settings"].tap()
@@ -277,6 +271,7 @@ final class EndToEndTests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         app.buttons["Open sessions"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Keyboard still up with the drawer open")
+        XCTAssertTrue(app.drawerIsReady())
         shot("22 drawer without keyboard")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         // From the edge swipe.
@@ -286,13 +281,13 @@ final class EndToEndTests: XCTestCase {
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.45))
         start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.45)))
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Keyboard still up after the edge swipe")
-        XCTAssertTrue(app.buttons["drawer.more"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(app.drawerIsReady())
     }
 
     func test11AddWorkspaceSheet() {
         launch()
         openDrawer()
-        more("Workspaces")
+        tapWhenReady(app.drawerEntry("drawer.more.workspaces"))
         waitFor(app.navigationBars["Workspaces"], 10)
         tapWhenReady(app.buttons["workspaces.add"])
         // The local dsh has no git-workspace plugin, so cloning says so.

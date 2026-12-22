@@ -817,6 +817,7 @@ struct ProjectHomeView: View {
                        step: { s in
                            withAnimation(Motion.standard) { threadSplit = chatColumnWidth(offset: threadSplit + s) - foldX }
                        })
+                .accessibilityIdentifier("duo.threadDivider")
             // The thread, else the Threads list (Back from a thread returns to the list).
             Group {
                 if let c { threadScreen(c) } else { threadsTab }

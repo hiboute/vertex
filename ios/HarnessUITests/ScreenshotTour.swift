@@ -62,16 +62,9 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(app.buttons["Done"].firstMatch.waitForNonExistence(timeout: 5), "The sheet did not close")
     }
 
-    private func drawer(_ row: String) {
-        let r = app.buttons[row]
-        sleep(1)
-        if !r.isHittable { tap(app.buttons["Open sessions"]) }
-        tap(r)
-    }
-
-    private func more(_ item: String) {
-        tap(app.buttons["drawer.more"])
-        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", item)).firstMatch)
+    private func drawer(_ id: String) {
+        if !app.drawerIsReady(timeout: 2) { tap(app.buttons["Open sessions"]) }
+        tap(app.drawerEntry(id))
     }
 
     private func tour(dark: Bool) {
@@ -164,26 +157,24 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(text("Session archive").waitForNonExistence(timeout: 5))
 
         tap(app.buttons["Open sessions"])
-        waitFor(app.buttons["drawer.more"], 10)
+        XCTAssertTrue(app.drawerIsReady())
         shot("drawer")
-        more("Workspaces")
+        drawer("drawer.more.workspaces")
         waitFor(app.navigationBars["Workspaces"], 10)
         shot("workspaces")
         done()
 
-        drawer("drawer.more")
-        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Archived")).firstMatch)
+        drawer("drawer.more.archived")
         waitFor(app.navigationBars["Archived"], 10)
         shot("archived")
         done()
 
-        if !app.buttons["drawer.more"].firstMatch.isHittable { tap(app.buttons["Open sessions"]) }
-        tap(app.drawerEntry("drawer.plugins"))
+        drawer("drawer.plugins")
         waitFor(app.staticTexts["Experimental plugins"], 20)
         shot("plugins")
         done()
 
-        drawer("Settings")
+        drawer("drawer.account")
         waitFor(app.navigationBars["Settings"], 10)
         shot("settings")
         tap(app.buttons["All server settings"])
