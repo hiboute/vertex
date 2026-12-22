@@ -327,13 +327,7 @@ struct RootView: View {
         DuoRailReader { rail in
         ZStack(alignment: .bottom) {
             Group {
-                if let p = page {
-                    // A plugin's page takes the chat's place; the menu and the tab bar stay.
-                    AppPage(page: p, leave: { leavePage() }, open: { sid in store.open(sid); close() })
-                        .environment(\.macPageClose, { leavePage() })
-                        .id(p)
-                        .transition(.opacity)
-                } else if let c = store.current {
+                if let c = store.current {
                     ChatView(controller: c, openDrawer: openDrawer, newSession: { store.closeCurrent() })
                         .id(c.sessionId)
                 } else {
@@ -369,6 +363,18 @@ struct RootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Under an open page the chat stays alive, so a draft and its attachments survive.
+            .accessibilityHidden(page != nil)
+            .overlay {
+                if let p = page {
+                    // A plugin's page takes the chat's place; the menu and the tab bar stay.
+                    AppPage(page: p, leave: { leavePage() }, open: { sid in store.open(sid); close() })
+                        .environment(\.macPageClose, { leavePage() })
+                        .id(p)
+                        .background(Theme.bg.ignoresSafeArea())
+                        .transition(.opacity)
+                }
+            }
             // Composers and lists end above the floating bar.
             // On the iPhone Duo the bar is in the side strip: nothing to leave room for.
             .safeAreaInset(edge: .bottom) { Color.clear.frame(height: keyboardUp || !showsTabBar || rail != nil ? 0 : TabMetrics.barHeight + TabMetrics.barBottom) }
