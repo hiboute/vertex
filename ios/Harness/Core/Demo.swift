@@ -182,6 +182,32 @@ enum Demo {
         ]
     }
 
+    /// `GET /__harness/api/users` (Settings > User access): two people, a request, a team.
+    static var userAccess: JSONValue {
+        let f = ISO8601DateFormatter()
+        let now = Date()
+        return [
+            "users": [
+                ["login": "alex-m", "name": "Alex Martin", "avatar": "", "role": "admin", "protected": true,
+                 "lastSeen": .string(f.string(from: now)), "teams": ["t1a2b3c4d5"],
+                 "activity": ["chats": 12, "tokens": 4_200_000, "calls": 340],
+                 "limits": ["own": ["concurrent": .null, "dailyTokens": .null],
+                            "concurrent": ["limit": 4, "own": false, "running": 1],
+                            "daily": ["limit": .null, "own": false, "exempt": true, "used": 812_000]]],
+                ["login": "sam-k", "name": "Sam Kaur", "avatar": "", "role": "member", "protected": false,
+                 "lastSeen": .string(f.string(from: now.addingTimeInterval(-3 * 3600))), "teams": [],
+                 "activity": ["chats": 1, "tokens": 64_000, "calls": 9],
+                 "limits": ["own": ["concurrent": 2, "dailyTokens": 500_000],
+                            "concurrent": ["limit": 2, "own": true, "running": 0],
+                            "daily": ["limit": 500_000, "own": true, "exempt": false, "used": 64_000]]],
+            ],
+            "requests": [["id": 7, "login": "jo-r", "name": "Jo Rivera", "avatar": "",
+                          "lastAt": .string(f.string(from: now.addingTimeInterval(-600))), "count": 2]],
+            "teams": [["id": "t1a2b3c4d5", "name": "Design", "members": ["alex-m"]]],
+            "limitDefaults": ["concurrent": 4, "dailyTokens": 2_000_000, "capacity": 16],
+        ]
+    }
+
     /// `/__harness/api/me` for the demo person (no avatar, so initials show).
     static let account: JSONValue = ["login": "alex-m", "name": "Alex Martin", "avatar": "", "role": "admin"]
     /// Subagents of the demo chat: one running, one completed, one one-shot record.
@@ -781,6 +807,29 @@ extension Demo {
             ],
             "tasks": [["id": "t1", "title": "Book a table", "status": "waiting"]],
             "schedules": [["id": "s1", "title": "Daily brief", "enabled": true]],
+        ])
+    }
+
+    /// The Computer screen: a desktop at work, one that asks, one free, a task in line and an earlier one.
+    static var computer: JSONValue {
+        let now = Date().timeIntervalSince1970
+        let booking: JSONValue = ["id": "t1", "text": "Book the small room for Thursday, 6 guests, with a projector.", "desk": "desk1", "status": "working",
+                                  "createdAt": .number(now - 50), "startedAt": .number(now - 48),
+                                  "steps": [["text": "Open the booking page", "status": "succeeded"], ["text": "Fill in the form", "status": "running"],
+                                            ["text": "Check, then send", "status": "pending"]],
+                                  "actions": [["at": .string(ISO8601DateFormatter().string(from: Date().addingTimeInterval(-30))), "text": "Opened the booking page"],
+                                              ["at": .string(ISO8601DateFormatter().string(from: Date().addingTimeInterval(-9))), "text": "Typed \"6\""]]]
+        let picture: JSONValue = ["id": "t2", "text": "Resize holiday.png to 800 px wide.", "desk": "desk2", "status": "waiting",
+                                  "createdAt": .number(now - 95), "startedAt": .number(now - 90),
+                                  "question": ["id": "q", "text": "There are two pictures with this name. Which one?"],
+                                  "steps": [["text": "Find the picture", "status": "running"]]]
+        return .object([
+            "models": [["id": "a", "name": "GPT-6.3 Astra", "note": "ChatGPT plan"], ["id": "b", "name": "Claude Opus 5.6", "note": "Fastest, paid by use"]],
+            "desks": [["id": "desk1", "name": "Desktop 1", "task": booking], ["id": "desk2", "name": "Desktop 2", "task": picture], ["id": "desk3", "name": "Desktop 3"]],
+            "tasks": [["id": "t3", "text": "Sort the Downloads folder.", "status": "queued", "createdAt": .number(now - 20)],
+                      ["id": "t0", "text": "Write the notes and make a PDF.", "desk": "desk1", "status": "done", "answer": "notes.pdf is in Documents.",
+                       "createdAt": .number(now - 900), "startedAt": .number(now - 900), "endedAt": .number(now - 660),
+                       "files": [["path": "Documents/notes.pdf", "name": "notes.pdf", "size": 17393]]]],
         ])
     }
 

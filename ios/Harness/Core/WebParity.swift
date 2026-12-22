@@ -96,7 +96,7 @@ enum CommandMenu {
 /// A sidebar entry the web shows, present when its plugin runs on the host.
 struct NavEntry: Identifiable, Equatable {
     /// A native screen, or a web panel opened by its sidebar label.
-    enum Kind: Equatable { case plugins, connectors, automation, sparks, studio, voice, train, projects, knowledge, runners, capabilities, nod, openbot, investigations, today, compute, redteam, artifacts, web(String) }
+    enum Kind: Equatable { case plugins, connectors, automation, sparks, studio, voice, train, projects, knowledge, runners, capabilities, nod, openbot, computer, investigations, today, compute, redteam, artifacts, web(String) }
     var kind: Kind
     var title: String
     var icon: String
@@ -122,11 +122,29 @@ struct NavEntry: Identifiable, Equatable {
         case .investigations: "investigations"
         case .nod: "nod"
         case .openbot: "openbot"
+        case .computer: "computer"
         case .capabilities: "capabilities"
         case .runners: "runners"
         case .artifacts: "artifacts"
         case .web(let label): "web." + label.lowercased().replacingOccurrences(of: " ", with: "-")
         }
+    }
+
+    /// True for an entry the app has a screen of its own for.
+    var isNative: Bool {
+        if case .web = kind { return false }
+        return true
+    }
+
+    /// The entries the app lists. The iPhone and iPad never open a web page: a
+    /// plugin page without a native screen (someone else's plugin) is left out
+    /// there and stays on the website and the Mac. The Mac still opens it as a web page.
+    static func shown(_ entries: [NavEntry]) -> [NavEntry] {
+        #if os(iOS)
+        entries.filter(\.isNative)
+        #else
+        entries
+        #endif
     }
 
     /// The web registers these from client plugins; the app detects the same

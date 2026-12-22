@@ -1,8 +1,11 @@
 import SwiftUI
 import WebKit
 
-/// A sidebar entry the app has no screen for: the web app, opened on that
-/// panel (its sidebar button clicked for it, its sidebar hidden), full screen.
+#if os(macOS)
+
+/// A sidebar entry the Mac app has no screen for: the web app, opened on that
+/// panel (its sidebar button clicked for it, its sidebar hidden). The iPhone and
+/// iPad never show it: they list only entries with a native screen (`NavEntry.shown`).
 struct WebPanelView: View {
     var label: String
     @Environment(HarnessStore.self) private var store
@@ -89,6 +92,7 @@ private struct WebPanelWeb: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 }
+#endif
 
 /// A sidebar icon: the web's own SVG when there is one, else an SF Symbol.
 struct NavIcon: View {

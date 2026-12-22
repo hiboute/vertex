@@ -8,11 +8,9 @@ struct RootView: View {
     @State private var drag: CGFloat = 0
     @State private var sheet: Sheet?
     /// A web panel (a sidebar entry the app has no screen for), by label.
-    @State private var webPanel: WebPanelLabel?
-    struct WebPanelLabel: Identifiable { var label: String; var id: String { label } }
 
     enum Sheet: String, Identifiable, CaseIterable {
-        case settings, workspaces, jobs, plugins, archived, connectors, automation, sparks, studio, voice, train, projects, artifacts, knowledge, runners, capabilities, nod, openbot, investigations, today, compute, redteam
+        case settings, workspaces, jobs, plugins, archived, connectors, automation, sparks, studio, voice, train, projects, artifacts, knowledge, runners, capabilities, nod, openbot, computer, investigations, today, compute, redteam
         var id: String { rawValue }
 
         /// The optional plugin behind a page, nil for the pages every harness has.
@@ -84,7 +82,6 @@ struct RootView: View {
         #if os(iOS)
         DrawerView(open: { sid in store.open(sid); close() },
                    newSession: { store.closeCurrent(); close() },
-                   openPanel: { webPanel = WebPanelLabel(label: $0) },
                    newSessionClose: { close() },
                    show: { show($0) }, tabbed: true, mode: drawerMode,
                    openProject: { id in openProject(id) },
@@ -95,7 +92,6 @@ struct RootView: View {
         #else
         DrawerView(open: { sid in store.open(sid); close() },
                    newSession: { store.closeCurrent(); close() },
-                   openPanel: { webPanel = WebPanelLabel(label: $0) },
                    newSessionClose: { close() },
                    show: { show($0) }, tabbed: true, mode: drawerMode,
                    openProject: { id in openProject(id) })
@@ -273,6 +269,7 @@ struct RootView: View {
             case .investigations: InvestigationsView()
             case .nod: NodView()
             case .openbot: OpenBotView()
+            case .computer: ComputerView()
             case .capabilities: CapabilitiesView()
             case .runners: RunnersView()
             case .automation: AutomationTasksView(onOpen: { sid in sheet = nil; store.open(sid); close() })
@@ -288,7 +285,6 @@ struct RootView: View {
         .onChange(of: FeatureAvailability.shared.states) { _, _ in
             if let s = sheet, !s.isOffered(FeatureAvailability.shared) { sheet = nil }
         }
-        .fullScreenCover(item: $webPanel) { p in WebPanelView(label: p.label).themeGlowOverCover() }
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { screenWidth = $0 }
         .onAppear {
             guard Demo.isOn, let screen = Demo.screen else { return }
@@ -299,7 +295,7 @@ struct RootView: View {
             #endif
             case "workspaces": sheet = .workspaces
             case "archived": sheet = .archived
-            case "settings": sheet = .settings
+            case "settings", "user-access": sheet = .settings
             case "plugins": sheet = .plugins
             case "connectors": sheet = .connectors
             case "automation": sheet = .automation

@@ -150,21 +150,21 @@ final class SettingsUITests: XCTestCase {
     func testDrawerWithFullSidebar() {
         launch("drawer")
         XCTAssertTrue(app.drawerEntry("drawer.plugins").waitForExistence(timeout: 10))
-        assertSingleShortcut("drawer.web.shortcut-extensions")
         XCTAssertTrue(app.drawerEntry("drawer.more.browsePlugins").isHittable)
+        assertNoWebEntry()
     }
 
-    private func assertSingleShortcut(_ id: String) {
-        XCTAssertTrue(app.drawerEntry(id).isHittable)
-        let either = NSPredicate(format: "identifier IN %@",
-            ["drawer.web.shortcut-extensions", "drawer.more.web.shortcut-extensions"] as NSArray)
-        XCTAssertEqual(app.buttons.matching(either).count, 1)
+    /// Shortcut Extensions (a web page of someone else's plugin) is listed nowhere:
+    /// the iPhone and iPad show only entries with a native screen.
+    private func assertNoWebEntry() {
+        let web = NSPredicate(format: "identifier BEGINSWITH %@ OR identifier BEGINSWITH %@", "drawer.web.", "drawer.more.web.")
+        XCTAssertEqual(app.buttons.matching(web).count, 0)
     }
 
-    func testPinnableSidebarKeepsOneShortcut() {
+    func testPinnableSidebarListsNoRowActionOrWebEntry() {
         launch("drawer", ["-HarnessDemoSidebar", "pinnable"])
-        assertSingleShortcut("drawer.web.shortcut-extensions")
         XCTAssertTrue(app.drawerEntry("drawer.plugins", fromBottom: true).isHittable)
+        assertNoWebEntry()
         XCTAssertFalse(app.buttons["drawer.web.unpin-plugins-from-sidebar"].exists)
     }
 
@@ -174,8 +174,8 @@ final class SettingsUITests: XCTestCase {
         // The native pages would be adjacent to Automation in the full fixture.
         XCTAssertFalse(app.buttons["drawer.plugins"].exists)
         XCTAssertFalse(app.buttons["drawer.connectors"].exists)
-        assertSingleShortcut("drawer.more.web.shortcut-extensions")
         XCTAssertTrue(app.drawerEntry("drawer.more.browsePlugins").isHittable)
+        assertNoWebEntry()
         shot("drawer trimmed more")
     }
 }
