@@ -226,6 +226,7 @@ enum CommandPaletteSearch {
         case .investigations: .sheet(.investigations)
         case .nod: .sheet(.nod)
         case .openbot: .sheet(.openbot)
+        case .computer: .sheet(.computer)
         case .capabilities: .sheet(.capabilities)
         case .runners: .sheet(.runners)
         case .artifacts: .sheet(.artifacts)

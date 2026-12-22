@@ -168,6 +168,7 @@ struct MacRootView: View {
                 case .investigations: InvestigationsView()
                 case .nod: NodView()
                 case .openbot: OpenBotView()
+                case .computer: ComputerView()
                 case .capabilities: CapabilitiesView()
                 case .runners: RunnersView()
                 case .automation: AutomationTasksView(onOpen: { sid in page = nil; store.open(sid) })
@@ -331,7 +332,7 @@ extension RootView.Sheet {
     var hasOwnMacHeader: Bool {
         self == .automation || self == .sparks || self == .studio || self == .voice || self == .train || self == .connectors
             || self == .projects || self == .artifacts || self == .plugins || self == .knowledge || self == .capabilities
-            || self == .nod || self == .openbot || self == .today || self == .workspaces || self == .compute || self == .jobs
+            || self == .nod || self == .openbot || self == .computer || self == .today || self == .workspaces || self == .compute || self == .jobs
     }
     var macTitle: String {
         switch self {
@@ -351,6 +352,7 @@ extension RootView.Sheet {
         case .investigations: "Investigations"
         case .nod: "Nod"
         case .openbot: "OpenBot"
+        case .computer: "Computer"
         case .capabilities: "Capabilities"
         case .runners: "Runners & previews"
         case .automation: "Automation tasks"

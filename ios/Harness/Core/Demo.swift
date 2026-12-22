@@ -780,6 +780,29 @@ extension Demo {
         ])
     }
 
+    /// The Computer screen: a desktop at work, one that asks, one free, a task in line and an earlier one.
+    static var computer: JSONValue {
+        let now = Date().timeIntervalSince1970
+        let booking: JSONValue = ["id": "t1", "text": "Book the small room for Thursday, 6 guests, with a projector.", "desk": "desk1", "status": "working",
+                                  "createdAt": .number(now - 50), "startedAt": .number(now - 48),
+                                  "steps": [["text": "Open the booking page", "status": "succeeded"], ["text": "Fill in the form", "status": "running"],
+                                            ["text": "Check, then send", "status": "pending"]],
+                                  "actions": [["at": .string(ISO8601DateFormatter().string(from: Date().addingTimeInterval(-30))), "text": "Opened the booking page"],
+                                              ["at": .string(ISO8601DateFormatter().string(from: Date().addingTimeInterval(-9))), "text": "Typed \"6\""]]]
+        let picture: JSONValue = ["id": "t2", "text": "Resize holiday.png to 800 px wide.", "desk": "desk2", "status": "waiting",
+                                  "createdAt": .number(now - 95), "startedAt": .number(now - 90),
+                                  "question": ["id": "q", "text": "There are two pictures with this name. Which one?"],
+                                  "steps": [["text": "Find the picture", "status": "running"]]]
+        return .object([
+            "models": [["id": "a", "name": "GPT-6.3 Astra", "note": "ChatGPT plan"], ["id": "b", "name": "Claude Opus 5.6", "note": "Fastest, paid by use"]],
+            "desks": [["id": "desk1", "name": "Desktop 1", "task": booking], ["id": "desk2", "name": "Desktop 2", "task": picture], ["id": "desk3", "name": "Desktop 3"]],
+            "tasks": [["id": "t3", "text": "Sort the Downloads folder.", "status": "queued", "createdAt": .number(now - 20)],
+                      ["id": "t0", "text": "Write the notes and make a PDF.", "desk": "desk1", "status": "done", "answer": "notes.pdf is in Documents.",
+                       "createdAt": .number(now - 900), "startedAt": .number(now - 900), "endedAt": .number(now - 660),
+                       "files": [["path": "Documents/notes.pdf", "name": "notes.pdf", "size": 17393]]]],
+        ])
+    }
+
     /// The Investigations screen: one notebook with a claim, a question and a piece of evidence.
     static var investigations: JSONValue {
         .object([
