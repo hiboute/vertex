@@ -52,7 +52,6 @@ struct PadRootView: View {
     /// A drawer page shown in the detail area instead of the chat.
     @State private var page: RootView.Sheet?
     /// A web-only sidebar entry (Red Team, Shortcut Extensions...) shown in the detail area.
-    @State private var webPage: String?
     @State private var showSettings = false
     /// The project a new chat starts in, from a project's New chat.
     @State private var chatProject: HarnessProject?
@@ -90,7 +89,6 @@ struct PadRootView: View {
             if showSidebar {
                 DrawerView(open: { sid in leavePage(); store.open(sid) },
                            newSession: { newSession() },
-                           openPanel: { webPage = $0; page = nil },
                            show: { show($0) }, tabbed: true, mode: drawerMode,
                            openProject: { id in openProject(id) },
                            padTabs: true, padTab: tabRowSelection, selectTab: { select($0) })
@@ -155,11 +153,7 @@ struct PadRootView: View {
     }
 
     @ViewBuilder private var detail: some View {
-        if let w = webPage {
-            WebPanelView(label: w)
-                .environment(\.macPageClose, { webPage = nil })
-                .id("web:" + w)
-        } else if let p = page {
+        if let p = page {
             Group {
                 switch p {
                 case .settings: SettingsView()
@@ -235,7 +229,7 @@ struct PadRootView: View {
 
     /// The sidebar's highlighted tab row: the tab on screen, none while a page from More is open.
     private var tabRowSelection: PhoneTab? {
-        page == nil && webPage == nil ? PhoneTab.shown(tab, FeatureAvailability.shared) : nil
+        page == nil ? PhoneTab.shown(tab, FeatureAvailability.shared) : nil
     }
 
     /// The Recents the sidebar lists follow the tab, as the iPhone's drawer.
@@ -251,7 +245,7 @@ struct PadRootView: View {
     private func select(_ t: PhoneTab) {
         UIApplication.dismissKeyboard()
         if store.current != nil { store.closeCurrent() }
-        page = nil; webPage = nil
+        page = nil
         // Tapping Code again leaves the new session screen, as the iPhone's tab bar.
         if t == .code && tab == .code { composingCode = false; codeStart = nil; codeDraft = nil }
         withAnimation(Motion.standard) { tab = PhoneTab.shown(t, FeatureAvailability.shared) }
@@ -278,7 +272,7 @@ struct PadRootView: View {
         store.projectIndex.openThread = nil
         store.projectIndex.openRequest = id
         if store.current != nil { store.closeCurrent() }
-        page = nil; webPage = nil
+        page = nil
         tab = PhoneTab.shown(.projects, FeatureAvailability.shared)
     }
 
@@ -319,11 +313,11 @@ struct PadRootView: View {
         case .settings: showSettings = true
         case .projects: select(.projects)
         case .artifacts: select(.artifacts)
-        default: page = s; webPage = nil
+        default: page = s
         }
     }
 
-    private func leavePage() { page = nil; webPage = nil; chatProject = nil }
+    private func leavePage() { page = nil; chatProject = nil }
 
     private func toggleSidebar() {
         UIApplication.dismissKeyboard()

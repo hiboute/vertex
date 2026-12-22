@@ -65,7 +65,7 @@ tests=(
     SettingsUITests/testDrawerWithTrimmedSidebar
     SettingsUITests/testPinnableSidebarKeepsOneShortcut
     WebParityUITests/testDrawerEntries
-    WebParityUITests/testWebPanelEntryOpensTheWebPanel
+    WebParityUITests/testEntryWithoutNativeScreenIsHidden
     WebParityUITests/testConnectorsAndAutomation
     ProjectsCacheUITests/testReopenProjectAfterSwitchingTabs
     SubagentsUITests/testDrawerGroupsLikeTheWeb

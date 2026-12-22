@@ -178,6 +178,32 @@ enum Demo {
         ]
     }
 
+    /// `GET /__harness/api/users` (Settings > User access): two people, a request, a team.
+    static var userAccess: JSONValue {
+        let f = ISO8601DateFormatter()
+        let now = Date()
+        return [
+            "users": [
+                ["login": "alex-m", "name": "Alex Martin", "avatar": "", "role": "admin", "protected": true,
+                 "lastSeen": .string(f.string(from: now)), "teams": ["t1a2b3c4d5"],
+                 "activity": ["chats": 12, "tokens": 4_200_000, "calls": 340],
+                 "limits": ["own": ["concurrent": .null, "dailyTokens": .null],
+                            "concurrent": ["limit": 4, "own": false, "running": 1],
+                            "daily": ["limit": .null, "own": false, "exempt": true, "used": 812_000]]],
+                ["login": "sam-k", "name": "Sam Kaur", "avatar": "", "role": "member", "protected": false,
+                 "lastSeen": .string(f.string(from: now.addingTimeInterval(-3 * 3600))), "teams": [],
+                 "activity": ["chats": 1, "tokens": 64_000, "calls": 9],
+                 "limits": ["own": ["concurrent": 2, "dailyTokens": 500_000],
+                            "concurrent": ["limit": 2, "own": true, "running": 0],
+                            "daily": ["limit": 500_000, "own": true, "exempt": false, "used": 64_000]]],
+            ],
+            "requests": [["id": 7, "login": "jo-r", "name": "Jo Rivera", "avatar": "",
+                          "lastAt": .string(f.string(from: now.addingTimeInterval(-600))), "count": 2]],
+            "teams": [["id": "t1a2b3c4d5", "name": "Design", "members": ["alex-m"]]],
+            "limitDefaults": ["concurrent": 4, "dailyTokens": 2_000_000, "capacity": 16],
+        ]
+    }
+
     /// `/__harness/api/me` for the demo person (no avatar, so initials show).
     static let account: JSONValue = ["login": "alex-m", "name": "Alex Martin", "avatar": "", "role": "admin"]
     /// Subagents of the demo chat: one running, one completed, one one-shot record.

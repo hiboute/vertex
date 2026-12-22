@@ -90,14 +90,19 @@ struct AccountSection: View {
         }
         .sheet(isPresented: $showPeople) {
             NavigationStack {
-                // The web app's Settings > User access (the gate sends `/__harness/admin` there too).
-                HarnessPageView(path: "", query: [URLQueryItem(name: "settings", value: "harness-users")])
-                    .ignoresSafeArea(edges: .bottom)
-                    .navigationTitle("User access").navigationBarTitleDisplayMode(.inline)
+                // Native, on the gate's API (the web's Settings > User access).
+                UserAccessView()
+                    .navigationTitle("User access")
+                    #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                    #endif
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showPeople = false } } }
             }
             .dsSheet()
         }
+        #if DEBUG
+        .onAppear { if Demo.isOn, Demo.screen == "user-access", store.account?.isAdmin == true { showPeople = true } }
+        #endif
     }
 }
 
