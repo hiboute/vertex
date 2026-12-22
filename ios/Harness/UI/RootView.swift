@@ -154,6 +154,7 @@ struct RootView: View {
                            step: { s in
                                withAnimation(Motion.standard) { duoSplit = duoSplitWidth(pinned, offset: duoSplit + s) - pinned.minX }
                            })
+                    .accessibilityIdentifier("duo.sidebarDivider")
             }
             // On the open Duo (a project's two columns showing) the drawer slides over the
             // pages and dims them, as in Claude, rather than pushing them aside: pushed, the
@@ -649,6 +650,7 @@ struct TopBar<Center: View>: View {
                 EmptyView()
             } else if duoInner {
                 IconButton(systemName: "sidebar.left", label: "Show sidebar", action: openDrawer)
+                    .accessibilityIdentifier("duo.showSidebar")
             } else if pad {
                 // The iPad keeps the sessions in a sidebar: this button shows or hides it.
                 IconButton(systemName: "sidebar.left", label: sidebarOpen ? "Hide sidebar" : "Show sidebar", action: openDrawer)

@@ -150,22 +150,32 @@ final class SettingsUITests: XCTestCase {
     func testDrawerWithFullSidebar() {
         launch("drawer")
         XCTAssertTrue(app.drawerEntry("drawer.plugins").waitForExistence(timeout: 10))
-        XCTAssertTrue(app.drawerEntry("drawer.web.shortcut-extensions").exists)
-        app.openDrawerMore()
-        XCTAssertTrue(app.buttons["Browse other plugins"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons.matching(identifier: "Shortcut Extensions").count, 1)  // no duplicate
+        assertSingleShortcut("drawer.web.shortcut-extensions")
+        XCTAssertTrue(app.drawerEntry("drawer.more.browsePlugins").isHittable)
+    }
+
+    private func assertSingleShortcut(_ id: String) {
+        XCTAssertTrue(app.drawerEntry(id).isHittable)
+        let either = NSPredicate(format: "identifier IN %@",
+            ["drawer.web.shortcut-extensions", "drawer.more.web.shortcut-extensions"] as NSArray)
+        XCTAssertEqual(app.buttons.matching(either).count, 1)
+    }
+
+    func testPinnableSidebarKeepsOneShortcut() {
+        launch("drawer", ["-HarnessDemoSidebar", "pinnable"])
+        assertSingleShortcut("drawer.web.shortcut-extensions")
+        XCTAssertTrue(app.drawerEntry("drawer.plugins", fromBottom: true).isHittable)
+        XCTAssertFalse(app.buttons["drawer.web.unpin-plugins-from-sidebar"].exists)
     }
 
     func testDrawerWithTrimmedSidebar() {
         launch("drawer", ["-HarnessDemoSidebar", "trimmed"])
         XCTAssertTrue(app.drawerEntry("drawer.automation").waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["Plugins"].exists)
-        XCTAssertFalse(app.buttons["Connectors"].exists)
-        // The iPad sidebar lists its rows without opening More (drawerEntry above); open it here.
-        app.openDrawerMore()
-        // Shortcut Extensions moves from the pages to the web's own More rows: once.
-        XCTAssertEqual(app.buttons.matching(identifier: "Shortcut Extensions").count, 1)
-        XCTAssertTrue(app.buttons["Browse other plugins"].exists)
+        // The native pages would be adjacent to Automation in the full fixture.
+        XCTAssertFalse(app.buttons["drawer.plugins"].exists)
+        XCTAssertFalse(app.buttons["drawer.connectors"].exists)
+        assertSingleShortcut("drawer.more.web.shortcut-extensions")
+        XCTAssertTrue(app.drawerEntry("drawer.more.browsePlugins").isHittable)
         shot("drawer trimmed more")
     }
 }

@@ -61,12 +61,11 @@ final class WebParityUITests: XCTestCase {
         XCTAssertTrue(app.drawerEntry("drawer.sparks").exists)  // native screen
         XCTAssertTrue(app.drawerEntry("drawer.web.shortcut-extensions").exists)
         shot("parity drawer")
-        app.openDrawerMore()
-        XCTAssertTrue(app.buttons["Browse other plugins"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Create your plugin"].exists)
-        XCTAssertTrue(app.buttons["Workspaces"].exists)
+        for id in ["workspaces", "jobs", "archived", "browsePlugins", "createPlugin"] {
+            XCTAssertTrue(app.drawerEntry("drawer.more.\(id)").isHittable)
+        }
         shot("parity more")
-        app.buttons["Browse other plugins"].tap()
+        tap(app.drawerEntry("drawer.more.browsePlugins"))
         XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: 5))
     }
 
@@ -75,31 +74,37 @@ final class WebParityUITests: XCTestCase {
         let panel = app.drawerEntry("drawer.web.shortcut-extensions")
         XCTAssertTrue(panel.waitForExistence(timeout: 10))
         tap(panel)
-        XCTAssertTrue(app.staticTexts["Shortcut Extensions"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Shortcut Extensions"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Back"].exists)
         shot("parity web panel")
         tap(app.buttons["Back"])
-        XCTAssertTrue(app.buttons["drawer.more"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Back"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.drawerIsReady())
+        XCTAssertTrue(app.drawerEntry("drawer.web.shortcut-extensions").isHittable)
     }
 
     func testConnectorsAndAutomation() {
         launch("drawer")
         tap(app.drawerEntry("drawer.connectors"))
         XCTAssertTrue(app.navigationBars["Connectors"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Authorization required"].exists)
-        XCTAssertTrue(app.buttons["Authorize"].exists)
+        XCTAssertTrue(app.buttons["connector.authorize.linear"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["connector.oauth.linear"].label, "Not authorized")
         shot("parity connectors")
         app.buttons["Done"].tap()
         tap(app.drawerEntry("drawer.automation"))
         XCTAssertTrue(app.navigationBars["Automation tasks"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Morning CI digest"].waitForExistence(timeout: 5))
-        app.buttons["Paused"].tap()
-        XCTAssertTrue(app.staticTexts["Review new pull requests"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.staticTexts["Morning CI digest"].exists)
-        app.buttons["All"].tap()
+        let digest = app.buttons["auto.task.t1"]
+        XCTAssertTrue(digest.waitForExistence(timeout: 5))
+        XCTAssertTrue(digest.label.contains("Morning CI digest"))
+        tap(app.buttons["Paused"])
+        XCTAssertTrue(digest.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["auto.task.t2"].label.contains("Review new pull requests"))
+        tap(app.buttons["All"])
         // The chat reminders (dsh's schedule list) stay one tap away.
         tap(app.buttons["auto.reminders"])
-        XCTAssertTrue(app.staticTexts["Every day at 09:00 (Europe/Paris)"].waitForExistence(timeout: 5))
+        let reminder = app.buttons["schedule.t1"]
+        XCTAssertTrue(reminder.waitForExistence(timeout: 5))
+        XCTAssertTrue(reminder.label.contains("Every day at 09:00 (Europe/Paris)"))
         shot("parity automation detail")
     }
 

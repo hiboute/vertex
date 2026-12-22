@@ -75,15 +75,14 @@ final class SubagentsUITests: XCTestCase {
     func testDrawerGroupsLikeTheWeb() {
         launch("drawer")
         // Workspaces and Ungrouped are under Recents' View all, as in the Claude app.
-        // The iPad sidebar shows the workspaces and Ungrouped directly, without View all.
-        if app.buttons["drawer.viewAll"].waitForExistence(timeout: 5) {
-            tap(app.buttons["drawer.viewAll"])
-            app.swipeUp()
-        }
-        XCTAssertTrue(app.staticTexts["Ungrouped"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Regex for the gate's log lines"].exists)
+        tap(app.drawerEntry("drawer.viewAll"))
+        XCTAssertTrue(app.drawerEntry("drawer.folder.Ungrouped").isHittable)
+        let session = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Regex for the gate's log lines")).firstMatch
+        app.revealInDrawer(session, name: "Ungrouped session")
         // Subagent sessions stay out of the drawer.
-        XCTAssertFalse(app.staticTexts["List call sites of /api/remote.mux"].exists)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "List call sites of /api/remote.mux")).firstMatch.exists)
         shot("drawer ungrouped")
+        tap(app.drawerEntry("drawer.showLess", fromBottom: true))
+        XCTAssertTrue(app.drawerEntry("drawer.more.workspaces").isHittable)
     }
 }
