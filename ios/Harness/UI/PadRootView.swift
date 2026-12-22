@@ -156,34 +156,13 @@ struct PadRootView: View {
         if let p = page {
             Group {
                 switch p {
-                case .settings: SettingsView()
-                case .workspaces: WorkspacePicker(onPick: { _ in leavePage() })
-                case .jobs: JobsView()
-                case .plugins: PluginsView()
-                case .connectors: ConnectorsView()
-                case .sparks: SparksView()
-                case .studio: StudioView()
-                case .voice: VoiceView()
-                case .train: TrainView()
-                case .knowledge: KnowledgeView()
-                case .redteam: RedTeamView()
-                case .compute: ComputeView()
-                case .today: TodayView()
-                case .investigations: InvestigationsView()
-                case .nod: NodView()
-                case .openbot: OpenBotView()
-                case .computer: ComputerView()
-                case .capabilities: CapabilitiesView()
-                case .runners: RunnersView()
-                case .automation: AutomationTasksView(onOpen: { sid in leavePage(); store.open(sid) })
-                case .archived: ArchivedView(onOpen: { sid in leavePage(); store.open(sid) })
                 // Tabs, not pages (show(_:) picks the tab); kept for a stored or demo page.
                 case .projects, .artifacts: tabContent(p == .projects ? .projects : .artifacts)
+                default: AppPage(page: p, leave: { leavePage() }, open: { sid in leavePage(); store.open(sid) })
                 }
             }
             // Done goes back to the chat instead of dismissing a sheet.
             .environment(\.macPageClose, { leavePage() })
-            .toggleStyle(DSToggleStyle())
             .id(p)
         } else if let c = store.current {
             ChatView(controller: c, openDrawer: toggleSidebar, newSession: { newSession() })

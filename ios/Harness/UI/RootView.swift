@@ -7,7 +7,8 @@ struct RootView: View {
     @State private var drawerOpen = false
     @State private var drag: CGFloat = 0
     @State private var sheet: Sheet?
-    /// A web panel (a sidebar entry the app has no screen for), by label.
+    /// A plugin's page, shown where a chat shows (as a chat or a thread), never as a sheet.
+    @State private var page: Sheet?
 
     enum Sheet: String, Identifiable, CaseIterable {
         case settings, workspaces, jobs, plugins, archived, connectors, automation, sparks, studio, voice, train, projects, artifacts, knowledge, runners, capabilities, nod, openbot, computer, investigations, today, compute, redteam
@@ -72,8 +73,8 @@ struct RootView: View {
     private var drawer: some View {
         #if os(iOS)
         DrawerView(open: { sid in store.open(sid); close() },
-                   newSession: { store.closeCurrent(); close() },
-                   newSessionClose: { close() },
+                   newSession: { leavePage(); store.closeCurrent(); close() },
+                   newSessionClose: { leavePage(); close() },
                    show: { show($0) }, tabbed: true, mode: drawerMode,
                    openProject: { id in openProject(id) },
                    hideSidebar: book == nil ? nil : { hideDuoMenu() },
@@ -92,6 +93,7 @@ struct RootView: View {
     #if os(iOS)
     /// A tab row of the drawer: the same as tapping that tab in the tab bar, then the drawer closes.
     private func selectFromDrawer(_ t: PhoneTab) {
+        leavePage()
         if store.current != nil { store.closeCurrent() }
         if t == tab {
             if t == .code { withAnimation(Motion.standard) { composingCode = false } }
@@ -231,39 +233,14 @@ struct RootView: View {
         #endif
 
         .sheet(item: $sheet) { s in
-            Group {
-            switch s {
-            case .settings: SettingsView()
-            case .workspaces: WorkspacePicker(onPick: { _ in sheet = nil })
-            case .jobs: JobsView()
-            case .plugins: PluginsView()
-            case .connectors: ConnectorsView()
-            case .sparks: SparksView()
-            case .studio: StudioView()
-            case .voice: VoiceView()
-            case .train: TrainView()
-            case .knowledge: KnowledgeView()
-            case .redteam: RedTeamView()
-            case .compute: ComputeView()
-            case .today: TodayView()
-            case .investigations: InvestigationsView()
-            case .nod: NodView()
-            case .openbot: OpenBotView()
-            case .computer: ComputerView()
-            case .capabilities: CapabilitiesView()
-            case .runners: RunnersView()
-            case .automation: AutomationTasksView(onOpen: { sid in sheet = nil; store.open(sid); close() })
-            case .archived: ArchivedView(onOpen: { sid in sheet = nil; store.open(sid); close() })
-            // The phone shows these as tabs (PhoneTabs); the Mac and the iPad as pages.
-            case .projects, .artifacts: EmptyView()
-            }
-            }
-            .dsSheet()
+            AppPage(page: s, leave: { sheet = nil }, open: { sid in sheet = nil; store.open(sid); close() })
+                .dsSheet()
         }
         .overlay(alignment: .top) { ConnectionBanner() }
         // A plugin removed since: its page closes.
         .onChange(of: FeatureAvailability.shared.states) { _, _ in
             if let s = sheet, !s.isOffered(FeatureAvailability.shared) { sheet = nil }
+            if let p = page, !p.isOffered(FeatureAvailability.shared) { page = nil }
         }
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { screenWidth = $0 }
         .onAppear {
@@ -274,15 +251,7 @@ struct RootView: View {
             case "nosidebar": duoDrawerHidden = true
             #endif
             case "workspaces": sheet = .workspaces
-            case "archived": sheet = .archived
             case "settings", "user-access": sheet = .settings
-            case "plugins": sheet = .plugins
-            case "connectors": sheet = .connectors
-            case "automation": sheet = .automation
-            case "sparks": sheet = .sparks
-            case "studio": sheet = .studio
-            case "voice": sheet = .voice
-            case "train": sheet = .train
             #if os(iOS)
             case "tab-projects", "tab-project", "project-artifacts", "project-thread": tab = .projects
             case "tab-code": tab = .code
@@ -295,7 +264,8 @@ struct RootView: View {
                 store.projectIndex.openRequest = Demo.projects.first?.id
                 #endif
             #endif
-            default: break
+            default:
+                if let s = Sheet(rawValue: screen) { show(s) }
             }
         }
         .alert("Something went wrong", isPresented: Binding(get: { store.lastError != nil }, set: { if !$0 { store.lastError = nil } })) {
@@ -339,9 +309,11 @@ struct RootView: View {
     /// The app's tab bar: along the bottom, or a column of `vertical` width in the Duo's side strip.
     private func tabBar(vertical: CGFloat?) -> some View {
         PhoneTabBar(tab: $tab, tapped: { _ in
-            // Any tab leaves the open conversation for that tab's screen.
+            // Any tab leaves the open conversation or page for that tab's screen.
+            leavePage()
             if store.current != nil { store.closeCurrent() }
         }, reselect: { t in
+            leavePage()
             // Tapping Code again leaves the new session screen; Projects again, the open project.
             if t == .code { withAnimation(Motion.standard) { composingCode = false } }
             if t == .projects { projectsHome += 1 }
@@ -352,7 +324,13 @@ struct RootView: View {
         DuoRailReader { rail in
         ZStack(alignment: .bottom) {
             Group {
-                if let c = store.current {
+                if let p = page {
+                    // A plugin's page takes the chat's place; the menu and the tab bar stay.
+                    AppPage(page: p, leave: { leavePage() }, open: { sid in store.open(sid); close() })
+                        .environment(\.macPageClose, { leavePage() })
+                        .id(p)
+                        .transition(.opacity)
+                } else if let c = store.current {
                     ChatView(controller: c, openDrawer: openDrawer, newSession: { store.closeCurrent() })
                         .id(c.sessionId)
                 } else {
@@ -421,6 +399,8 @@ struct RootView: View {
         }
         .onChange(of: store.current?.sessionId) { _, id in
             guard let id else { return }
+            // A conversation opened from the menu replaces the page.
+            leavePage()
             // Consume a Code launch as soon as its conversation opens. Waiting
             // for close lets SwiftUI recreate the composer and resend its draft.
             composingCode = false
@@ -464,6 +444,7 @@ struct RootView: View {
 
     /// A pinned project from the drawer: the Projects tab, on that project's page.
     private func openProject(_ id: String) {
+        leavePage()
         store.projectIndex.openThread = nil
         store.projectIndex.openRequest = id
         #if os(iOS)
@@ -493,19 +474,29 @@ struct RootView: View {
     private func dismissKeyboard() { UIApplication.dismissKeyboard() }
     private func close() { withAnimation(Motion.slow) { drawerOpen = false } }
 
-    /// A drawer entry: Projects and Artifacts are the phone's tabs (native, never the web
-    /// page), the rest are sheets.
+    /// A drawer entry: Projects and Artifacts are the phone's tabs, Settings and the
+    /// workspace picker are sheets, every other entry is a page where a chat shows.
     private func show(_ s: Sheet) {
         guard s.isOffered(FeatureAvailability.shared) else { close(); return }
+        switch s {
+        case .settings, .workspaces:
+            sheet = s
         #if os(iOS)
-        if s == .projects || s == .artifacts {
+        case .projects, .artifacts:
+            leavePage()
             if store.current != nil { store.closeCurrent() }
             tab = s == .projects ? .projects : .artifacts
             close()
-            return
-        }
         #endif
-        sheet = s
+        default:
+            withAnimation(Motion.standard) { page = s }
+            close()
+        }
+    }
+
+    private func leavePage() {
+        guard page != nil else { return }
+        withAnimation(Motion.standard) { page = nil }
     }
 }
 
@@ -928,3 +919,44 @@ extension View {
     func macFilterRow() -> some View { self }
 }
 #endif
+
+/// A page of the menu (a plugin's screen, Jobs, Archived...): the same screen in a
+/// phone's chat area, the iPad's detail area and, for Settings, a sheet.
+struct AppPage: View {
+    let page: RootView.Sheet
+    /// Leaves the page (back to the chat).
+    let leave: () -> Void
+    /// Opens a session from the page (Automation tasks, Archived).
+    let open: (String) -> Void
+
+    var body: some View {
+        Group {
+            switch page {
+            case .settings: SettingsView()
+            case .workspaces: WorkspacePicker(onPick: { _ in leave() })
+            case .jobs: JobsView()
+            case .plugins: PluginsView()
+            case .connectors: ConnectorsView()
+            case .sparks: SparksView()
+            case .studio: StudioView()
+            case .voice: VoiceView()
+            case .train: TrainView()
+            case .knowledge: KnowledgeView()
+            case .redteam: RedTeamView()
+            case .compute: ComputeView()
+            case .today: TodayView()
+            case .investigations: InvestigationsView()
+            case .nod: NodView()
+            case .openbot: OpenBotView()
+            case .computer: ComputerView()
+            case .capabilities: CapabilitiesView()
+            case .runners: RunnersView()
+            case .automation: AutomationTasksView(onOpen: { sid in leave(); open(sid) })
+            case .archived: ArchivedView(onOpen: { sid in leave(); open(sid) })
+            // Tabs on the phone and the iPad (PhoneTabs), pages on the Mac.
+            case .projects, .artifacts: EmptyView()
+            }
+        }
+        .toggleStyle(DSToggleStyle())
+    }
+}
