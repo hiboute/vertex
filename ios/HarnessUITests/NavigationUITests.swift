@@ -269,8 +269,15 @@ final class NavigationUITests: XCTestCase {
         let rotated = expectation(for: NSPredicate { _, _ in !files.fileExists(atPath: request.path) },
                                   evaluatedWith: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [rotated], timeout: 60), .completed, name)
-        let frame = app.windows.firstMatch.frame
-        XCTAssertEqual(frame.height > frame.width, portrait, "Unexpected window orientation")
+        // DeviceHub can report the new display rotation before SwiftUI has
+        // resized its window. Wait for the app's geometry independently.
+        let window = app.windows.firstMatch
+        let resized = expectation(for: NSPredicate { _, _ in
+            guard window.exists else { return false }
+            let frame = window.frame
+            return !frame.isEmpty && (portrait ? frame.height > frame.width : frame.width > frame.height)
+        }, evaluatedWith: window)
+        XCTAssertEqual(XCTWaiter.wait(for: [resized], timeout: 15), .completed, name)
     }
 
     func testBookRotationRestoresTabs() throws {
@@ -278,6 +285,9 @@ final class NavigationUITests: XCTestCase {
         launch("tab-code")
         button("drawer.hideSidebar")
         checkTabs()
+        // Continue through the landscape request even if a portrait check
+        // fails, so a failed rotation does not strand later tests in portrait.
+        continueAfterFailure = true
         try rotateBook(portrait: true)
         button("Open sessions")
         hidden("drawer.hideSidebar")
