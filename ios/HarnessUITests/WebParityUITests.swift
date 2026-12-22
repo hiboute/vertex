@@ -59,7 +59,6 @@ final class WebParityUITests: XCTestCase {
         XCTAssertTrue(app.drawerEntry("drawer.automation").exists)
         // Entries other plugins add on the web, read from the web app's sidebar.
         XCTAssertTrue(app.drawerEntry("drawer.sparks").exists)  // native screen
-        XCTAssertTrue(app.drawerEntry("drawer.web.shortcut-extensions").exists)
         shot("parity drawer")
         for id in ["workspaces", "jobs", "archived", "browsePlugins", "createPlugin"] {
             XCTAssertTrue(app.drawerEntry("drawer.more.\(id)").isHittable)
@@ -69,18 +68,15 @@ final class WebParityUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: 5))
     }
 
-    func testWebPanelEntryOpensTheWebPanel() {
+    /// A sidebar entry with no native screen (Shortcut Extensions, someone else's
+    /// plugin) is not listed: the iPhone and iPad never open a web page.
+    func testEntryWithoutNativeScreenIsHidden() {
         launch("drawer")
-        let panel = app.drawerEntry("drawer.web.shortcut-extensions")
-        XCTAssertTrue(panel.waitForExistence(timeout: 10))
-        tap(panel)
-        XCTAssertTrue(app.staticTexts["Shortcut Extensions"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Back"].exists)
-        shot("parity web panel")
-        tap(app.buttons["Back"])
-        XCTAssertTrue(app.buttons["Back"].waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.drawerIsReady())
-        XCTAssertTrue(app.drawerEntry("drawer.web.shortcut-extensions").isHittable)
+        XCTAssertTrue(app.drawerEntry("drawer.sparks").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.drawerEntry("drawer.more.browsePlugins").isHittable)
+        XCTAssertFalse(app.buttons["drawer.web.shortcut-extensions"].exists)
+        XCTAssertFalse(app.buttons["drawer.more.web.shortcut-extensions"].exists)
+        XCTAssertFalse(app.otherElements["webPanel"].exists)
     }
 
     func testConnectorsAndAutomation() {

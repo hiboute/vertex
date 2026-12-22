@@ -130,6 +130,23 @@ struct NavEntry: Identifiable, Equatable {
         }
     }
 
+    /// True for an entry the app has a screen of its own for.
+    var isNative: Bool {
+        if case .web = kind { return false }
+        return true
+    }
+
+    /// The entries the app lists. The iPhone and iPad never open a web page: a
+    /// plugin page without a native screen (someone else's plugin) is left out
+    /// there and stays on the website and the Mac. The Mac still opens it as a web page.
+    static func shown(_ entries: [NavEntry]) -> [NavEntry] {
+        #if os(iOS)
+        entries.filter(\.isNative)
+        #else
+        entries
+        #endif
+    }
+
     /// The web registers these from client plugins; the app detects the same
     /// plugins in `pluginInventory/list` (`moduleName`, enabled and not failed).
     static func entries(activeModules: Set<String>) -> [NavEntry] {

@@ -63,9 +63,9 @@ echo "UI tests on $layout ($udid)"
 tests=(
     SettingsUITests/testDrawerWithFullSidebar
     SettingsUITests/testDrawerWithTrimmedSidebar
-    SettingsUITests/testPinnableSidebarKeepsOneShortcut
+    SettingsUITests/testPinnableSidebarListsNoRowActionOrWebEntry
     WebParityUITests/testDrawerEntries
-    WebParityUITests/testWebPanelEntryOpensTheWebPanel
+    WebParityUITests/testEntryWithoutNativeScreenIsHidden
     WebParityUITests/testConnectorsAndAutomation
     ProjectsCacheUITests/testReopenProjectAfterSwitchingTabs
     SubagentsUITests/testDrawerGroupsLikeTheWeb

@@ -45,12 +45,12 @@ final class HarnessStore {
     /// Without the entries of optional plugins this person does not have (FeatureAvailability):
     /// the web's list read at the last launch may still name them.
     var navEntries: [NavEntry] {
-        FeatureAvailability.shared.offered(webPanels.isEmpty ? inventoryEntries : WebSidebar.entries(webPanels))
+        NavEntry.shown(FeatureAvailability.shared.offered(webPanels.isEmpty ? inventoryEntries : WebSidebar.entries(webPanels)))
     }
-    /// The web's More menu rows the app lists under its own More (Shortcut Extensions, ...).
+    /// The web's More menu rows the app lists under its own More.
     var moreEntries: [NavEntry] {
         let listed = Set(navEntries.map { $0.title.lowercased() })
-        return FeatureAvailability.shared.offered(WebSidebar.moreEntries(webPanels)).filter { !listed.contains($0.title.lowercased()) }
+        return NavEntry.shown(FeatureAvailability.shared.offered(WebSidebar.moreEntries(webPanels))).filter { !listed.contains($0.title.lowercased()) }
     }
     /// The web Settings' server values (General, presets, providers); read at launch
     /// so the app applies the person's theme, font size, work details and Send mode.

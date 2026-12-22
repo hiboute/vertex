@@ -113,4 +113,13 @@ final class WebSidebarTests: XCTestCase {
             XCTAssertTrue(js.contains("svg: svgOf(b)"))
         }
     }
+
+    func testPhoneListsOnlyNativeScreens() {
+        let entries = WebSidebar.entries(Demo.webPanels)
+        XCTAssertTrue(entries.contains { !$0.isNative })
+        // The iPhone and iPad drop web-only entries: nothing they list opens a web page.
+        XCTAssertEqual(NavEntry.shown(entries).map(\.kind), [.plugins, .connectors, .automation, .sparks])
+        XCTAssertEqual(NavEntry.shown(WebSidebar.moreEntries([WebPanel(label: "Automation tasks", svg: nil)])).count, 0)
+        XCTAssertTrue(NavEntry.shown([NavEntry(kind: .computer, title: "Computer", icon: "desktopcomputer", order: 0)]).first?.isNative == true)
+    }
 }
