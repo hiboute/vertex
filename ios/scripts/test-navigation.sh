@@ -63,7 +63,7 @@ echo "UI tests on $layout ($udid)"
 tests=(
     SettingsUITests/testDrawerWithFullSidebar
     SettingsUITests/testDrawerWithTrimmedSidebar
-    SettingsUITests/testPinnableSidebarKeepsOneShortcut
+    SettingsUITests/testPinnableSidebarListsNoRowActionOrWebEntry
     WebParityUITests/testDrawerEntries
     WebParityUITests/testEntryWithoutNativeScreenIsHidden
     WebParityUITests/testConnectorsAndAutomation

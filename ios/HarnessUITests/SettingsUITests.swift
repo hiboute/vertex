@@ -161,7 +161,7 @@ final class SettingsUITests: XCTestCase {
         XCTAssertEqual(app.buttons.matching(web).count, 0)
     }
 
-    func testPinnableSidebarKeepsOneShortcut() {
+    func testPinnableSidebarListsNoRowActionOrWebEntry() {
         launch("drawer", ["-HarnessDemoSidebar", "pinnable"])
         XCTAssertTrue(app.drawerEntry("drawer.plugins", fromBottom: true).isHittable)
         assertNoWebEntry()
