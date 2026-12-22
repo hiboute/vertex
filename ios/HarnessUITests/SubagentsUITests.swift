@@ -1,7 +1,7 @@
 import XCTest
 
 /// Subagents as threads, on the offline demo fixtures (no server needed).
-final class SubagentsUITests: NavigationTestCase {
+final class SubagentsUITests: XCTestCase {
     private var app: XCUIApplication!
 
     override func setUpWithError() throws { continueAfterFailure = false }

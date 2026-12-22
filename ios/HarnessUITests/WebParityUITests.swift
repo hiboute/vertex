@@ -2,7 +2,7 @@ import XCTest
 
 /// The web-parity surfaces on the offline demo fixtures (no server needed):
 /// composer + menu, drawer entries from host plugins, the Plugins page sections.
-final class WebParityUITests: NavigationTestCase {
+final class WebParityUITests: XCTestCase {
     private var app: XCUIApplication!
 
     override func setUpWithError() throws {

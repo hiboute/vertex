@@ -48,8 +48,17 @@ PY
 read -r kind runtime < "$out/destination"
 echo "Creating $kind on $runtime"
 udid="$(xcrun simctl create "Vertex-CI-$layout-$$" "$kind" "$runtime")"
-trap 'xcrun simctl delete "$udid" || true' EXIT
+cleanup() {
+    if [[ -n "${rotator:-}" ]]; then kill "$rotator" 2>/dev/null || true; fi
+    xcrun simctl delete "$udid" || true
+}
+trap cleanup EXIT
 xcrun simctl bootstatus "$udid" -b
+if [[ "$layout" == folded || "$layout" == book ]]; then
+    # Demo spinners otherwise keep XCTest waiting for animations indefinitely.
+    xcrun simctl spawn "$udid" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
+    python3 scripts/duo-posture.py "$layout" "$udid" "$out"
+fi
 echo "UI tests on $layout ($udid)"
 tests=(
     SettingsUITests/testDrawerWithFullSidebar
@@ -74,7 +83,12 @@ fi
 args=()
 for test in "${tests[@]}"; do args+=("-only-testing:HarnessUITests/$test"); done
 export TEST_RUNNER_VERTEX_LAYOUT="$layout"
-xcodebuild test -scheme Harness -project Harness.xcodeproj -configuration Debug -testLanguage en -testRegion US \
+if [[ "$layout" == book ]]; then
+    export TEST_RUNNER_VERTEX_HOST_ROTATION=1
+    python3 scripts/duo-posture.py watch "$udid" "$out" &
+    rotator=$!
+fi
+xcodebuild test -jobs 4 -scheme Harness -project Harness.xcodeproj -configuration Debug -testLanguage en -testRegion US \
     -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
     -derivedDataPath "$out/DerivedData" -disablePackageRepositoryCache \
     -resultBundlePath "$out/navigation.xcresult" "${args[@]}" \

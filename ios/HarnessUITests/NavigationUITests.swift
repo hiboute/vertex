@@ -1,32 +1,10 @@
 import XCTest
 import UIKit
 
-/// Set the simulator hinge before any of the navigation suites launches the app.
-/// The layout assertions below also check which screen the app actually uses.
-class NavigationTestCase: XCTestCase {
-    override func setUp() async throws {
-        try await super.setUp()
-        let profile = ProcessInfo.processInfo.environment["VERTEX_LAYOUT"]
-        guard profile == "book" || profile == "folded" else { return }
-        #if targetEnvironment(simulator) && compiler(>=6.3)
-        if #available(iOS 27.1, *) {
-            try await MainActor.run {
-                let device = XCUIDevice.shared
-                let hinge = try XCTUnwrap(device.hinge, "Duo tests require an iPhone Duo simulator")
-                let angle: CGFloat = profile == "book" ? .pi : 0
-                if abs(hinge.angle - angle) > 0.01 { hinge.angle = angle }
-                device.orientation = profile == "book" ? .landscapeLeft : .portrait
-            }
-            return
-        }
-        #endif
-        XCTFail("Duo tests require a compatible simulator and iOS 27.1+ SDK")
-    }
-}
-
 /// CI specifies the expected layout independently of what the app renders.
 /// Example: TEST_RUNNER_VERTEX_LAYOUT=phone xcodebuild test …
-final class NavigationUITests: NavigationTestCase {
+/// The Duo simulators must already be in the requested physical posture.
+final class NavigationUITests: XCTestCase {
     private enum Layout: String {
         case phone, pad, folded, book
         var rail: Bool { self == .folded || self == .book }
@@ -83,7 +61,7 @@ final class NavigationUITests: NavigationTestCase {
             if layout.rail {
                 XCTAssertEqual(a.midX, b.midX, accuracy: 3)
                 XCTAssertLessThan(a.midY, b.midY)
-                XCTAssertGreaterThan(a.midX, app.frame.midX)
+                XCTAssertGreaterThan(a.midX, app.windows.firstMatch.frame.midX)
             } else {
                 XCTAssertEqual(a.midY, b.midY, accuracy: 3)
                 XCTAssertLessThan(a.midX, b.midX)
@@ -279,15 +257,31 @@ final class NavigationUITests: NavigationTestCase {
         button("project.titleMenu")
     }
 
+    private func rotateBook(portrait: Bool) throws {
+        guard ProcessInfo.processInfo.environment["VERTEX_HOST_ROTATION"] == "1" else {
+            XCUIDevice.shared.orientation = portrait ? .portrait : .landscapeLeft
+            return
+        }
+        let name = portrait ? "vertex-portrait" : "vertex-landscape"
+        let files = FileManager.default
+        let request = files.temporaryDirectory.appendingPathComponent(name)
+        try Data().write(to: request, options: .atomic)
+        let rotated = expectation(for: NSPredicate { _, _ in !files.fileExists(atPath: request.path) },
+                                  evaluatedWith: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [rotated], timeout: 60), .completed, name)
+        let frame = app.windows.firstMatch.frame
+        XCTAssertEqual(frame.height > frame.width, portrait, "Unexpected window orientation")
+    }
+
     func testBookRotationRestoresTabs() throws {
         try XCTSkipUnless(layout == .book, "Open Duo only")
         launch("tab-code")
         button("drawer.hideSidebar")
         checkTabs()
-        XCUIDevice.shared.orientation = .portrait
+        try rotateBook(portrait: true)
         button("Open sessions")
         hidden("drawer.hideSidebar")
-        XCUIDevice.shared.orientation = .landscapeLeft
+        try rotateBook(portrait: false)
         button("drawer.hideSidebar")
         button("code.more")
         checkTabs()
@@ -298,7 +292,7 @@ final class NavigationUITests: NavigationTestCase {
         for id in ["duo.sidebarDivider", "duo.threadDivider"] {
             func openSplit() -> XCUIElement {
                 if id == "duo.sidebarDivider" {
-                    launch("tab-code")
+                    launch("tab-projects")
                     button("drawer.hideSidebar")
                 } else {
                     project()
@@ -310,7 +304,7 @@ final class NavigationUITests: NavigationTestCase {
                 return grip
             }
             let grip = openSplit()
-            grip.doubleTap()
+            grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
             let baseline = grip.frame.midX
             let center = grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             center.press(forDuration: 0.15, thenDragTo: center.withOffset(CGVector(dx: -100, dy: 0)))
@@ -323,18 +317,22 @@ final class NavigationUITests: NavigationTestCase {
             XCTAssertEqual(restored.frame.midX, moved, accuracy: 6)
             // Exercise the opposite direction too. The divider must still
             // leave space on the right, even after a drag to the screen edge.
-            let right = app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.50))
+            let window = app.windows.firstMatch
+            let right = window.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.50))
             restored.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                 .press(forDuration: 0.15, thenDragTo: right)
             XCTAssertGreaterThan(restored.frame.midX, moved + 40)
             let minimum: CGFloat = id == "duo.sidebarDivider" ? 360 : 300
-            XCTAssertGreaterThanOrEqual(app.frame.maxX - restored.frame.minX, minimum - 2)
-            let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.50))
+            // The accessibility hit area extends 8 pt to either side of the
+            // 16 pt divider. Measure the layout split from the divider center.
+            let halfDivider: CGFloat = 8
+            XCTAssertGreaterThanOrEqual(window.frame.maxX - (restored.frame.midX - halfDivider), minimum - 2)
+            let left = window.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.50))
             restored.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                 .press(forDuration: 0.15, thenDragTo: left)
-            XCTAssertGreaterThanOrEqual(restored.frame.minX - app.frame.minX, 258)
+            XCTAssertGreaterThanOrEqual(restored.frame.midX - halfDivider - window.frame.minX, 258)
             XCTAssertLessThan(restored.frame.midX, moved)
-            restored.doubleTap()
+            restored.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
             let reset = expectation(for: NSPredicate { _, _ in abs(restored.frame.midX - baseline) <= 6 },
                                     evaluatedWith: restored)
             XCTAssertEqual(XCTWaiter.wait(for: [reset], timeout: 5), .completed)

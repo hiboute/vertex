@@ -1,6 +1,6 @@
 import XCTest
 
-final class ProjectsCacheUITests: NavigationTestCase {
+final class ProjectsCacheUITests: XCTestCase {
     private func launchProjects() -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
