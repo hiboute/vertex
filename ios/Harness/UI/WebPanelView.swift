@@ -1,6 +1,7 @@
-#if os(macOS)
 import SwiftUI
 import WebKit
+
+#if os(macOS)
 
 /// A sidebar entry the Mac app has no screen for: the web app, opened on that
 /// panel (its sidebar button clicked for it, its sidebar hidden). The iPhone and
@@ -91,6 +92,7 @@ private struct WebPanelWeb: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 }
+#endif
 
 /// A sidebar icon: the web's own SVG when there is one, else an SF Symbol.
 struct NavIcon: View {
@@ -141,4 +143,3 @@ struct NavIcon: View {
         }
     }
 }
-#endif
