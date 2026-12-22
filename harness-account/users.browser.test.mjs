@@ -234,8 +234,8 @@ test('User access: teams are created, renamed and deleted, people go in and out 
   await page.waitForFunction(() => document.querySelector('#root [data-note]').textContent === 'Team Operations deleted. The people in it stay on the list.');
   assert.deepEqual(users.listTeams().map((team) => team.name), ['Design']);
   assert.deepEqual(users.teamsOf('dave'), []);
-  // The list it showed is gone: everyone again.
-  assert.equal((await shown()).length, 6);
+  // The list it showed is gone: everyone again, a render after the note.
+  await page.waitForFunction(() => document.querySelectorAll('#root [data-person]').length === 6);
   assert.ok(!(await page.locator('#root').textContent()).includes(DASH));
   assert.deepEqual(errors, []);
 });
