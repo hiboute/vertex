@@ -179,6 +179,7 @@ Only needed for the plugins people install. They go in `.env` like the rest; the
 | --- | --- | --- |
 | Steel browser | `STEEL_API_URL` | The Steel server's API address. |
 | | `STEEL_VIEWER_URL` | Steel's own viewer page, linked from the tab and, for admins, from the apps (`/__harness/api/me` `links.steelViewer`, read by the server itself). |
+| | `STEEL_MCP_URL` | Steel's MCP server (`https://…/mcp`): the tab's **Add the Steel connector** button gives it to the person's own connector, which they sign in to themselves. |
 | | (none) | No Steel credential goes here: each person pastes their own Steel API key (role agent, which cannot approve reviews) in the plugin's settings, and their dsh calls Steel with it. |
 | Coder dev box | `CODER_URL` | The Coder server's address, for admins' agents; the first-run **Choose your plugins** window prefills it in the Coder step of an admin (a member types it). Each person pastes their own Coder token there or in the plugin's settings. |
 | Voice page (Voicebox) | `VOICEBOX_URL`, `VOICEBOX_TOKEN` | The Voicebox server and its token (**secret**). |
