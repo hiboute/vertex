@@ -26,11 +26,17 @@ def build(helper):
 def verify(udid, cover, rotation):
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
-        info = subprocess.check_output(["xcrun", "devicectl", "device", "info", "displays",
-                                        "-d", udid, "--json-output", "-"], stderr=subprocess.DEVNULL, timeout=15)
-        for display in json.loads(info)["result"]["displays"]:
-            if (display["name"].startswith("LCD") and display["active"]
-                    and display["primary"] == cover and display["currentOrientation"] == rotation):
+        # On cold boot and during a handover devicectl can omit "active"
+        # entirely. An incomplete display record never confirms a posture.
+        try:
+            info = subprocess.check_output(["xcrun", "devicectl", "device", "info", "displays",
+                                            "-d", udid, "--json-output", "-"], stderr=subprocess.DEVNULL, timeout=10)
+            displays = json.loads(info).get("result", {}).get("displays", [])
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, json.JSONDecodeError):
+            displays = []
+        for display in displays:
+            if ((display.get("name") or "").startswith("LCD") and display.get("active") is True
+                    and display.get("primary") is cover and display.get("currentOrientation") == rotation):
                 print(f"Verified {udid}: {display['name']} {rotation}", flush=True)
                 return
         time.sleep(0.5)
