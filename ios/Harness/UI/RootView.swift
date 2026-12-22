@@ -72,7 +72,7 @@ struct RootView: View {
     /// The sessions drawer: slid over from the left on a phone, the left page of an open Duo.
     private var drawer: some View {
         #if os(iOS)
-        DrawerView(open: { sid in store.open(sid); close() },
+        DrawerView(open: { sid in leavePage(); store.open(sid); close() },
                    newSession: { leavePage(); store.closeCurrent(); close() },
                    newSessionClose: { leavePage(); close() },
                    show: { show($0) }, tabbed: true, mode: drawerMode,
@@ -265,7 +265,10 @@ struct RootView: View {
                 #endif
             #endif
             default:
-                if let s = Sheet(rawValue: screen) { show(s) }
+                // After the demo's conversation opens, which would close the page.
+                if let s = Sheet(rawValue: screen) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { show(s) }
+                }
             }
         }
         .alert("Something went wrong", isPresented: Binding(get: { store.lastError != nil }, set: { if !$0 { store.lastError = nil } })) {
