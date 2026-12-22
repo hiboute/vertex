@@ -339,9 +339,22 @@ struct NewSessionView: View {
                     .disabled(!ready || sending)
                     .macColumn()
             }
-            .onAppear { if runnersOn, let initialEnvironment, environment == nil { environment = initialEnvironment } }
+            .onAppear {
+                if runnersOn, let initialEnvironment, environment == nil { environment = initialEnvironment }
+                if let d = store.drafts.removeValue(forKey: draftKey), text.isEmpty { text = d }
+                if let a = store.draftAttachments.removeValue(forKey: draftKey), attachments.isEmpty { attachments = a }
+            }
+            // Left unsent (a plugin's page took its place): back when this screen shows again.
+            .onDisappear {
+                guard !sending else { return }
+                if !text.isEmpty { store.drafts[draftKey] = text }
+                if !attachments.isEmpty { store.draftAttachments[draftKey] = attachments }
+            }
         #endif
     }
+
+    /// Where this screen's unsent text waits in `store.drafts`: never a session id.
+    private var draftKey: String { "new.\(style == .chat ? "chat" : "code").\(project?.id ?? "")" }
 
     private var modelButton: some View {
         Button { showModel = true } label: {
