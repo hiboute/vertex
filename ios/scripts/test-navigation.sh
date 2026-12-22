@@ -12,7 +12,8 @@ fi
 xcodegen generate --quiet
 xcodebuild -version
 xcrun simctl list devices available -j > "$out/devices.json"
-destination="$(python3 - "$layout" "$out/devices.json" <<'PY'
+# Keep the here-document outside command substitution for macOS Bash 3.2.
+python3 - "$layout" "$out/devices.json" > "$out/destination" <<'PY'
 import json, os, re, sys
 layout, path = sys.argv[1:]
 devices = json.load(open(path))["devices"]
@@ -47,15 +48,14 @@ if not candidates:
 _, _, kind, runtime = max(candidates)
 print(kind, runtime)
 PY
-)"
 case "$layout" in
     phone|pad)
-        read -r kind runtime <<< "$destination"
+        read -r kind runtime < "$out/destination"
         udid="$(xcrun simctl create "Vertex-CI-$layout-$$" "$kind" "$runtime")"
         trap 'xcrun simctl delete "$udid" || true' EXIT
         xcrun simctl bootstatus "$udid" -b
         ;;
-    folded|book) udid="$destination" ;;
+    folded|book) read -r udid < "$out/destination" ;;
 esac
 echo "UI tests on $layout ($udid)"
 tests=(
