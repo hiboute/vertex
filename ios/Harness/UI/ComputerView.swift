@@ -816,7 +816,9 @@ struct ComputerFileRow: View {
     private func fetch() async {
         fetching = true; note = nil
         defer { fetching = false }
-        do { url = try await store.rpc.download("api/computer/file", query: ["id": task, "path": file.path], filename: file.name, folder: "computer-\(task)", htmlIsSignIn: false) }
+        // Two files of one task can share a name: each source folder gets its own.
+        let folder = "computer-\(task)-" + file.path.split(separator: "/").dropLast().joined(separator: "_")
+        do { url = try await store.rpc.download("api/computer/file", query: ["id": task, "path": file.path], filename: file.name, folder: folder, htmlIsSignIn: false) }
         catch let e {
             let message = e.localizedDescription
             note = (try? JSONValue.parse(Data(message.utf8)))?["error"]?.string ?? message
