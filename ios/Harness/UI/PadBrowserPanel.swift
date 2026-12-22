@@ -4,8 +4,10 @@ import UIKit
 import WebKit
 
 /// The remote Steel browser for the chat on screen: beside the chat on the
-/// iPad, full screen from the chat header's globe on the iPhone. It is the
-/// harness's own Steel panel (the web app's right-sidebar "Steel browser" tab),
+/// iPad, full screen from the chat header's globe on the iPhone, on the left
+/// page of the open iPhone Duo. It shows the native browser (SteelNativeView);
+/// "Full web panel" swaps in the harness's own Steel panel (the web app's
+/// right-sidebar "Steel browser" tab), for Steel's inbox, procedures and comments,
 /// through the harness gate with the app's harness session, so there is no
 /// second sign-in; live video, Take control, inbox and comments are the web
 /// panel's own. Scripts, states and decisions are shared with the Mac's panel
@@ -24,6 +26,9 @@ struct PadBrowserPanel: View {
     /// The chat and sign-in a sign-in redirect was retried for with fresh
     /// cookies: once, before the panel says the sign-in expired.
     @State private var signInRetried: String?
+    /// The web app's own Steel panel instead of the native browser: Steel's
+    /// inbox, procedures and comments live there.
+    @State private var webPanel = false
 
     private struct LoadResult: Equatable {
         var key: String
@@ -57,7 +62,7 @@ struct PadBrowserPanel: View {
     private var spinning: Bool {
         guard !Demo.isOn else { return false }
         if availability.checking { return true }
-        return unavailable == nil && sessionId != nil && state == .loading
+        return webPanel && unavailable == nil && sessionId != nil && state == .loading
     }
 
     var body: some View {
@@ -68,6 +73,11 @@ struct PadBrowserPanel: View {
                 Text("Steel").font(Typo.footnote).foregroundStyle(Theme.tertiary).lineLimit(1)
                 Spacer(minLength: 0)
                 if spinning { ProgressView().controlSize(.small) }
+                if webPanel {
+                    Button("Native") { webPanel = false }
+                        .font(Typo.footnoteStrong)
+                        .accessibilityIdentifier("pad.browser.native")
+                }
                 panelButton("arrow.clockwise", "Reload", action: retry)
                     .disabled(Demo.isOn)
                 Menu {
@@ -97,13 +107,20 @@ struct PadBrowserPanel: View {
     }
 
     @ViewBuilder private var content: some View {
-        if Demo.isOn {
+        if Demo.isOn, let stand = Demo.steelServer {
+            SteelNativeView(sessionId: Demo.chatId, base: stand, openWeb: {})
+        } else if Demo.isOn {
             EmptyState("Steel browser", systemImage: "globe",
                                    description: Text("The agent's browser for this chat, live: watch it, take control, answer its inbox."))
         } else if let unavailable {
             notice("globe", unavailable.title, unavailable.detail)
         } else if let sessionId {
-            web(sessionId)
+            if webPanel {
+                web(sessionId)
+            } else {
+                SteelNativeView(sessionId: sessionId, cookieHeader: store.auth.cookieHeader, openWeb: { webPanel = true })
+                    .id("\(sessionId)#\(reloadToken)")
+            }
         } else {
             notice("bubble.left.and.text.bubble.right", "Open a chat",
                    "The browser follows the chat on screen: the one its Steel tools use.", retry: false)

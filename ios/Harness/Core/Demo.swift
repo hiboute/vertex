@@ -8,9 +8,13 @@ enum Demo {
     #if DEBUG
     static var isOn: Bool { UserDefaults.standard.bool(forKey: "HarnessDemo") }
     static var screen: String? { UserDefaults.standard.string(forKey: "HarnessDemoScreen") }
+    /// `-HarnessDemoSteel http://127.0.0.1:PORT`: the demo's browser panel shows the
+    /// native Steel browser against a local stand-in of the Steel plugin's routes.
+    static var steelServer: URL? { UserDefaults.standard.string(forKey: "HarnessDemoSteel").flatMap(URL.init(string:)) }
     #else
     static let isOn = false
     static let screen: String? = nil
+    static let steelServer: URL? = nil
     #endif
 
     static let chatId = "demo-chat"
