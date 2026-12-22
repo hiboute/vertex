@@ -185,6 +185,7 @@ final class SteelLiveModel {
         guard let steel = state.steel, let t = token else { return }
         renewTask?.cancel(); renewTask = nil
         token = nil
+        flash = nil
         heldGeneration = nil
         _ = try? await client.control(steel: steel, action: "release", token: t)
     }
@@ -242,6 +243,7 @@ final class SteelLiveModel {
     func navigate(_ typed: String) async {
         guard let url = SteelLive.address(typed) else { flash = "Type a web address."; return }
         guard let token, let steel = state.steel else { flash = "Take control before going to a page."; return }
+        flash = nil
         if pageId == nil {
             do {
                 if let id = try await client.open(steel: steel, url: url, token: token) { pick(id) }
@@ -377,6 +379,7 @@ struct SteelNativeView: View {
             } else {
                 Button(m.leased ? "Take over" : "Take control") { Task { await m.takeControl() } }
                     .buttonStyle(.borderedProminent).controlSize(.small)
+                    .tint(Theme.accent).foregroundStyle(Theme.onAccent)
                     .disabled(m.busy || m.state.steel == nil)
                     .accessibilityIdentifier("steel.takeControl")
             }

@@ -102,6 +102,7 @@ struct PadBrowserPanel: View {
         }
         .foregroundStyle(Theme.ink)
         .background(Theme.bg.ignoresSafeArea())
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("pad.browser")
         .task(id: store.account?.login ?? "") { await SteelAvailability.shared.check(store) }
     }
