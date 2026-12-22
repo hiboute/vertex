@@ -4,7 +4,7 @@ name: Apps
 #   mac  VertexMac tests, then a universal Release DMG, ad-hoc signed, kept as
 #        a workflow artifact (30 days) for testing.
 #   ios  Harness (iPhone and iPad): simulator build and the unit tests.
-#   navigation  Offline XCUITests on iPhone and iPad, plus configured Duo on main.
+#   navigation  Offline XCUITests on iPhone and iPad, plus Duo on the self-hosted Mac.
 # Signing, notarization and update feeds are not part of this workflow: see
 # ios/README.md for building a signed release with your own Apple team.
 #
@@ -180,23 +180,19 @@ jobs:
         if: always()
         run: rm -rf ios/build/navigation-${{ matrix.layout }}
 
-  # Only on main with a dedicated runner and two prepared simulators. No PR
-  # code runs here. An unconfigured runner produces an explicitly skipped job.
+  # Same Mac mini pool as the other native jobs. Never run fork code here.
+  # Each posture gets its own disposable simulator, independent of the runner slot.
   navigation-duo:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.APPS_DUO_RUNNER != ''
-    runs-on: ${{ fromJSON(vars.APPS_DUO_RUNNER || '"macos-latest"') }}
-    concurrency:
-      group: vertex-duo-${{ matrix.layout }}
-      cancel-in-progress: false
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      contains(fromJSON(vars.APPS_RUNNER || '[]'), 'self-hosted') &&
+      contains(fromJSON(vars.APPS_RUNNER || '[]'), 'macOS')
+    runs-on: ${{ fromJSON(vars.APPS_RUNNER || '[]') }}
     strategy:
       max-parallel: 1
       fail-fast: false
       matrix:
-        include:
-          - layout: folded
-            variable: DUO_FOLDED_UDID
-          - layout: book
-            variable: DUO_BOOK_UDID
+        layout: [folded, book]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -206,7 +202,6 @@ jobs:
         working-directory: ios
         env:
           LAYOUT: ${{ matrix.layout }}
-          DUO_UDID: ${{ vars[matrix.variable] }}
         run: |
           export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
           command -v xcodegen >/dev/null || brew install xcodegen
