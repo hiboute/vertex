@@ -20,22 +20,22 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { alignDshDependencies, assertQualificationDependencies, readQualificationDependencies, RUNTIME } from './dsh-test-dependencies.mjs';
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const RUNTIME = '@deepseek-ai/dsh';
 export const SUITES = ['unit', 'browser', 'runtime'];
 
 /**
  * The package.json of the cache folder: this repository's devDependencies,
  * with dsh at `version` and every `file:` path made absolute.
  */
-export function cacheManifest(pkg, version, repo) {
+export function cacheManifest(pkg, version, repo, testDependencies = {}) {
   const devDependencies = {};
-  for (const [name, spec] of Object.entries(pkg.devDependencies ?? {})) {
-    if (name === RUNTIME) devDependencies[name] = version;
-    else if (spec.startsWith('file:') && !isAbsolute(spec.slice(5))) devDependencies[name] = `file:${resolve(repo, spec.slice(5))}`;
+  for (const [name, spec] of Object.entries(alignDshDependencies(pkg.devDependencies, version))) {
+    if (spec.startsWith('file:') && !isAbsolute(spec.slice(5))) devDependencies[name] = `file:${resolve(repo, spec.slice(5))}`;
     else devDependencies[name] = spec;
   }
-  devDependencies[RUNTIME] = version;
+  Object.assign(devDependencies, testDependencies, { [RUNTIME]: version });
   return { name: 'vertex-harness-next', private: true, description: `The suites' modules with ${RUNTIME} ${version} (scripts/test-next.mjs).`, type: 'module', devDependencies };
 }
 
@@ -57,18 +57,18 @@ async function main() {
   const version = /^\d+\.\d+\.\d+/.test(opts.dsh) ? opts.dsh : execFileSync('npm', ['view', `${RUNTIME}@${opts.dsh}`, 'version'], { encoding: 'utf8' }).trim();
   if (!version) throw new Error(`npm has no ${RUNTIME}@${opts.dsh}.`);
   const cache = resolve(process.env.VERTEX_NEXT_CACHE || join(homedir(), '.cache', 'vertex-harness', 'next', version));
-  const manifest = `${JSON.stringify(cacheManifest(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')), version, root), null, 2)}\n`;
+  const candidate = cacheManifest(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')), version, root, readQualificationDependencies(version));
+  const manifest = `${JSON.stringify(candidate, null, 2)}\n`;
   const installed = join(cache, 'node_modules', RUNTIME, 'package.json');
-  const fresh = existsSync(installed) && JSON.parse(readFileSync(installed, 'utf8')).version === version && existsSync(join(cache, 'package.json')) && readFileSync(join(cache, 'package.json'), 'utf8') === manifest;
+  const fresh = existsSync(join(cache, 'package-lock.json')) && existsSync(installed) && JSON.parse(readFileSync(installed, 'utf8')).version === version && existsSync(join(cache, 'package.json')) && readFileSync(join(cache, 'package.json'), 'utf8') === manifest;
   console.log(`${RUNTIME} ${opts.dsh === version ? version : `${opts.dsh} = ${version}`}, modules in ${cache}${fresh ? ' (cached)' : ''}`);
   if (!fresh) {
     rmSync(join(cache, 'node_modules'), { recursive: true, force: true });
     mkdirSync(cache, { recursive: true });
     writeFileSync(join(cache, 'package.json'), manifest);
-    execFileSync('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--package-lock=false', '--loglevel=error'], { cwd: cache, stdio: 'inherit' });
+    execFileSync('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--package-lock=true', '--loglevel=error'], { cwd: cache, stdio: 'inherit' });
   }
-  const got = JSON.parse(readFileSync(installed, 'utf8')).version;
-  if (got !== version) throw new Error(`${cache} holds ${RUNTIME} ${got}, not ${version}.`);
+  assertQualificationDependencies(join(cache, 'node_modules'), candidate.devDependencies, version);
 
   mkdirSync(opts.out, { recursive: true });
   writeFileSync(join(opts.out, 'version'), `${version}\n`);

@@ -91,3 +91,18 @@ test('upgrade check: dsh-base.json and the Dockerfile name the same base commit'
   assert.equal(/^ARG DSH_BASE_SHA=(\S+)$/m.exec(read('Dockerfile'))?.[1], pin.sha);
   assert.equal(pin.upstreamTag, `dsh-v${pin.version}`);
 });
+
+test('upgrade check: apply aligns direct release-family pins and records npm-only qualification', () => {
+  const input = {
+    ...files,
+    pkg: JSON.stringify({ devDependencies: { [RUNTIME]: '0.2.1-rc.5', '@deepseek-ai/dsh-plugin-market-index': '0.2.1-rc.5', playwright: '1.0.0' } }),
+  };
+  const plan = makePlan(readPins(input), { [RUNTIME]: '0.3.0-rc.4' });
+  const result = applyPlan(input, plan, { '@deepseek-ai/dsh-llm': '0.3.0-rc.4', '@deepseek-ai/schemastery': '~3.20.1' });
+  assert.deepEqual(JSON.parse(result.pkg).devDependencies, {
+    [RUNTIME]: '0.3.0-rc.4', '@deepseek-ai/dsh-plugin-market-index': '0.3.0-rc.4', playwright: '1.0.0',
+    '@deepseek-ai/dsh-llm': '0.3.0-rc.4', '@deepseek-ai/schemastery': '~3.20.1',
+  });
+  assert.match(report({ plan, date: 'd', suites: [{ name: 'Image smoke test', status: 'passed', failures: [] }] }), /npm candidate only.*dist base pin is unchanged/);
+  assert.match(makePlan(readPins({ ...input, pkg: JSON.stringify({ devDependencies: { [RUNTIME]: '0.2.1-rc.5', '@deepseek-ai/dsh-plugin-market-index': '0.2.0' } }) }), {}).mismatch, /mixes dsh release pins/);
+});

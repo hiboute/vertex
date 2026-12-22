@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { findDshClientPackages } from '../scripts/dsh-test-dependencies.mjs';
 
 // The Client half registers itself with dsh's module loader; a stub loader reaches its exports.
 async function loadClient() {
@@ -43,10 +44,12 @@ const NEWER = new Set(['outline', 'recommendation']);
 
 test('every class the look names is in the installed dsh client styles', async () => {
   const modules = process.env.VERTEX_TEST_MODULES || new URL('../node_modules', import.meta.url).pathname;
-  const scope = join(modules, '@deepseek-ai');
-  const packages = (await readdir(scope)).filter((name) => name.startsWith('dsh-client-ui-'));
-  assert.ok(packages.length > 10, 'found dsh client packages');
-  const sources = (await Promise.all(packages.map((name) => readFile(join(scope, name, 'lib', 'client.js'), 'utf8').catch(() => '')))).join('\n');
+  const packages = findDshClientPackages(modules);
+  assert.ok(new Set(packages.map(({ name }) => name)).size > 10, 'found dsh client packages');
+  const sources = (await Promise.all(packages.map(({ folder }) => readFile(join(folder, 'lib', 'client.js'), 'utf8').catch((error) => {
+    if (error.code === 'ENOENT') return '';
+    throw error;
+  })))).join('\n');
   const names = [...new Set([...css.matchAll(/\[class\$="_([A-Za-z]+)"\]/g)].map((m) => m[1]))];
   assert.ok(names.length > 15, `found the class names (${names.length})`);
   const missing = names.filter((name) => !new RegExp(`[A-Za-z0-9_-]{6}_${name}(?![A-Za-z0-9_-])`).test(sources) && !NEWER.has(name));

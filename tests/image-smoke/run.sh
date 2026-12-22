@@ -63,14 +63,35 @@ cleanup() {
 trap cleanup EXIT
 
 # Where dsh comes from, as the Dockerfile's build args (unset: its defaults).
-# next-upstream.yml runs DSH_SOURCE=npm DSH_VERSION=<the npm alpha>.
-BUILD_ARGS=
-[ -n "${DSH_SOURCE:-}" ] && BUILD_ARGS="$BUILD_ARGS --build-arg DSH_SOURCE=$DSH_SOURCE"
-[ -n "${DSH_VERSION:-}" ] && BUILD_ARGS="$BUILD_ARGS --build-arg DSH_VERSION=$DSH_VERSION"
+# The run must prove which dsh it actually tests, not just which npm pin was
+# written to a Dockerfile that can also consume dist tarballs.
+source=${DSH_SOURCE:-$(sed -n 's/^ARG DSH_SOURCE=//p' Dockerfile)}
+set -- --build-arg "DSH_SOURCE=$source" --build-arg "DSH_UNTOUCHED=strict"
+case "$source" in
+  npm)
+    expected=${DSH_VERSION:-$(sed -n 's/^ARG DSH_VERSION=//p' Dockerfile)}
+    set -- "$@" --build-arg "DSH_VERSION=$expected"
+    ;;
+  dist)
+    if [ -n "${DSH_VERSION:-}" ]; then
+      echo "DSH_VERSION selects an npm release, not the dist base; set DSH_SOURCE=npm." >&2
+      exit 1
+    fi
+    expected=$(node -p "require('./dsh-base.json').version")
+    ;;
+  *) echo "Unknown DSH_SOURCE: $source" >&2; exit 1 ;;
+esac
+test -n "$expected"
 
 machine "before the build"
-docker build $BUILD_ARGS -t "$IMAGE" .
+docker build "$@" -t "$IMAGE" .
 machine "after the build"
+actual=$(docker run --rm --network none --entrypoint dsh "$IMAGE" --version)
+echo "Image qualification: expected dsh $expected ($source), actually $actual"
+if [ "$actual" != "$expected" ]; then
+  echo "The image contains the wrong dsh version; refusing to run the smoke test." >&2
+  exit 1
+fi
 node tests/image-smoke/mock-llm.mjs &
 MOCK_PID=$!
 

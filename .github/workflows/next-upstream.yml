@@ -33,7 +33,7 @@ jobs:
       # dsh 0.2.3 needs node ^24.22.3: the newest 24.
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: '^24.22.3'
           check-latest: true
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
