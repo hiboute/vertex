@@ -7,6 +7,7 @@
  *   apply         rewrite the npm pins in the working tree to the newest versions
  *   apply --base  rewrite the DeepSeek base pin (dsh-base.json and the
  *                 Dockerfile's DSH_BASE_SHA) to upstream's newest tag
+ *   verify-install verify the actual installed npm candidate and lockfile
  *   report        turn plan.json and the suites' logs into the issue body
  *   report-next   the same for `npm run test:next` (next-upstream.yml):
  *                 report-next <dir of test:next> [plan.json dir]
@@ -19,8 +20,10 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { alignDshDependencies, assertQualificationDependencies, isDshReleasePackage, readQualificationDependencies, RUNTIME } from './dsh-test-dependencies.mjs';
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-export const RUNTIME = '@deepseek-ai/dsh';
+export { RUNTIME };
 export const UPSTREAM = 'https://github.com/deepseek-ai/deepseek-harness';
 
 /** Order two versions as semver does, prereleases (`0.2.3-alpha.4`) before their release. */
@@ -77,28 +80,33 @@ export function applyBase({ dockerfile, base }, plan) {
 export function readPins({ dockerfile, catalog = '', pkg }) {
   const runtime = /^ARG DSH_VERSION=(\S+)$/m.exec(dockerfile)?.[1];
   if (!runtime) throw new Error('The Dockerfile has no ARG DSH_VERSION line.');
-  const declared = JSON.parse(pkg).devDependencies?.[RUNTIME] ?? JSON.parse(pkg).dependencies?.[RUNTIME];
+  const data = JSON.parse(pkg);
+  const declared = data.devDependencies?.[RUNTIME] ?? data.dependencies?.[RUNTIME];
+  const family = [...Object.entries(data.dependencies ?? {}), ...Object.entries(data.devDependencies ?? {})].filter(([name]) => isDshReleasePackage(name));
   const plugins = catalog.split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('#')).map((spec) => {
     const at = spec.lastIndexOf('@');
     if (at <= 0) throw new Error(`catalog-plugins.txt: "${spec}" has no version.`);
     return { name: spec.slice(0, at), pinned: spec.slice(at + 1) };
   });
-  return { runtime, declared, plugins };
+  return { runtime, declared, plugins, family };
 }
 
 export function makePlan(pins, latest) {
   const row = (name, pinned) => ({ name, pinned, latest: latest[name] ?? null, behind: Boolean(latest[name]) && latest[name] !== pinned });
   const rows = [row(RUNTIME, pins.runtime), ...pins.plugins.map((plugin) => row(plugin.name, plugin.pinned))];
-  return { rows, behind: rows.some((item) => item.behind), mismatch: pins.declared && pins.declared !== pins.runtime ? `package.json pins ${RUNTIME} ${pins.declared}, the Dockerfile ${pins.runtime}.` : null };
+  const mixed = (pins.family ?? []).filter(([, spec]) => spec !== pins.runtime);
+  const mismatch = pins.declared && pins.declared !== pins.runtime ? `package.json pins ${RUNTIME} ${pins.declared}, the Dockerfile ${pins.runtime}.` : mixed.length ? `package.json mixes dsh release pins: ${mixed.map(([name, spec]) => `${name}@${spec}`).join(', ')}.` : null;
+  return { rows, behind: rows.some((item) => item.behind), mismatch };
 }
 
 /** The three pin files with every row that is behind moved to its newest version. */
-export function applyPlan({ dockerfile, catalog = '', pkg }, plan) {
+export function applyPlan({ dockerfile, catalog = '', pkg }, plan, testDependencies = {}) {
   const next = Object.fromEntries(plan.rows.filter((item) => item.behind).map((item) => [item.name, item.latest]));
   const data = JSON.parse(pkg);
   if (next[RUNTIME]) {
     dockerfile = dockerfile.replace(/^ARG DSH_VERSION=\S+$/m, `ARG DSH_VERSION=${next[RUNTIME]}`);
-    for (const key of ['dependencies', 'devDependencies']) if (data[key]?.[RUNTIME]) data[key][RUNTIME] = next[RUNTIME];
+    for (const key of ['dependencies', 'devDependencies']) if (data[key]) data[key] = alignDshDependencies(data[key], next[RUNTIME]);
+    data.devDependencies = { ...alignDshDependencies(data.devDependencies, next[RUNTIME]), ...testDependencies };
   }
   catalog = catalog.split('\n').map((line) => {
     const spec = line.trim(), at = spec.lastIndexOf('@');
@@ -129,8 +137,9 @@ export function report({ plan, suites, runUrl, date }) {
   if (plan.mismatch) lines.push(`Note: ${plan.mismatch}`, '');
   if (!plan.behind) { lines.push('Everything is on its newest version. Nothing to test.'); return lines.join('\n'); }
   if (!suites.length) { lines.push('The suites did not run. See the run.'); return lines.join('\n'); }
+  lines.push('Image qualification: the npm candidate only. The dist base pin is unchanged and requires separate qualification.', '');
   const broken = suites.filter((suite) => suite.status !== 'passed');
-  lines.push(broken.length ? `**${broken.length} of ${suites.length} suites fail on the newest versions.** The pins stay as they are.` : `**All ${suites.length} suites pass on the newest versions.** The upgrade is ready to be made on purpose: bump the pins in a pull request.`, '');
+  lines.push(broken.length ? `**${broken.length} of ${suites.length} suites fail on the newest versions.** The pins stay as they are.` : `**All ${suites.length} suites pass on the newest versions.** The npm candidate is qualified for a pin-change pull request; the dist base requires separate qualification.`, '');
   for (const suite of suites) {
     lines.push(`- ${suite.status === 'passed' ? 'Pass' : suite.status === 'skipped' ? 'Not run' : 'Fail'}: ${suite.name}`);
     for (const name of suite.failures.slice(0, 15)) lines.push(`  - ${name}`);
@@ -145,7 +154,7 @@ export const NEXT_MARKER = '<!-- next-upstream -->';
 
 /** The comment of next-upstream.yml: the product's suites on the next dsh, no pin moved. */
 export function reportNext({ version, pinned, base, suites, runUrl, date }) {
-  const lines = [NEXT_MARKER, `### Next upstream: \`${RUNTIME}@${version ?? 'unknown'}\``, '', `Checked on ${date}.${runUrl ? ` [Run](${runUrl}).` : ''} The suites of main run against the next dsh (npm \`alpha\`), with production still on ${pinned ?? 'its pin'}. Nothing is opened or merged from here.`, ''];
+  const lines = [NEXT_MARKER, `### Next upstream: \`${RUNTIME}@${version ?? 'unknown'}\``, '', `Checked on ${date}.${runUrl ? ` [Run](${runUrl}).` : ''} The suites run against the selected npm dsh release, with the npm pin still on ${pinned ?? 'its pin'}. The image tests the npm candidate, not the dist base. Nothing is opened or merged from here.`, ''];
   if (base) lines.push('| Pin | Pinned | Newest |', '| --- | --- | --- |', baseRow(base), '');
   if (!suites.length) { lines.push('The suites did not run. See the run.'); return lines.join('\n'); }
   const broken = suites.filter((suite) => suite.status !== 'passed');
@@ -189,9 +198,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const next = applyBase(files(), JSON.parse(readFileSync(planFile, 'utf8')));
     writeFileSync(join(root, 'Dockerfile'), next.dockerfile); writeFileSync(join(root, 'dsh-base.json'), next.base);
   } else if (command === 'apply') {
-    const next = applyPlan(files(), JSON.parse(readFileSync(planFile, 'utf8')));
+    const plan = JSON.parse(readFileSync(planFile, 'utf8'));
+    const candidate = plan.rows.find((row) => row.name === RUNTIME && row.behind)?.latest;
+    const next = applyPlan(files(), plan, candidate ? readQualificationDependencies(candidate) : {});
     writeFileSync(join(root, 'Dockerfile'), next.dockerfile); writeFileSync(join(root, 'package.json'), next.pkg);
     if (existsSync(join(root, 'catalog-plugins.txt'))) writeFileSync(join(root, 'catalog-plugins.txt'), next.catalog);
+  } else if (command === 'verify-install') {
+    const data = JSON.parse(files().pkg);
+    const version = data.devDependencies?.[RUNTIME] ?? data.dependencies?.[RUNTIME];
+    assertQualificationDependencies(join(root, 'node_modules'), { ...data.dependencies, ...data.devDependencies }, version);
   } else if (command === 'report') {
     const plan = JSON.parse(readFileSync(planFile, 'utf8'));
     process.stdout.write(`${report({ plan, suites: readSuites(dir, SUITES), runUrl: process.env.RUN_URL, date: new Date().toISOString().slice(0, 10) })}\n`);
@@ -200,5 +215,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const plan = extra && existsSync(join(extra, 'plan.json')) ? JSON.parse(readFileSync(join(extra, 'plan.json'), 'utf8')) : null;
     const pinned = readPins(files()).runtime;
     process.stdout.write(`${reportNext({ version, pinned, base: plan?.base, suites: readSuites(dir, NEXT_SUITES), runUrl: process.env.RUN_URL, date: new Date().toISOString().slice(0, 10) })}\n`);
-  } else { console.error('Use plan, apply [--base], report or report-next.'); process.exit(2); }
+  } else { console.error('Use plan, apply [--base], verify-install, report or report-next.'); process.exit(2); }
 }

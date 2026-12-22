@@ -21,11 +21,14 @@ jobs:
   check:
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 60
+    env:
+      DSH_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: '^24.22.3'
+          check-latest: true
       - name: Compare the pins with npm
         id: plan
         run: mkdir -p .upgrade-check && node scripts/upgrade-check.mjs plan
@@ -41,13 +44,17 @@ jobs:
             if "$@" > ".upgrade-check/$id.log" 2>&1; then echo passed; else echo failed; fi > ".upgrade-check/$id.status"
             echo "$id: $(cat ".upgrade-check/$id.status")"
           }
-          suite install npm install --ignore-scripts --no-audit --no-fund
+          install_candidate() {
+            npm install --ignore-scripts --no-audit --no-fund && node scripts/upgrade-check.mjs verify-install
+          }
+          suite install install_candidate
           if [ "$(cat .upgrade-check/install.status)" = passed ]; then
             npx playwright install --with-deps chromium > /dev/null 2>&1
             suite unit npm test
             suite browser npm run test:browser
             suite runtime npm run test:runtime
-            suite image npm run test:image
+            version="$(node -p "require('./package.json').devDependencies['@deepseek-ai/dsh']")"
+            suite image env DSH_SOURCE=npm DSH_VERSION="$version" npm run test:image
           else
             for id in unit browser runtime image; do echo skipped > ".upgrade-check/$id.status"; done
           fi
@@ -88,7 +95,7 @@ jobs:
           # UPGRADE_COMMIT_NAME and UPGRADE_COMMIT_EMAIL (default: the Actions bot).
           GIT_AUTHOR_NAME="$NAME" GIT_AUTHOR_EMAIL="$EMAIL" \
           GIT_COMMITTER_NAME="$NAME" GIT_COMMITTER_EMAIL="$EMAIL" \
-            git commit -q -m "$title" -m "Pins moved by the nightly upgrade check; unit, browser, runtime and image suites passed on this tree."
+            git commit -q -m "$title" -m "npm pins moved by the nightly upgrade check; unit, browser, runtime and npm image suites passed on this tree. The dist base is unchanged."
           git push -f origin upgrade/runtime
           gh pr list --state open --head upgrade/runtime --json number --jq '.[0].number // empty' | grep -q . \
             && gh pr edit upgrade/runtime --title "$title" --body-file .upgrade-check/body.md \
