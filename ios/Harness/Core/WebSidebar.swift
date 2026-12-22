@@ -287,6 +287,7 @@ enum WebSidebar {
         case "investigations": return .investigations
         case "nod": return .nod
         case "openbot": return .openbot
+        case "computer": return .computer
         case "capabilities": return .capabilities
         case "runners & previews": return .runners
         // Artifacts are native (his rule: iOS screens are never a web view).
@@ -350,6 +351,7 @@ enum WebSidebar {
         case .investigations: "magnifyingglass"
         case .nod: "n.square"
         case .openbot: "person.2.wave.2"
+        case .computer: "desktopcomputer"
         case .capabilities: "checkmark.shield"
         case .runners: "terminal"
         case .artifacts: "square.on.square"

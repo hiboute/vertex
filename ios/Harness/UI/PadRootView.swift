@@ -178,6 +178,7 @@ struct PadRootView: View {
                 case .investigations: InvestigationsView()
                 case .nod: NodView()
                 case .openbot: OpenBotView()
+                case .computer: ComputerView()
                 case .capabilities: CapabilitiesView()
                 case .runners: RunnersView()
                 case .automation: AutomationTasksView(onOpen: { sid in leavePage(); store.open(sid) })

@@ -96,7 +96,7 @@ enum CommandMenu {
 /// A sidebar entry the web shows, present when its plugin runs on the host.
 struct NavEntry: Identifiable, Equatable {
     /// A native screen, or a web panel opened by its sidebar label.
-    enum Kind: Equatable { case plugins, connectors, automation, sparks, studio, voice, train, projects, knowledge, runners, capabilities, nod, openbot, investigations, today, compute, redteam, artifacts, web(String) }
+    enum Kind: Equatable { case plugins, connectors, automation, sparks, studio, voice, train, projects, knowledge, runners, capabilities, nod, openbot, computer, investigations, today, compute, redteam, artifacts, web(String) }
     var kind: Kind
     var title: String
     var icon: String
@@ -122,6 +122,7 @@ struct NavEntry: Identifiable, Equatable {
         case .investigations: "investigations"
         case .nod: "nod"
         case .openbot: "openbot"
+        case .computer: "computer"
         case .capabilities: "capabilities"
         case .runners: "runners"
         case .artifacts: "artifacts"

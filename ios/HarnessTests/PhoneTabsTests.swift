@@ -55,12 +55,31 @@ final class PhoneTabsTests: XCTestCase {
         XCTAssertEqual(Projects.colors.count, 8)
     }
 
+    func testComputerReadsTheBridge() {
+        let task: JSONValue = ["id": "t1", "text": "Book", "status": "working", "createdAt": 1, "startedAt": 2,
+                               "steps": [["text": "a", "status": "succeeded"], ["text": "b", "status": "running"]],
+                               "files": [["path": "Documents/a.pdf", "name": "a.pdf", "size": 3]]]
+        let state = ComputerState([
+            "model": "m",
+            "desks": [["id": "desk1", "name": "Desktop 1", "problem": .null, "task": task],
+                      ["id": "desk2", "name": "Desktop 2", "problem": "Off", "task": .null]],
+            "tasks": [["id": "t0", "text": "Old", "status": "done", "createdAt": 0, "endedAt": 75, "files": 2]],
+        ])
+        XCTAssertEqual(state.desks.map(\.id), ["desk1", "desk2"])
+        XCTAssertNil(state.desks[1].task)
+        XCTAssertEqual(state.desks[0].task?.progress, 0.5)
+        XCTAssertEqual(state.desks[0].task?.files.map(\.name), ["a.pdf"])
+        XCTAssertEqual(state.tasks[0].fileCount, 2)
+        XCTAssertEqual(ComputerTask.span(75), "1 min 15 s")
+    }
+
     func testKnowledgeIsNativeAndFilters() {
         XCTAssertEqual(WebSidebar.native("Knowledge"), .knowledge)
         XCTAssertEqual(WebSidebar.native("Runners & previews"), .runners)
         XCTAssertEqual(WebSidebar.native("Capabilities"), .capabilities)
         XCTAssertEqual(WebSidebar.native("Nod"), .nod)
         XCTAssertEqual(WebSidebar.native("OpenBot"), .openbot)
+        XCTAssertEqual(WebSidebar.native("Computer"), .computer)
         XCTAssertEqual(WebSidebar.native("Investigations"), .investigations)
         XCTAssertEqual(WebSidebar.native("Today"), .today)
         XCTAssertEqual(WebSidebar.native("Compute"), .compute)

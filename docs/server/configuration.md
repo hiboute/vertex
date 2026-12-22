@@ -191,6 +191,7 @@ Only needed for the plugins people install. They go in `.env` like the rest; the
 | | `STUDIO_COMFY_URL`, `STUDIO_COMFY_PAIR_URL`, `STUDIO_PAIR` | ComfyUI addresses; `off` hides a link. |
 | | `STUDIO_MAX_GB` | Gallery size per person, oldest removed first. |
 | Nod | `NOD_URL`, `NOD_PUBLIC_HOST`, `NOD_AUTH_TOKEN` | A Nod server, the host it answers for, and its token (**secret**). |
+| Computer | `COMPUTER_URL`, `COMPUTER_TOKEN`, `COMPUTER_MCP_URL` | A NOCA bridge that drives test desktops, its token (**secret**), and the MCP server that lets chats use them. |
 
 ## Maintenance, updates and error reports
 
