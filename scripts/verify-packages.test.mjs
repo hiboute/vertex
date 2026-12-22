@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { admits, checkAll, checkPackage, packageFolders, references } from './verify-packages.mjs';
@@ -28,6 +28,20 @@ test('verify-packages: engines.dsh ranges are read with prereleases included', (
   const range = '>=0.2.2-rc.5 <0.2.3-beta';
   for (const v of ['0.2.2-rc.5', '0.2.2', '0.2.3-alpha.4', '0.2.3-alpha.12']) assert.ok(admits(range, v), v);
   for (const v of ['0.2.2-rc.4', '0.2.3-beta.1', '0.2.3', '0.3.0']) assert.ok(!admits(range, v), v);
+});
+
+test('gate-auth keeps both baselines and admits only the qualified rc.4 outside the old interval', () => {
+  const { engines } = JSON.parse(readFileSync(new URL('../gate-auth/package.json', import.meta.url), 'utf8'));
+  for (const v of ['0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.4']) assert.ok(admits(engines.dsh, v), v);
+  for (const v of ['0.2.2-rc.4', '0.2.3-beta', '0.2.3', '0.3.0-rc.3', '0.3.0-rc.4.1', '0.3.0-rc.5', '0.3.0']) {
+    assert.ok(!admits(engines.dsh, v), v);
+  }
+});
+
+test('verify-packages rejects open or malformed alternatives even when the first interval matches', () => {
+  for (const extra of ['', '*', '>=0.3.0-rc.4', '0.3.x', '0.3.0-rc.04', '0.3.0-rc.4 ||']) {
+    assert.throws(() => admits(`>=0.2.2-rc.5 <0.2.3-beta || ${extra}`, '0.2.2-rc.5'), /exact release/);
+  }
 });
 
 test('verify-packages: a missing file, a stale files entry and a packed test are reported', async () => {

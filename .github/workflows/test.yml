@@ -35,6 +35,13 @@ jobs:
       - run: |
           timeout 180 npx playwright install --with-deps chromium ||
             npx playwright install chromium
+      # The installBundle regression behind gate.mjs skips without pnpm.
+      - name: Provide pnpm for the gate RPC test
+        run: |
+          tools="$(mktemp -d "$RUNNER_TEMP/gate-pnpm.XXXXXXXX")"
+          npm install --prefix "$tools" --ignore-scripts --no-audit --no-fund pnpm@11.25.0
+          "$tools/node_modules/.bin/pnpm" --version
+          echo "$tools/node_modules/.bin" >> "$GITHUB_PATH"
       - run: npm run test:all
 
   image:

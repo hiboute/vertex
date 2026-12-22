@@ -16,7 +16,8 @@
 // - the manifest has a description, `license: MIT`, a `repository` with this
 //   folder as `directory`, and, for a bundle, `dsh-plugin` in `keywords`;
 // - a bundle (a `dsh.bundle` declaration) has a closed `engines.dsh` range
-//   that admits every dsh version in TESTED_DSH, and no
+//   that admits every dsh version in TESTED_DSH plus any versions tested
+//   specifically for that bundle, and no
 //   `dsh.client.immediately`, which dsh reserves for stage-one infrastructure
 //   rows (packages/client/AGENTS.md upstream).
 //
@@ -120,7 +121,11 @@ export function references(file, text) {
   return found;
 }
 
-/** Does `range` (`>=a <b`, space-separated comparators) admit `version`, prereleases included? */
+// Keep the first interval bounded. Additional releases must be exact so
+// testing one prerelease never opts a bundle in to its neighbours.
+const exactRelease = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[a-z]+\.(0|[1-9]\d*))?$/;
+
+/** Does `range` (`>=a <b` optionally followed by `|| x.y.z-rc.n`) admit `version`, prereleases included? */
 export function admits(range, version) {
   const parse = (v) => {
     const [core, pre] = v.split('-', 2);
@@ -143,11 +148,16 @@ export function admits(range, version) {
     return 0;
   };
   const tests = { '>=': (c) => c >= 0, '>': (c) => c > 0, '<=': (c) => c <= 0, '<': (c) => c < 0, '=': (c) => c === 0 };
-  return range.trim().split(/\s+/).every((comparator) => {
+  const [interval, ...releases] = range.split('||').map((part) => part.trim());
+  for (const release of releases) {
+    if (!exactRelease.test(release)) throw new Error(`engines.dsh: expected an exact release after ||, got "${release}".`);
+  }
+  const matches = interval.split(/\s+/).map((comparator) => {
     const m = /^(>=|<=|>|<|=)?(\d+\.\d+\.\d+(?:-[\w.]+)?)$/.exec(comparator);
     if (!m) throw new Error(`engines.dsh: unsupported comparator ${comparator}`);
     return tests[m[1] ?? '='](compare(version, m[2]));
   });
+  return matches.every(Boolean) || releases.includes(version);
 }
 
 /** Problems and warnings of the package in `folder` (a top-level folder name). */
@@ -169,8 +179,13 @@ export async function checkPackage(folder, base = root) {
     const range = manifest.engines?.dsh;
     if (typeof range !== 'string') problems.push('engines.dsh is missing: dsh would not check the bundle against its version.');
     else {
-      if (!/<\s*\d/.test(range)) problems.push(`engines.dsh "${range}" has no upper bound.`);
-      for (const version of TESTED_DSH) if (!admits(range, version)) problems.push(`engines.dsh "${range}" refuses dsh ${version}.`);
+      if (!/<\s*\d/.test(range.split('||')[0])) problems.push(`engines.dsh "${range}" has no upper bound.`);
+      const versions = folder === 'gate-auth' ? [...TESTED_DSH, '0.3.0-rc.4'] : TESTED_DSH;
+      try {
+        for (const version of versions) if (!admits(range, version)) problems.push(`engines.dsh "${range}" refuses dsh ${version}.`);
+      } catch (error) {
+        problems.push(error.message);
+      }
     }
     if (manifest.dsh.client?.immediately !== undefined) problems.push('dsh.client.immediately is set: dsh reserves it for stage-one infrastructure rows.');
     const patches = [manifest.dsh.bundle.patch].flat();
