@@ -142,11 +142,7 @@ struct RootView: View {
         let offset = pinned == nil ? max(0, min(width, (drawerOpen ? width : 0) + drag)) : 0
         return HStack(spacing: 0) {
             if let pinned, duoBrowserOpen {
-                // The browser on the left page, the chat on the right page.
-                PadBrowserPanel(close: { closeDuoBrowser() })
-                    .frame(width: pinned.minX)
-                    .transition(.move(edge: .leading))
-                DuoCrease(width: pinned.maxX - pinned.minX, dragging: false)
+                duoBrowserPage(pinned)
             } else if let pinned, !duoDrawerHidden {
                 let split = duoSplitWidth(pinned, offset: duoSplit + duoSplitDrag)
                 drawer
@@ -185,7 +181,9 @@ struct RootView: View {
                     // The fold, for the project's chat and thread columns on the open Duo.
                     .environment(\.duoFold, pinned == nil ? book : nil)
                     .environment(\.duoMenuPinned, pinned != nil && !duoDrawerHidden && !duoBrowserOpen)
+                    #if os(iOS)
                     .environment(\.duoBrowser, pinned == nil ? nil : PadBrowserToggle(open: duoBrowserOpen, toggle: toggleDuoBrowser))
+                    #endif
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Theme.bg.ignoresSafeArea())
                     // Closed, the clip reaches past the safe areas so the page's background runs under the
@@ -498,6 +496,17 @@ struct RootView: View {
     /// The open Duo's side menu button: puts the pinned menu away, or closes it when slid over.
     private func hideDuoMenu() {
         if duoColumns { close() } else { withAnimation(Motion.slow) { duoDrawerHidden = true } }
+    }
+
+    /// The open Duo's browser on the left page, the chat on the right page (iOS only:
+    /// the Mac never has a fold).
+    @ViewBuilder private func duoBrowserPage(_ pinned: DuoHinge) -> some View {
+        #if os(iOS)
+        PadBrowserPanel(close: { closeDuoBrowser() })
+            .frame(width: pinned.minX)
+            .transition(.move(edge: .leading))
+        DuoCrease(width: pinned.maxX - pinned.minX, dragging: false)
+        #endif
     }
 
     /// The open Duo's globe: the browser takes the left page, or gives it back to the drawer.

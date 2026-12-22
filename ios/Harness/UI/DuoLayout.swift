@@ -286,6 +286,7 @@ extension EnvironmentValues {
     }
 }
 
+#if os(iOS)
 private struct DuoBrowserKey: EnvironmentKey { static let defaultValue: PadBrowserToggle? = nil }
 
 extension EnvironmentValues {
@@ -297,6 +298,7 @@ extension EnvironmentValues {
         set { self[DuoBrowserKey.self] = newValue }
     }
 }
+#endif
 
 private struct DuoInnerKey: EnvironmentKey { static let defaultValue = false }
 
