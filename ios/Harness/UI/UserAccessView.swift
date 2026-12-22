@@ -205,10 +205,12 @@ struct UserAccessView: View {
                     Text("@\(p.login)").font(Typo.footnote).foregroundStyle(Theme.secondary)
                 }
                 Spacer(minLength: 0)
-                if !mine {
-                    Menu {
-                        Button { signingOut = p } label: { Label("Sign out everywhere", systemImage: "rectangle.portrait.and.arrow.right") }
-                        if p.isProtected {
+                // Your own row keeps Limits and teams; the gate refuses changing your own role or removing yourself.
+                Menu {
+                        if !mine { Button { signingOut = p } label: { Label("Sign out everywhere", systemImage: "rectangle.portrait.and.arrow.right") } }
+                        if mine {
+                            // Nothing here: no role change for yourself.
+                        } else if p.isProtected {
                             Text("Admin from the deployment settings")
                         } else {
                             Button {
@@ -230,7 +232,7 @@ struct UserAccessView: View {
                                 }
                             }
                         }
-                        if !p.isProtected {
+                        if !p.isProtected && !mine {
                             Button(role: .destructive) { removing = p } label: { Label("Remove", systemImage: "person.badge.minus") }
                         }
                     } label: {
@@ -238,7 +240,6 @@ struct UserAccessView: View {
                     }
                     .accessibilityLabel("Actions for @\(p.login)")
                     .accessibilityIdentifier("userAccess.person.menu.\(p.login)")
-                }
             }
             Text(UserAccess.seen(p.lastSeen) + " · " + UserAccess.week(p))
                 .font(Typo.footnote).foregroundStyle(Theme.secondary)
