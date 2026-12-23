@@ -313,6 +313,8 @@ struct SteelNativeView: View {
     private func addressBar(_ m: SteelLiveModel) -> some View {
         HStack(spacing: Space.xs) {
             if rail == nil { navButtons(m) }
+            // On the Duo, Reload stays here: the panel header's Reload reconnects the panel.
+            else { navButton("arrow.clockwise", "Reload the page", m) { m.send([SteelLive.navigation(.refresh)]) } }
             TextField("Search or type an address", text: Binding(
                 get: { addressFocused ? addressText : m.address },
                 set: { addressText = $0 }))
@@ -355,9 +357,10 @@ struct SteelNativeView: View {
         navButton("arrow.clockwise", "Reload the page", m) { m.send([SteelLive.navigation(.refresh)]) }
     }
 
-    /// The side strip's column: back, forward, reload, then taking or releasing control.
+    /// The side strip's column: back, forward, then taking or releasing control.
     @ViewBuilder private func railButtons(_ m: SteelLiveModel) -> some View {
-        navButtons(m)
+        navButton("chevron.backward", "Back", m) { m.send([SteelLive.navigation(.back)]) }
+        navButton("chevron.forward", "Forward", m) { m.send([SteelLive.navigation(.forward)]) }
         if m.hasControl {
             IconButton(systemName: "hand.raised.slash", label: "Release control") { Task { await m.releaseControl() } }
                 .accessibilityIdentifier("steel.rail.release")

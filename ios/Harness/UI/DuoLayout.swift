@@ -272,7 +272,15 @@ private struct DuoRailHost<Bar: View>: ViewModifier {
     var enabled: Bool
     var bar: (DuoRail) -> Bar
     @State private var rail: DuoRail?
+    @State private var column: CGFloat = 0
+    @State private var barHeight: CGFloat = 0
     @Environment(\.duoInner) private var inner
+
+    /// The strip's height between the clock and the tabs, for the actions (\.duoRailRoom).
+    private var room: CGFloat {
+        guard column > 0 else { return .infinity }
+        return max(0, column - DuoRail.actionsTop(inner: inner) - barHeight - (barHeight > 0 ? Space.m : 0))
+    }
 
     @ViewBuilder func body(content: Content) -> some View {
         if enabled { host(content) } else { content }
@@ -281,6 +289,7 @@ private struct DuoRailHost<Bar: View>: ViewModifier {
     private func host(_ content: Content) -> some View {
         content
             .environment(\.duoRail, rail)
+            .environment(\.duoRailRoom, room)
             .overlayPreferenceValue(DuoRailActionsKey.self) { actions in
                 if let rail {
                     VStack(spacing: Space.m) {
@@ -295,11 +304,13 @@ private struct DuoRailHost<Bar: View>: ViewModifier {
                         }
                         Spacer(minLength: 0)
                         bar(rail)
+                            .onGeometryChange(for: CGFloat.self, of: \.size.height) { barHeight = $0 }
                     }
                     .padding(.top, DuoRail.actionsTop(inner: inner))
                     .frame(width: rail.width)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                     .ignoresSafeArea(.container, edges: [.top, .trailing])
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { column = $0 }
                     // The keyboard covers the strip's foot: the actions keep their place under the clock.
                     .ignoresSafeArea(.keyboard)
                 }
@@ -312,6 +323,17 @@ private struct DuoRailHost<Bar: View>: ViewModifier {
                     }
                 }
             }
+    }
+}
+
+private struct DuoRailRoomKey: EnvironmentKey { static let defaultValue: CGFloat = .infinity }
+
+extension EnvironmentValues {
+    /// The height the iPhone Duo's side strip leaves for a screen's actions, between the
+    /// clock and the tabs (infinite off the strip): a screen leaves out what does not fit.
+    var duoRailRoom: CGFloat {
+        get { self[DuoRailRoomKey.self] }
+        set { self[DuoRailRoomKey.self] = newValue }
     }
 }
 
