@@ -134,7 +134,8 @@ final class NavigationUITests: XCTestCase {
             XCTAssertTrue(bar.waitForExistence(timeout: 10), title)
             // The workspace picker is a sheet; the other entries are pages in the chat's
             // place, with the tab bar still there and the pinned menu still beside them.
-            let sheet = id == "workspaces"
+            // On the iPad the workspace picker is a page too.
+            let sheet = id == "workspaces" && layout != .pad
             let pinned = layout == .pad || layout == .book
             if !sheet && layout != .pad { checkTabs() }
             // Over a sheet (the workspace picker on the open Duo) the pinned menu cannot be tapped.
