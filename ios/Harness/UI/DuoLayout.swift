@@ -298,6 +298,8 @@ private struct DuoRailHost<Bar: View>: ViewModifier {
     @State private var rail: DuoRail?
     @State private var column: CGFloat = 0
     @State private var barHeight: CGFloat = 0
+    /// A keyboard is up: the strip keeps the room it had (the column measures shorter above it).
+    @State private var typing = false
     @Environment(\.duoInner) private var inner
 
     /// The strip's height between the clock and the tabs, for the actions (\.duoRailRoom).
@@ -330,9 +332,19 @@ private struct DuoRailHost<Bar: View>: ViewModifier {
                     .ignoresSafeArea(.container, edges: [.top, .trailing])
                     // The keyboard covers the strip's foot: the actions keep their place under the clock.
                     .ignoresSafeArea(.keyboard)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { column = $0 }
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { if !typing { column = $0 } }
                 }
             }
+            #if os(iOS)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
+                // Only a keyboard that takes real room (as RootView's tab bar).
+                let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero
+                if end.height > 120 { typing = true }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
+                typing = false
+            }
+            #endif
             .background {
                 GeometryReader { proxy in
                     Color.clear.onChange(of: proxy.safeAreaInsets.trailing, initial: true) { _, inset in
