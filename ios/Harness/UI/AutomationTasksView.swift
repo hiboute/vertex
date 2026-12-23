@@ -90,7 +90,7 @@ struct AutomationTasksView: View {
                         .accessibilityIdentifier("auto.filter")
                 }
                 #if os(iOS)
-                .searchable(text: $query, prompt: "Search tasks")
+                .pageSearchable(text: $query, prompt: "Search tasks")
                 #endif
                 .overlay { if state == nil && error == nil { ProgressView() } }
                 .refreshable { await load() }

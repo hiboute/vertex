@@ -234,6 +234,30 @@ extension View {
     }
 }
 
+#if os(iOS)
+extension View {
+    /// A page's search field. Beside the iPhone Duo's side strip it stays under the title
+    /// (the system's bottom search button would sit under the strip's tabs).
+    func pageSearchable(text: Binding<String>, prompt: String) -> some View {
+        modifier(PageSearchable(text: text, prompt: prompt))
+    }
+}
+
+private struct PageSearchable: ViewModifier {
+    @Binding var text: String
+    var prompt: String
+    @Environment(\.duoRail) private var rail
+
+    func body(content: Content) -> some View {
+        if rail != nil {
+            content.searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: prompt)
+        } else {
+            content.searchable(text: $text, prompt: prompt)
+        }
+    }
+}
+#endif
+
 private struct PageActions<Actions: View>: ViewModifier {
     var refresh: (() async -> Void)?
     var actions: () -> Actions

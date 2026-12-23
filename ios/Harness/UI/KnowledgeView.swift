@@ -89,7 +89,7 @@ struct KnowledgeView: View {
                     .accessibilityIdentifier("knowledge.add")
             }
             #else
-            .searchable(text: $query, prompt: "Search memories")
+            .pageSearchable(text: $query, prompt: "Search memories")
             #endif
             .navigationTitle("Knowledge")
             #if os(iOS)

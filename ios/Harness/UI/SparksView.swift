@@ -129,7 +129,7 @@ struct SparksView: View {
             }
             .safeAreaInset(edge: .top) { header }
             #if os(iOS)
-            .searchable(text: $query, prompt: prompt)
+            .pageSearchable(text: $query, prompt: prompt)
             #endif
             .overlay { if state == nil && error == nil { ProgressView() } }
             .refreshable { await load(); await loadLibrary(fresh: true); await search() }
