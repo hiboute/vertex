@@ -132,9 +132,16 @@ final class NavigationUITests: XCTestCase {
             row.tap()
             let bar = app.navigationBars[title]
             XCTAssertTrue(bar.waitForExistence(timeout: 10), title)
-            if layout == .pad { XCTAssertTrue(app.drawerIsReady()) }
+            // The workspace picker is a sheet; the other entries are pages in the chat's
+            // place, with the tab bar still there and the pinned menu still beside them.
+            let sheet = id == "workspaces"
+            let pinned = layout == .pad || layout == .book
+            if !sheet && layout != .pad { checkTabs() }
+            // Over a sheet (the workspace picker on the open Duo) the pinned menu cannot be tapped.
+            if pinned && !sheet { XCTAssertTrue(app.drawerIsReady()) }
             button("Done").tap()
             XCTAssertTrue(bar.waitForNonExistence(timeout: 6))
+            if !sheet && !pinned { button("Open sessions").tap() }
             XCTAssertTrue(app.drawerIsReady())
         }
         // Creating a plugin invokes session/create. Keep the offline suite read-only.

@@ -73,6 +73,9 @@ final class HarnessStore {
     }
     /// Text to put in a session's composer when it opens, not sent (the web's draft).
     var drafts: [String: String] = [:]
+    /// Files picked in a composer that was left unsent (for a plugin's page, say), by the same keys
+    /// as `drafts`: they are back when the composer shows again.
+    var draftAttachments: [String: [SessionController.Attachment]] = [:]
 
     /// The open chat, if any.
     var current: SessionController?

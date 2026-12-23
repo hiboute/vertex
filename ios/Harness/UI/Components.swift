@@ -362,6 +362,7 @@ extension EnvironmentValues {
 struct DoneToolbarItem: ToolbarContent {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.macPageClose) private var pageClose
+    @Environment(\.isPresented) private var presented
 
     var body: some ToolbarContent {
         #if os(macOS)
@@ -370,7 +371,8 @@ struct DoneToolbarItem: ToolbarContent {
         }
         #else
         ToolbarItem(placement: .confirmationAction) {
-            Button("Done") { if let pageClose { pageClose() } else { dismiss() } }
+            // A sheet opened from a page (Train's log) closes itself, not the page under it.
+            Button("Done") { if let pageClose, !presented { pageClose() } else { dismiss() } }
                 .keyboardShortcut(.escape, modifiers: [])
         }
         #endif
