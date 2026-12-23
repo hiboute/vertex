@@ -87,6 +87,8 @@ final class WebParityUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["connector.oauth.linear"].label, "Not authorized")
         shot("parity connectors")
         app.buttons["Done"].tap()
+        // On a phone the page took the chat's place and the menu closed: open it again.
+        if !app.drawerIsReady(timeout: 2) { tap(app.buttons["Open sessions"]) }
         tap(app.drawerEntry("drawer.automation"))
         XCTAssertTrue(app.navigationBars["Automation tasks"].waitForExistence(timeout: 5))
         let digest = app.buttons["auto.task.t1"]

@@ -287,10 +287,16 @@ struct ChatView: View {
                 try? await Task.sleep(for: .seconds(controller.isRunning || role.role == .thread ? 5 : 15))
             }
         }
-        .onDisappear { onScreen = false; draftSync?.leave() }
+        .onDisappear {
+            onScreen = false; draftSync?.leave()
+            // Left unsent (a plugin's page took the chat's place): back when the chat shows again.
+            if !text.isEmpty { store.drafts[controller.sessionId] = text }
+            if !attachments.isEmpty { store.draftAttachments[controller.sessionId] = attachments }
+        }
         .onAppear {
             onScreen = true
             if let d = store.drafts.removeValue(forKey: controller.sessionId), text.isEmpty { text = d }
+            if let a = store.draftAttachments.removeValue(forKey: controller.sessionId), attachments.isEmpty { attachments = a }
             guard Demo.isOn, controller.subagent == nil, controller.sessionId == Demo.chatId else { return }
             switch Demo.screen {
             case "files": chatSheet = .files
