@@ -1,6 +1,6 @@
 {
   "name": "@local/vertex-look",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "The Vertex look of dsh's Web UI: a quiet grey sidebar with its links at the bottom, serif page titles, soft grey cards and pill filters, through dsh's theme tokens and one stylesheet (no installed file is edited).",
