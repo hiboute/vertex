@@ -442,6 +442,8 @@ struct MacSidebar: View {
         case .projects: .projects
         case .knowledge: .knowledge
         case .redteam: .redteam
+        // Missions is native on iOS only: the Mac opens its web panel (WebSidebar.native).
+        case .missions: nil
         case .compute: .compute
         case .today: .today
         case .investigations: .investigations
@@ -467,6 +469,7 @@ struct MacSidebar: View {
         case .projects: show(.projects)
         case .knowledge: show(.knowledge)
         case .redteam: show(.redteam)
+        case .missions: openPanel(e.title)
         case .compute: show(.compute)
         case .today: show(.today)
         case .investigations: show(.investigations)

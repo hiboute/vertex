@@ -11,7 +11,7 @@ struct RootView: View {
     @State private var page: Sheet?
 
     enum Sheet: String, Identifiable, CaseIterable {
-        case settings, workspaces, jobs, plugins, archived, connectors, automation, sparks, studio, voice, train, projects, artifacts, knowledge, runners, capabilities, nod, openbot, computer, investigations, today, compute, redteam
+        case settings, workspaces, jobs, plugins, archived, connectors, automation, sparks, studio, voice, train, projects, artifacts, knowledge, runners, capabilities, nod, openbot, computer, investigations, today, compute, redteam, missions
         var id: String { rawValue }
 
         /// The optional plugin behind a page, nil for the pages every harness has.
@@ -990,6 +990,12 @@ struct AppPage: View {
             case .train: TrainView()
             case .knowledge: KnowledgeView()
             case .redteam: RedTeamView()
+            case .missions:
+                #if os(iOS)
+                MissionsView(onOpen: { sid in leave(); open(sid) })
+                #else
+                EmptyView()
+                #endif
             case .compute: ComputeView()
             case .today: TodayView()
             case .investigations: InvestigationsView()

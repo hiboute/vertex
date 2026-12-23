@@ -513,6 +513,7 @@ struct DrawerView: View {
         case .projects: show(.projects)
         case .knowledge: show(.knowledge)
         case .redteam: show(.redteam)
+        case .missions: show(.missions)
         case .compute: show(.compute)
         case .today: show(.today)
         case .investigations: show(.investigations)
