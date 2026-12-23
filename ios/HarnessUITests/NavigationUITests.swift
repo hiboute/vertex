@@ -137,7 +137,8 @@ final class NavigationUITests: XCTestCase {
             let sheet = id == "workspaces"
             let pinned = layout == .pad || layout == .book
             if !sheet && layout != .pad { checkTabs() }
-            if pinned { XCTAssertTrue(app.drawerIsReady()) }
+            // Over a sheet (the workspace picker on the open Duo) the pinned menu cannot be tapped.
+            if pinned && !sheet { XCTAssertTrue(app.drawerIsReady()) }
             button("Done").tap()
             XCTAssertTrue(bar.waitForNonExistence(timeout: 6))
             if !sheet && !pinned { button("Open sessions").tap() }
