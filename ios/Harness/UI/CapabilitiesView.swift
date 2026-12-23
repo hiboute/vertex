@@ -118,7 +118,7 @@ struct CapabilitiesView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done", action: close) }
+                DoneToolbarItem(placement: .cancellationAction, action: close)
                 ToolbarItem(placement: .confirmationAction) {
                     Button { editing = Profile() } label: { Image(systemName: "plus") }.accessibilityLabel("New profile")
                 }

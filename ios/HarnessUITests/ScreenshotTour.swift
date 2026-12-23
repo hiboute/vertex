@@ -63,7 +63,10 @@ final class ScreenshotTour: XCTestCase {
     }
 
     private func drawer(_ id: String) {
-        if !app.drawerIsReady(timeout: 2) { tap(app.buttons["Open sessions"]) }
+        if !app.drawerIsReady(timeout: 2) {
+            // A page shows its menu button where the chat shows "Open sessions".
+            tap(app.buttons["page.menu"].exists ? app.buttons["page.menu"] : app.buttons["Open sessions"])
+        }
         tap(app.drawerEntry(id))
     }
 
@@ -167,12 +170,10 @@ final class ScreenshotTour: XCTestCase {
         drawer("drawer.more.archived")
         waitFor(app.navigationBars["Archived"], 10)
         shot("archived")
-        done()
 
         drawer("drawer.plugins")
         waitFor(app.staticTexts["Experimental plugins"], 20)
         shot("plugins")
-        done()
 
         drawer("drawer.account")
         waitFor(app.navigationBars["Settings"], 10)

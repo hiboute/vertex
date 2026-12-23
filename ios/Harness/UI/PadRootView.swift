@@ -161,8 +161,10 @@ struct PadRootView: View {
                 default: AppPage(page: p, leave: { leavePage() }, open: { sid in leavePage(); store.open(sid) })
                 }
             }
-            // Done goes back to the chat instead of dismissing a sheet.
+            // A page, not a sheet: no Done; the sidebar button where a sheet has Done.
             .environment(\.macPageClose, { leavePage() })
+            .environment(\.pageMenu, PageMenuButton(systemName: "sidebar.left", label: "Show or hide the sidebar",
+                                                     id: "page.menu", action: { toggleSidebar() }))
             .id(p)
         } else if let c = store.current {
             ChatView(controller: c, openDrawer: toggleSidebar, newSession: { newSession() })

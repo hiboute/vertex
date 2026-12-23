@@ -136,7 +136,7 @@ struct RunnersView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done", action: close) } }
+            .toolbar { DoneToolbarItem(placement: .cancellationAction, action: close) }
             .refreshable { await load() }
             .task {
                 while !Task.isCancelled {

@@ -98,7 +98,7 @@ struct ComputeView: View {
             .macPageHeader("Compute", subtitle: "Manage inference capacity and compare outcomes on your own tasks.")
             #endif
             .navigationTitle("Compute")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done", action: close) } }
+            .toolbar { DoneToolbarItem(placement: .cancellationAction, action: close) }
             .refreshable { await load() }
             .task {
                 while !Task.isCancelled {

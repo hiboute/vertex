@@ -86,9 +86,13 @@ final class WebParityUITests: XCTestCase {
         XCTAssertTrue(app.buttons["connector.authorize.linear"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["connector.oauth.linear"].label, "Not authorized")
         shot("parity connectors")
-        app.buttons["Done"].tap()
-        // On a phone the page took the chat's place and the menu closed: open it again.
-        if !app.drawerIsReady(timeout: 2) { tap(app.buttons["Open sessions"]) }
+        // A page has no Done. On a phone it took the chat's place and the menu closed: open it again.
+        XCTAssertFalse(app.buttons["Done"].exists)
+        if !app.drawerIsReady(timeout: 2) {
+            // The closed Duo has no menu button on a page: Chat in the side strip leaves it.
+            if !app.buttons["page.menu"].exists { tap(app.buttons["tab.chat"]) }
+            tap(app.buttons["page.menu"].exists ? app.buttons["page.menu"] : app.buttons["Open sessions"])
+        }
         tap(app.drawerEntry("drawer.automation"))
         XCTAssertTrue(app.navigationBars["Automation tasks"].waitForExistence(timeout: 5))
         let digest = app.buttons["auto.task.t1"]
