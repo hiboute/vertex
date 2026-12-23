@@ -496,7 +496,10 @@ struct DocFormat: Equatable {
 enum DocTextRole: Equatable {
     case body, title, h1, h2, h3, small, quote, code, cell, header, caption, done
 
-    var size: CGFloat {
+    /// The point size, following Dynamic Type (capped as Theme.scale), as text in the Claude app's editors does.
+    var size: CGFloat { Theme.scale(designSize) }
+
+    private var designSize: CGFloat {
         #if os(macOS)
         let base: CGFloat = 15
         #else

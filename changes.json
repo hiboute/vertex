@@ -1,5 +1,13 @@
 [
   {
+    "id": "2026-12-23-editor-text-size",
+    "date": "2026-12-23",
+    "title": "Editors follow your text size on iPhone and iPad",
+    "items": [
+      "Docs text, and the panels and comments of Sheets and Data, grow with the text size set in iOS, as in the Claude app. Canvases (whiteboard, slides, design) keep their size."
+    ]
+  },
+  {
     "id": "2026-12-23-phone-rows",
     "date": "2026-12-23",
     "title": "Phone screens that fit, and bigger touch targets",

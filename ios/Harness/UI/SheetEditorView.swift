@@ -234,7 +234,7 @@ struct SheetEditorView: View {
             if embedded {
                 HStack(spacing: 8) {
                     Image(systemName: "tablecells").foregroundStyle(ArtifactKinds.tint("sheet"))
-                    Text(title.isEmpty ? artifact.title : title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                    Text(title.isEmpty ? artifact.title : title).font(.scaled(size: 14, weight: .semibold)).lineLimit(1)
                     Spacer()
                     downloadMenu
                     historyMenu
@@ -244,8 +244,8 @@ struct SheetEditorView: View {
             }
             if let preview {
                 HStack(spacing: 8) {
-                    Text("Version \(preview.number)").font(.system(size: 13, weight: .semibold))
-                    Text("An earlier version. Restoring it makes it the newest.").font(.system(size: 12)).foregroundStyle(Theme.secondary).lineLimit(2)
+                    Text("Version \(preview.number)").font(.scaled(size: 13, weight: .semibold))
+                    Text("An earlier version. Restoring it makes it the newest.").font(.scaled(size: 12)).foregroundStyle(Theme.secondary).lineLimit(2)
                     Spacer()
                     Button("Back") { self.preview = nil }
                     Button("Restore") { Task { await restore(preview.number) } }.buttonStyle(.borderedProminent)
@@ -254,7 +254,7 @@ struct SheetEditorView: View {
             }
             if let error {
                 HStack {
-                    Text(error).font(.system(size: 12)).foregroundStyle(Theme.danger).lineLimit(3)
+                    Text(error).font(.scaled(size: 12)).foregroundStyle(Theme.danger).lineLimit(3)
                     Spacer()
                     Button("Dismiss") { self.error = nil }
                 }
@@ -279,7 +279,7 @@ struct SheetEditorView: View {
                 HStack(spacing: 8) {
                     let n = hiddenRows.count
                     Text("Filtered by column \(SheetFormat.colName(f.col)): \(n) row\(n == 1 ? "" : "s") hidden. Only you see this filter.")
-                        .font(.system(size: 12.5)).lineLimit(2)
+                        .font(.scaled(size: 12.5)).lineLimit(2)
                     Spacer()
                     Button("Clear filter") { filter = nil }.buttonStyle(.bordered).controlSize(.small)
                 }
@@ -364,7 +364,7 @@ struct SheetEditorView: View {
 
     private func importButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: symbol).font(.system(size: 13))
+            Label(title, systemImage: symbol).font(.scaled(size: 13))
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(Theme.sunken, in: Capsule())
                 .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
@@ -404,7 +404,7 @@ struct SheetEditorView: View {
                     Divider()
                     Button("More decimals") { style(["d": .number(Double(min(8, (selCell.d ?? 2) + 1)))]) }
                     Button("Fewer decimals") { style(["d": .number(Double(max(0, (selCell.d ?? 2) - 1)))]) }
-                } label: { Text(numberLabel).font(.system(size: 13)).frame(minWidth: 34, minHeight: 28) }
+                } label: { Text(numberLabel).font(.scaled(size: 13)).frame(minWidth: 34, minHeight: 28) }
                 Menu {
                     ForEach(SheetFormat.textColors, id: \.self) { hex in
                         Button { style(["c": hex.isEmpty ? .null : .string(hex)]) } label: { Label(hex.isEmpty ? "Automatic" : hex, systemImage: "circle.fill") }
@@ -457,7 +457,7 @@ struct SheetEditorView: View {
                 ArtifactAskButton(action: { asking.toggle() })
                     .disabled(!canEdit)
                 if !saving.isEmpty || waiting {
-                    Text(waiting ? "Vertex is working\u{2026}" : saving).font(.system(size: 12)).foregroundStyle(Theme.tertiary).padding(.leading, 6)
+                    Text(waiting ? "Vertex is working\u{2026}" : saving).font(.scaled(size: 12)).foregroundStyle(Theme.tertiary).padding(.leading, 6)
                 }
             }
             .padding(.horizontal, 10).padding(.vertical, 7)
@@ -559,7 +559,7 @@ struct SheetEditorView: View {
             // The name box: the selection, or a cell or range typed to go to it ("B2:D9").
             TextField("", text: Binding(get: { nameFocused ? nameText : box.text }, set: { nameText = $0 }))
                 .textFieldStyle(.plain)
-                .font(.system(size: 12.5, design: .monospaced))
+                .font(.scaled(size: 12.5, design: .monospaced))
                 .multilineTextAlignment(.center)
                 .focused($nameFocused)
                 .autocorrectionDisabled()
@@ -573,10 +573,10 @@ struct SheetEditorView: View {
                 .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 6))
                 .accessibilityLabel("Cell")
                 .accessibilityIdentifier("sheet.name")
-            Text("fx").font(.system(size: 13, weight: .semibold, design: .serif)).italic().foregroundStyle(Theme.tertiary)
+            Text("fx").font(.scaled(size: 13, weight: .semibold, design: .serif)).italic().foregroundStyle(Theme.tertiary)
             TextField("", text: $barText)
                 .textFieldStyle(.plain)
-                .font(.system(size: 13, design: .monospaced))
+                .font(.scaled(size: 13, design: .monospaced))
                 .focused($barFocused)
                 .disabled(!canEdit)
                 .autocorrectionDisabled()
@@ -605,7 +605,7 @@ struct SheetEditorView: View {
                 ForEach(shownTabs) { t in
                     let on = t.id == (tab?.id ?? "")
                     Button { switchTab(t.id) } label: {
-                        Text(t.name).font(.system(size: 13, weight: on ? .semibold : .regular))
+                        Text(t.name).font(.scaled(size: 13, weight: on ? .semibold : .regular))
                             .foregroundStyle(on ? ArtifactKinds.tint("sheet") : Theme.ink)
                             .padding(.horizontal, 12).padding(.vertical, 5)
                             .background(on ? Theme.surface : Color.clear, in: RoundedRectangle(cornerRadius: 6))
@@ -1401,11 +1401,11 @@ struct SheetCommentsView: View {
                 ForEach(threads.filter { showResolved || !$0.resolved }) { t in
                     Section {
                         Button(anchor(t.blockId) + (t.quote.isEmpty ? "" : "  \(t.quote)")) { go(t.blockId) }
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .font(.scaled(size: 12, weight: .semibold, design: .monospaced))
                         ForEach(t.messages) { m in
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(m.author == "agent" ? "Vertex" : (m.name.isEmpty ? "You" : m.name)).font(.system(size: 12, weight: .semibold))
-                                Text(m.text).font(.system(size: 13))
+                                Text(m.author == "agent" ? "Vertex" : (m.name.isEmpty ? "You" : m.name)).font(.scaled(size: 12, weight: .semibold))
+                                Text(m.text).font(.scaled(size: 13))
                             }
                         }
                         if t.resolved {

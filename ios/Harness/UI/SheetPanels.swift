@@ -133,21 +133,21 @@ struct SheetExplainView: View {
         NavigationStack {
             List {
                 if let error {
-                    Text(error).font(.system(size: 13)).foregroundStyle(Theme.danger)
+                    Text(error).font(.scaled(size: 13)).foregroundStyle(Theme.danger)
                 } else if let data {
                     Section {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(data.cell + (data.label.isEmpty ? "" : "  " + data.label))
-                                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                .font(.scaled(size: 12, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(Color(hex: 0x1e8449))
-                            Text(data.shown.isEmpty ? "(empty)" : data.shown).font(.system(size: 20, weight: .semibold))
+                            Text(data.shown.isEmpty ? "(empty)" : data.shown).font(.scaled(size: 20, weight: .semibold))
                             switch data.kind {
                             case "input":
-                                Text("Typed in: an input, not computed. Change it and the cells that use it follow.").font(.system(size: 13)).foregroundStyle(Theme.secondary)
+                                Text("Typed in: an input, not computed. Change it and the cells that use it follow.").font(.scaled(size: 13)).foregroundStyle(Theme.secondary)
                             case "empty":
-                                Text("This cell is empty.").font(.system(size: 13)).foregroundStyle(Theme.secondary)
+                                Text("This cell is empty.").font(.scaled(size: 13)).foregroundStyle(Theme.secondary)
                             default:
-                                Text(data.raw).font(.system(size: 12.5, design: .monospaced))
+                                Text(data.raw).font(.scaled(size: 12.5, design: .monospaced))
                                     .padding(.horizontal, 6).padding(.vertical, 4)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 6))
@@ -155,8 +155,8 @@ struct SheetExplainView: View {
                             }
                             if let code = data.errorCode {
                                 HStack(alignment: .top, spacing: 8) {
-                                    Text(code).font(.system(size: 12, weight: .bold, design: .monospaced)).foregroundStyle(Theme.danger)
-                                    Text(data.errorWhy ?? "").font(.system(size: 13))
+                                    Text(code).font(.scaled(size: 12, weight: .bold, design: .monospaced)).foregroundStyle(Theme.danger)
+                                    Text(data.errorWhy ?? "").font(.scaled(size: 13))
                                 }
                                 .padding(8)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -172,8 +172,8 @@ struct SheetExplainView: View {
                                     HStack(spacing: 10) {
                                         RoundedRectangle(cornerRadius: 2).fill(Color(hex: Self.refColors[x.id % Self.refColors.count])).frame(width: 3)
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(x.ref + (x.label.isEmpty ? "" : "  " + x.label)).font(.system(size: 13, weight: .semibold))
-                                            Text(x.detail).font(.system(size: 12)).foregroundStyle(Theme.secondary).lineLimit(2)
+                                            Text(x.ref + (x.label.isEmpty ? "" : "  " + x.label)).font(.scaled(size: 13, weight: .semibold))
+                                            Text(x.detail).font(.scaled(size: 12)).foregroundStyle(Theme.secondary).lineLimit(2)
                                         }
                                         Spacer(minLength: 0)
                                     }
@@ -186,7 +186,7 @@ struct SheetExplainView: View {
                     if !data.functions.isEmpty {
                         Section("Functions") {
                             ForEach(data.functions) { f in
-                                (Text(f.name).bold() + Text(": " + f.help)).font(.system(size: 13))
+                                (Text(f.name).bold() + Text(": " + f.help)).font(.scaled(size: 13))
                             }
                         }
                     }
@@ -261,7 +261,7 @@ struct SheetRulesView: View {
                             HStack(spacing: 8) {
                                 RoundedRectangle(cornerRadius: 3).fill(SheetFormat.color(r.swatch) ?? Color(hex: 0xd9f2df)).frame(width: 14, height: 14)
                                     .overlay(RoundedRectangle(cornerRadius: 3).stroke(Theme.hairline, lineWidth: 0.5))
-                                Text(r.summary).font(.system(size: 13)).lineLimit(2)
+                                Text(r.summary).font(.scaled(size: 13)).lineLimit(2)
                                 Spacer(minLength: 0)
                                 Button("Delete", role: .destructive) { delete(r.id) }.buttonStyle(.borderless)
                             }
@@ -300,7 +300,7 @@ struct SheetRulesView: View {
                                 ForEach(0..<SheetFormat.ruleLooks.count, id: \.self) { k in
                                     let l = SheetFormat.ruleLooks[k]
                                     Button { look = k } label: {
-                                        Text(l.2).font(.system(size: 12))
+                                        Text(l.2).font(.scaled(size: 12))
                                             .foregroundStyle(SheetFormat.color(l.1) ?? Theme.ink)
                                             .padding(.horizontal, 10).frame(height: 26)
                                             .background(SheetFormat.color(l.0) ?? Theme.sunken, in: RoundedRectangle(cornerRadius: 6))
@@ -314,7 +314,7 @@ struct SheetRulesView: View {
                         }
                     }
                     if let problem {
-                        Text(problem).font(.system(size: 12.5)).foregroundStyle(Theme.danger)
+                        Text(problem).font(.scaled(size: 12.5)).foregroundStyle(Theme.danger)
                     }
                     Button("Add rule") { addNow() }
                 }
@@ -385,7 +385,7 @@ struct SheetFilterView: View {
                             HStack {
                                 Text(item.0.isEmpty ? "(empty)" : item.0).lineLimit(1)
                                 Spacer()
-                                Text("\(item.1)").font(.system(size: 12)).foregroundStyle(Theme.tertiary)
+                                Text("\(item.1)").font(.scaled(size: 12)).foregroundStyle(Theme.tertiary)
                             }
                         }
                     }
@@ -420,9 +420,9 @@ struct SheetGuideCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Step \(index + 1) of \(count) \u{00b7} \(place)")
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(.scaled(size: 11.5, weight: .semibold))
                 .foregroundStyle(Color(hex: 0x2a62d1))
-            Text(stop.say).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+            Text(stop.say).font(.scaled(size: 13)).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 6) {
                 Spacer()
                 Button("Close") { step(nil) }.buttonStyle(.bordered)
@@ -457,8 +457,8 @@ struct SheetErrorStrip: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
-            Text(shown.t).font(.system(size: 12, weight: .bold, design: .monospaced)).foregroundStyle(Theme.danger)
-            Text(shown.why ?? "This formula does not give a value.").font(.system(size: 12.5)).lineLimit(3)
+            Text(shown.t).font(.scaled(size: 12, weight: .bold, design: .monospaced)).foregroundStyle(Theme.danger)
+            Text(shown.why ?? "This formula does not give a value.").font(.scaled(size: 12.5)).lineLimit(3)
             Spacer(minLength: 4)
             if let src = shown.src {
                 Button("Go to \(src)") { goToSource(src) }.buttonStyle(.bordered)
@@ -485,19 +485,19 @@ struct SheetHintStrip: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 if let f = hint.inside {
-                    Text(f.name).font(.system(size: 11.5, weight: .semibold, design: .monospaced))
-                    Text(f.help).font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                    Text(f.name).font(.scaled(size: 11.5, weight: .semibold, design: .monospaced))
+                    Text(f.help).font(.scaled(size: 12)).foregroundStyle(Theme.secondary)
                 } else {
                     ForEach(hint.matches) { f in
                         Button { pick(f.name) } label: {
-                            Text(f.name).font(.system(size: 11.5, design: .monospaced))
+                            Text(f.name).font(.scaled(size: 11.5, design: .monospaced))
                                 .padding(.horizontal, 6).padding(.vertical, 2)
                                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.hairline, lineWidth: 1))
                         }
                         .buttonStyle(.plain)
                     }
                     if let first = hint.matches.first {
-                        Text(first.help).font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                        Text(first.help).font(.scaled(size: 12)).foregroundStyle(Theme.secondary)
                     }
                 }
             }
