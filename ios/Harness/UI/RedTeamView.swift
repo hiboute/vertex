@@ -23,7 +23,7 @@ struct RedTeamView: View {
     @State private var minutes = 15
     @State private var showAll = false
 
-    enum Tab: String, CaseIterable { case recon = "Recon", evidence = "Evidence" }
+    enum Tab: String, CaseIterable { case recon = "Recon", evidence = "Evidence", budget = "Budget" }
 
     private var targets: [JSONValue] { state?["targets"]?.array ?? [] }
     private var campaigns: [JSONValue] { state?["campaigns"]?.array ?? [] }
@@ -53,14 +53,16 @@ struct RedTeamView: View {
                         ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.segmented)
-                    Button("New Red team chat") { Task { await newChat() } }
                 }
+                RedTeamSessionsSection(busy: busy, newChat: { Task { await newChat() } }, open: { id in close(); store.open(id) })
                 if state == nil {
                     Section { ProgressView() }
-                } else if tab == .recon {
-                    recon
                 } else {
-                    evidence
+                    switch tab {
+                    case .recon: recon
+                    case .evidence: evidence
+                    case .budget: budget
+                    }
                 }
             }
             .navigationTitle("Red team")
@@ -69,7 +71,7 @@ struct RedTeamView: View {
             .pageActions(refresh: { await load() })
             .task {
                 #if DEBUG
-                if Demo.isOn { state = Demo.redteam; return }
+                if Demo.isOn { state = .object((Demo.redteam.object ?? [:]).merging(Demo.redteamMore) { $1 }); return }
                 #endif
                 while !Task.isCancelled {
                     await load()
@@ -156,6 +158,85 @@ struct RedTeamView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { attack = nil } } }
         }
         .dsSheet()
+    }
+
+    // MARK: budget
+
+    /// The total spend, the ceiling of the next campaign, each campaign's spend, and the recent jobs.
+    @ViewBuilder private var budget: some View {
+        Section {
+            if let rows = RedTeamBudget.total(state?["budget"]) {
+                ForEach(rows) { RedTeamMeter(row: $0) }
+            } else {
+                Text("No spend yet. Start a campaign to charge the ledger.").font(Typo.footnote).foregroundStyle(Theme.secondary)
+                Button("Go to Recon") { tab = .recon }
+            }
+        } header: { Text("Total spend") }
+        Section {
+            Stepper("Cases: \(cases)", value: $cases, in: 1...500, step: 5)
+            Stepper("Tokens: \(tokens.formatted())", value: $tokens, in: 10_000...5_000_000, step: 50_000)
+            Stepper("Minutes: \(minutes)", value: $minutes, in: 1...240, step: 5)
+        } header: { Text("Next campaign ceiling") } footer: {
+            Text("Applies to the next Attack from Recon.")
+        }
+        .disabled(busy)
+        Section {
+            if campaigns.isEmpty {
+                Text("No campaign yet. Attack a target from Recon to open one.").font(Typo.footnote).foregroundStyle(Theme.secondary)
+            }
+            ForEach(Array(campaigns.prefix(40).enumerated()), id: \.offset) { _, c in
+                let id = Self.rid(c)
+                let status = c["status"]?.string ?? ""
+                VStack(alignment: .leading, spacing: Space.s) {
+                    HStack {
+                        Text("\(id ?? "–") · \(targetName(c["targetId"]?.string))").font(Typo.calloutStrong).lineLimit(1)
+                        Spacer()
+                        DSBadge(text: status, tone: status == "open" ? .info : .neutral)
+                    }
+                    ForEach(RedTeamBudget.rows(spend: c["spend"], limits: c["limits"])) { RedTeamMeter(row: $0) }
+                    HStack(spacing: Space.s) {
+                        Button(id != nil && id == campaignId ? "Selected" : "Select") {
+                            campaignId = id; showAll = false; tab = .evidence
+                            if let t = c["targetId"]?.string, t != targetId {
+                                targetId = t
+                                Task { await act(["action": "target.select", "targetId": .string(t)]) }
+                            }
+                        }
+                        .buttonStyle(DSButtonStyle(kind: .outline, height: 28))
+                        if status == "open" {
+                            Button("Stop") { stop = id }.buttonStyle(DSButtonStyle(kind: .primary, height: 28))
+                        }
+                    }
+                    .disabled(busy || id == nil)
+                }
+                .padding(.vertical, Space.xxs)
+            }
+            if campaigns.count > 40 { Text("Showing the first 40 of \(campaigns.count).").font(Typo.caption).foregroundStyle(Theme.secondary) }
+        } header: { Text("Campaigns · \(campaigns.count)") }
+        let jobs = state?["jobs"]?.array ?? []
+        if !jobs.isEmpty {
+            Section {
+                ForEach(Array(jobs.prefix(8).enumerated()), id: \.offset) { _, j in
+                    let status = j["status"]?.string ?? "–"
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(j["kind"]?.string ?? "–") · \(status)").font(Typo.callout)
+                            Text(Self.jobLine(j))
+                                .font(Typo.caption).foregroundStyle(Theme.secondary).lineLimit(2)
+                        }
+                        Spacer()
+                        DSBadge(text: status, tone: status == "error" ? .warn : status == "running" ? .info : .neutral)
+                    }
+                }
+            } header: { Text("Recent jobs · \(jobs.count)") }
+        }
+    }
+
+    /// "c1 · t1 · 4 run · 10:42", as the web's job row.
+    static func jobLine(_ j: JSONValue) -> String {
+        let parts: [String?] = [j["campaignId"]?.string, j["targetId"]?.string, j["ran"]?.int.map { "\($0) run" },
+                                j["detail"]?.string, RedTeamBudget.time(j["at"] ?? j["createdAt"])]
+        return parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     // MARK: evidence

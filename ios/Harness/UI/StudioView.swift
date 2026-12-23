@@ -34,8 +34,25 @@ struct StudioView: View {
     @State private var confirmStop = false
     @State private var viewing: Viewing?
     @FocusState private var promptFocused: Bool
+    /// The gallery's tab (Studio.Filter) and search.
+    @State private var filter = Studio.Filter.all.rawValue
+    @State private var query = ""
+    /// How many jobs to read; Show more adds 60.
+    @State private var limit = 60
+    /// Failed or cancelled jobs cleared from the queue on this device.
+    @State private var cleared = Studio.loadCleared()
+    @State private var bench: Studio.Bench?
+    @State private var benchNote: String?
+    @State private var benchPick: String?
+    @State private var benchStarting = false
+    @State private var confirmDelete: Studio.Job?
 
-    struct Viewing: Identifiable { var job: Studio.Job; var output: Studio.Output; var id: String { output.id } }
+    struct Viewing: Identifiable {
+        var job: Studio.Job
+        var output: Studio.Output
+        var run: String? = nil
+        var id: String { (run ?? "") + output.id }
+    }
 
     var body: some View {
         NavigationStack {
@@ -51,6 +68,7 @@ struct StudioView: View {
                     if let s = state { statusSection(s) }
                     if let c = catalog, draft != nil { composer(c) }
                     #endif
+                    if catalog != nil { queueSection }
                     if catalog != nil { gallery }
                 }
                 .dsRows()
@@ -95,7 +113,19 @@ struct StudioView: View {
                 let n = jobs.filter(\.isActive).count
                 Text(n > 0 ? "\(n) job(s) still run or wait, they will wait for the next start." : "The LLM comes back on the Sparks in about 3 min.")
             }
-            .sheet(item: $viewing) { v in StudioViewer(job: v.job, output: v.output).dsSheet() }
+            .sheet(item: $viewing) { v in StudioViewer(job: v.job, output: v.output, run: v.run).dsSheet() }
+            .task(id: filter) {
+                guard filter == Studio.Filter.bench.rawValue else { return }
+                await loadBench()
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(10))
+                    if bench?.running == true { await loadBench() }
+                }
+            }
+            .confirmationDialog("Delete this result and its files?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
+                                titleVisibility: .visible, presenting: confirmDelete) { j in
+                Button("Delete", role: .destructive) { Task { await act(nil) { try await Studio.delete(store.rpc, id: j.id) } } }
+            }
         }
     }
 
@@ -104,14 +134,14 @@ struct StudioView: View {
     private func load(all: Bool) async {
         #if DEBUG
         if Demo.isOn {
-            state = Demo.studioState; catalog = Demo.studioCatalog; jobs = Demo.studioJobs; total = jobs.count
+            state = Demo.studioState; catalog = Demo.studioCatalog; jobs = Demo.studioJobs + Demo.studioMoreJobs; total = jobs.count
             if draft == nil { pickTab(tab) }
             return
         }
         #endif
         do {
             async let s = Studio.state(store.rpc)
-            async let j = Studio.jobs(store.rpc)
+            async let j = Studio.jobs(store.rpc, limit: limit)
             if all || catalog == nil {
                 let c = try await Studio.catalog(store.rpc)
                 catalog = c
@@ -541,156 +571,194 @@ struct StudioView: View {
         notice = "Settings copied to the composer."
     }
 
-    /// An output image as the start image of an edit or a video.
-    private func useAsInput(_ j: Studio.Job, _ o: Studio.Output, tab next: Studio.Tab) async {
-        guard let c = catalog, let target = c.presets(in: next).first(where: { $0.uncensored == (catalog?.presets.first { $0.id == j.preset }?.uncensored ?? false) }) ?? c.presets(in: next).first else { return }
-        tab = next.rawValue
-        draft = draft?.switched(to: target) ?? Studio.Draft(target)
-        if next == .edit { draft?.prompt = "" }
-        #if DEBUG
-        if Demo.isOn { draft?.image = "demo-upload"; return }
-        #endif
-        do {
-            let url = try await Studio.file(store.rpc, id: o.id, filename: o.filename)
-            let data = try Data(contentsOf: url)
-            let type = ["image/png", "image/jpeg", "image/webp"].contains(o.mediaType) ? o.mediaType : "image/png"
-            await setStartImage(data, mediaType: type)
-        } catch let e { error = e.localizedDescription }
+    // MARK: Queue
+
+    /// What runs or waits, oldest first, and the failed or cancelled jobs not cleared yet.
+    @ViewBuilder private var queueSection: some View {
+        let q = Studio.Queue(jobs, cleared: cleared)
+        if !q.isEmpty {
+            Section {
+                ForEach(q.rows) { j in
+                    StudioQueueRow(job: j,
+                                   cancel: { Task { await act(nil) { try await Studio.cancel(store.rpc, id: j.id) } } },
+                                   retry: { Task { await retry(j) } },
+                                   clear: { cleared = Studio.clear([j.id], from: cleared, jobs: jobs) })
+                }
+            } header: {
+                HStack {
+                    Text("Queue · \(q.running) running · \(q.waiting) waiting")
+                    Spacer()
+                    if !q.ended.isEmpty {
+                        Button("Clear finished") { cleared = Studio.clear(q.ended.map(\.id), from: cleared, jobs: jobs) }
+                            .font(Typo.footnote)
+                            .accessibilityIdentifier("studio.queue.clearAll")
+                    }
+                }
+            }
+            .accessibilityIdentifier("studio.queue")
+        }
+    }
+
+    private func retry(_ j: Studio.Job) async {
+        var body = j.retryBody
+        if state?.isOff == true && state?.controls == true, case .object(var o) = body { o["autoStart"] = true; body = .object(o) }
+        await act("\(j.label) queued.") { _ = try await Studio.create(store.rpc, body) }
+        cleared = Studio.clear([j.id], from: cleared, jobs: jobs)
     }
 
     // MARK: Gallery
 
     @ViewBuilder private var gallery: some View {
+        let all = Studio.entries(jobs)
+        let f = Studio.Filter(rawValue: filter) ?? .all
+        let shown = Studio.shown(all, filter: f, query: query)
         Section {
-            if jobs.isEmpty {
-                Text("Nothing here yet. Type a prompt above and press Generate.").foregroundStyle(Theme.secondary)
-            }
-            #if os(macOS)
-            // The web's gallery: a grid of tiles.
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: metrics.available <= 760 ? 2 : 4), spacing: 10) {
-                ForEach(jobs) { j in tile(j).contextMenu { jobMenu(j) } }
-            }
-            #else
-            ForEach(jobs) { j in
-                jobRow(j)
-                    .swipeActions(edge: .trailing) {
-                        if j.isActive {
-                            Button("Cancel") { Task { await act(nil) { try await Studio.cancel(store.rpc, id: j.id) } } }.tint(Theme.warn)
-                        } else {
-                            Button("Delete", role: .destructive) { Task { await act(nil) { try await Studio.delete(store.rpc, id: j.id) } } }
-                        }
+            StudioFilterChips(counts: { Studio.count(all, $0) }, selection: $filter)
+                .accessibilityIdentifier("studio.filter")
+            if f == .bench {
+                StudioBenchRows(bench: bench, note: benchNote, starting: benchStarting, pick: $benchPick,
+                                start: { Task { await startBench() } },
+                                open: { run, c, name, o in openBench(run, c, name, o) })
+            } else {
+                HStack(spacing: Space.s) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.tertiary)
+                    TextField("Search prompts", text: $query)
+                        .accessibilityIdentifier("studio.search")
+                    if !query.isEmpty {
+                        Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.tertiary) }
+                            .buttonStyle(.borderless).accessibilityLabel("Clear the search")
                     }
-                    .contextMenu { jobMenu(j) }
+                }
+                if shown.isEmpty {
+                    Text(all.outputs.isEmpty && f != .input ? "Nothing here yet. Type a prompt above and press Generate." : "Nothing matches.")
+                        .foregroundStyle(Theme.secondary)
+                }
+                #if os(macOS)
+                // The web's gallery: a grid of tiles.
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: metrics.available <= 760 ? 2 : 4), spacing: 10) {
+                    ForEach(shown) { e in tile(e).contextMenu { entryMenu(e) } }
+                }
+                #else
+                ForEach(shown) { e in
+                    StudioEntryRow(entry: e)
+                        .onTapGesture { open(e) }
+                        .swipeActions(edge: .trailing) {
+                            if !e.isInput { Button("Delete", role: .destructive) { confirmDelete = e.job } }
+                        }
+                        .contextMenu { entryMenu(e) }
+                }
+                #endif
+                if total > jobs.count {
+                    Button("Show more") { limit += 60; Task { await load(all: false) } }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("studio.showMore")
+                }
             }
-            #endif
         } header: {
             Text(total > jobs.count ? "Your images and videos (latest \(jobs.count) of \(total))" : "Your images and videos")
         }
     }
 
+    private func open(_ e: Studio.Entry) {
+        viewing = Viewing(job: e.job, output: e.output)
+    }
+
+    private func openBench(_ run: Studio.BenchRun, _ c: Studio.BenchCase, _ name: String, _ o: Studio.Output) {
+        let v = c.variants[name]
+        guard let job = Studio.Job(["id": .string("bench-\(c.id)-\(name)"), "preset": .string(c.preset),
+                                    "label": .string("\(c.title) · \(Studio.variantLabel(name))"),
+                                    "params": ["prompt": .string(v?.prompt ?? c.idea)]]) else { return }
+        viewing = Viewing(job: job, output: o, run: run.run)
+    }
+
     #if os(macOS)
-    /// A gallery tile: the picture (or its state), the prompt and status under it.
-    private func tile(_ j: Studio.Job) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Group {
-                if let o = j.cover {
-                    StudioThumb(id: o.id, filename: o.filename, kind: o.kind)
-                } else {
-                    Theme.sunken.overlay {
-                        if j.isActive { ProgressView() } else {
-                            Image(systemName: j.state == "failed" ? "exclamationmark.triangle" : j.kind == "video" ? "film" : "photo")
-                                .font(.ui(size: 20)).foregroundStyle(Theme.tertiary)
-                        }
-                    }
+    /// A gallery tile: the picture, the prompt and how it was made under it.
+    private func tile(_ e: Studio.Entry) -> some View {
+        let j = e.job
+        return VStack(alignment: .leading, spacing: 6) {
+            StudioThumb(id: e.output.id, filename: e.output.filename, kind: e.output.kind)
+                .frame(maxWidth: .infinity).aspectRatio(4 / 3, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(alignment: .center) {
+                    if e.output.kind == "video" { Image(systemName: "play.circle.fill").font(.ui(size: 28)).foregroundStyle(.white).shadow(radius: 3) }
                 }
-            }
-            .frame(maxWidth: .infinity).aspectRatio(4 / 3, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(alignment: .center) {
-                if j.cover?.kind == "video" { Image(systemName: "play.circle.fill").font(.ui(size: 28)).foregroundStyle(.white).shadow(radius: 3) }
-            }
-            .overlay(alignment: .bottom) {
-                if j.state == "running", let p = j.progress {
-                    ProgressView(value: min(max(p, 0), 1)).tint(Theme.brand).padding(8)
-                }
-            }
             Text(j.prompt.isEmpty ? j.label : j.prompt).font(.ui(size: 12)).foregroundStyle(Theme.ink).lineLimit(2)
-            HStack(spacing: 4) {
-                if j.isActive { StatusDot(color: Theme.warn, pulsing: true) }
-                Text([j.label, j.status].joined(separator: " · ")).font(.ui(size: 11))
-                    .foregroundStyle(j.state == "failed" ? Theme.danger : j.isActive ? Theme.warnText : Theme.tertiary).lineLimit(1)
-            }
+            Text(e.isInput ? "Start image of \(j.label)" : [j.label, j.status].joined(separator: " · "))
+                .font(.ui(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1)
         }
         .contentShape(Rectangle())
-        .onTapGesture { if let o = j.cover { viewing = Viewing(job: j, output: o) } }
+        .onTapGesture { open(e) }
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("studio.job.\(j.id)")
+        .accessibilityIdentifier("studio.entry.\(e.key)")
     }
     #endif
 
-    private func jobRow(_ j: Studio.Job) -> some View {
-        HStack(alignment: .top, spacing: Space.m) {
-            Group {
-                if let o = j.cover {
-                    StudioThumb(id: o.id, filename: o.filename, kind: o.kind)
-                } else {
-                    Theme.sunken.overlay {
-                        if j.isActive { ProgressView() } else {
-                            Image(systemName: j.state == "failed" ? "exclamationmark.triangle" : j.kind == "video" ? "film" : "photo")
-                                .foregroundStyle(Theme.secondary)
-                        }
-                    }
-                }
-            }
-            .frame(width: 64, height: 64)
-            .clipShape(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
-            .overlay(alignment: .bottomTrailing) {
-                if j.cover?.kind == "video" {
-                    Image(systemName: "play.circle.fill").foregroundStyle(.white).shadow(radius: 2).padding(3)
-                }
-            }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(j.prompt.isEmpty ? j.label : j.prompt).font(Typo.callout).lineLimit(2)
-                Text([j.label, j.fromChat ? "from a chat" : nil, j.pair ? "on both Sparks" : nil].compactMap { $0 }.joined(separator: " · "))
-                    .font(Typo.footnote).foregroundStyle(Theme.secondary).lineLimit(1)
-                HStack(spacing: Space.xs) {
-                    if j.isActive { StatusDot(color: Theme.warn, pulsing: true) }
-                    Text(j.status).font(Typo.footnote)
-                        .foregroundStyle(j.state == "failed" ? Theme.danger : j.isActive ? Theme.warnText : Theme.secondary)
-                }
-                if j.state == "running", let p = j.progress { ProgressView(value: min(max(p, 0), 1)).tint(Theme.brand) }
-                if !j.notice.isEmpty && j.isActive { Text(j.notice).font(Typo.footnote).foregroundStyle(Theme.secondary).lineLimit(3) }
-                if !j.error.isEmpty { Text(j.error).font(Typo.footnote).foregroundStyle(Theme.danger).lineLimit(4) }
-            }
-            Spacer(minLength: 0)
+    @ViewBuilder private func entryMenu(_ e: Studio.Entry) -> some View {
+        let j = e.job
+        Button("Open", systemImage: "eye") { open(e) }
+        if !e.isInput { Button("Reuse settings", systemImage: "arrow.uturn.up") { reuse(j) } }
+        if e.isImage {
+            Button("Use as start image", systemImage: "photo.badge.arrow.down") { Task { await useEntry(e, tab: nil) } }
+            Button("Edit this image", systemImage: "pencil") { Task { await useEntry(e, tab: .edit) } }
+            Button("Animate this image", systemImage: "film") { Task { await useEntry(e, tab: .videoImage) } }
         }
-        .padding(.vertical, Space.xxs)
-        .contentShape(Rectangle())
-        .onTapGesture { if let o = j.cover { viewing = Viewing(job: j, output: o) } }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("studio.job.\(j.id)")
+        if !e.isInput {
+            Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = j }
+        }
     }
 
-    @ViewBuilder private func jobMenu(_ j: Studio.Job) -> some View {
-        if let o = j.cover { Button("Open", systemImage: "eye") { viewing = Viewing(job: j, output: o) } }
-        Button("Reuse settings", systemImage: "arrow.uturn.up") { reuse(j) }
-        if j.state == "failed" || j.state == "cancelled" {
-            Button("Retry", systemImage: "arrow.clockwise") {
-                let auto = state?.isOff == true && state?.controls == true
-                var body = j.retryBody
-                if auto, case .object(var o) = body { o["autoStart"] = true; body = .object(o) }
-                Task { await act("\(j.label) queued.") { _ = try await Studio.create(store.rpc, body) } }
-            }
+    /// An image of the gallery as the start image: a start image is used as it is,
+    /// an output is uploaded again (outputs and start images are separate files).
+    /// `tab` nil keeps the current model when it takes a start image, else opens Edit.
+    private func useEntry(_ e: Studio.Entry, tab next: Studio.Tab?) async {
+        let current = draft?.preset
+        let target = next ?? (current?.image == true ? current!.tab : .edit)
+        if next != nil || current?.image != true {
+            guard let c = catalog else { return }
+            let uncensored = c.presets.first { $0.id == e.job.preset }?.uncensored ?? false
+            guard let p = c.presets(in: target).first(where: { $0.uncensored == uncensored }) ?? c.presets(in: target).first else { return }
+            tab = target.rawValue
+            draft = draft?.switched(to: p) ?? Studio.Draft(p)
+            if target == .edit { draft?.prompt = "" }
         }
-        if let o = j.outputs.first(where: { $0.kind == "image" }) {
-            Button("Edit this image", systemImage: "pencil") { Task { await useAsInput(j, o, tab: .edit) } }
-            Button("Make a video from it", systemImage: "film") { Task { await useAsInput(j, o, tab: .videoImage) } }
+        if e.isInput {
+            imageData = nil
+            draft?.image = e.output.id
+            notice = "Start image set."
+            return
         }
-        if j.isActive {
-            Button("Cancel", systemImage: "xmark") { Task { await act(nil) { try await Studio.cancel(store.rpc, id: j.id) } } }
-        } else {
-            Button("Delete", systemImage: "trash", role: .destructive) { Task { await act(nil) { try await Studio.delete(store.rpc, id: j.id) } } }
-        }
+        #if DEBUG
+        if Demo.isOn { draft?.image = "demo-upload"; notice = "Start image set."; return }
+        #endif
+        do {
+            let url = try await Studio.file(store.rpc, id: e.output.id, filename: e.output.filename)
+            let data = try Data(contentsOf: url)
+            let type = ["image/png", "image/jpeg", "image/webp"].contains(e.output.mediaType) ? e.output.mediaType : "image/png"
+            await setStartImage(data, mediaType: type)
+            if draft?.image != nil { notice = "Start image set." }
+        } catch let err { error = err.localizedDescription }
+    }
+
+    // MARK: Test set
+
+    private func loadBench() async {
+        #if DEBUG
+        if Demo.isOn { bench = Demo.studioBench; return }
+        #endif
+        do { bench = try await Studio.bench(store.rpc) } catch let e { benchNote = e.localizedDescription }
+    }
+
+    private func startBench() async {
+        benchStarting = true
+        defer { benchStarting = false }
+        #if DEBUG
+        if Demo.isOn { benchNote = "Test set started. It starts the studio if it is off; allow about 30 minutes."; return }
+        #endif
+        do {
+            try await Studio.runBench(store.rpc)
+            benchNote = "Test set started. It starts the studio if it is off; allow about 30 minutes."
+            await loadBench()
+        } catch let e { benchNote = e.localizedDescription }
     }
 }
 
@@ -709,6 +777,8 @@ struct StudioThumb: View {
     var id: String
     var filename: String
     var kind: String
+    /// A test set run: the file comes from the run, not from the jobs.
+    var run: String? = nil
     @Environment(HarnessStore.self) private var store
     @State private var image: UIImage?
 
@@ -721,7 +791,7 @@ struct StudioThumb: View {
             #if DEBUG
             if Demo.isOn { return }
             #endif
-            guard image == nil, let url = try? await Studio.file(store.rpc, id: id, filename: filename) else { return }
+            guard image == nil, let url = try? await Studio.anyFile(store.rpc, run: run, id: id, filename: filename) else { return }
             image = kind == "video" ? await StudioThumb.frame(url) : UIImage(contentsOfFile: url.path)
         }
     }
@@ -743,6 +813,8 @@ struct StudioThumb: View {
 struct StudioViewer: View {
     var job: Studio.Job
     var output: Studio.Output
+    /// A test set run: the file comes from the run, not from the jobs.
+    var run: String? = nil
     @Environment(HarnessStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var url: URL?
@@ -786,7 +858,7 @@ struct StudioViewer: View {
             if Demo.isOn { error = "Demo: no file."; return }
             #endif
             do {
-                let u = try await Studio.file(store.rpc, id: output.id, filename: output.filename)
+                let u = try await Studio.anyFile(store.rpc, run: run, id: output.id, filename: output.filename)
                 url = u
                 if output.kind == "image" { image = UIImage(contentsOfFile: u.path) } else { player = AVPlayer(url: u) }
             } catch let e { error = e.localizedDescription }

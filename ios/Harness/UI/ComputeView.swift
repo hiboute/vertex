@@ -35,6 +35,14 @@ struct ComputeView: View {
     @State private var candidateName = ""
     @State private var candidateModel = ""
     @State private var candidateSystem = ""
+    @State private var candidateMaxTokens = 2048
+    /// A fixture whose captured system prompt the candidate uses instead of `candidateSystem`.
+    @State private var candidateFixtureId = ""
+    /// The fixture or candidate being edited (its id and revision go with the save).
+    @State private var editingFixture: JSONValue?
+    @State private var editingCandidate: JSONValue?
+    /// The session to capture as a fixture.
+    @State private var captureSource = ""
     @State private var pickedFixtures: Set<String> = []
     @State private var pickedCandidates: Set<String> = []
     @State private var jobName = "Model comparison"
@@ -316,10 +324,15 @@ struct ComputeView: View {
                     }
                 }
                 .contextMenu {
+                    Button("Edit") { editFixture(f) }
                     Button("Add to the test set") { Task { await act(["action": "fixture.toTestSet", "id": .string(id)]) } }
+                        .disabled(f["checks"]?.array?.isEmpty ?? true)
                     Button("Delete", role: .destructive) { Task { await act(["action": "fixture.delete", "id": .string(id)]) } }
                 }
-                .swipeActions { Button("Delete", role: .destructive) { Task { await act(["action": "fixture.delete", "id": .string(id)]) } } }
+                .swipeActions {
+                    Button("Delete", role: .destructive) { Task { await act(["action": "fixture.delete", "id": .string(id)]) } }
+                    Button("Edit") { editFixture(f) }.tint(Theme.brand)
+                }
             }
             if fixtures.isEmpty { Text("No fixture yet.").font(Typo.footnote).foregroundStyle(Theme.secondary) }
         } header: { Text("Fixtures") }
@@ -332,7 +345,14 @@ struct ComputeView: View {
                         Text("\(c["provider"]?.string ?? "")/\(c["model"]?.string ?? "")").font(Typo.caption).foregroundStyle(Theme.secondary)
                     }
                 }
-                .swipeActions { Button("Delete", role: .destructive) { Task { await act(["action": "candidate.delete", "id": .string(id)]) } } }
+                .contextMenu {
+                    Button("Edit") { editCandidate(c) }
+                    Button("Delete", role: .destructive) { Task { await act(["action": "candidate.delete", "id": .string(id)]) } }
+                }
+                .swipeActions {
+                    Button("Delete", role: .destructive) { Task { await act(["action": "candidate.delete", "id": .string(id)]) } }
+                    Button("Edit") { editCandidate(c) }.tint(Theme.brand)
+                }
             }
             if candidates.isEmpty { Text("No candidate yet.").font(Typo.footnote).foregroundStyle(Theme.secondary) }
         } header: { Text("Candidates") }
@@ -375,33 +395,117 @@ struct ComputeView: View {
             }
             Button("Add check") { checks.append(Check()) }.disabled(checks.count >= 30)
             Button("Save fixture") {
+                var body: [String: JSONValue] = ["action": "fixture.save", "name": .string(fixtureName), "prompt": .string(fixturePrompt),
+                                                 "context": .string(fixtureContext), "checks": checksJSON]
+                if let e = editingFixture { body["id"] = e["id"] ?? .null; body["revision"] = e["revision"] ?? .null }
+                Task { if await act(body) { resetFixture() } }
+            }
+            .disabled(busy || fixtureName.isEmpty || fixturePrompt.isEmpty)
+            if editingFixture != nil { Button("Cancel edit") { resetFixture() } }
+        } header: { Text(editingFixture != nil ? "Edit fixture" : "Create a regression fixture") } footer: { Text("Replays send these observations as text. They never execute recorded tools.") }
+        Section {
+            Picker("Session", selection: $captureSource) {
+                Text("Choose").tag("")
+                ForEach(recentSessions) { r in Text(r.displayTitle).lineLimit(1).tag(r.id) }
+            }
+            .accessibilityIdentifier("compute.captureSession")
+            Button("Capture session with these checks") {
                 Task {
-                    if await act(["action": "fixture.save", "name": .string(fixtureName), "prompt": .string(fixturePrompt), "context": .string(fixtureContext),
-                                  "checks": .array(checks.map { .object(["kind": .string($0.kind), "value": .string($0.value)]) })]) {
-                        fixtureName = ""; fixturePrompt = ""; fixtureContext = ""; checks = [Check()]
+                    if await act(["action": "fixture.fromSession", "sessionId": .string(captureSource),
+                                  "name": .string(fixtureName.isEmpty ? "Captured session" : fixtureName), "checks": checksJSON]) {
+                        captureSource = ""
                     }
                 }
             }
-            .disabled(busy || fixtureName.isEmpty || fixturePrompt.isEmpty)
-        } header: { Text("Create a regression fixture") } footer: { Text("Replays send these observations as text. They never execute recorded tools.") }
+            .disabled(busy || captureSource.isEmpty)
+        } header: { Text("Capture from session") } footer: {
+            Text("Capture copies the latest text prompt, subsequent text tool observations, and the current system prompt into your private fixture. Review for secrets before sharing.")
+        }
         Section {
             TextField("Name", text: $candidateName)
             Picker("Model", selection: $candidateModel) {
                 Text("Choose").tag("")
                 ForEach(Array(models.enumerated()), id: \.offset) { _, m in Text(m["name"]?.string ?? m["model"]?.string ?? "").tag(key(m)) }
-            }
-            TextField("System prompt (optional)", text: $candidateSystem, axis: .vertical).lineLimit(1...6)
-            Button("Save candidate") {
-                let m = models.first { key($0) == candidateModel }
-                Task {
-                    if await act(["action": "candidate.save", "name": .string(candidateName), "provider": m?["provider"] ?? "litellm",
-                                  "model": m?["model"] ?? "spark", "system": .string(candidateSystem), "maxTokens": 2048, "fixtureId": ""]) {
-                        candidateName = ""; candidateSystem = ""
-                    }
+                // An edited candidate's model that the server no longer lists.
+                if !candidateModel.isEmpty, !models.contains(where: { key($0) == candidateModel }) {
+                    Text(candidateModel.replacingOccurrences(of: "\n", with: "/")).tag(candidateModel)
                 }
             }
+            let snapshots = fixtures.filter { !($0.at("source.systemSnapshot")?.string ?? "").isEmpty }
+            Picker("Preset instructions", selection: $candidateFixtureId) {
+                Text("Write instructions below").tag("")
+                ForEach(Array(snapshots.enumerated()), id: \.offset) { _, f in
+                    Text("Snapshot from \(f["name"]?.string ?? "a fixture")").tag(f["id"]?.string ?? "")
+                }
+            }
+            .accessibilityIdentifier("compute.presetInstructions")
+            if candidateFixtureId.isEmpty {
+                TextField("System instructions (optional)", text: $candidateSystem, axis: .vertical).lineLimit(1...6)
+            } else {
+                Text("Uses the selected session’s recorded system prompt. This compares instruction snapshots; tools stay disabled.")
+                    .font(Typo.footnote).foregroundStyle(Theme.secondary)
+            }
+            Stepper(value: $candidateMaxTokens, in: 64...32768, step: 256) {
+                HStack {
+                    Text("Maximum output tokens")
+                    Spacer()
+                    TextField("2048", value: $candidateMaxTokens, format: .number)
+                        .multilineTextAlignment(.trailing).frame(maxWidth: 90)
+                        #if os(iOS)
+                        .keyboardType(.numberPad)
+                        #endif
+                }
+            }
+            .accessibilityIdentifier("compute.maxTokens")
+            Button("Save candidate") {
+                let m = models.first { key($0) == candidateModel }
+                let parts = candidateModel.split(separator: "\n", maxSplits: 1).map(String.init)
+                var body: [String: JSONValue] = [
+                    "action": "candidate.save", "name": .string(candidateName),
+                    "provider": m?["provider"] ?? .string(parts.first ?? "litellm"),
+                    "model": m?["model"] ?? .string(parts.count > 1 ? parts[1] : "spark"),
+                    "system": .string(candidateSystem), "maxTokens": .number(Double(min(max(candidateMaxTokens, 64), 32768))),
+                    "fixtureId": .string(candidateFixtureId),
+                ]
+                if let e = editingCandidate { body["id"] = e["id"] ?? .null; body["revision"] = e["revision"] ?? .null }
+                Task { if await act(body) { resetCandidate() } }
+            }
             .disabled(busy || candidateName.isEmpty || candidateModel.isEmpty)
-        } header: { Text("Create a candidate") }
+            if editingCandidate != nil { Button("Cancel edit") { resetCandidate() } }
+        } header: { Text(editingCandidate != nil ? "Edit candidate" : "Create a candidate") }
+    }
+
+    private var checksJSON: JSONValue {
+        .array(checks.map { .object(["kind": .string($0.kind), "value": .string($0.kind == "json" ? "" : $0.value)]) })
+    }
+
+    /// Fills the fixture form with `f`; Save then replaces it (its revision guards against a concurrent change).
+    private func editFixture(_ f: JSONValue) {
+        editingFixture = f
+        fixtureName = f["name"]?.string ?? ""
+        fixturePrompt = f["prompt"]?.string ?? ""
+        fixtureContext = f["context"]?.string ?? ""
+        let list = (f["checks"]?.array ?? []).map { Check(kind: $0["kind"]?.string ?? "contains", value: $0["value"]?.string ?? "") }
+        checks = list.isEmpty ? [Check()] : list
+    }
+
+    private func resetFixture() {
+        editingFixture = nil
+        fixtureName = ""; fixturePrompt = ""; fixtureContext = ""; checks = [Check()]
+    }
+
+    private func editCandidate(_ c: JSONValue) {
+        editingCandidate = c
+        candidateName = c["name"]?.string ?? ""
+        candidateModel = "\(c["provider"]?.string ?? "litellm")\n\(c["model"]?.string ?? "")"
+        candidateSystem = c["system"]?.string ?? ""
+        candidateMaxTokens = c["maxTokens"]?.int ?? 2048
+        candidateFixtureId = ""
+    }
+
+    private func resetCandidate() {
+        editingCandidate = nil
+        candidateName = ""; candidateSystem = ""; candidateMaxTokens = 2048; candidateFixtureId = ""
     }
 
     private func historyRow(_ r: JSONValue, sub: String) -> some View {
@@ -536,7 +640,12 @@ struct ComputeView: View {
 
     private func load() async {
         #if DEBUG
-        if Demo.isOn { state = Demo.compute; return }
+        if Demo.isOn {
+            var o = Demo.compute.object ?? [:]
+            o["fixtures"] = .array((o["fixtures"]?.array ?? []) + Demo.computeFixtures)
+            state = .object(o)
+            return
+        }
         #endif
         do {
             state = try await store.rpc.http("GET", "api/compute-lab/state")
@@ -572,3 +681,14 @@ struct ComputeView: View {
         Nod.date(iso).map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "-"
     }
 }
+
+#if DEBUG
+extension Demo {
+    /// A fixture captured from a session, so the candidate form offers its system prompt.
+    static var computeFixtures: [JSONValue] {
+        [["id": "f2", "name": "Captured: triage an alert", "revision": 1, "prompt": "Triage the disk alert on gpu-2",
+          "checks": [["kind": "contains", "value": "disk"]],
+          "source": ["sessionId": "s2", "systemSnapshot": "You are the on-call assistant for the homelab."]]]
+    }
+}
+#endif

@@ -45,6 +45,8 @@ struct VoiceView: View {
     @State private var powerError: String?
     @State private var sendingStart = false
     @State private var sentAt: Date?
+    /// The Models card (download or delete Voicebox's models), as the web's Models button.
+    @State private var showModels = Demo.isOn
 
     private var voice: VoiceStudio.Voice? {
         guard let s = state else { return nil }
@@ -72,7 +74,7 @@ struct VoiceView: View {
 
     private var catalogOn: Bool { flags?.catalog == true }
     /// The queue shows once a creation was asked for.
-    private var showQueue: Bool { catalogOn && !(jobs?.jobs.isEmpty ?? true) }
+    private var showQueue: Bool { catalogOn && !VoiceStudio.queueShown(jobs).isEmpty }
 
     var body: some View {
         NavigationStack {
@@ -95,18 +97,27 @@ struct VoiceView: View {
                             VStack(alignment: .leading, spacing: 16) {
                                 // One card each, as the web's "Speak as" box and its history.
                                 VStack(alignment: .leading, spacing: 12) { speakSection(s, voice: v) }.macCard()
+                                if showModels { VStack(alignment: .leading, spacing: 10) { modelsSection(s) }.macCard() }
                                 if showQueue { VStack(alignment: .leading, spacing: 10) { queueSection }.macCard() }
                                 VStack(alignment: .leading, spacing: 10) { historySection(s) }.macCard()
                             }
                         }
                         #else
                         speakSection(s, voice: v).macCard()
+                        if showModels { modelsSection(s) }
                         if showQueue { queueSection }
                         historySection(s).macCard()
                         #endif
                     } else if !off, let s = state, s.voices.isEmpty {
                         Text(catalogOn ? "No voice yet. Record yours, or find one in the voice catalog, with +." : "No voice yet. Record yours with +.")
                             .foregroundStyle(Theme.secondary)
+                        if showModels {
+                            #if os(macOS)
+                            VStack(alignment: .leading, spacing: 10) { modelsSection(s) }.macCard()
+                            #else
+                            modelsSection(s)
+                            #endif
+                        }
                         if showQueue {
                             #if os(macOS)
                             VStack(alignment: .leading, spacing: 10) { queueSection }.macCard()
@@ -126,6 +137,9 @@ struct VoiceView: View {
             .toolbar { DoneToolbarItem() }
             .pageActions(refresh: { await load() }) {
                 if flags?.on == true && !off {
+                    Button { showModels.toggle() } label: { Image(systemName: showModels ? "shippingbox.fill" : "shippingbox") }
+                        .accessibilityLabel(showModels ? "Hide models" : "Models")
+                        .accessibilityIdentifier("voice.models")
                     Menu {
                         Button { recording = true } label: { Label("Record your voice", systemImage: "mic") }
                             .accessibilityIdentifier("voice.record")
@@ -178,6 +192,8 @@ struct VoiceView: View {
             .macPageHeader("Voice", subtitle: "Speak any text in a Voicebox voice, translated on the Sparks if you want.") {
                 // The iPhone's + in the toolbar: record your voice, or find one in the catalog and queue its creation.
                 if flags?.on == true && !off {
+                    Button { showModels.toggle() } label: { Label(showModels ? "Hide models" : "Models", systemImage: "shippingbox") }
+                        .accessibilityIdentifier("voice.models")
                     Button { recording = true } label: { Label("Record your voice", systemImage: "mic") }
                         .accessibilityIdentifier("voice.record")
                 }
@@ -193,7 +209,7 @@ struct VoiceView: View {
                     if off { await loadPower() }
                     let running = state?.takes.contains(where: \.isRunning) ?? false
                     let creating = jobs?.hasActive ?? false
-                    try? await Task.sleep(for: .seconds(off ? 4 : running ? 2 : creating ? 3 : 15))
+                    try? await Task.sleep(for: .seconds(off ? 4 : running ? 2 : showModels ? 2.5 : creating ? 3 : 15))
                 }
             }
             .onDisappear { player.stop() }
@@ -217,7 +233,7 @@ struct VoiceView: View {
                     .frame(width: 22, height: 22).background(Theme.brand, in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
                     Text(v.name).font(.ui(size: 13, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
-                    Text([v.language, v.engine.flatMap { VoiceStudio.engineNames[$0] ?? $0 }].compactMap { $0 }.joined(separator: " · "))
+                    Text([v.language, VoiceStudio.kindText(v), v.engine.flatMap { VoiceStudio.engineNames[$0] ?? $0 }].compactMap { $0 }.joined(separator: " · "))
                         .font(.ui(size: 11)).foregroundStyle(Theme.tertiary).lineLimit(1)
                     if let l = v.license {
                         Text("License: \(VoiceStudio.licenseName(l))")
@@ -247,6 +263,8 @@ struct VoiceView: View {
                 ForEach(s.voices) { Text($0.name).tag($0.id) }
             }
             .accessibilityIdentifier("voice.voice")
+            Text("\(VoiceStudio.name(v.language)) · \(VoiceStudio.kindText(v))").font(Typo.footnote).foregroundStyle(Theme.secondary)
+                .accessibilityIdentifier("voice.kind")
             if let l = v.license {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("License: \(VoiceStudio.licenseName(l))").font(Typo.footnote).foregroundStyle(Theme.secondary)
@@ -330,11 +348,16 @@ struct VoiceView: View {
                 #endif
                 .disabled(busy)
                 .accessibilityIdentifier("voice.delete")
+            VoiceSamplesRows(voice: v, player: player)
         } header: {
             Text("Speak as \(v.name)")
         } footer: {
-            Text("Voicebox · runs on a Spark's GPU. The first use of an engine loads its model.")
+            Text("Voicebox · \(s.device ?? "GPU") on a Spark. The first use of an engine loads its model.")
         }
+    }
+
+    private func modelsSection(_ s: VoiceStudio.State) -> some View {
+        VoiceModelsSection(models: s.models, reload: { await load() })
     }
 
     // MARK: Queue
@@ -342,7 +365,7 @@ struct VoiceView: View {
     /// The voice creations asked for, the latest first: waiting, being created, done or failed.
     @ViewBuilder private var queueSection: some View {
         Section {
-            ForEach(Array((jobs?.recent ?? []).prefix(6))) { j in jobRow(j) }
+            ForEach(VoiceStudio.queueShown(jobs)) { j in jobRow(j) }
         } header: {
             Text("Voice creation queue")
         } footer: {
@@ -378,7 +401,7 @@ struct VoiceView: View {
     private func jobDetail(_ j: VoiceStudio.CloneJob) -> String {
         var parts: [String] = []
         if let l = j.language { parts.append(l) }
-        if let l = j.license { parts.append(VoiceStudio.licenseName(l)) }
+        parts.append(j.license.map(VoiceStudio.licenseName) ?? "license unknown")
         if let c = j.catalogName, c != j.name { parts.append("from \(c)") }
         return parts.joined(separator: " · ")
     }
