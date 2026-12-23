@@ -406,6 +406,30 @@ struct Connector: Identifiable, Equatable {
     var oauthExpiresAt: Date?
     /// The whole record, for the editor.
     var raw: JSONValue = .null
+    /// The name people see (`title`), else the tool namespace.
+    var title = ""
+    /// A data URL or https address, from the marketplace entry it was added from.
+    var icon = ""
+    /// The marketplace entry it came from: `source.marketplace` and `source.id`.
+    var sourceMarketplace: String?
+    var sourceId: String?
+    var url = ""
+    var command = ""
+    var args: [String] = []
+    /// Stored header names (their values never reach the app).
+    var headerNames: [String] = []
+    /// `status.tools` with their hints and policies.
+    var toolList: [ConnectorTool] = []
+    /// The policy of tools without their own (`defaultPolicy`).
+    var defaultPolicy = "auto"
+    /// `status.auth`: required | expired | rejected, while the server waits for a sign-in or a key.
+    var authState: String?
+    /// Why the tool hints could not be read (`status.toolsError`).
+    var toolsError: String?
+    var nextRetryAt: Date?
+    /// The built-in GitHub connector signs in with the person's GitHub sign-in.
+    var githubSignedIn = false
+    var githubLogin = ""
 
     init?(_ v: JSONValue) {
         guard let id = v["id"]?.string else { return nil }
@@ -413,7 +437,10 @@ struct Connector: Identifiable, Equatable {
         raw = v
         name = v["name"]?.string ?? id
         transport = v["transport"]?.string ?? ""
-        target = v["url"]?.string ?? ([v["command"]?.string] + (v["args"]?.array ?? []).map(\.string)).compactMap { $0 }.joined(separator: " ")
+        // The host sends `url: ""` for a local command: its command line is the target then.
+        let address = v["url"]?.string ?? ""
+        target = !address.isEmpty ? address
+            : ([v["command"]?.string] + (v["args"]?.array ?? []).map(\.string)).compactMap { $0 }.joined(separator: " ")
         enabled = v["enabled"]?.bool ?? false
         state = v.at("status.state")?.string ?? (enabled ? "configured" : "disabled")
         if let a = v.at("status.tools")?.array { tools = a.count } else { tools = v.at("status.tools")?.int ?? 0 }
@@ -424,6 +451,54 @@ struct Connector: Identifiable, Equatable {
         retrying = v.at("status.retrying")?.bool ?? false
         attempts = v.at("status.attempts")?.int ?? 0
         oauthExpiresAt = Dates.parse(v.at("oauth.expiresAt"))
+        title = v["title"]?.string ?? ""
+        icon = v["icon"]?.string ?? ""
+        sourceMarketplace = v.at("source.marketplace")?.string
+        sourceId = v.at("source.id")?.string
+        url = v["url"]?.string ?? ""
+        command = v["command"]?.string ?? ""
+        args = (v["args"]?.array ?? []).compactMap(\.string)
+        headerNames = (v["headers"]?.object ?? [:]).keys.sorted()
+        toolList = (v.at("status.tools")?.array ?? []).compactMap(ConnectorTool.init)
+        defaultPolicy = v["defaultPolicy"]?.string ?? "auto"
+        authState = v.at("status.auth")?.string
+        toolsError = v.at("status.toolsError")?.string
+        nextRetryAt = Dates.parse(v.at("status.nextRetryAt"))
+        githubSignedIn = v.at("github.signedIn")?.bool ?? false
+        githubLogin = v.at("github.login")?.string ?? ""
+    }
+
+    /// The title people see: the connector's title, else its tool namespace.
+    var displayTitle: String { title.isEmpty ? name : title }
+    var isGitHub: Bool { raw["auth"]?.string == "github" }
+    var isLocal: Bool { transport == "stdio" }
+
+    /// "From a marketplace · mcp.example.com", "Local command · npx", as the web's subtitle.
+    var subtitle: String {
+        let place = isLocal ? command : (URL(string: url)?.host() ?? url)
+        if isGitHub { return "Your GitHub sign-in · " + (isLocal ? "Local command" : place) }
+        let kind = sourceMarketplace != nil ? "From a marketplace" : isLocal ? "Local command" : "Custom connector"
+        return place.isEmpty ? kind : "\(kind) · \(place)"
+    }
+
+    /// The detail page's Sign-in line.
+    var signInText: String {
+        if oauth {
+            guard oauthConnected else { return "Not signed in" }
+            return "Signed in with OAuth" + (oauthExpiresAt.map { " · renews " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "")
+        }
+        if isGitHub {
+            return githubSignedIn ? "Your GitHub sign-in (\(githubLogin.isEmpty ? "GitHub" : githubLogin))"
+                : "Not signed in to GitHub. Sign in from Add workspace, Clone from GitHub."
+        }
+        return headerNames.isEmpty ? "No sign-in" : "API key or headers"
+    }
+
+    /// Whether this connector was added from `item` (same entry, or the same server address).
+    func matches(_ item: ConnectorMarketItem) -> Bool {
+        if sourceId == item.itemId && sourceMarketplace == item.marketplace { return true }
+        func bare(_ s: String) -> String { s.hasSuffix("/") ? String(s.dropLast()) : s }
+        return !url.isEmpty && bare(url) == bare(item.url)
     }
 
     /// "Authorized · expires …" or "Not authorized", as the web's card.
@@ -454,30 +529,55 @@ struct Connector: Identifiable, Equatable {
 }
 
 /// An MCP connector being added or edited: the web editor's fields, sent as its
-/// `Payload`. Env and header values come back masked; the mask sent back
-/// unchanged keeps the stored value.
+/// `Payload`. Env, header and client-secret values come back masked; the mask
+/// sent back unchanged keeps the stored value.
 struct ConnectorDraft: Identifiable, Equatable {
     struct Pair: Identifiable, Equatable { var id = UUID(); var key: String; var value: String }
+    /// The web form's two steps for a custom connector: its URL first (checked
+    /// with `POST detect`), then the details.
+    enum Stage: Equatable { case url, details }
 
     static let mask = "••••••••"
+    static let headerNamePattern = "^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$"
 
     var id: String?
+    var stage = Stage.details
+    /// The name people see (`title`).
+    var title = ""
+    /// The tool namespace (`name`): tools are `mcp__<name>__<tool>`.
     var name = ""
+    /// A new draft's namespace follows its title until it is typed in.
+    var nameTouched = true
     var transport = "stdio"
     var command = ""
     var args = ""
     var env: [Pair] = []
     var cwd = ""
     var url = ""
+    /// The sign-in method: oauth | bearer | header | none | github. Bearer and
+    /// header are a new connector's API key, sent as a header; stored they are `none`.
     var auth = "none"
+    /// A new connector's API key and, for `header`, the header it goes in.
+    var key = ""
+    var headerName = ""
     var scopes = ""
+    /// The OAuth client: auto | dcr | cimd | custom (the person's own app).
+    var clientMode = "auto"
+    var clientId = ""
+    var clientSecret = ""
     var headers: [Pair] = []
     var timeoutMs = 60000
     var enabled = true
+    var icon = ""
+    /// `{ marketplace, id }` of the marketplace entry it was added from.
+    var source: JSONValue = .null
+    /// What `POST detect` found for the URL.
+    var detected: ConnectorDetection?
 
     init(_ v: JSONValue) {
         id = v["id"]?.string
         name = v["name"]?.string ?? ""
+        title = v["title"]?.string.flatMap { $0.isEmpty ? nil : $0 } ?? name
         transport = v["transport"]?.string ?? "stdio"
         command = v["command"]?.string ?? ""
         args = (v["args"]?.array ?? []).compactMap(\.string).joined(separator: "\n")
@@ -486,9 +586,41 @@ struct ConnectorDraft: Identifiable, Equatable {
         url = v["url"]?.string ?? ""
         auth = v["auth"]?.string ?? "none"
         scopes = (v["oauthScopes"]?.array ?? []).compactMap(\.string).joined(separator: " ")
+        clientMode = v.at("oauthClient.mode")?.string ?? "auto"
+        clientId = v.at("oauthClient.clientId")?.string ?? ""
+        clientSecret = v.at("oauthClient.clientSecret")?.string ?? ""
         headers = Self.pairs(v["headers"])
         timeoutMs = v["toolCallTimeoutMs"]?.int ?? 60000
         enabled = v["enabled"]?.bool ?? true
+        icon = v["icon"]?.string ?? ""
+        if let m = v.at("source.marketplace")?.string, let sid = v.at("source.id")?.string {
+            source = ["marketplace": .string(m), "id": .string(sid)]
+        }
+    }
+
+    /// Add custom connector: the server URL first, OAuth until the check says otherwise.
+    static func custom() -> ConnectorDraft {
+        var d = ConnectorDraft(.null)
+        d.stage = .url
+        d.transport = "streamable-http"
+        d.auth = "oauth"
+        d.nameTouched = false
+        return d
+    }
+
+    /// A marketplace entry, ready to check and add. Its namespace is the entry's
+    /// own when free, else one derived from its title.
+    init(item: ConnectorMarketItem, taken: [Connector]) {
+        self.init(.null)
+        transport = "streamable-http"
+        url = item.url
+        title = item.title
+        name = ConnectorNames.free(item.name, fallback: item.title.isEmpty ? item.itemId : item.title, taken: taken, own: nil)
+        nameTouched = !item.name.isEmpty
+        auth = item.auth
+        headerName = item.headerName
+        icon = item.icon
+        source = ["marketplace": .string(item.marketplace), "id": .string(item.itemId)]
     }
 
     private static func pairs(_ v: JSONValue?) -> [Pair] {
@@ -497,37 +629,123 @@ struct ConnectorDraft: Identifiable, Equatable {
 
     var isNew: Bool { id == nil }
     var isHTTP: Bool { transport == "streamable-http" || transport == "http" }
+    var isGitHub: Bool { auth == "github" }
+    /// The API key fields show only while adding: a stored key is one of the headers.
+    var asksForKey: Bool { isNew && isHTTP && (auth == "bearer" || auth == "header") }
+
+    /// The sign-in methods the form offers; GitHub only for the built-in GitHub connector.
+    var methods: [String] { ["oauth", "bearer", "header", "none"] + (isGitHub ? ["github"] : []) }
+
+    static func methodLabel(_ method: String) -> String {
+        switch method {
+        case "oauth": "OAuth (sign in in your browser)"
+        case "bearer": "API key (sent as Authorization: Bearer)"
+        case "header": "API key in another header"
+        case "github": "Your GitHub sign-in"
+        default: "No sign-in"
+        }
+    }
+
+    static func clientLabel(_ mode: String) -> String {
+        switch mode {
+        case "dcr": "Register Vertex automatically"
+        case "cimd": "Vertex's own client ID"
+        case "custom": "Your own OAuth app"
+        default: "Automatic (recommended)"
+        }
+    }
+
+    /// The web's hint under the OAuth client choice; `origin` is the server's public address.
+    func clientHint(origin: String) -> String {
+        switch clientMode {
+        case "dcr": return "The authorization server registers Vertex as a client the first time you connect."
+        case "cimd": return "The authorization server reads Vertex's client document at \(origin)/__mcp-connectors/oauth/client.json; it must be reachable from there."
+        case "custom": return "Create an OAuth app at the provider with the callback address \(origin)/__mcp-connectors/oauth/callback."
+        default: return "Registers automatically when the server allows it, else uses Vertex's client ID document."
+        }
+    }
+
+    /// While the namespace was not typed in, it follows the title.
+    mutating func titleChanged(taken: [Connector]) {
+        if !nameTouched { name = ConnectorNames.unique(title.isEmpty ? "connector" : title, taken: taken, own: id) }
+    }
+
+    /// Fill in what the server check found: the sign-in method, and a title and namespace when empty.
+    mutating func apply(_ found: ConnectorDetection, taken: [Connector]) {
+        detected = found
+        stage = .details
+        switch found.auth {
+        case "oauth": auth = "oauth"
+        case "key": auth = "bearer"
+        case "none": auth = "none"
+        default: break
+        }
+        if title.isEmpty {
+            let host = URL(string: url)?.host() ?? ""
+            let fromHost = host.replacingOccurrences(of: "^(www|mcp|api)\\.", with: "", options: .regularExpression)
+                .split(separator: ".").first.map(String.init) ?? ""
+            let suggested = found.serverTitle.isEmpty ? fromHost : found.serverTitle
+            title = suggested.prefix(1).uppercased() + suggested.dropFirst()
+        }
+        titleChanged(taken: taken)
+    }
 
     /// The web's checks, in its words.
     var problem: String? {
         if name.range(of: "^[A-Za-z0-9_-]{1,32}$", options: .regularExpression) == nil {
-            return "Name: 1-32 letters, digits, \"_\" or \"-\"."
+            return "Tool namespace: 1-32 letters, digits, \"_\" or \"-\"."
         }
         if isHTTP {
-            guard let u = URL(string: url), ["http", "https"].contains(u.scheme ?? "") else { return "URL: http:// or https://." }
+            guard let u = URL(string: url.trimmingCharacters(in: .whitespaces)), ["http", "https"].contains(u.scheme ?? "") else {
+                return "Enter an http:// or https:// address."
+            }
         } else if command.trimmingCharacters(in: .whitespaces).isEmpty {
             return "Command: the executable to spawn."
+        }
+        if asksForKey && key.trimmingCharacters(in: .whitespaces).isEmpty { return "Enter the API key." }
+        if asksForKey && auth == "header" && headerName.range(of: Self.headerNamePattern, options: .regularExpression) == nil {
+            return "Enter the header name."
+        }
+        if isHTTP && auth == "oauth" && clientMode == "custom" && clientId.trimmingCharacters(in: .whitespaces).isEmpty {
+            return "Enter your OAuth app's client ID."
         }
         if !(1000...600_000).contains(timeoutMs) { return "Tool call timeout: between 1000 and 600000." }
         return nil
     }
 
+    /// The namespace's holder among the other connectors, if any.
+    func holder(in taken: [Connector]) -> Connector? {
+        taken.first { $0.name == name && $0.id != id }
+    }
+
     var payload: JSONValue {
-        func dict(_ p: [Pair]) -> JSONValue {
-            .object(Dictionary(p.filter { !$0.key.trimmingCharacters(in: .whitespaces).isEmpty }
-                .map { ($0.key.trimmingCharacters(in: .whitespaces), JSONValue.string($0.value)) }, uniquingKeysWith: { $1 }))
+        func dict(_ p: [Pair]) -> [String: JSONValue] {
+            Dictionary(p.filter { !$0.key.trimmingCharacters(in: .whitespaces).isEmpty }
+                .map { ($0.key.trimmingCharacters(in: .whitespaces), JSONValue.string($0.value)) }, uniquingKeysWith: { $1 })
         }
-        return [
-            "name": .string(name), "transport": .string(transport),
+        var headerMap = isHTTP ? dict(headers) : [:]
+        if asksForKey {
+            let k = key.trimmingCharacters(in: .whitespaces)
+            if auth == "bearer" { headerMap["Authorization"] = .string("Bearer \(k)") } else { headerMap[headerName] = .string(k) }
+        }
+        let storedAuth = isGitHub ? "github" : isHTTP && auth == "oauth" ? "oauth" : "none"
+        let shownTitle = title.trimmingCharacters(in: .whitespaces)
+        var body: [String: JSONValue] = [
+            "name": .string(name), "title": .string(shownTitle.isEmpty ? name : shownTitle), "transport": .string(transport),
             "command": .string(isHTTP ? "" : command),
             "args": .array(isHTTP ? [] : args.split(separator: "\n").map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.map(JSONValue.string)),
-            "env": isHTTP ? .object([:]) : dict(env),
+            "env": isHTTP ? .object([:]) : .object(dict(env)),
             "cwd": .string(isHTTP ? "" : cwd),
-            "url": .string(isHTTP ? url : ""),
-            "headers": isHTTP ? dict(headers) : .object([:]),
-            "auth": .string(isHTTP ? auth : "none"),
-            "oauthScopes": .array(isHTTP && auth == "oauth" ? scopes.split(separator: " ").map { JSONValue.string(String($0)) } : []),
+            "url": .string(isHTTP ? url.trimmingCharacters(in: .whitespaces) : ""),
+            "headers": .object(headerMap),
+            "auth": .string(storedAuth),
+            "oauthScopes": .array(storedAuth == "oauth" ? scopes.split(separator: " ").map { JSONValue.string(String($0)) } : []),
+            "oauthClient": ["mode": .string(clientMode), "clientId": .string(clientId.trimmingCharacters(in: .whitespaces)),
+                            "clientSecret": .string(clientSecret)],
             "enabled": .bool(enabled), "toolCallTimeoutMs": .number(Double(timeoutMs)),
         ]
+        if !icon.isEmpty { body["icon"] = .string(icon) }
+        if !source.isNull { body["source"] = source }
+        return .object(body)
     }
 }

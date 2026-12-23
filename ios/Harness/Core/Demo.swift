@@ -11,10 +11,15 @@ enum Demo {
     /// `-HarnessDemoSteel http://127.0.0.1:PORT`: the demo's browser panel shows the
     /// native Steel browser against a local stand-in of the Steel plugin's routes.
     static var steelServer: URL? { UserDefaults.standard.string(forKey: "HarnessDemoSteel").flatMap(URL.init(string:)) }
+    /// `-HarnessDemoConnectorPage detail|market|registry|marketplaces|add`: the connectors screen opens
+    /// GitHub's page (tools and permissions), the marketplace (with a registry search), its
+    /// marketplaces, or Add custom connector.
+    static var connectorPage: String? { UserDefaults.standard.string(forKey: "HarnessDemoConnectorPage") }
     #else
     static let isOn = false
     static let screen: String? = nil
     static let steelServer: URL? = nil
+    static let connectorPage: String? = nil
     #endif
 
     static let chatId = "demo-chat"
@@ -157,17 +162,89 @@ enum Demo {
     ]
 
     static let connectors: [JSONValue] = [
-        ["id": "github", "name": "GitHub", "transport": "http", "url": "https://api.githubcopilot.com/mcp/", "auth": "oauth",
-         "oauth": ["enabled": true, "connected": true], "enabled": true, "status": ["state": "ready", "tools": 42]],
-        ["id": "linear", "name": "Linear", "transport": "http", "url": "https://mcp.linear.app/mcp", "auth": "oauth",
+        ["id": "github", "name": "GitHub", "title": "GitHub", "transport": "http", "url": "https://api.githubcopilot.com/mcp/", "auth": "oauth",
+         "oauth": ["enabled": true, "connected": true], "oauthClient": ["mode": "auto", "clientId": "", "clientSecret": ""],
+         "enabled": true, "defaultPolicy": "auto", "toolPolicy": ["delete_branch": "block", "merge_pull_request": "ask"],
+         "status": ["state": "ready", "tools": [
+            ["name": "mcp__GitHub__search_code", "raw": "search_code", "title": "Search code", "description": "Search code across GitHub repositories.",
+             "readOnly": true, "hasHints": true, "policy": "auto"],
+            ["name": "mcp__GitHub__get_pull_request", "raw": "get_pull_request", "title": "Get a pull request", "description": "Read a pull request, its checks and review comments.",
+             "readOnly": true, "hasHints": true, "policy": "always"],
+            ["name": "mcp__GitHub__list_issues", "raw": "list_issues", "title": "List issues", "description": "List the issues of a repository.",
+             "readOnly": true, "hasHints": true, "policy": "auto"],
+            ["name": "mcp__GitHub__create_issue", "raw": "create_issue", "title": "Create an issue", "description": "Open a new issue in a repository.",
+             "readOnly": false, "hasHints": true, "policy": "auto"],
+            ["name": "mcp__GitHub__merge_pull_request", "raw": "merge_pull_request", "title": "Merge a pull request", "description": "Merge a pull request into its base branch.",
+             "readOnly": false, "destructive": true, "hasHints": true, "policy": "ask"],
+            ["name": "mcp__GitHub__delete_branch", "raw": "delete_branch", "title": "", "description": "Delete a branch.",
+             "readOnly": false, "destructive": true, "hasHints": true, "policy": "block"],
+         ]]],
+        ["id": "linear", "name": "linear", "title": "Linear", "transport": "http", "url": "https://mcp.linear.app/mcp", "auth": "oauth",
+         "source": ["marketplace": "https://github.com/hiboute/vertex-plugins-public@market", "id": "linear"],
          "oauth": ["enabled": true, "connected": false], "enabled": true,
-         "status": ["state": "error", "tools": 0, "error": "Authorization required"]],
+         "status": ["state": "error", "tools": [], "error": "Authorization required", "auth": "required"]],
         ["id": "files", "name": "Files", "transport": "stdio", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem"],
          "enabled": false, "status": ["state": "disabled"]],
         ["id": "vault", "name": "vault", "transport": "streamable-http", "url": "https://vault.example/mcp", "auth": "none",
          "headers": ["Authorization": "••••••••"], "enabled": true,
-         "status": ["state": "error", "tools": 0, "error": "mcp-client(vault): initial connection or tool synchronization failed",
+         "status": ["state": "error", "tools": [], "error": "mcp-client(vault): initial connection or tool synchronization failed",
                     "retrying": true, "attempts": 3]],
+    ]
+
+    /// `GET /api/mcp-connectors/marketplace`: the built-in list with its groups, and one added by address.
+    static let connectorMarketplaces: JSONValue = ["marketplaces": [
+        ["url": "https://github.com/hiboute/vertex-plugins-public", "ref": "market", "name": "Vertex", "builtin": true, "empty": false,
+         "groups": [["id": "popular", "title": "Popular", "items": ["linear", "notion", "sentry", "stripe"]],
+                    ["id": "featured", "title": "Featured", "items": ["huggingface", "cloudflare"]]],
+         "items": [
+            ["id": "linear", "key": "https://github.com/hiboute/vertex-plugins-public@market#linear", "title": "Linear",
+             "description": "Find, create and update issues, projects and comments.", "publisher": "Linear",
+             "url": "https://mcp.linear.app/mcp", "auth": "oauth", "name": "linear"],
+            ["id": "notion", "key": "https://github.com/hiboute/vertex-plugins-public@market#notion", "title": "Notion",
+             "description": "Search and edit pages and databases in your workspace.", "publisher": "Notion",
+             "url": "https://mcp.notion.com/mcp", "auth": "oauth", "name": "notion"],
+            ["id": "sentry", "key": "https://github.com/hiboute/vertex-plugins-public@market#sentry", "title": "Sentry",
+             "description": "Read errors, traces and releases of your projects.", "publisher": "Sentry",
+             "url": "https://mcp.sentry.dev/mcp", "auth": "oauth"],
+            ["id": "stripe", "key": "https://github.com/hiboute/vertex-plugins-public@market#stripe", "title": "Stripe",
+             "description": "Look up customers, payments and subscriptions.", "publisher": "Stripe",
+             "url": "https://mcp.stripe.com", "auth": "bearer"],
+            ["id": "huggingface", "key": "https://github.com/hiboute/vertex-plugins-public@market#huggingface", "title": "Hugging Face",
+             "description": "Search models, datasets and Spaces.", "publisher": "Hugging Face",
+             "url": "https://huggingface.co/mcp", "auth": "none"],
+            ["id": "cloudflare", "key": "https://github.com/hiboute/vertex-plugins-public@market#cloudflare", "title": "Cloudflare docs",
+             "description": "Search the Cloudflare developer documentation.", "publisher": "Cloudflare",
+             "url": "https://docs.mcp.cloudflare.com/mcp", "auth": "none"],
+            ["id": "acme-search", "key": "https://github.com/hiboute/vertex-plugins-public@market#acme-search", "title": "Acme search",
+             "description": "Search the Acme knowledge base with an API key.", "publisher": "Acme",
+             "url": "https://search.acme.example/mcp", "auth": "header", "headerName": "X-API-Key"],
+         ]],
+        ["url": "https://github.com/acme/team-connectors", "ref": "", "name": "Team connectors", "builtin": false, "empty": false,
+         "groups": [], "items": [
+            ["id": "wiki", "key": "https://github.com/acme/team-connectors@#wiki", "title": "Team wiki",
+             "description": "The team's internal wiki.", "publisher": "Acme", "url": "https://wiki.acme.example/mcp", "auth": "oauth"],
+         ]],
+        ["url": "https://github.com/acme/old-list", "ref": "main", "name": "Old list", "builtin": false, "items": [], "groups": [],
+         "error": "HTTP 404 reading https://github.com/acme/old-list", "empty": false],
+    ]]
+
+    /// `GET /api/mcp-connectors/registry?q=…`: a page of the public MCP registry.
+    static let connectorRegistry: JSONValue = [
+        "items": [
+            ["id": "io.github.example/weather", "key": "registry#io.github.example/weather", "title": "Weather",
+             "description": "Forecasts and alerts for any place.", "publisher": "io.github.example",
+             "url": "https://weather.example.com/mcp", "auth": "oauth", "version": "1.2.0"],
+            ["id": "com.example/maps", "key": "registry#com.example/maps", "title": "Maps",
+             "description": "Places, routes and travel times.", "publisher": "com.example",
+             "url": "https://maps.example.com/mcp", "auth": "bearer", "version": "0.4.1"],
+        ],
+        "nextCursor": "page-2",
+    ]
+
+    /// `POST /api/mcp-connectors/detect`: an OAuth server with dynamic registration.
+    static let connectorDetection: JSONValue = [
+        "reachable": true, "status": 401, "auth": "oauth", "serverInfo": [:], "error": .null,
+        "oauth": ["issuer": "https://auth.example.com", "dynamicRegistration": true, "clientIdMetadata": false, "scopes": ["read"], "found": true],
     ]
 
     static var schedules: [JSONValue] {

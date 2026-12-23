@@ -180,7 +180,7 @@ final class WebSettingsTests: XCTestCase {
         XCTAssertEqual(p["oauthScopes"], ["repo", "read:org"])
         XCTAssertEqual(p["command"], "")
         d.name = "bad name"
-        XCTAssertEqual(d.problem, "Name: 1-32 letters, digits, \"_\" or \"-\".")
+        XCTAssertEqual(d.problem, "Tool namespace: 1-32 letters, digits, \"_\" or \"-\".")
         var s = ConnectorDraft(.null)
         s.name = "fs"
         XCTAssertEqual(s.problem, "Command: the executable to spawn.")
