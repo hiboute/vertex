@@ -309,6 +309,8 @@ struct ChatView: View {
             if was, !now, onScreen, controller.subagent == nil { store.readAloud.readLast(store.rpc, sessionId: controller.sessionId) }
         }
         .onChange(of: controller.sessionId) { old, _ in store.readAloud.stop(session: old) }
+        // Comments made on the Steel page beside the chat land in its composer at once.
+        .onChange(of: SteelComments.shared.pending[controller.sessionId]?.id) { _, id in if id != nil, onScreen { takeSteelComments() } }
         .onDisappear {
             store.readAloud.stop(session: controller.sessionId)
             onScreen = false; draftSync?.leave()
@@ -320,6 +322,7 @@ struct ChatView: View {
             onScreen = true
             if let d = store.drafts.removeValue(forKey: controller.sessionId), text.isEmpty { text = d }
             if let a = store.draftAttachments.removeValue(forKey: controller.sessionId), attachments.isEmpty { attachments = a }
+            takeSteelComments()
             guard Demo.isOn, controller.subagent == nil, controller.sessionId == Demo.chatId else { return }
             switch Demo.screen {
             case "files": chatSheet = .files
@@ -796,6 +799,14 @@ struct ChatView: View {
         #else
         return nil
         #endif
+    }
+
+    /// The Steel browser's comments on its page, with their screenshots, after what is typed.
+    private func takeSteelComments() {
+        guard let c = SteelComments.shared.take(controller.sessionId) else { return }
+        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        text = typed.isEmpty ? c.text : typed + "\n\n" + c.text
+        attachments += c.shots.map { SessionController.Attachment(name: $0.name, data: $0.png, kind: .image(mediaType: "image/png")) }
     }
 
     private func send(steer: Bool) {
