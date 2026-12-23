@@ -119,9 +119,9 @@ struct CapabilitiesView: View {
             #endif
             .toolbar {
                 DoneToolbarItem(placement: .cancellationAction, action: close)
-                ToolbarItem(placement: .confirmationAction) {
-                    Button { editing = Profile() } label: { Image(systemName: "plus") }.accessibilityLabel("New profile")
-                }
+            }
+            .pageActions(refresh: { await load() }) {
+                Button { editing = Profile() } label: { Image(systemName: "plus") }.accessibilityLabel("New profile")
             }
             .refreshable { await load() }
             .task { await load() }

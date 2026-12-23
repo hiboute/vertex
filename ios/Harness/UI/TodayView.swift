@@ -86,13 +86,13 @@ struct TodayView: View {
             .navigationDestination(for: TodayMore.self) { $0.page.macBackHeader("Today", $0.rawValue) }
             .toolbar {
                 DoneToolbarItem(placement: .cancellationAction, action: close)
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        ForEach(TodayMore.allCases) { m in
-                            Button { morePath.append(m) } label: { Label(m.rawValue, systemImage: m.icon) }
-                        }
-                    } label: { Label("More", systemImage: "ellipsis.circle") }
-                }
+            }
+            .pageActions(refresh: { await loadAll() }) {
+                Menu {
+                    ForEach(TodayMore.allCases) { m in
+                        Button { morePath.append(m) } label: { Label(m.rawValue, systemImage: m.icon) }
+                    }
+                } label: { Label("More", systemImage: "ellipsis.circle") }
             }
             .refreshable { await loadAll() }
             .task {

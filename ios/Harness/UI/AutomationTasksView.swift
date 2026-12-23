@@ -90,23 +90,21 @@ struct AutomationTasksView: View {
                         .accessibilityIdentifier("auto.filter")
                 }
                 #if os(iOS)
-                .searchable(text: $query, prompt: "Search tasks")
+                .pageSearchable(text: $query, prompt: "Search tasks")
                 #endif
                 .overlay { if state == nil && error == nil { ProgressView() } }
                 .refreshable { await load() }
                 .navigationTitle("Automation tasks").navigationBarTitleDisplayMode(.inline)
                 #if os(iOS)
-                .toolbar {
-                    DoneToolbarItem()
-                    ToolbarItem(placement: .topBarLeading) {
-                        Menu {
-                            Button("Describe it", systemImage: "sparkles") { describing = true }
-                            Button("Set up manually", systemImage: "square.and.pencil") {
-                                form = FormTarget(draft: .init(timeZone: state?.options.timeZone ?? TimeZone.current.identifier))
-                            }
-                        } label: { Image(systemName: "plus") }
-                        .accessibilityLabel("New task").accessibilityIdentifier("auto.new")
-                    }
+                .toolbar { DoneToolbarItem() }
+                .pageActions(refresh: { await load() }) {
+                    Menu {
+                        Button("Describe it", systemImage: "sparkles") { describing = true }
+                        Button("Set up manually", systemImage: "square.and.pencil") {
+                            form = FormTarget(draft: .init(timeZone: state?.options.timeZone ?? TimeZone.current.identifier))
+                        }
+                    } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("New task").accessibilityIdentifier("auto.new")
                 }
                 #endif
                 .macPageHeader("Automation tasks",

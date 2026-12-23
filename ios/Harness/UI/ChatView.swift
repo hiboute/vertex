@@ -2,6 +2,9 @@ import SwiftUI
 
 struct ChatView: View {
     @Environment(\.duoRail) private var duoRail
+    #if os(iOS)
+    @Environment(\.duoRailRoom) private var railRoom
+    #endif
     // Redraw the transcript when Settings > General changes its sizes or detail level.
     @AppStorage(AppPrefs.fontSize) private var fontPx = 0
     @AppStorage(AppPrefs.codeFontSize) private var codePx = 0
@@ -63,6 +66,9 @@ struct ChatView: View {
     #endif
 
     enum ChatSheet: Identifiable {
+        /// The sheets the iPhone Duo's side strip opens directly.
+        enum Shortcut { case files, changes, jobs }
+
         case files, changes, jobs, context, move, file(String), job(String)
         var id: String {
             switch self {
@@ -421,7 +427,7 @@ struct ChatView: View {
     /// The threads-style subagents button (only when there are subagents), then the menu.
     private var trailingButtons: some View {
         // A row in the header, a column in the iPhone Duo's side strip (DuoRail).
-        (duoRail == nil ? AnyLayout(HStackLayout(spacing: Space.s)) : AnyLayout(VStackLayout(spacing: Space.m))) {
+        (duoRail == nil ? AnyLayout(HStackLayout(spacing: Space.s)) : AnyLayout(VStackLayout(spacing: Space.s))) {
             let rows = store.subagentRows(of: controller.catalogRoot)
             if !rows.isEmpty {
                 SubagentsButton(count: rows.count, running: rows.filter(\.running).count) {
@@ -453,10 +459,48 @@ struct ChatView: View {
                 withAnimation(Motion.standard) { logOpen.toggle(); if logOpen { browserOpen = false } }
             }
             #else
+            if duoRail != nil {
+                // The iPhone Duo's side strip holds the menu's shortcuts, as the Mac header, as
+                // many as fit above the tabs (they stay in the menu). New session is the Chat or Code tab.
+                let shown = railShortcuts(subagents: !rows.isEmpty)
+                if shown.contains(.files) {
+                    IconButton(systemName: "folder", label: "Files") { UIApplication.dismissKeyboard(); chatSheet = .files }
+                        .accessibilityIdentifier("chat.rail.files")
+                }
+                if shown.contains(.changes) {
+                    IconButton(systemName: "plus.forwardslash.minus", label: "Changes") { UIApplication.dismissKeyboard(); chatSheet = .changes }
+                        .accessibilityIdentifier("chat.rail.changes")
+                }
+                if shown.contains(.jobs) {
+                IconButton(systemName: "terminal", label: controller.jobs.contains(where: \.isRunning) ? "Jobs (running)" : "Jobs") {
+                    UIApplication.dismissKeyboard(); chatSheet = .jobs
+                }
+                .overlay(alignment: .topTrailing) {
+                    if controller.jobs.contains(where: \.isRunning) {
+                        Circle().fill(Theme.brand).frame(width: 8, height: 8).offset(x: -6, y: 6)
+                    }
+                }
+                .accessibilityIdentifier("chat.rail.jobs")
+                }
+            }
             chatMenu
             #endif
         }
     }
+
+    #if os(iOS)
+    /// The menu's shortcuts that fit in the iPhone Duo's side strip beside the subagents
+    /// button, the menu and the Steel globe: Files first, then Jobs, then Changes (code sessions).
+    private func railShortcuts(subagents: Bool) -> Set<ChatSheet.Shortcut> {
+        let slot = Size.iconButton + Space.s
+        // The strip pill's padding, less one spacing: n buttons take n slots.
+        let fit = railRoom.isFinite ? Int((railRoom - Space.s * 2 + Space.s) / slot) : 99
+        let globe = SteelAvailability.offered(store) ? 1 : 0
+        let free = fit - 1 - (subagents ? 1 : 0) - globe
+        let order: [ChatSheet.Shortcut] = isChat ? [.files, .jobs] : [.files, .jobs, .changes]
+        return Set(order.prefix(max(0, free)))
+    }
+    #endif
 
     private var chatMenu: some View {
         Menu {

@@ -218,11 +218,96 @@ extension View {
     }
 }
 
+extension View {
+    /// A page's action buttons (a +, a More menu, an outside link): in the iPhone Duo's
+    /// side strip when the page shows beside one, else at the trailing end of the page's
+    /// navigation bar. Apply it inside the page's NavigationStack, where `.toolbar` goes.
+    /// `refresh`: a strip-only Reload button, for pages the phone refreshes with a pull.
+    func pageActions<Actions: View>(refresh: (() async -> Void)? = nil,
+                                    @ViewBuilder _ actions: @escaping () -> Actions) -> some View {
+        modifier(PageActions(refresh: refresh, actions: actions))
+    }
+
+    /// Only the strip-only Reload button of `pageActions`, for a page without other actions.
+    func pageActions(refresh: @escaping () async -> Void) -> some View {
+        pageActions(refresh: refresh) { EmptyView() }
+    }
+}
+
+#if os(iOS)
+extension View {
+    /// A page's search field. Beside the iPhone Duo's side strip it stays under the title
+    /// (the system's bottom search button would sit under the strip's tabs).
+    func pageSearchable(text: Binding<String>, prompt: String) -> some View {
+        modifier(PageSearchable(text: text, prompt: prompt))
+    }
+}
+
+private struct PageSearchable: ViewModifier {
+    @Binding var text: String
+    var prompt: String
+    @Environment(\.duoRail) private var rail
+
+    func body(content: Content) -> some View {
+        if rail != nil {
+            content.searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: prompt)
+        } else {
+            content.searchable(text: $text, prompt: prompt)
+        }
+    }
+}
+#endif
+
+private struct PageActions<Actions: View>: ViewModifier {
+    var refresh: (() async -> Void)?
+    var actions: () -> Actions
+    @Environment(\.duoRail) private var duoRail
+    /// A sheet (or a pushed screen) keeps the strip of the page under it in its environment,
+    /// but its preferences never reach the strip: it keeps its toolbar.
+    @Environment(\.isPresented) private var presented
+    private var rail: DuoRail? { presented ? nil : duoRail }
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar {
+                if rail == nil {
+                    ToolbarItemGroup(placement: .primaryAction) { actions() }
+                }
+            }
+            .duoRailActions(rail) {
+                Group {
+                    actions()
+                    if let refresh {
+                        Button { Task { await refresh() } } label: { Image(systemName: "arrow.clockwise") }
+                            .accessibilityLabel("Reload")
+                            .accessibilityIdentifier("page.railReload")
+                    }
+                }
+                // Toolbar glyphs, sized and spaced as the strip's other buttons.
+                .labelStyle(.iconOnly)
+                .font(.scaled(size: Size.iconGlyph, weight: .medium))
+                .frame(width: Size.iconButton, height: Size.iconButton)
+                .contentShape(Rectangle())
+            }
+    }
+}
+
 private struct DuoRailHost<Bar: View>: ViewModifier {
     var enabled: Bool
     var bar: (DuoRail) -> Bar
     @State private var rail: DuoRail?
+    @State private var column: CGFloat = 0
+    @State private var columnWidth: CGFloat = 0
+    @State private var barHeight: CGFloat = 0
+    /// A keyboard is up: the strip keeps the room it had (the column measures shorter above it).
+    @State private var typing = false
     @Environment(\.duoInner) private var inner
+
+    /// The strip's height between the clock and the tabs, for the actions (\.duoRailRoom).
+    private var room: CGFloat {
+        guard column > 0 else { return .infinity }
+        return max(0, column - DuoRail.actionsTop(inner: inner) - barHeight - (barHeight > 0 ? Space.m : 0))
+    }
 
     @ViewBuilder func body(content: Content) -> some View {
         if enabled { host(content) } else { content }
@@ -231,21 +316,52 @@ private struct DuoRailHost<Bar: View>: ViewModifier {
     private func host(_ content: Content) -> some View {
         content
             .environment(\.duoRail, rail)
-            .overlayPreferenceValue(DuoRailActionsKey.self) { actions in
+            .environment(\.duoRailRoom, room)
+            // Top: above a keyboard the overlay is shorter than the column, which must keep
+            // its place under the clock rather than be centred in it.
+            .overlayPreferenceValue(DuoRailActionsKey.self, alignment: .topTrailing) { actions in
                 if let rail {
                     VStack(spacing: Space.m) {
                         if let actions { actions.view }
                         Spacer(minLength: 0)
+                        // The tabs' last height is kept while the keyboard hides them, so the
+                        // actions keep their place (and their number) while typing.
                         bar(rail)
+                            .onGeometryChange(for: CGFloat.self, of: \.size.height) { if $0 > 0 { barHeight = $0 } }
                     }
                     .padding(.top, DuoRail.actionsTop(inner: inner))
                     .frame(width: rail.width)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .ignoresSafeArea(.container, edges: [.top, .trailing])
                     // The keyboard covers the strip's foot: the actions keep their place under the clock.
                     .ignoresSafeArea(.keyboard)
                 }
             }
+            .background {
+                // The strip's height, measured apart from the column: a column taller than the
+                // strip must not make the room it is given grow.
+                Color.clear
+                    .ignoresSafeArea(.container, edges: [.top, .trailing])
+                    .ignoresSafeArea(.keyboard)
+                    .onGeometryChange(for: CGSize.self, of: \.size) { size in
+                        // A drop of more than 120 pt at the same width is a keyboard (as RootView
+                        // reads one): the layer sizes itself above it before any keyboard notice
+                        // arrives. A new width (turning, folding) is a new screen: measured again.
+                        let resized = size.width != columnWidth
+                        columnWidth = size.width
+                        if resized || (!typing && !(column > 0 && column - size.height > 120)) { column = size.height }
+                    }
+            }
+            #if os(iOS)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
+                // Only a keyboard that takes real room (as RootView's tab bar).
+                let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero
+                if end.height > 120 { typing = true }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
+                typing = false
+            }
+            #endif
             .background {
                 GeometryReader { proxy in
                     Color.clear.onChange(of: proxy.safeAreaInsets.trailing, initial: true) { _, inset in
@@ -254,6 +370,17 @@ private struct DuoRailHost<Bar: View>: ViewModifier {
                     }
                 }
             }
+    }
+}
+
+private struct DuoRailRoomKey: EnvironmentKey { static let defaultValue: CGFloat = .infinity }
+
+extension EnvironmentValues {
+    /// The height the iPhone Duo's side strip leaves for a screen's actions, between the
+    /// clock and the tabs (infinite off the strip): a screen leaves out what does not fit.
+    var duoRailRoom: CGFloat {
+        get { self[DuoRailRoomKey.self] }
+        set { self[DuoRailRoomKey.self] = newValue }
     }
 }
 

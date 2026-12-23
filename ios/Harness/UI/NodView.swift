@@ -67,14 +67,14 @@ struct NodView: View {
             #endif
             .toolbar {
                 DoneToolbarItem(placement: .cancellationAction, action: close)
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        if working { Button("Stop Nod", role: .destructive) { Task { await run { _ = try await post("stop", [:]) } } } }
-                        Button("Refresh") { Task { await load() } }
-                        if let site, let u = URL(string: site) { Button("Open Nod in the browser") { openURL(u) } }
-                    } label: { Image(systemName: "ellipsis.circle") }
-                    .accessibilityLabel("More")
-                }
+            }
+            .pageActions {
+                Menu {
+                    if working { Button("Stop Nod", role: .destructive) { Task { await run { _ = try await post("stop", [:]) } } } }
+                    Button("Refresh") { Task { await load() } }
+                    if let site, let u = URL(string: site) { Button("Open Nod in the browser") { openURL(u) } }
+                } label: { Image(systemName: "ellipsis.circle") }
+                .accessibilityLabel("More")
             }
             .task {
                 #if DEBUG

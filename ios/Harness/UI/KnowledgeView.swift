@@ -89,7 +89,7 @@ struct KnowledgeView: View {
                     .accessibilityIdentifier("knowledge.add")
             }
             #else
-            .searchable(text: $query, prompt: "Search memories")
+            .pageSearchable(text: $query, prompt: "Search memories")
             #endif
             .navigationTitle("Knowledge")
             #if os(iOS)
@@ -102,12 +102,12 @@ struct KnowledgeView: View {
                 } else {
                     ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button { editing = MemoryEdit(memory: nil) } label: { Image(systemName: "plus") }
-                        .disabled(state.project == nil || busy || switching)
-                        .accessibilityLabel("Add memory")
-                        .accessibilityIdentifier("knowledge.add")
-                }
+            }
+            .pageActions(refresh: { await load() }) {
+                Button { editing = MemoryEdit(memory: nil) } label: { Image(systemName: "plus") }
+                    .disabled(state.project == nil || busy || switching)
+                    .accessibilityLabel("Add memory")
+                    .accessibilityIdentifier("knowledge.add")
             }
             .refreshable { await load() }
             .task(id: picked) { await load() }

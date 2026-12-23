@@ -123,21 +123,19 @@ struct VoiceView: View {
             .refreshable { await load() }
             .navigationTitle("Voice").navigationBarTitleDisplayMode(.inline)
             #if os(iOS)
-            .toolbar {
-                DoneToolbarItem()
+            .toolbar { DoneToolbarItem() }
+            .pageActions(refresh: { await load() }) {
                 if flags?.on == true && !off {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Menu {
-                            Button { recording = true } label: { Label("Record your voice", systemImage: "mic") }
-                                .accessibilityIdentifier("voice.record")
-                            if catalogOn {
-                                Button { finding = true } label: { Label("Find a voice in the catalog", systemImage: "magnifyingglass") }
-                                    .accessibilityIdentifier("voice.find")
-                            }
-                        } label: { Image(systemName: "plus") }
-                        .accessibilityLabel("Add a voice")
-                        .accessibilityIdentifier("voice.add")
-                    }
+                    Menu {
+                        Button { recording = true } label: { Label("Record your voice", systemImage: "mic") }
+                            .accessibilityIdentifier("voice.record")
+                        if catalogOn {
+                            Button { finding = true } label: { Label("Find a voice in the catalog", systemImage: "magnifyingglass") }
+                                .accessibilityIdentifier("voice.find")
+                        }
+                    } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("Add a voice")
+                    .accessibilityIdentifier("voice.add")
                 }
             }
             #endif

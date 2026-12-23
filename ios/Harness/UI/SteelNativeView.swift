@@ -268,6 +268,10 @@ struct SteelNativeView: View {
     @State private var scrolled: CGSize = .zero
     @FocusState private var addressFocused: Bool
     @FocusState private var typingFocused: Bool
+    @Environment(\.duoRail) private var duoRail
+    @Environment(\.isPresented) private var presented
+    /// The iPhone Duo's side strip, when the browser is in the chat's place under it.
+    private var rail: DuoRail? { presented ? nil : duoRail }
 
     var body: some View {
         Group {
@@ -299,6 +303,8 @@ struct SteelNativeView: View {
                 stage(m).frame(maxWidth: .infinity, maxHeight: .infinity)
                 if m.hasControl { keyboardBar(m) }
             }
+            // The iPhone Duo: the page's buttons in the side strip, the address bar keeps the address.
+            .duoRailActions(rail) { railButtons(m) }
         }
     }
 
@@ -306,9 +312,9 @@ struct SteelNativeView: View {
 
     private func addressBar(_ m: SteelLiveModel) -> some View {
         HStack(spacing: Space.xs) {
-            navButton("chevron.backward", "Back", m) { m.send([SteelLive.navigation(.back)]) }
-            navButton("chevron.forward", "Forward", m) { m.send([SteelLive.navigation(.forward)]) }
-            navButton("arrow.clockwise", "Reload the page", m) { m.send([SteelLive.navigation(.refresh)]) }
+            if rail == nil { navButtons(m) }
+            // On the Duo, Reload stays here: the panel header's Reload reconnects the panel.
+            else { navButton("arrow.clockwise", "Reload the page", m) { m.send([SteelLive.navigation(.refresh)]) } }
             TextField("Search or type an address", text: Binding(
                 get: { addressFocused ? addressText : m.address },
                 set: { addressText = $0 }))
@@ -343,6 +349,28 @@ struct SteelNativeView: View {
             }
         }
         .padding(.horizontal, Space.s).padding(.vertical, Space.xs)
+    }
+
+    @ViewBuilder private func navButtons(_ m: SteelLiveModel) -> some View {
+        navButton("chevron.backward", "Back", m) { m.send([SteelLive.navigation(.back)]) }
+        navButton("chevron.forward", "Forward", m) { m.send([SteelLive.navigation(.forward)]) }
+        navButton("arrow.clockwise", "Reload the page", m) { m.send([SteelLive.navigation(.refresh)]) }
+    }
+
+    /// The side strip's column: back, forward, then taking or releasing control.
+    @ViewBuilder private func railButtons(_ m: SteelLiveModel) -> some View {
+        navButton("chevron.backward", "Back", m) { m.send([SteelLive.navigation(.back)]) }
+        navButton("chevron.forward", "Forward", m) { m.send([SteelLive.navigation(.forward)]) }
+        if m.hasControl {
+            IconButton(systemName: "hand.raised.slash", label: "Release control") { Task { await m.releaseControl() } }
+                .accessibilityIdentifier("steel.rail.release")
+        } else {
+            IconButton(systemName: "hand.raised", label: m.leased ? "Take over" : "Take control") { Task { await m.takeControl() } }
+                .disabled(m.busy || m.state.steel == nil)
+                .accessibilityIdentifier("steel.rail.takeControl")
+        }
+        IconButton(systemName: "rectangle.on.rectangle", label: "Full web panel", action: openWeb)
+            .accessibilityIdentifier("steel.rail.web")
     }
 
     private func navButton(_ icon: String, _ label: String, _ m: SteelLiveModel, action: @escaping () -> Void) -> some View {
