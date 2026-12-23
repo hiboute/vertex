@@ -32,6 +32,8 @@ struct SettingsView: View {
                     } footer: {
                         Text("The same settings as the web app's: a change here shows there, and the other way round.")
                     }
+                    #if os(iOS)
+                    // The Mac has these in its own Settings window.
                     if store.offersPluginSetup || store.account?.isAdmin == true {
                         Section {
                             if store.offersPluginSetup {
@@ -47,6 +49,7 @@ struct SettingsView: View {
                             if store.account?.isAdmin == true { Text("Plugins for everyone and Theme for everyone change every person's Vertex.") }
                         }
                     }
+                    #endif
                     Section {
                         NavigationLink("All server settings") { HarnessSettingsView() }
                         GitHubAccountRow()
@@ -81,6 +84,7 @@ struct SettingsView: View {
             }
             .dsGroupedList()
             .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
+            #if os(iOS)
             .navigationDestination(for: String.self) { page in
                 switch page {
                 case "plugin-setup": PluginSetupView()
@@ -88,7 +92,8 @@ struct SettingsView: View {
                 default: ThemeForEveryoneView()
                 }
             }
-            #if DEBUG
+            #endif
+            #if os(iOS) && DEBUG
             .onAppear { if Demo.isOn, path.isEmpty, ["plugin-setup", "plugin-versions", "theme-everyone"].contains(Demo.screen ?? "") { path = [Demo.screen ?? ""] } }
             #endif
             .toolbar { DoneToolbarItem() }
