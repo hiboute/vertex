@@ -46,7 +46,7 @@ final class ReadAloud: NSObject, AVAudioPlayerDelegate {
         #if DEBUG
         if Demo.isOn {
             available = true; voices = ["Ava", "Thomas"]; loaded = true
-            if Demo.screen == "read-aloud" { key = "demo/last"; status = .playing; index = 1; total = 3 }
+            if Demo.screen == "read-aloud" { key = Demo.chatId + "/last"; status = .playing; index = 1; total = 3 }
             return
         }
         #endif
