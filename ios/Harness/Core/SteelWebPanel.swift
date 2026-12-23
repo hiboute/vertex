@@ -9,8 +9,8 @@ import Foundation
 ///
 /// How: the web app restores the session saved under `dsh.sessions.current`,
 /// so the panel writes the chat's id there before the page loads, then clicks
-/// the session header's Steel tool (sidebar-tools, `data-sidebar-tool`). At a
-/// width under 768 pt the web's right sidebar opens full screen on its own.
+/// the session header's Steel tool (sidebar-tools, `data-sidebar-tool`) and
+/// puts the right sidebar full screen, its tab strip hidden (`openScript`).
 ///
 /// Everything here is plain logic (scripts, answers, decisions); the web views
 /// are PadBrowserPanel (iPad) and SteelPanel (Mac).
@@ -30,17 +30,40 @@ enum SteelWebPanel {
         return "try { localStorage.setItem('dsh.sessions.current', JSON.stringify({ sessionId: \(value) })); } catch (e) {}"
     }
 
-    /// "ready" once the Steel tab shows, "wait" while the page is still coming,
-    /// "missing" when the header's tools are there without Steel (not an admin,
-    /// or Steel not set up on the harness).
+    /// The panel shows the Steel tab alone: the right sidebar's tab strip (tab
+    /// title, close, new tab, full screen and collapse buttons) is hidden, so
+    /// the panel cannot be put back beside the web app's own chat.
+    static let styleId = "vertex-app-steel-only"
+    static let onlySteelStyle = "[data-sidebar-right-panel] [data-dockkit-strip] { display: none !important; }"
+
+    /// "ready" once the Steel tab shows over the whole page, "wait" while the
+    /// page is still coming, "missing" when the header's tools are there
+    /// without Steel (not an admin, or Steel not set up on the harness).
+    ///
+    /// The web's right sidebar covers the page by itself only under 768 pt; a
+    /// wider panel (an iPhone on its side, the open iPhone Duo, a wide Mac
+    /// panel) would show the web app's sidebar and chat beside a small Steel
+    /// tab. So the script also switches the sidebar to full screen with its own
+    /// button (dsh saves that per chat, in this web view's storage only).
     static let openScript = """
     (() => {
       for (const d of document.querySelectorAll('[role="dialog"]')) {
         if (/Preview Notice/.test(d.textContent || '')) [...d.querySelectorAll('button')].find(x => /Continue/.test(x.textContent || ''))?.click();
       }
+      if (!document.getElementById('\(styleId)')) {
+        const s = document.createElement('style');
+        s.id = '\(styleId)';
+        s.textContent = '\(onlySteelStyle)';
+        (document.head || document.documentElement).append(s);
+      }
       const b = document.querySelector('button[data-sidebar-tool="\(toolKind)"]');
       if (!b) return document.querySelector('button[data-sidebar-tool]') ? 'missing' : 'wait';
       if (b.getAttribute('aria-pressed') !== 'true') { b.click(); return 'wait'; }
+      const panel = [...document.querySelectorAll('[data-sidebar-right-panel][data-sidebar-right-open]')].find(p => !p.closest('[hidden]'));
+      if (panel && panel.getAttribute('data-sidebar-right-panel') !== 'fullscreen') {
+        const full = panel.querySelector('button[data-sidebar-right-mode="fullscreen"]');
+        if (full) { full.click(); return 'wait'; }
+      }
       return 'ready';
     })()
     """

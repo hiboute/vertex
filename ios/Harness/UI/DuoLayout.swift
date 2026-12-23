@@ -286,6 +286,20 @@ extension EnvironmentValues {
     }
 }
 
+#if os(iOS)
+private struct DuoBrowserKey: EnvironmentKey { static let defaultValue: PadBrowserToggle? = nil }
+
+extension EnvironmentValues {
+    /// The phone's Steel browser (RootView): on the open Duo's left page beside the
+    /// chat, elsewhere in the chat's place with the menu and tab bar kept. Nil off
+    /// the phone layout.
+    var duoBrowser: PadBrowserToggle? {
+        get { self[DuoBrowserKey.self] }
+        set { self[DuoBrowserKey.self] = newValue }
+    }
+}
+#endif
+
 private struct DuoInnerKey: EnvironmentKey { static let defaultValue = false }
 
 extension EnvironmentValues {
