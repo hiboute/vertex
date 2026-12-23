@@ -4,8 +4,8 @@ import Observation
 /// Server features that come from optional dsh plugins (hiboute/vertex-plugins):
 /// each person installs them or not, so the apps show a feature's tabs, menu
 /// entries, buttons and background calls only while its plugin answers.
-/// Voice (`/api/voice`) and Sub-agent models (`/api/subagent-models`) are
-/// plugins too, but the apps have no screen of theirs.
+/// Voice (`/api/voice`, read aloud: ReadAloud reads its profile itself) and
+/// Sub-agent models (`/api/subagent-models`) are plugins too, with no screen of theirs.
 enum ServerFeature: String, CaseIterable, Sendable {
     /// Projects: project-memory, project-threads, project-settings, capability-profiles.
     case projects

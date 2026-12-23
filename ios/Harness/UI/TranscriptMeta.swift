@@ -41,6 +41,9 @@ struct ReplyFooter: View {
     /// The recorded rating ("positive"/"negative") and how to change it; nil hides the thumbs.
     var rating: String? = nil
     var onRate: ((String) -> Void)? = nil
+    /// Read aloud (the Voice plugin): the session and this reply's message.
+    var readAloud: (sessionId: String, messageId: String)? = nil
+    @Environment(HarnessStore.self) private var store
 
     var body: some View {
         layout
@@ -70,6 +73,18 @@ struct ReplyFooter: View {
     private var actions: some View {
         HStack(spacing: Space.l) {
             CopyIconButton(text: text)
+            if let r = readAloud, store.readAloud.available {
+                let mine = store.readAloud.key == r.sessionId + "/" + r.messageId
+                Button { store.readAloud.toggle(store.rpc, sessionId: r.sessionId, messageId: r.messageId) } label: {
+                    Image(systemName: mine ? "stop.fill" : "speaker.wave.2").font(.scaled(size: 12))
+                        .foregroundStyle(mine ? Theme.ink : Theme.tertiary)
+                        .frame(width: 24, height: 24).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(mine ? "Stop reading" : "Read aloud")
+                .accessibilityLabel(mine ? "Stop reading" : "Read aloud")
+                .accessibilityIdentifier("reply.readAloud")
+            }
             if let onRate {
                 thumb("positive", "hand.thumbsup", "Good response", onRate)
                 thumb("negative", "hand.thumbsdown", "Bad response", onRate)

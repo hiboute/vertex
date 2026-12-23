@@ -13,6 +13,8 @@ final class HarnessStore {
     let mux: MuxSocket
     let notifier = Notifier()
     private(set) var pluginUpdates = PluginUpdates()
+    /// Read aloud of answers (the Voice plugin), shared by every chat.
+    let readAloud = ReadAloud()
 
     private(set) var clientId: String?
     private(set) var home: String?
@@ -130,6 +132,7 @@ final class HarnessStore {
             projectIndex.reset()
             account = nil
             pluginUpdates = PluginUpdates()
+            readAloud.reset()
         }
     }
 

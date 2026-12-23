@@ -196,6 +196,7 @@ struct ChatView: View {
                 if !isChat, FeatureAvailability.shared.offers(.runners) {
                     EnvironmentSetupCard(sessionId: controller.sessionId, running: controller.isRunning).macColumn()
                 }
+                ReadingBar(sessionId: controller.sessionId)
                 if let note = draftSync?.note {
                     Text(note).font(Typo.footnote).foregroundStyle(Theme.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -293,7 +294,16 @@ struct ChatView: View {
                 try? await Task.sleep(for: .seconds(controller.isRunning || role.role == .thread ? 5 : 15))
             }
         }
+        // Read aloud (the Voice plugin): offered once its profile is read; a
+        // turn that ends in front of the person reads its last answer when
+        // they turned that on; leaving the chat stops the voice.
+        .task { if !store.readAloud.loaded { await store.readAloud.refresh(store.rpc) } }
+        .onChange(of: controller.isRunning) { was, now in
+            if was, !now, onScreen, controller.subagent == nil { store.readAloud.readLast(store.rpc, sessionId: controller.sessionId) }
+        }
+        .onChange(of: controller.sessionId) { old, _ in store.readAloud.stop(session: old) }
         .onDisappear {
+            store.readAloud.stop(session: controller.sessionId)
             onScreen = false; draftSync?.leave()
             // Left unsent (a plugin's page took the chat's place): back when the chat shows again.
             if !text.isEmpty { store.drafts[controller.sessionId] = text }
@@ -690,7 +700,8 @@ struct ChatView: View {
                             ReplyFooter(text: md, meta: m, onBranch: Self.seq(of: id).map { seq in
                                 { Task { await store.fork(controller.sessionId, atSeq: seq) } }
                             }, rating: m.messageId.flatMap { controller.feedback(for: $0)?.rating },
-                            onRate: m.messageId.map { mid -> (String) -> Void in { r in Task { await controller.rate(mid, r) } } })
+                            onRate: m.messageId.map { mid -> (String) -> Void in { r in Task { await controller.rate(mid, r) } } },
+                            readAloud: m.messageId.map { (controller.sessionId, $0) })
                         }
                         // The threads this turn started or named, under its last reply.
                         if let n = controller.transcript.turnOfReply[id], let links = threadLinks[n] {

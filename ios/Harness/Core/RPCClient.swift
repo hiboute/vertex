@@ -291,6 +291,28 @@ final class RPCClient {
         }
     }
 
+    /// A host route that answers bytes (such as speech audio): the body and its
+    /// content type. A JSON error answer is thrown with its message, as `http`.
+    func httpData(_ method: String, _ path: String, json body: JSONValue? = nil,
+                  headers: [String: String] = [:], timeout: TimeInterval = 120) async throws -> (data: Data, contentType: String) {
+        var req = URLRequest(url: Config.baseURL.appending(path: path))
+        req.httpMethod = method
+        req.timeoutInterval = timeout
+        if let cookie = auth.cookieHeader { req.setValue(cookie, forHTTPHeaderField: "Cookie") }
+        for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
+        if let body {
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = try body.encoded()
+        }
+        let (data, http) = try await perform(req)
+        let type = http.value(forHTTPHeaderField: "Content-Type") ?? ""
+        guard (200..<300).contains(http.statusCode) else {
+            if let message = Self.errorMessage(try? JSONValue.parse(data)) { throw HarnessError.remote(code: "http-\(http.statusCode)", message: message) }
+            throw HarnessError.remote(code: "http-\(http.statusCode)", message: Self.httpFailure(status: http.statusCode, contentType: type, body: data))
+        }
+        return (data, type)
+    }
+
     /// POST raw bytes to a host route (such as `api/studio/upload`, or the Voice
     /// page's clone and transcribe with `query`) with their content type; the
     /// JSON answer, errors as `http`.
