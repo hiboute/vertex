@@ -33,6 +33,8 @@ struct TodayView: View {
     @State private var capFiles: [CapFile] = []
     @State private var importing = false
     @State private var requestId = UUID().uuidString
+    /// The bookmarks as one Markdown file, ready to share.
+    @State private var exported: URL?
 
     enum Tab: String, CaseIterable { case today = "Today", inbox = "Inbox", capture = "Capture", journal = "Journal" }
     struct NoteEdit: Identifiable { var id: String; var sessionId: String; var messageId: String; var text: String }
@@ -97,7 +99,11 @@ struct TodayView: View {
             .refreshable { await loadAll() }
             .task {
                 #if DEBUG
-                if Demo.isOn { base = Demo.today; items = Demo.today["attention"]?.array ?? []; return }
+                if Demo.isOn {
+                    base = Demo.todayWorkbench; items = Demo.today["attention"]?.array ?? []
+                    reminders = Demo.todayReminders; bookmarks = Demo.workbenchBookmarks
+                    return
+                }
                 #endif
                 await loadMe()
                 while !Task.isCancelled {
@@ -108,6 +114,9 @@ struct TodayView: View {
             .onChange(of: tab) { _, t in if t == .journal, journal == nil { Task { await loadJournal() } } }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
                 if case .success(let urls) = result { addFiles(urls) }
+            }
+            .sheet(item: Binding(get: { exported.map(ExportedFile.init) }, set: { if $0 == nil { exported = nil } })) { f in
+                ShareSheet(items: [f.url]).presentationDetents([.medium, .large])
             }
             .alert("Note on the bookmark", isPresented: Binding(get: { noteEditing != nil }, set: { if !$0 { noteEditing = nil } })) {
                 TextField("Why you keep this answer", text: Binding(get: { noteEditing?.text ?? "" }, set: { noteEditing?.text = $0 }))
@@ -311,7 +320,28 @@ struct TodayView: View {
                     Button("Note") { noteEditing = NoteEdit(id: sid + mid, sessionId: sid, messageId: mid, text: b["note"]?.string ?? "") }
                 }
             }
-        } header: { Text("Bookmarks") }
+        } header: {
+            HStack {
+                Text("Bookmarks")
+                Spacer()
+                if !bookmarks.isEmpty {
+                    Button("Download as Markdown") { Task { await exportBookmarks() } }
+                        .font(Typo.caption).disabled(busy)
+                        .accessibilityHint("One file with every bookmark: the title of its chat, the date, your note and the whole answer")
+                }
+            }
+        }
+    }
+
+    private func exportBookmarks() async {
+        busy = true; error = nil
+        defer { busy = false }
+        do {
+            #if DEBUG
+            if Demo.isOn { exported = try Workbench.write("# Bookmarks\n\nThe demo's bookmarks.\n", named: "bookmarks.md"); return }
+            #endif
+            exported = try await Workbench.exportBookmarks(store.rpc)
+        } catch let e { error = e.localizedDescription }
     }
 
     // MARK: Inbox
@@ -398,11 +428,32 @@ struct TodayView: View {
                 .swipeActions { Button("Remove", role: .destructive) { capFiles.removeAll { $0.id == f.id } } }
             }
             Button("Attach files") { importing = true }.disabled(capFiles.count >= 4)
-        } header: { Text("Files") } footer: { Text("Up to four files, 8 MiB each and 12 MiB in all.") }
+            #if os(iOS)
+            CaptureVoiceControls(text: $capText, disabled: busy || capFiles.count >= 4, onAudio: { name, data in
+                addVoice(name, data)
+            }, onError: { error = $0 })
+            #endif
+        } header: { Text("Files and voice") } footer: {
+            #if os(iOS)
+            Text("Up to four files, 8 MiB each and 12 MiB in all. Dictate writes what you say into the instructions. Record voice attaches the audio; its transcription depends on the session's tools.")
+            #else
+            Text("Up to four files, 8 MiB each and 12 MiB in all.")
+            #endif
+        }
         Section {
             Button(busy ? "Sending…" : "Capture task") { Task { await capture() } }
                 .disabled(busy || (capText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && capURL.isEmpty && capFiles.isEmpty))
         }
+        TodayRecentCaptures(captures: base?["captures"]?.array ?? []) { sid in close(); store.open(sid) }
+    }
+
+    /// A recorded voice file joins the attachments, within the same limits.
+    private func addVoice(_ name: String, _ data: Data) {
+        let merged = capFiles + [CapFile(name: name, data: data)]
+        guard merged.count <= 4, data.count <= 8 * 1024 * 1024, merged.reduce(0, { $0 + $1.data.count }) <= 12 * 1024 * 1024 else {
+            error = "Attach up to four files, 8 MiB each and 12 MiB total."; return
+        }
+        capFiles = merged; error = nil; requestId = UUID().uuidString
     }
 
     private func addFiles(_ urls: [URL]) {

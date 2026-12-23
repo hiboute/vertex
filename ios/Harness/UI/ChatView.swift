@@ -47,6 +47,8 @@ struct ChatView: View {
     @State private var exported: URL?
     @State private var showPermission = false
     @State private var showSubagents = false
+    /// A workbench row of the chat menu (continue, share, Markdown, remind).
+    @State private var workbench: WorkbenchChatRequest?
     /// A sent message being edited (message-edit plugin).
     @State private var editing: EditDraft?
     /// The draft kept on the server (workbench plugin), so it follows to other devices.
@@ -197,6 +199,7 @@ struct ChatView: View {
                     EnvironmentSetupCard(sessionId: controller.sessionId, running: controller.isRunning).macColumn()
                 }
                 ReadingBar(sessionId: controller.sessionId)
+                if controller.subagent == nil { WorkbenchChatDock(controller: controller, text: $text).macColumn() }
                 if let note = draftSync?.note {
                     Text(note).font(Typo.footnote).foregroundStyle(Theme.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -322,6 +325,8 @@ struct ChatView: View {
             case "export": showExport = true
             case "model": showModel = true
             case "subagents": showSubagents = true
+            case "remind": workbench = .remind
+            case "share-link": workbench = .share
             default: break
             }
         }
@@ -345,6 +350,7 @@ struct ChatView: View {
             }
             .dsSheet()
         }
+        .workbenchChat($workbench, sessionId: controller.sessionId, title: controller.title)
         .sheet(item: $editing) { d in
             EditMessageSheet(draft: d) { text in
                 branch { try await MessageTree.edit(store.rpc, sessionId: controller.sessionId, eventSeq: d.seq,
@@ -403,6 +409,7 @@ struct ChatView: View {
                 Button("Move to a Mac or the Cloud…", systemImage: "arrow.left.arrow.right") { chatSheet = .move }
             }
             Button("Export…", systemImage: "square.and.arrow.up") { showExport = true }
+            WorkbenchChatMenuItems(request: $workbench)
         } label: {
             HStack(spacing: 5) {
                 Text(controller.title).font(.ui(size: 14, weight: .medium)).lineLimit(1)
@@ -527,6 +534,7 @@ struct ChatView: View {
             Button(controller.jobs.contains(where: \.isRunning) ? "Jobs (running)" : "Jobs", systemImage: "terminal") { chatSheet = .jobs }
             Divider()
             Button("Export…", systemImage: "square.and.arrow.up") { showExport = true }
+            if controller.subagent == nil { WorkbenchChatMenuItems(request: $workbench) }
         } label: {
             RoundIcon(systemName: "ellipsis")
         }

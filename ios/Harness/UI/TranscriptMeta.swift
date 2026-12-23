@@ -85,6 +85,8 @@ struct ReplyFooter: View {
                 .accessibilityLabel(mine ? "Stop reading" : "Read aloud")
                 .accessibilityIdentifier("reply.readAloud")
             }
+            // The workbench's bookmark on this answer (Today lists the bookmarks).
+            if let r = readAloud { BookmarkIconButton(sessionId: r.sessionId, messageId: r.messageId) }
             if let onRate {
                 thumb("positive", "hand.thumbsup", "Good response", onRate)
                 thumb("negative", "hand.thumbsdown", "Bad response", onRate)
