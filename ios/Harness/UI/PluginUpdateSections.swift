@@ -1,8 +1,8 @@
 import SwiftUI
 
-struct MacPluginUpdateSections: View {
+struct PluginUpdateSections: View {
     @Environment(HarnessStore.self) private var store
-    let model: MacPluginUpdates
+    let model: PluginUpdates
     let installed: () -> Void
     let changed: () async -> Void
     @State private var selection: [MarketUpdate] = []
@@ -14,7 +14,8 @@ struct MacPluginUpdateSections: View {
         }
     }
 
-    var body: some View {
+    #if os(macOS)
+    private var content: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 if model.reading || model.running { ProgressView().controlSize(.small) }
@@ -63,6 +64,59 @@ struct MacPluginUpdateSections: View {
                 }
             }
         }
+    #else
+    /// Sections of the Plugins page's list.
+    @ViewBuilder private var content: some View {
+        Section {
+            HStack(spacing: Space.s) {
+                if model.reading || model.running { ProgressView() }
+                Text(headline).font(Typo.bodyStrong)
+                Spacer(minLength: Space.s)
+            }
+            if let error = model.error { Text(error).foregroundStyle(Theme.danger) }
+            if !model.warnings.isEmpty {
+                Text(model.warnings.joined(separator: "\n")).font(Typo.footnote).foregroundStyle(Theme.warnText)
+            }
+            if !model.reading && !model.running && model.items.count > 1 {
+                Button("Update all (\(model.items.count))") { selection = model.items }
+                    .accessibilityIdentifier("plugins.updates.all")
+            }
+            Button {
+                Task { await model.load(fresh: true, call: call) }
+            } label: {
+                Label("Check again", systemImage: "arrow.clockwise")
+            }
+            .disabled(model.reading || model.running)
+            .accessibilityIdentifier("plugins.updates.check")
+        }
+        if !model.lastRun.isEmpty {
+            Section(model.running ? "Updating" : "Last run · \(model.results.values.filter(\.succeeded).count) of \(model.lastRun.count) updated") {
+                ForEach(model.lastRun) { item in resultRow(item) }
+            }
+        }
+        if !model.reading && !model.running && !model.items.isEmpty {
+            Section("Available updates") {
+                ForEach(model.items) { item in
+                    HStack(spacing: Space.m) {
+                        MarketIcon(icon: item.icon)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(item.title).font(Typo.bodyStrong)
+                            Text("\(item.from) → \(item.to)").font(Typo.footnote).foregroundStyle(Theme.secondary)
+                            Text(item.index).font(Typo.caption).foregroundStyle(Theme.tertiary).lineLimit(1)
+                        }
+                        Spacer(minLength: Space.s)
+                        Button(model.results[item.name] == nil ? "Update" : "Retry") { selection = [item] }
+                            .buttonStyle(.bordered).controlSize(.small)
+                            .accessibilityIdentifier("plugins.updates.update.\(item.name)")
+                    }
+                }
+            }
+        }
+    }
+    #endif
+
+    var body: some View {
+        content
         .task(id: model.revision) { if !Demo.isOn { await model.load(call: call) } }
         .alert(selection.count == 1 ? "Update \(selection.first?.title ?? "plugin")?" : "Update \(selection.count) plugins?",
                isPresented: Binding(get: { !selection.isEmpty }, set: { if !$0 { selection = [] } }),

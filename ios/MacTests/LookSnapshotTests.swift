@@ -116,7 +116,7 @@ final class LookSnapshotTests: XCTestCase {
             let width: CGFloat = dark ? 480 : 760
             try await render("plugin-updates", size: CGSize(width: width, height: 560), dark: dark, settle: 0.4) {
                 VStack {
-                    MacPluginUpdateSections(model: model, installed: {}, changed: {})
+                    PluginUpdateSections(model: model, installed: {}, changed: {})
                     Spacer()
                 }.padding(24).background(Theme.bg).environment(store).tint(Theme.accent)
             }

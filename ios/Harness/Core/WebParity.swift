@@ -181,9 +181,15 @@ struct PluginBundle: Identifiable, Equatable {
     var readOnlyReason: String?
     var error: String?
     var iconDataURL: String?
-    #if os(macOS)
     var entryIDs: Set<String>
-    #endif
+    /// The installed manifest version, when it declares one.
+    var version: String?
+    /// The spec it was installed from (a profile dependency the installation does not supply).
+    var source: String?
+    /// The person can uninstall it (`pluginManager/removeBundle`).
+    var removable: Bool
+    /// The plugins its patch adds, by title.
+    var rowTitles: [String]
     var id: String { name }
 
     var isExperimental: Bool {
@@ -204,11 +210,15 @@ struct PluginBundle: Identifiable, Equatable {
         installed = v["installed"]?.bool ?? false
         availability = v["availability"]?.string ?? "profile"
         readOnlyReason = v["readOnlyReason"]?.string
-        error = v["error"]?.string ?? v.at("meta.error")?.string
+        error = v["error"]?.string ?? v.at("error.diagnostic")?.string ?? v.at("error.code")?.string ?? v.at("meta.error")?.string
         iconDataURL = v.at("meta.icon")?.string
-        #if os(macOS)
         entryIDs = Set((v["rows"]?.array ?? []).compactMap { $0["entryId"]?.string })
-        #endif
+        version = v["version"]?.string
+        source = v["source"]?.string
+        removable = v["removable"]?.bool == true && availability != "installation"
+        rowTitles = (v["rows"]?.array ?? []).compactMap { r in
+            Localized.text(r.at("meta.title")) ?? r["moduleName"]?.string.map(PluginInventory.shortName)
+        }
     }
 
     /// The web sorts by the name without scope and dsh prefixes.
@@ -257,14 +267,6 @@ struct PluginsPage: Equatable {
         .map { "@deepseek-ai/dsh-\($0)" }
     static let badged = Set(["cua-bundle", "timeline", "read-aloud-bundle", "deepseek-chat-import", "session-auto-resume", "client-ui-connectors"]
         .map { "@deepseek-ai/dsh-\($0)" })
-
-    func tabs(activeModules: Set<String>) -> [(String, String)] {
-        var items = [("installed", "Installed")]
-        if discoverAvailable { items += [("discover", "Discover"), ("updates", "Updates")] }
-        if activeModules.contains(where: { $0.hasSuffix("/vertex-skills") }) { items.append(("skills", "Skills")) }
-        if activeModules.contains(where: { $0.hasSuffix("/mcp-connectors") }) { items.append(("connectors", "Connectors")) }
-        return items
-    }
     #else
     static let hiddenBundles: Set<String> = ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "@deepseek-ai/dsh-headless",
                                              "@deepseek-ai/dsh-sdk-app", "@deepseek-ai/dsh-acp-app", "@deepseek-ai/dsh-sdk-minimal"]
@@ -275,6 +277,16 @@ struct PluginsPage: Equatable {
         .map { "@deepseek-ai/dsh-experimental-\($0)" } + ["@deepseek-ai/dsh-subagent-codex", "@deepseek-ai/dsh-subagent-claude-code"]
     #endif
     static let marketBundle = "@deepseek-ai/dsh-experimental-plugin-market-bundle"
+
+    /// The web page's tabs: Discover and Updates with the market bundle, Skills and
+    /// Connectors when their plugins (vertex-skills, mcp-connectors) run.
+    func tabs(activeModules: Set<String>) -> [(String, String)] {
+        var items = [("installed", "Installed")]
+        if discoverAvailable { items += [("discover", "Discover"), ("updates", "Updates")] }
+        if activeModules.contains(where: { $0.hasSuffix("/vertex-skills") }) { items.append(("skills", "Skills")) }
+        if activeModules.contains(where: { $0.hasSuffix("/mcp-connectors") }) { items.append(("connectors", "Connectors")) }
+        return items
+    }
 
     var builtIn: [BuiltInSettingsCard]
     /// Experimental plugins on the main list.

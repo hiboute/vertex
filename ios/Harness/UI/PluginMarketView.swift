@@ -51,7 +51,7 @@ struct MarketDiscoverSections: View {
                 if loading && entries.isEmpty {
                     HStack { Spacer(); ProgressView(); Spacer() }
                 } else if indexes.isEmpty {
-                    Text("No plugin market is set up for your profile yet. Add one in the web app's Discover tab.")
+                    Text("No plugin market is set up for your profile yet.")
                         .foregroundStyle(Theme.secondary)
                 } else if entries.isEmpty {
                     Text(query.isEmpty ? "This market lists no plugins." : "No plugin matches \u{201C}\(query)\u{201D}.")
@@ -102,17 +102,18 @@ struct MarketDiscoverSections: View {
         if installing == e.name {
             ProgressView()
         } else if e.isInstalled {
-            #if os(macOS)
             if e.status == "update-available" {
-                Button("View updates", action: showUpdates).buttonStyle(.dsOutline)
+                Button("View updates", action: showUpdates)
+                    #if os(macOS)
+                    .buttonStyle(.dsOutline)
+                    #else
+                    .buttonStyle(.bordered).controlSize(.small)
+                    #endif
                     .disabled(installing != nil)
                     .accessibilityIdentifier("plugins.market.updates.\(e.name)")
             } else {
                 Text("Installed").font(Typo.footnote).foregroundStyle(Theme.secondary)
             }
-            #else
-            Text(e.status == "update-available" ? "Update in web app" : "Installed").font(Typo.footnote).foregroundStyle(Theme.secondary)
-            #endif
         } else if !e.installable || e.spec?.isEmpty != false {
             Text("Not compatible").font(Typo.footnote).foregroundStyle(Theme.tertiary)
         } else {

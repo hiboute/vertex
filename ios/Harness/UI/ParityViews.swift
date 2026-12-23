@@ -577,7 +577,7 @@ struct PluginsView: View {
         case "discover": PageList { discover }
         case "updates":
             PageList {
-                MacPluginUpdateSections(model: store.pluginUpdates, installed: { tab = "installed" }, changed: { await load() })
+                PluginUpdateSections(model: store.pluginUpdates, installed: { tab = "installed" }, changed: { await load() })
             }
         default:
             PageList {
@@ -659,50 +659,85 @@ struct PluginsView: View {
         }
     }
     #else
-    private var tabs: [(String, String)] {
-        [("installed", "Installed"), ("discover", "Discover")]
-    }
+    @State private var modules: Set<String> = []
+    @State private var adding = false
+    private var tabs: [(String, String)] { page?.tabs(activeModules: modules) ?? [] }
 
     var body: some View {
         MaybeNavigationStack(embedded: embedded) {
-            PageList {
-                Group {
-                    if let error { Text(error).foregroundStyle(Theme.danger) }
-                    if let notice { Label(notice, systemImage: "info.circle").font(Typo.footnote).foregroundStyle(Theme.warnText) }
-                    if !manageable {
-                        Text("This deployment runs without a manageable profile, so plugins cannot be installed or switched here.")
-                            .font(Typo.footnote).foregroundStyle(Theme.secondary)
-                    }
-                    if let page {
-                        switch tab {
-                        case "discover" where page.discoverAvailable: discover
-                        default: installed(page)
+            Group {
+                switch tab {
+                case "connectors": ConnectorsView(embedded: true)
+                case "skills": SkillsView()
+                default: list
+                }
+            }
+            .safeAreaInset(edge: .top) {
+                if tabs.count > 1 {
+                    Segmented(options: tabs, selection: $tab)
+                        .padding(.horizontal, Space.l).padding(.vertical, Space.s).background(Theme.groupedBg)
+                        .accessibilityIdentifier("plugins.tabs")
+                }
+            }
+            .navigationTitle(embedded ? "Built-in plugins" : "Plugins").navigationBarTitleDisplayMode(.inline)
+            .toolbar { if !embedded { DoneToolbarItem() } }
+            .pageActions(refresh: { await load() }) {
+                if manageable && page != nil && tab != "connectors" && tab != "skills" {
+                    Menu {
+                        Button("Add from a package", systemImage: "shippingbox") { adding = true }
+                        if page?.discoverAvailable == true {
+                            Button("Discover plugins", systemImage: "magnifyingglass") { tab = "discover" }
+                            Button("Look for updates", systemImage: "arrow.triangle.2.circlepath") { tab = "updates" }
                         }
+                        Button("Create your plugin", systemImage: "hammer") { Task { await store.startPluginSession() } }
+                    } label: {
+                        Image(systemName: "plus")
                     }
+                    .accessibilityLabel("Add plugin").accessibilityIdentifier("plugins.add")
+                }
+            }
+            .sheet(isPresented: $adding) {
+                AddPluginSheet { message in
+                    notice = message
+                    tab = "installed"
+                    await load()
+                    await store.refreshPluginNavigation()
+                }
+            }
+            .task(id: store.pluginUpdates.revision) { await load() }
+        }
+    }
+
+    private var list: some View {
+        PageList {
+            Group {
+                if let error { Text(error).foregroundStyle(Theme.danger) }
+                if let notice { Label(notice, systemImage: "info.circle").font(Typo.footnote).foregroundStyle(Theme.warnText) }
+                if !manageable {
+                    Text("This deployment runs without a manageable profile, so plugins cannot be installed or switched here.")
+                        .font(Typo.footnote).foregroundStyle(Theme.secondary)
+                }
+                if let page {
+                    switch tab {
+                    case "discover" where page.discoverAvailable: discover
+                    case "updates" where page.discoverAvailable:
+                        PluginUpdateSections(model: store.pluginUpdates, installed: { tab = "installed" }, changed: { await load() })
+                    default: installed(page)
+                    }
+                }
+                if tab == "installed" {
                     Section {
                         NavigationLink("Plugin inventory") { PluginInventoryView().macBackHeader("Plugins", "Plugin inventory") }
                     } footer: {
                         Text("Every loader entry and the skills of the open session.")
                     }
                 }
-                .dsRows()
             }
-            .dsGroupedList()
-            .safeAreaInset(edge: .top) {
-                if page?.discoverAvailable == true {
-                    Segmented(options: tabs, selection: $tab)
-                        .padding(.horizontal, Space.l).padding(.vertical, Space.s).background(Theme.groupedBg)
-                }
-            }
-            .overlay { if page == nil && error == nil { ProgressView() } }
-            .refreshable { await load() }
-            .navigationTitle(embedded ? "Built-in plugins" : "Plugins").navigationBarTitleDisplayMode(.inline)
-            .toolbar { if !embedded { DoneToolbarItem() } }
-            #if os(iOS)
-            .pageActions(refresh: { await load() })
-            #endif
-            .task { await load() }
+            .dsRows()
         }
+        .dsGroupedList()
+        .overlay { if page == nil && error == nil { ProgressView() } }
+        .refreshable { await load() }
     }
 
     @ViewBuilder private func installed(_ page: PluginsPage) -> some View {
@@ -775,12 +810,23 @@ struct PluginsView: View {
 
     #if os(iOS)
     private func bundleRow(_ b: PluginBundle) -> some View {
-        Toggle(isOn: Binding(get: { b.enabled }, set: { on in Task { await set(b, on) } })) {
-            PluginRowLabel(artwork: .manifest(b.iconDataURL), title: b.title, summary: b.summary,
-                           experimental: b.isExperimental, problem: b.error)
+        HStack(spacing: Space.m) {
+            NavigationLink {
+                PluginBundleDetail(bundle: b, settings: settings, manageable: manageable) { message in
+                    if let message { notice = message }
+                    await load()
+                    await store.loadNav()
+                }
+            } label: {
+                PluginRowLabel(artwork: .manifest(b.iconDataURL), title: b.title, summary: b.summary,
+                               experimental: b.isExperimental, problem: b.error)
+            }
+            .accessibilityIdentifier("plugins.detail.\(PluginBundle.shortName(b.name))")
+            Toggle(b.title, isOn: Binding(get: { b.enabled }, set: { on in Task { await set(b, on) } }))
+                .labelsHidden()
+                .disabled(!manageable || !b.canToggle || busy.contains(b.name))
+                .accessibilityIdentifier("plugins.bundle.\(PluginBundle.shortName(b.name))")
         }
-        .disabled(!manageable || !b.canToggle || busy.contains(b.name))
-        .accessibilityIdentifier("plugins.bundle.\(PluginBundle.shortName(b.name))")
     }
 
     #endif
@@ -793,7 +839,16 @@ struct PluginsView: View {
             settings = HarnessSettings(["namespaces": [["ns": "agent-loop"], ["ns": "bash-sandbox"], ["ns": "subagent"], ["ns": "web"]]])
             page = PluginsPage(bundles: Demo.desktopBundles.compactMap(PluginBundle.init), servedNamespaces: Set(settings.namespaces.map(\.ns)))
             #else
-            page = PluginsPage(bundles: Demo.bundles.compactMap(PluginBundle.init), servedNamespaces: ["agent-loop", "bash-sandbox", "subagent"])
+            modules = ["@local/vertex-skills", "@local/mcp-connectors"]
+            let extra: [JSONValue] = [
+                ["name": .string(PluginsPage.marketBundle), "official": true, "enabled": true,
+                 "meta": ["title": "Custom plugin indexes", "description": "Adds a Discover tab to Plugins."]],
+                ["name": "@local/vertex-skills", "installed": true, "enabled": true, "version": "1.4.0", "removable": true,
+                 "source": "@local/vertex-skills@1.4.0", "meta": ["title": "Skills", "description": "Create, upload and install skills."],
+                 "rows": [["rowId": "vertex-skills", "moduleName": "@local/vertex-skills", "meta": ["title": "Skills"]]]],
+            ]
+            page = PluginsPage(bundles: (Demo.bundles + extra).compactMap(PluginBundle.init), servedNamespaces: ["agent-loop", "bash-sandbox", "subagent"])
+            if let t = UserDefaults.standard.string(forKey: "HarnessDemoPluginTab") { tab = t }
             #endif
             return
         }
@@ -806,12 +861,8 @@ struct PluginsView: View {
             settings = described.map(HarnessSettings.init) ?? HarnessSettings()
             page = PluginsPage(bundles: (bundles.array ?? []).compactMap(PluginBundle.init),
                                servedNamespaces: Set(settings.namespaces.map(\.ns)))
-            #if os(macOS)
             modules = NavEntry.activeModules(inv)
             if !tabs.contains(where: { $0.0 == tab }) { tab = "installed" }
-            #else
-            if page?.discoverAvailable != true { tab = "installed" }
-            #endif
             error = nil
         } catch let e { error = e.localizedDescription }
     }

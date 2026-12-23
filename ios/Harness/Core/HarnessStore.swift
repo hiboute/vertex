@@ -12,9 +12,7 @@ final class HarnessStore {
     var projectIndex: ProjectIndex { rpc.projectIndex }
     let mux: MuxSocket
     let notifier = Notifier()
-    #if os(macOS)
-    private(set) var pluginUpdates = MacPluginUpdates()
-    #endif
+    private(set) var pluginUpdates = PluginUpdates()
 
     private(set) var clientId: String?
     private(set) var home: String?
@@ -131,9 +129,7 @@ final class HarnessStore {
         if auth.state != .signedIn {
             projectIndex.reset()
             account = nil
-            #if os(macOS)
-            pluginUpdates = MacPluginUpdates()
-            #endif
+            pluginUpdates = PluginUpdates()
         }
     }
 
@@ -314,9 +310,7 @@ final class HarnessStore {
         case "emit":
             let args = v["args"]?.array ?? []
             let event = v["event"]?.string ?? ""
-            #if os(macOS)
             if event.hasPrefix("plugin-") { pluginUpdates.event(event, args.first) }
-            #endif
             if event == "api-session/status", let sid = args.first?.string {
                 let was = running.contains(sid)
                 if args.dropFirst().first?.bool == true { running.insert(sid) } else { running.remove(sid) }
