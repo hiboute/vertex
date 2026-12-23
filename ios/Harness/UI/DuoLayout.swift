@@ -317,26 +317,20 @@ private struct DuoRailHost<Bar: View>: ViewModifier {
             .overlayPreferenceValue(DuoRailActionsKey.self) { actions in
                 if let rail {
                     VStack(spacing: Space.m) {
-                        if let actions {
-                            // A long column (a code chat's shortcuts on the outer screen) scrolls
-                            // rather than running under the tabs.
-                            ViewThatFits(in: .vertical) {
-                                actions.view
-                                ScrollView(.vertical, showsIndicators: false) { actions.view }
-                                    .scrollBounceBehavior(.basedOnSize)
-                            }
-                        }
+                        if let actions { actions.view }
                         Spacer(minLength: 0)
+                        // The tabs' last height is kept while the keyboard hides them, so the
+                        // actions keep their place (and their number) while typing.
                         bar(rail)
-                            .onGeometryChange(for: CGFloat.self, of: \.size.height) { barHeight = $0 }
+                            .onGeometryChange(for: CGFloat.self, of: \.size.height) { if $0 > 0 { barHeight = $0 } }
                     }
                     .padding(.top, DuoRail.actionsTop(inner: inner))
                     .frame(width: rail.width)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                     .ignoresSafeArea(.container, edges: [.top, .trailing])
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { column = $0 }
                     // The keyboard covers the strip's foot: the actions keep their place under the clock.
                     .ignoresSafeArea(.keyboard)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { column = $0 }
                 }
             }
             .background {
