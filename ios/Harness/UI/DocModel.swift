@@ -499,7 +499,8 @@ enum DocTextRole: Equatable {
     /// The point size, following Dynamic Type (capped as Theme.scale), as text in the Claude app's editors does.
     var size: CGFloat { Theme.scale(designSize) }
 
-    private var designSize: CGFloat {
+    /// The size at the default text size, for `Font.scaled`, which applies the reader's text size itself.
+    var designSize: CGFloat {
         #if os(macOS)
         let base: CGFloat = 15
         #else
