@@ -42,11 +42,12 @@ struct SettingsView: View {
                             if store.account?.isAdmin == true {
                                 pane("Plugins for everyone", "shippingbox", id: "harness-plugin-versions") { PluginVersionsView() }
                                 pane("Theme for everyone", "paintpalette", id: "harness-theme") { ThemeForEveryoneView() }
+                                pane("Brand", "seal", id: "harness-brand") { BrandView() }
                             }
                         } header: {
                             Text("Plugins")
                         } footer: {
-                            if store.account?.isAdmin == true { Text("Plugins for everyone and Theme for everyone change every person's Vertex.") }
+                            if store.account?.isAdmin == true { Text("Plugins for everyone, Theme for everyone and Brand change every person's Vertex.") }
                         }
                     }
                     #endif
@@ -89,12 +90,13 @@ struct SettingsView: View {
                 switch page {
                 case "plugin-setup": PluginSetupView()
                 case "plugin-versions": PluginVersionsView()
+                case "brand": BrandView()
                 default: ThemeForEveryoneView()
                 }
             }
             #endif
             #if os(iOS) && DEBUG
-            .onAppear { if Demo.isOn, path.isEmpty, ["plugin-setup", "plugin-versions", "theme-everyone"].contains(Demo.screen ?? "") { path = [Demo.screen ?? ""] } }
+            .onAppear { if Demo.isOn, path.isEmpty, ["plugin-setup", "plugin-versions", "theme-everyone", "brand"].contains(Demo.screen ?? "") { path = [Demo.screen ?? ""] } }
             #endif
             .toolbar { DoneToolbarItem() }
             .task { if store.settingsModel.settings == nil { await store.settingsModel.load() } }

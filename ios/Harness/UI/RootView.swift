@@ -269,7 +269,7 @@ struct RootView: View {
             case "nosidebar": duoDrawerHidden = true
             #endif
             case "workspaces": sheet = .workspaces
-            case "settings", "user-access", "plugin-setup", "plugin-versions", "theme-everyone": sheet = .settings
+            case "settings", "user-access", "plugin-setup", "plugin-versions", "theme-everyone", "brand": sheet = .settings
             #if os(iOS)
             case "tab-projects", "tab-project", "project-artifacts", "project-thread": tab = .projects
             case "tab-code": tab = .code

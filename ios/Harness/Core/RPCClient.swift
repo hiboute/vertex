@@ -315,10 +315,10 @@ final class RPCClient {
 
     /// POST raw bytes to a host route (such as `api/studio/upload`, or the Voice
     /// page's clone and transcribe with `query`) with their content type; the
-    /// JSON answer, errors as `http`.
+    /// JSON answer, errors as `http`. `method`: another verb, as Brand's PUT.
     @discardableResult
     func upload(_ path: String, query: [String: String] = [:], data: Data, contentType: String,
-                headers: [String: String] = [:]) async throws -> JSONValue {
+                headers: [String: String] = [:], method: String = "POST") async throws -> JSONValue {
         var c = URLComponents(url: Config.baseURL.appending(path: path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty {
             c.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
@@ -327,7 +327,7 @@ final class RPCClient {
         }
         var req = URLRequest(url: c.url!)
         for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
-        req.httpMethod = "POST"
+        req.httpMethod = method
         req.timeoutInterval = 120
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         req.setValue(contentType, forHTTPHeaderField: "Content-Type")
