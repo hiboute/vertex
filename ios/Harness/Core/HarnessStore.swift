@@ -294,7 +294,7 @@ final class HarnessStore {
             UserDefaults.standard.removeObject(forKey: key)
         }
         if Demo.screen == "gitpr" { open("s3") }  // an idle session on a branch with commits (git-pr-status)
-        else if !["drawer", "new", "workspaces", "archived", "settings", "plugins", "connectors", "automation", "sparks", "studio", "voice", "train", "tab-chat", "tab-projects", "tab-project", "tab-code", "tab-code-new", "tab-artifacts", "project-code", "project-threads", "project-artifacts", "project-thread"].contains(Demo.screen ?? "chat") { open(Demo.chatId) }
+        else if !["drawer", "new", "workspaces", "archived", "settings", "plugin-setup", "plugin-versions", "theme-everyone", "plugins", "connectors", "automation", "sparks", "studio", "voice", "train", "tab-chat", "tab-projects", "tab-project", "tab-code", "tab-code-new", "tab-artifacts", "project-code", "project-threads", "project-artifacts", "project-thread"].contains(Demo.screen ?? "chat") { open(Demo.chatId) }
     }
     #endif
 

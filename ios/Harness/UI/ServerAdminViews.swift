@@ -136,6 +136,18 @@ struct PluginVersionsView: View {
     }
 
     private func load() async {
+        #if DEBUG
+        if Demo.isOn {
+            let v = ServerAdmin.Versions(["managed": [["name": "@local/studio", "mode": "everyone", "version": "2.1.0"]], "by": "alex",
+                                          "installed": [["name": "@local/studio", "version": "2.1.0", "description": "Images and videos on your GPUs.", "mode": "everyone"],
+                                                        ["name": "@local/mcp-connectors", "version": "1.3.0", "description": "Connect MCP servers."]]])
+            data = v
+            modes = Dictionary(uniqueKeysWithValues: v.installed.map { ($0.name, $0.mode) })
+            let a = ServerAdmin.AutoUpdate(["on": true, "everyHours": 6, "people": false])
+            auto = a; autoEdit = a
+            return
+        }
+        #endif
         do {
             let v = ServerAdmin.Versions(try await call("GET", ServerAdmin.versionsPath))
             data = v
@@ -267,6 +279,14 @@ struct ThemeForEveryoneView: View {
     }
 
     private func load() async {
+        #if DEBUG
+        if Demo.isOn {
+            data = ServerAdmin.Theme(["applied": ["name": "@local/loreal-theme", "version": "1.2.0", "by": "alex"],
+                                      "installed": [["name": "@local/loreal-theme", "version": "1.3.0", "description": "L'Oréal colors and fonts."]]])
+            pick = "@local/loreal-theme"
+            return
+        }
+        #endif
         do {
             let t = ServerAdmin.Theme(try await store.rpc.http("GET", ServerAdmin.themePath, headers: ServerAdmin.headers))
             data = t

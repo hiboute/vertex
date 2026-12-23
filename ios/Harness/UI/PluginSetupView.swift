@@ -136,6 +136,19 @@ struct PluginSetupView: View {
     }
 
     private func load() async {
+        #if DEBUG
+        if Demo.isOn {
+            func e(_ n: String, _ t: String, _ d: String, _ k: String) -> JSONValue {
+                ["name": .string(n), "title": .string(t), "description": .string(d), "metadata": ["keywords": [.string("vertex-plugin:" + k)]],
+                 "defaultVersion": "1.0.0", "versions": [["version": "1.0.0", "install": ["spec": .string(n + "@1.0.0")]]]]
+            }
+            groups = PluginSetup.groups([e("@local/projects", "Projects", "Projects with memory, threads and settings.", "projects"),
+                                         e("@local/artifacts", "Artifacts", "Docs, sheets, slides and pages you make with the agent.", "artifacts"),
+                                         e("@local/skills", "Skills", "Create and install skills.", "skills")].compactMap(PluginSetup.Bundle.init))
+            selected = ["artifacts"]
+            return
+        }
+        #endif
         do {
             let state = try await store.rpc.http("GET", PluginSetup.statePath)
             coder = state["coder"]
