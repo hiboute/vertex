@@ -654,11 +654,12 @@ enum Demo {
              "prompt": "Every weekday, check the infra repository for failing CI on main and open pull requests, and summarise what needs me.",
              "schedule": ["kind": "weekdays", "time": "08:30", "timeZone": "Europe/Paris"], "github": nil,
              "permission": "workspace-write", "model": ["provider": "litellm", "model": "qwen3-coder"], "workspaceId": "w1",
-             "connectors": nil, "notify": ["mode": "failure", "url": "https://ntfy.example/ci"],
+             "connectors": nil, "notify": ["mode": "failure", "url": "https://ntfy.example/ci"], "capabilityProfileId": "cp-readonly", "checks": demoChecks,
              "nextRunAt": .number(now + 3 * 3600 * 1000), "running": true, "hookPath": "/__hooks/alex-m/t1",
              "runs": [
                 ["id": "r3", "trigger": "manual", "startedAt": .number(now - 60_000), "status": "running", "sessionId": "s2"],
-                ["id": "r2", "trigger": "schedule", "startedAt": .number(now - 86_400_000), "finishedAt": .number(now - 86_000_000), "status": "done", "sessionId": "s4"],
+                ["id": "r2", "trigger": "schedule", "startedAt": .number(now - 86_400_000), "finishedAt": .number(now - 86_000_000), "status": "verified", "sessionId": "s4",
+                 "checks": demoChecks, "receipt": demoReceipt(now)],
                 ["id": "r1", "trigger": "schedule", "startedAt": .number(now - 2 * 86_400_000), "finishedAt": .number(now - 2 * 86_000_000), "status": "failed",
                  "sessionId": "s4", "error": "The model answered HTTP 502."],
              ]],
@@ -680,7 +681,7 @@ enum Demo {
             "defaultPermission": "workspace-write",
             "workspaces": [["id": "w1", "title": "vertex-ios", "path": "/home/agent/vertex-ios"]],
             "connectors": [["name": "github", "enabled": true], ["name": "linear", "enabled": false]],
-            "reminders": 2,
+            "reminders": 2, "capabilityProfiles": demoCapabilityProfiles,
         ]]
     }
 

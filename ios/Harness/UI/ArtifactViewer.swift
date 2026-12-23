@@ -175,6 +175,8 @@ struct ArtifactViewer: View {
     @State private var shareOpen = false
     /// Whether it is pinned to its project's panel (nil: not read yet, or no project).
     @State private var pinned: Bool?
+    /// The page's comments sheet (ArtifactCommentsView.swift).
+    @State private var commenting = false
 
     private var number: Int? { version ?? info?.version }
     private var current: ArtifactVersion? { info?.versions.first { $0.number == number } }
@@ -228,6 +230,16 @@ struct ArtifactViewer: View {
                 .frame(minWidth: 420, minHeight: 380)
                 #endif
         }
+        #if os(iOS)
+        .sheet(isPresented: $commenting) {
+            ArtifactCommentsSheet(artifactId: target.id, title: info?.title ?? "Artifact", version: number).dsSheet()
+        }
+        // Screenshots: the page's comments open (`-HarnessDemoArtifact f4 -HarnessDemoComments YES`).
+        .onChange(of: info?.id) { _, id in
+            if Demo.isOn, id != nil, UserDefaults.standard.bool(forKey: "HarnessDemoComments"),
+               let t = info?.type, ArtifactComments.types.contains(t) { commenting = true }
+        }
+        #endif
         .task(id: info?.projectId ?? "") { await loadPinned() }
         .task(id: target) { await loadInfo() }
         // Keyed on the metadata too: an explicit version (a chat card) is set before the metadata arrives.
@@ -515,6 +527,12 @@ struct ArtifactViewer: View {
                         Button("Allow \(ArtifactConnectorBridge.label(server)) for this page", systemImage: "link") { Task { await connectors.decide(server, allow: true) } }
                     }
                 }
+                #if os(iOS)
+                if let info, ArtifactComments.types.contains(info.type) {
+                    Button("Comments", systemImage: "text.bubble") { commenting = true }
+                        .accessibilityIdentifier("artifact.comments")
+                }
+                #endif
                 Button("Share link", systemImage: "link") { shareOpen = true }
                     .accessibilityIdentifier("artifact.shareLink")
                 Button("Share or save the file", systemImage: "square.and.arrow.up") { Task { await openFile() } }

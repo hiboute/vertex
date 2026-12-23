@@ -916,11 +916,14 @@ struct ArtifactsTabView: View {
     @State private var viewing: ArtifactTarget?
     @State private var making: String?
     @State private var showSystems = false
+    /// The filter by project (ArtifactLibraryActions.swift): nil for all projects.
+    @State private var project: String?
     @AppStorage("artifacts.list") private var rows = false
 
     private var shown: [ProjectFile] {
         // As in Claude: what the agent made, not the files the person uploaded (those stay in the project's Files).
         ArtifactLibrary.shown(files, scope: scope, category: category, query: query)
+            .filter { project == nil || ArtifactLibrary.projectKey($0) == project }
     }
 
     /// The iPhone: one full-width card per artifact, as the Claude app; the iPad: a grid of them.
@@ -935,6 +938,7 @@ struct ArtifactsTabView: View {
                 .accessibilityLabel("Search artifacts")
                 Menu {
                     Picker("Show", selection: $scope) { ForEach(ArtifactScope.allCases) { Label($0.rawValue, systemImage: $0.icon).tag($0) } }
+                    ArtifactProjectFilterMenu(files: files, project: $project)
                     Divider()
                     Button(rows ? "Show as cards" : "Show as list", systemImage: rows ? "rectangle.grid.1x2" : "list.bullet") {
                         withAnimation(Motion.standard) { rows.toggle() }
@@ -958,6 +962,7 @@ struct ArtifactsTabView: View {
                             ForEach(shown) { f in
                                 Button { viewing = ArtifactTarget(id: f.id) } label: { ArtifactGalleryRow(file: f) }
                                     .buttonStyle(.plain)
+                                    .artifactLibraryActions(f) { changed(f.id, title: $0) }
                                     .accessibilityIdentifier("artifacts.card.\(f.filename)")
                                 Divider()
                             }
@@ -968,6 +973,7 @@ struct ArtifactsTabView: View {
                             ForEach(shown) { f in
                                 Button { viewing = ArtifactTarget(id: f.id) } label: { ArtifactLargeCard(file: f) }
                                     .buttonStyle(.plain)
+                                    .artifactLibraryActions(f) { changed(f.id, title: $0) }
                                     .accessibilityIdentifier("artifacts.card.\(f.filename)")
                             }
                         }
@@ -1033,13 +1039,20 @@ struct ArtifactsTabView: View {
         loaded = true
     }
 
+    /// After Rename (the new title) or Delete (nil): the card changes at once, then the list is read again.
+    private func changed(_ id: String, title: String?) {
+        if let title, let i = files.firstIndex(where: { $0.id == id }) { files[i].title = title }
+        if title == nil { files.removeAll { $0.id == id } }
+        if !Demo.isOn { Task { await load() } }
+    }
+
     /// A new, empty artifact of a kind, opened in its editor.
     private func make(_ type: String) {
         guard making == nil else { return }
         making = type
         Task {
             do {
-                let id = try await ArtifactKinds.create(store.rpc, type: type)
+                let id = try await ArtifactKinds.create(store.rpc, type: type, projectId: project.map { ArtifactLibrary.projectId(ofKey: $0) } ?? "")
                 viewing = ArtifactTarget(id: id, type: type)
                 await load()
             } catch {

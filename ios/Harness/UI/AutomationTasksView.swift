@@ -223,6 +223,7 @@ struct AutomationTasksView: View {
         case .resume(let id): "Resumed “\(name(id))”."
         case .delete(let id): "Deleted “\(name(id))”."
         case .rotate: "New secret made. Update the webhook or script."
+        case .verify(let id, _): "Checked “\(name(id))” again."
         case .create(let d), .update(let d): "Saved “\(d.name)”."
         }
     }
@@ -248,6 +249,7 @@ struct AutomationTasksView: View {
             o["hookPath"] = .string("/__hooks/alex-m/t\(s.tasks.count + 1)")
             if let t = Automations.Task(.object(o)) { s.tasks.insert(t, at: 0) }
         case .update(let d): edit(d.id ?? "") { o in for (k, v) in d.task.object ?? [:] { o[k] = v } }
+        case .verify: break
         }
         state = s
     }
@@ -279,6 +281,8 @@ struct AutomationDetail: View {
     @State private var confirmRotate = false
     @State private var askInput = false
     @State private var input = ""
+    /// The run being checked again.
+    @State private var verifying: String?
 
     private var task: Automations.Task? { state?.tasks.first { $0.id == taskId } }
 
@@ -314,6 +318,8 @@ struct AutomationDetail: View {
                         LabeledContent("Workspace", value: workspaceName(t))
                         if let c = t.connectors { LabeledContent("Connectors", value: c.isEmpty ? "None" : c.joined(separator: ", ")) }
                         if t.notifyMode != "never" { LabeledContent("Notify", value: t.notifyMode == "failure" ? "When a run fails" : "After every run") }
+                        if let p = t.capabilityProfileId { LabeledContent("Capability profile", value: profileName(p)) }
+                        LabeledContent("Acceptance checks", value: checksSummary(t))
                     }
                     if t.github != nil || t.api { webhook(t) }
                     Section("Instructions") {
@@ -321,7 +327,21 @@ struct AutomationDetail: View {
                     }
                     Section("Recent runs") {
                         if t.runs.isEmpty { Text("No run yet.").foregroundStyle(Theme.secondary) }
-                        ForEach(t.runs.prefix(20)) { r in runRow(r) }
+                        ForEach(t.runs.prefix(20)) { r in
+                            runRow(r)
+                            #if os(iOS)
+                            if let receipt = r.receipt { ReceiptView(receipt: receipt) }
+                            #endif
+                            if canVerify(t, r) {
+                                Button(verifying == r.id ? "Checking…" : "Check again", systemImage: "checkmark.seal") {
+                                    verifying = r.id
+                                    Task { await run(.verify(t.id, runId: r.id)); verifying = nil }
+                                }
+                                .disabled(verifying != nil)
+                                .font(Typo.callout)
+                                .accessibilityIdentifier("auto.verify.\(r.id)")
+                            }
+                        }
                     }
                     Section {
                         Button("Delete", role: .destructive) { confirmDelete = true }.accessibilityIdentifier("auto.delete")
@@ -394,7 +414,7 @@ struct AutomationDetail: View {
 
     private func runRow(_ r: Automations.Run) -> some View {
         HStack(alignment: .top, spacing: Space.m) {
-            StatusDot(color: r.status == "failed" ? Theme.danger : r.status == "done" ? Theme.success : r.status == "running" || r.status == "starting" ? Theme.brand : Theme.tertiary)
+            StatusDot(color: Self.dot(r.status))
                 .padding(.top, 6)
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(r.statusName) · \(r.triggerName)").font(Typo.callout)
@@ -408,6 +428,31 @@ struct AutomationDetail: View {
             }
         }
         .padding(.vertical, 2)
+    }
+
+    static func dot(_ status: String) -> Color {
+        switch status {
+        case "failed", "uncertain": Theme.danger
+        case "done", "verified": Theme.success
+        case "running", "starting": Theme.brand
+        case "unverified": Theme.warnText
+        default: Theme.tertiary
+        }
+    }
+
+    /// The web's rule: a finished run with a session, not being followed, checked again on request.
+    private func canVerify(_ t: Automations.Task, _ r: Automations.Run) -> Bool {
+        guard r.sessionId != nil, !["running", "starting"].contains(r.status) else { return false }
+        return r.checksCount > 0 || r.receipt != nil || !t.checks.isEmpty
+    }
+
+    private func checksSummary(_ t: Automations.Task) -> String {
+        guard !t.checks.isEmpty else { return "None: the outcome stays unverified" }
+        return t.checks.map { $0["label"]?.string ?? $0["kind"]?.string ?? "Check" }.joined(separator: ", ")
+    }
+
+    private func profileName(_ id: String) -> String {
+        state?.options.capabilityProfiles.first { $0.id == id }?.name ?? id
     }
 
     private func modelName(_ t: Automations.Task) -> String {
@@ -580,6 +625,24 @@ struct AutomationForm: View {
                                 .accessibilityIdentifier("auto.trigger.api")
                         }
                     } header: { Text("Add a trigger") } footer: { if !draft.hasTrigger { Text("Add at least one trigger.") } }
+
+                    #if os(iOS)
+                    if !options.capabilityProfiles.isEmpty || draft.capabilityProfileId != nil {
+                        Section {
+                            Picker("Capability profile", selection: $draft.capabilityProfileId) {
+                                Text("Session defaults").tag(String?.none)
+                                ForEach(options.capabilityProfiles) { p in Text(p.name).tag(Optional(p.id)) }
+                                if let id = draft.capabilityProfileId, !options.capabilityProfiles.contains(where: { $0.id == id }) {
+                                    Text(id).tag(Optional(id))
+                                }
+                            }
+                            .accessibilityIdentifier("auto.form.profile")
+                        } footer: {
+                            Text("The tools each run's session may use. A run cannot start when the profile cannot be applied.")
+                        }
+                    }
+                    MissionChecksEditor(checks: $draft.checks)
+                    #endif
 
                     DisclosureGroup("Advanced settings", isExpanded: $advanced) {
                         Picker("Workspace", selection: $draft.workspaceId) {

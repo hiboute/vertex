@@ -72,7 +72,18 @@ final class AutomationsTests: XCTestCase {
             "github": ["events": ["push"], "repo": "acme/app", "actions": []], "api": false,
             "permission": nil, "model": ["provider": "litellm", "model": "qwen3-coder"], "workspaceId": nil,
             "connectors": ["github"], "notify": ["mode": "failure", "url": "https://ntfy.example/x"],
+            "capabilityProfileId": nil, "checks": [],
         ])
+        // Acceptance checks follow the kit's rules; a profile and the checks go with the task.
+        d.checks = [.new()]
+        XCTAssertEqual(d.problem, "Check 1: add the file path.")
+        d.checks[0].fields.values["path"] = "../out.md"
+        XCTAssertEqual(d.problem, "Check 1: the path is relative to the task workspace.")
+        d.checks[0].fields.values["path"] = "reports/out.md"
+        d.capabilityProfileId = "readonly"
+        XCTAssertNil(d.problem)
+        XCTAssertEqual(d.task["capabilityProfileId"], "readonly")
+        XCTAssertEqual(d.task["checks"]?.array?.first?["path"], "reports/out.md")
         // Editing keeps the task's fields; a draft from "Describe it" fills name, prompt and schedule.
         let t = try XCTUnwrap(Automations.State(Demo.automations).tasks.first)
         let e = Automations.Draft(t)
@@ -92,6 +103,19 @@ final class AutomationsTests: XCTestCase {
         XCTAssertEqual(Automations.Action.run("t1", input: "").body, ["action": "run", "id": "t1"])
         XCTAssertEqual(Automations.Action.rotate("t1").body, ["action": "rotate", "id": "t1"])
         XCTAssertEqual(Automations.Action.delete("t1").body, ["action": "delete", "id": "t1"])
+        XCTAssertEqual(Automations.Action.verify("t1", runId: "r2").body, ["action": "verify", "id": "t1", "runId": "r2"])
+    }
+
+    func testEvidenceAndProfiles() throws {
+        let s = Automations.State(Demo.automations)
+        let t = try XCTUnwrap(s.tasks.first)
+        XCTAssertFalse(t.checks.isEmpty)
+        XCTAssertNotNil(t.capabilityProfileId)
+        XCTAssertFalse(s.options.capabilityProfiles.isEmpty)
+        let run = try XCTUnwrap(t.runs.first { $0.receipt != nil })
+        XCTAssertEqual(run.statusName, "Verified")
+        XCTAssertEqual(run.receipt?.checks.isEmpty, false)
+        XCTAssertEqual(Automations.Draft(t).checks.count, t.checks.count)
     }
 
     // MARK: Routes against the stub
