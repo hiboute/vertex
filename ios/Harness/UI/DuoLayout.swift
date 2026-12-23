@@ -290,9 +290,9 @@ extension EnvironmentValues {
 private struct DuoBrowserKey: EnvironmentKey { static let defaultValue: PadBrowserToggle? = nil }
 
 extension EnvironmentValues {
-    /// The open Duo's Steel browser on the left page, beside the chat on the right
-    /// page (RootView). Nil where the browser opens full screen instead: any other
-    /// screen, a folded Duo, a project's chat and thread on both pages.
+    /// The phone's Steel browser (RootView): on the open Duo's left page beside the
+    /// chat, elsewhere in the chat's place with the menu and tab bar kept. Nil off
+    /// the phone layout.
     var duoBrowser: PadBrowserToggle? {
         get { self[DuoBrowserKey.self] }
         set { self[DuoBrowserKey.self] = newValue }

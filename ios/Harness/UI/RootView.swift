@@ -50,11 +50,12 @@ struct RootView: View {
     /// A project's chat and a thread side by side on the open Duo (DuoColumnsKey):
     /// they take both pages, the drawer slides over them as on a phone.
     @State private var duoColumns = false
-    /// The open Duo's Steel browser, on the left page in place of the drawer.
-    /// `-HarnessDemoOpen duoBrowser` opens it for the demo screenshots.
+    /// The Steel browser: on the open Duo's left page in place of the drawer, elsewhere
+    /// in the chat's place (as a page, the menu and tab bar staying), never a cover.
+    /// `-HarnessDemoOpen duoBrowser` (or `browser`) opens it for the demo screenshots.
     @State private var duoBrowserOpen: Bool = {
         #if DEBUG
-        return Demo.openPicker == "duoBrowser"
+        return Demo.openPicker == "duoBrowser" || Demo.openPicker == "browser"
         #else
         return false
         #endif
@@ -184,7 +185,7 @@ struct RootView: View {
                     .environment(\.duoFold, pinned == nil ? book : nil)
                     .environment(\.duoMenuPinned, pinned != nil && !duoDrawerHidden && !duoBrowserOpen)
                     #if os(iOS)
-                    .environment(\.duoBrowser, pinned == nil ? nil : PadBrowserToggle(open: duoBrowserOpen, toggle: toggleDuoBrowser))
+                    .environment(\.duoBrowser, PadBrowserToggle(open: duoBrowserOpen, toggle: toggleDuoBrowser))
                     #endif
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Theme.bg.ignoresSafeArea())
@@ -239,12 +240,11 @@ struct RootView: View {
         .readsDuoHinge($hinge)
         // The side strip's actions sit higher on the inner screen, under its clock.
         .environment(\.duoInner, hinge != nil)
-        .onChange(of: hinge) { _, new in
+        .onChange(of: hinge) { _, _ in
+            // Folded, an open browser moves to the chat's place; opened, to the left page.
             drawerOpen = false; drag = 0
-            // Folded, the browser no longer has a page of its own.
-            if new == nil { duoBrowserOpen = false }
         }
-        .onChange(of: duoColumns) { _, _ in drawerOpen = false; drag = 0; duoBrowserOpen = false }
+        .onChange(of: duoColumns) { _, _ in drawerOpen = false; drag = 0 }
         .backgroundPreferenceValue(DuoColumnsKey.self) { on in
             Color.clear.onChange(of: on, initial: true) { _, on in withAnimation(Motion.standard) { duoColumns = on } }
         }
@@ -350,6 +350,10 @@ struct RootView: View {
                     AppPage(page: p, leave: { leavePage() }, open: { sid in store.open(sid); close() })
                         .environment(\.macPageClose, { leavePage() })
                         .id(p)
+                        .transition(.opacity)
+                } else if duoBrowserOpen && pinnedBook == nil {
+                    // The Steel browser in the chat's place, like a thread; its close button goes back.
+                    PadBrowserPanel(close: { closeDuoBrowser() })
                         .transition(.opacity)
                 } else if let c = store.current {
                     ChatView(controller: c, openDrawer: openDrawer, newSession: { store.closeCurrent() })
@@ -533,12 +537,14 @@ struct RootView: View {
             close()
         #endif
         default:
-            withAnimation(Motion.standard) { page = s }
+            withAnimation(Motion.standard) { page = s; if pinnedBook == nil { duoBrowserOpen = false } }
             close()
         }
     }
 
     private func leavePage() {
+        // The browser in the chat's place goes too; on the open Duo's left page it stays.
+        if duoBrowserOpen && pinnedBook == nil { withAnimation(Motion.standard) { duoBrowserOpen = false } }
         guard page != nil else { return }
         withAnimation(Motion.standard) { page = nil }
     }
@@ -618,15 +624,6 @@ struct TopBar<Center: View>: View {
     @Environment(\.duoInner) private var duoInner
     @Environment(\.duoBrowser) private var duoBrowser
     @Environment(HarnessStore.self) private var store
-    /// The iPhone's Steel browser, full screen over the chat (PadBrowserPanel).
-    /// `-HarnessDemoOpen browser` opens it for the demo screenshots.
-    @State private var phoneBrowser: Bool = {
-        #if DEBUG
-        return Demo.openPicker == "browser"
-        #else
-        return false
-        #endif
-    }()
 
     /// The iPhone chat's globe: for the chat on screen, where the harness offers its Steel panel.
     private var phoneBrowserOffered: Bool {
@@ -662,13 +659,10 @@ struct TopBar<Center: View>: View {
                        label: browser.open ? "Hide the browser" : "Show the browser", action: browser.toggle)
                 .accessibilityIdentifier("pad.browserToggle")
         } else if phoneBrowserOffered, let duoBrowser {
-            // The open Duo: the browser on the left page, this chat on the right page.
+            // The browser on the open Duo's left page beside this chat, else in the chat's place.
             IconButton(systemName: "globe",
                        label: duoBrowser.open ? "Hide the browser" : "Show the browser", action: duoBrowser.toggle)
-                .accessibilityIdentifier("duo.browserToggle")
-        } else if phoneBrowserOffered {
-            IconButton(systemName: "globe", label: "Show the browser") { phoneBrowser = true }
-                .accessibilityIdentifier("phone.browserToggle")
+                .accessibilityIdentifier(duoInner ? "duo.browserToggle" : "phone.browserToggle")
         }
         #endif
         if let newSession {
@@ -718,9 +712,6 @@ struct TopBar<Center: View>: View {
         .padding(.top, Space.xs).padding(.bottom, Space.s)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
         #if os(iOS)
-        .fullScreenCover(isPresented: $phoneBrowser) {
-            PadBrowserPanel(close: { phoneBrowser = false }).environment(store).themeGlowOverCover()
-        }
         // Whether this harness offers its Steel panel to this account (the globe).
         .task(id: pad ? "" : store.account?.login ?? "") { if !pad { await SteelAvailability.shared.check(store) } }
         #endif
