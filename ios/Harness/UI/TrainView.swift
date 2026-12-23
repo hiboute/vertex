@@ -24,6 +24,10 @@ struct TrainView: View {
     @State private var sending = false
     @State private var uploading = false
     @State private var pickFile = false
+    /// The file picker reads a YAML config (Load YAML) rather than a dataset to upload.
+    @State private var pickingYAML = false
+    @State private var savingYAML = false
+    @State private var yamlFile = TrainYAMLFile()
     @State private var detail: Train.Run?
     @State private var confirmStop: Train.Run?
     @State private var logFor: Train.Run?
@@ -52,7 +56,9 @@ struct TrainView: View {
             .dsGroupedList()
             .overlay { if state == nil && error == nil { ProgressView() } }
             .refreshable { await load() }
-            .pageActions(refresh: { await load() })
+            .pageActions(refresh: { await load() }) {
+                if state != nil, tab == Train.Tab.configure.rawValue { yamlMenu }
+            }
             .navigationTitle("Train").navigationBarTitleDisplayMode(.inline)
             #if os(iOS)
             .toolbar {
@@ -77,8 +83,14 @@ struct TrainView: View {
                 try? await Task.sleep(for: .milliseconds(600))
                 if !Task.isCancelled { await refreshPlan() }
             }
-            .fileImporter(isPresented: $pickFile, allowedContentTypes: [.item], allowsMultipleSelection: false) { result in
-                if case .success(let urls) = result, let url = urls.first { Task { await upload(url) } }
+            .fileImporter(isPresented: $pickFile, allowedContentTypes: pickingYAML ? [TrainYAML.type, .plainText, .text] : [.item],
+                          allowsMultipleSelection: false) { result in
+                guard case .success(let urls) = result, let url = urls.first else { return }
+                if pickingYAML { loadYAML(url) } else { Task { await upload(url) } }
+            }
+            .fileExporter(isPresented: $savingYAML, document: yamlFile, contentType: TrainYAML.type,
+                          defaultFilename: TrainYAML.fileName(draft)) { result in
+                if case .failure(let e) = result { error = e.localizedDescription }
             }
             .confirmationDialog("Stop the run?", isPresented: Binding(get: { confirmStop != nil }, set: { if !$0 { confirmStop = nil } }),
                                 titleVisibility: .visible, presenting: confirmStop) { r in
@@ -100,6 +112,41 @@ struct TrainView: View {
                 .dsSheet()
             }
         }
+    }
+
+    // MARK: YAML
+
+    /// Load YAML and Save YAML: Unsloth Studio's config file, as on the web page.
+    private var yamlMenu: some View {
+        Menu {
+            Button { pickingYAML = true; pickFile = true } label: { Label("Load YAML", systemImage: "doc.badge.arrow.up") }
+                .accessibilityIdentifier("train.yaml.load")
+            Button { yamlFile = TrainYAMLFile(text: TrainYAML.text(draft)); savingYAML = true } label: {
+                Label("Save YAML", systemImage: "square.and.arrow.down")
+            }
+            .disabled(draft.modelId.isEmpty)
+            .accessibilityIdentifier("train.yaml.save")
+        } label: {
+            Image(systemName: "doc.text")
+        }
+        .accessibilityLabel("Training config file")
+        .accessibilityIdentifier("train.yaml")
+    }
+
+    private func loadYAML(_ url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) else {
+            error = "Could not read \(url.lastPathComponent)."
+            return
+        }
+        guard let next = TrainYAML.apply(text, to: draft, bases: state?.bases ?? []) else {
+            error = "This YAML has no model section."
+            return
+        }
+        error = nil
+        draft = next
+        notice = "Loaded \(url.lastPathComponent)."
     }
 
     // MARK: Loading
@@ -238,7 +285,7 @@ struct TrainView: View {
                     Text("Pick a file").tag("")
                     ForEach(s.datasets) { d in Text(d.name).tag(d.name) }
                 }
-                Button { pickFile = true } label: {
+                Button { pickingYAML = false; pickFile = true } label: {
                     HStack {
                         Label(uploading ? "Uploading…" : "Upload a file", systemImage: "square.and.arrow.up")
                         if uploading { Spacer(); ProgressView() }
@@ -521,5 +568,21 @@ struct TrainLogView: View {
                 }
             }
         }
+    }
+}
+
+/// The YAML text Save YAML writes to Files.
+struct TrainYAMLFile: FileDocument {
+    static var readableContentTypes: [UTType] { [TrainYAML.type, .plainText] }
+    var text = ""
+
+    init(text: String = "") { self.text = text }
+
+    init(configuration: ReadConfiguration) throws {
+        text = configuration.file.regularFileContents.map { String(decoding: $0, as: UTF8.self) } ?? ""
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: Data(text.utf8))
     }
 }

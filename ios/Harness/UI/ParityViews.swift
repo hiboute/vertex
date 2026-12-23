@@ -566,6 +566,8 @@ struct PluginsView: View {
     @State private var error: String?
     @State private var notice: String?
     @State private var busy: Set<String> = []
+    /// Bumped when the plugin indexes change: Discover reads them again.
+    @State private var indexRevision = 0
 
     /// Pushed from Settings: no stack or Done of its own.
     var embedded = false
@@ -742,6 +744,7 @@ struct PluginsView: View {
     #else
     @State private var modules: Set<String> = []
     @State private var adding = false
+    @State private var managingIndexes = false
     private var tabs: [(String, String)] { page?.tabs(activeModules: modules) ?? [] }
 
     var body: some View {
@@ -769,6 +772,10 @@ struct PluginsView: View {
                         if page?.discoverAvailable == true {
                             Button("Discover plugins", systemImage: "magnifyingglass") { tab = "discover" }
                             Button("Look for updates", systemImage: "arrow.triangle.2.circlepath") { tab = "updates" }
+                            if tab == "discover" {
+                                Button("Plugin indexes", systemImage: "list.bullet.rectangle") { managingIndexes = true }
+                                    .accessibilityIdentifier("plugins.indexes")
+                            }
                         }
                         Button("Create your plugin", systemImage: "hammer") { Task { await store.startPluginSession() } }
                     } label: {
@@ -776,6 +783,9 @@ struct PluginsView: View {
                     }
                     .accessibilityLabel("Add plugin").accessibilityIdentifier("plugins.add")
                 }
+            }
+            .sheet(isPresented: $managingIndexes) {
+                PluginIndexesSheet { indexRevision += 1 }
             }
             .sheet(isPresented: $adding) {
                 AddPluginSheet { message in
@@ -868,6 +878,7 @@ struct PluginsView: View {
 
     private var discover: some View {
         MarketDiscoverSections(installed: { await load(); await store.loadNav() }, showUpdates: { tab = "updates" })
+            .id(indexRevision)
     }
 
     /// A card's settings: its one served namespace as a form, or the list when several are served.
@@ -927,6 +938,10 @@ struct PluginsView: View {
                 ["name": "@local/vertex-skills", "installed": true, "enabled": true, "version": "1.4.0", "removable": true,
                  "source": "@local/vertex-skills@1.4.0", "meta": ["title": "Skills", "description": "Create, upload and install skills."],
                  "rows": [["rowId": "vertex-skills", "moduleName": "@local/vertex-skills", "meta": ["title": "Skills"]]]],
+                // Its page shows the Coder connection (CoderConnectionSection).
+                ["name": "@local/coder-devbox", "installed": true, "enabled": true, "version": "2.2.0", "removable": true,
+                 "source": "@local/coder-devbox@2.2.0", "meta": ["title": "Coder", "description": "Sessions and project workspaces in your Coder."],
+                 "rows": [["rowId": "coder-devbox", "moduleName": "@local/coder-devbox", "meta": ["title": "Coder"]]]],
             ]
             page = PluginsPage(bundles: (Demo.bundles + extra).compactMap(PluginBundle.init), servedNamespaces: ["agent-loop", "bash-sandbox", "subagent"])
             if let t = UserDefaults.standard.string(forKey: "HarnessDemoPluginTab") { tab = t }

@@ -34,6 +34,7 @@ struct PluginBundleDetail: View {
                 if let notice { Section { Label(notice, systemImage: "info.circle").font(Typo.footnote).foregroundStyle(Theme.warnText) } }
                 if let problem = bundle.error { Section("Problem") { Text(problem).foregroundStyle(Theme.danger).textSelection(.enabled) } }
                 if let reason = bundle.readOnlyReason { Section { Text(reason).foregroundStyle(Theme.secondary) } }
+                if CoderConnectionSection.handles(bundle), enabled ?? bundle.enabled { CoderConnectionSection() }
                 if !namespaces.isEmpty {
                     Section("Settings") {
                         ForEach(namespaces) { ns in

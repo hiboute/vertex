@@ -207,6 +207,10 @@ struct ChatView: View {
                         .macColumn()
                         .accessibilityIdentifier("composer.draftNote")
                 }
+                #if os(iOS)
+                // The plugins' chips of the web composer toolbar: Sub-agents, Adapter.
+                ComposerPluginChips(sessionId: controller.sessionId, running: controller.isRunning).macColumn()
+                #endif
                 Composer(text: $text, attachments: $attachments,
                          placeholder: controller.isRunning ? "Steer or queue a message" : composerPlaceholder ?? (isChat ? "Ask anything" : "Reply to the agent"),
                          running: controller.isRunning,

@@ -141,6 +141,9 @@ struct ComputerView: View {
                     Button("Answer") { show(first.id) }.buttonStyle(DSButtonStyle(kind: .outline, height: 30))
                 }
             }
+            #if os(iOS)
+            ComputerConnectorBar()
+            #endif
             if desks.count > 1 {
                 Picker("View", selection: $all) {
                     Text("One").tag(false)
