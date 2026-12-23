@@ -297,6 +297,7 @@ private struct DuoRailHost<Bar: View>: ViewModifier {
     var bar: (DuoRail) -> Bar
     @State private var rail: DuoRail?
     @State private var column: CGFloat = 0
+    @State private var columnWidth: CGFloat = 0
     @State private var barHeight: CGFloat = 0
     /// A keyboard is up: the strip keeps the room it had (the column measures shorter above it).
     @State private var typing = false
@@ -342,10 +343,13 @@ private struct DuoRailHost<Bar: View>: ViewModifier {
                 Color.clear
                     .ignoresSafeArea(.container, edges: [.top, .trailing])
                     .ignoresSafeArea(.keyboard)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { h in
-                        // A drop of more than 120 pt is a keyboard (as RootView reads one): the
-                        // layer sizes itself above it before any keyboard notice arrives.
-                        if !typing && !(column > 0 && column - h > 120) { column = h }
+                    .onGeometryChange(for: CGSize.self, of: \.size) { size in
+                        // A drop of more than 120 pt at the same width is a keyboard (as RootView
+                        // reads one): the layer sizes itself above it before any keyboard notice
+                        // arrives. A new width (turning, folding) is a new screen: measured again.
+                        let resized = size.width != columnWidth
+                        columnWidth = size.width
+                        if resized || (!typing && !(column > 0 && column - size.height > 120)) { column = size.height }
                     }
             }
             #if os(iOS)
