@@ -8,12 +8,11 @@ struct SettingsView: View {
     @Environment(HarnessStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @AppStorage("displayName") private var displayName = ""
-    #if DEBUG
-    @State private var demoPage: String?
-    #endif
+    /// Pages pushed by name: only the demo screens push one at launch.
+    @State private var path: [String] = []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Form {
                 Group {
                     AccountSection { Task { await store.auth.signOut(); dismiss() } }
@@ -82,15 +81,15 @@ struct SettingsView: View {
             }
             .dsGroupedList()
             .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
-            #if DEBUG
-            .navigationDestination(isPresented: Binding(get: { demoPage != nil }, set: { if !$0 { demoPage = nil } })) {
-                switch demoPage {
+            .navigationDestination(for: String.self) { page in
+                switch page {
                 case "plugin-setup": PluginSetupView()
                 case "plugin-versions": PluginVersionsView()
                 default: ThemeForEveryoneView()
                 }
             }
-            .onAppear { if Demo.isOn, ["plugin-setup", "plugin-versions", "theme-everyone"].contains(Demo.screen ?? "") { demoPage = Demo.screen } }
+            #if DEBUG
+            .onAppear { if Demo.isOn, path.isEmpty, ["plugin-setup", "plugin-versions", "theme-everyone"].contains(Demo.screen ?? "") { path = [Demo.screen ?? ""] } }
             #endif
             .toolbar { DoneToolbarItem() }
             .task { if store.settingsModel.settings == nil { await store.settingsModel.load() } }
