@@ -139,6 +139,17 @@ window.__ModuleLoader__.load({
 				`html ${c("recommendation")}:hover:not(:disabled){background:var(--dsw-alias-card-fill-hover)}`,
 				`html ${c("cardIcon")},html ${c("rowIcon")}{border-color:var(--vertex-look-rule);background:var(--vertex-look-field);border-radius:10px}`,
 
+				// ---------------------------------------------------------- phone
+				// Rows that ran off a phone screen fit it: the new-session chips
+				// (environment, folder, workspace) wrap, the Plugins page tabs shrink
+				// to the width and scroll sideways if they still do not fit.
+				`@media (max-width:700px){html ${c("heroWorkspaceRow")}{flex-wrap:wrap;row-gap:6px;max-width:100%}html ${c("pageTabs")}{min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none}html ${c("pageTabList")}{width:max-content}}`,
+				// Touch screens: sidebar rows are 44 px high and their buttons (unpin,
+				// session actions) and the page's sidebar button 40 px, for a finger,
+				// as in the Claude app. The sidebar's header buttons keep their size:
+				// a long brand logo leaves them no room.
+				`@media (pointer:coarse){${OPEN} :is(${c("panelRow")},${c("newSession")}),${SIDEBAR} ${c("sessionRow")}{min-height:44px}${SIDEBAR} ${c("panelUnpin")},${SIDEBAR} button[aria-label^="Session actions"],html ${c("controls")}>${c("iconButton")}{min-width:40px;min-height:40px}}`,
+
 				// ---------------------------------------------------------- session
 				// The session's tabs underline in ink, not in the accent color.
 				`html [role="tablist"] [role="tab"][aria-selected="true"]{--dsw-alias-state-business-primary:var(--dsw-alias-label-primary)}`,

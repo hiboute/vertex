@@ -17,6 +17,10 @@ The stylesheet has two layers:
 1. **Tokens.** dsh's own `--dsw-*` palette tokens (page, sidebar, hover, cards, fields, user message), set on `body` with `html body:not([data-ds-dark-theme])` and `html body[data-ds-dark-theme]`. Those selectors outrank dsh's own (`body`, `body[data-ds-dark-theme]`) whatever order the stylesheets load in, so every component that reads the tokens follows.
 2. **Layout.** A few rules on dsh's CSS-module classes, matched by their local name (`_newSession`, `_panelList`, `_filterTab`...) and never by the build hash in front of it (`hHd-Xa_`), so a dsh rebuild keeps them. A rule whose class no longer exists does nothing, and dsh shows its own layout there. The collapsed sidebar rail keeps dsh's layout.
 
+## Phones and touch screens
+
+Under 700 px wide, the new-session chips (environment, folder, workspace, mode) wrap onto a second line instead of running off the screen, and the Plugins page tabs shrink to the width (scrolling sideways if they still do not fit). On a touch screen (`pointer: coarse`), sidebar rows are 44 px high and the unpin, session-actions and open-sidebar buttons 40 px, as in the Claude app.
+
 ## Settings > Brand still wins
 
 On Vertex Server, what an admin sets in Settings > Brand ([docs/server/brand.md](../docs/server/brand.md)) is a stylesheet of the same strength (`html body...`) that vertex-brand adds after this one, so its accent, button color and fonts replace the look's. The brand's text font also sets `--vertex-look-heading-font`, so the page titles use it instead of the serif.

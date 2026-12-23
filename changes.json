@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-23-phone-rows",
+    "date": "2026-12-23",
+    "title": "Phone screens that fit, and bigger touch targets",
+    "items": [
+      "On a phone, the chips above a new session's message box (environment, folder, workspace, mode) wrap onto a second line instead of running off the screen.",
+      "The Plugins page tabs fit a phone screen, so Connectors is in view.",
+      "On a touch screen, sidebar rows and their buttons are big enough for a finger, as in the Claude app."
+    ]
+  },
+  {
     "id": "2026-12-21-tidier-screens",
     "date": "2026-12-21",
     "title": "Tidier settings, sidebar and phone screens",
