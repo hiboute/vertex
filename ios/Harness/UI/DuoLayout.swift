@@ -328,7 +328,9 @@ private struct DuoRailHost<Bar: View>: ViewModifier {
                     }
                     .padding(.top, DuoRail.actionsTop(inner: inner))
                     .frame(width: rail.width)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    // Top: a column taller than the room above a keyboard runs down under it
+                    // instead of being centred, so the actions keep their place under the clock.
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .ignoresSafeArea(.container, edges: [.top, .trailing])
                     // The keyboard covers the strip's foot: the actions keep their place under the clock.
                     .ignoresSafeArea(.keyboard)
