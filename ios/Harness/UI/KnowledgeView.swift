@@ -12,7 +12,6 @@ struct KnowledgeView: View {
 
     @Environment(HarnessStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.macPageClose) private var pageClose
     @State private var state = KnowledgeState()
     @State private var picked: String?
     @State private var loaded = false
@@ -97,8 +96,11 @@ struct KnowledgeView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { if projectId == nil, let pageClose { pageClose() } else { dismiss() } }
+                // A project's knowledge is a sheet (Done); the menu's own Knowledge is a page (none).
+                if projectId == nil {
+                    DoneToolbarItem(placement: .cancellationAction)
+                } else {
+                    ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button { editing = MemoryEdit(memory: nil) } label: { Image(systemName: "plus") }

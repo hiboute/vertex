@@ -85,7 +85,7 @@ struct TodayView: View {
             .navigationTitle("Today")
             .navigationDestination(for: TodayMore.self) { $0.page.macBackHeader("Today", $0.rawValue) }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done", action: close) }
+                DoneToolbarItem(placement: .cancellationAction, action: close)
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         ForEach(TodayMore.allCases) { m in

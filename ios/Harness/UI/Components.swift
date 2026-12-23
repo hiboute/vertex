@@ -356,24 +356,53 @@ extension EnvironmentValues {
     }
 }
 
-/// Done for a sheet. On the Mac a page in the window has none (Escape and the
-/// sidebar leave it); on the iPad a page in the detail area keeps Done, which
-/// goes back to the chat.
+/// The button a page shows where a sheet has Done: the menu (the phone's drawer, the iPad's sidebar).
+struct PageMenuButton {
+    var systemName: String
+    var label: String
+    var id: String
+    var action: () -> Void
+}
+
+private struct PageMenuKey: EnvironmentKey { static let defaultValue: PageMenuButton? = nil }
+
+extension EnvironmentValues {
+    /// Set with `macPageClose` on iPhone and iPad pages whose menu is not already on screen.
+    var pageMenu: PageMenuButton? {
+        get { self[PageMenuKey.self] }
+        set { self[PageMenuKey.self] = newValue }
+    }
+}
+
+/// Done for a screen that is a sheet or a page. A page has none: on the Mac, Escape and the
+/// sidebar leave it; on the iPhone and iPad the tabs and the menu do, and the page shows the
+/// menu button instead. A sheet opened from a page (Train's log) keeps Done, which closes
+/// only that sheet. `action` replaces the default dismiss.
 struct DoneToolbarItem: ToolbarContent {
+    var placement: ToolbarItemPlacement = .confirmationAction
+    var action: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(\.macPageClose) private var pageClose
+    @Environment(\.pageMenu) private var menu
     @Environment(\.isPresented) private var presented
 
     var body: some ToolbarContent {
         #if os(macOS)
         if pageClose == nil {
-            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            ToolbarItem(placement: placement) { Button("Done") { if let action { action() } else { dismiss() } } }
         }
         #else
-        ToolbarItem(placement: .confirmationAction) {
-            // A sheet opened from a page (Train's log) closes itself, not the page under it.
-            Button("Done") { if let pageClose, !presented { pageClose() } else { dismiss() } }
-                .keyboardShortcut(.escape, modifiers: [])
+        if pageClose == nil || presented {
+            ToolbarItem(placement: placement) {
+                Button("Done") { if let action { action() } else { dismiss() } }
+                    .keyboardShortcut(.escape, modifiers: [])
+            }
+        } else if let menu {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(action: menu.action) { Image(systemName: menu.systemName) }
+                    .accessibilityLabel(menu.label)
+                    .accessibilityIdentifier(menu.id)
+            }
         }
         #endif
     }

@@ -57,7 +57,7 @@ struct ComputerView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Done", action: close) }
+                    DoneToolbarItem(placement: .cancellationAction, action: close)
                 }
                 .task { await follow() }
         }

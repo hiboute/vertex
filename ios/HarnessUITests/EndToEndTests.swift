@@ -221,9 +221,8 @@ final class EndToEndTests: XCTestCase {
         waitFor(app.navigationBars["Archived"], 10)
         XCTAssertTrue(renamed.firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 10))
         shot("16a archived session")
-        tapWhenReady(app.buttons["Done"].firstMatch)
-        XCTAssertTrue(app.navigationBars["Archived"].waitForNonExistence(timeout: 5))
-        if !app.drawerIsReady(timeout: 2) { openDrawer() }
+        // A page has no Done: its menu button opens the drawer.
+        if !app.drawerIsReady(timeout: 2) { tapWhenReady(app.buttons["page.menu"]) }
         tapWhenReady(app.drawerEntry("drawer.more.workspaces"))
         waitFor(app.navigationBars["Workspaces"], 10)
         shot("17 workspaces")

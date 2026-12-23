@@ -64,7 +64,7 @@ struct RedTeamView: View {
                 }
             }
             .navigationTitle("Red team")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done", action: close) } }
+            .toolbar { DoneToolbarItem(placement: .cancellationAction, action: close) }
             .refreshable { await load() }
             .task {
                 #if DEBUG

@@ -139,9 +139,14 @@ final class NavigationUITests: XCTestCase {
             if !sheet && layout != .pad { checkTabs() }
             // Over a sheet (the workspace picker on the open Duo) the pinned menu cannot be tapped.
             if pinned && !sheet { XCTAssertTrue(app.drawerIsReady()) }
-            button("Done").tap()
-            XCTAssertTrue(bar.waitForNonExistence(timeout: 6))
-            if !sheet && !pinned { button("Open sessions").tap() }
+            if sheet {
+                button("Done").tap()
+                XCTAssertTrue(bar.waitForNonExistence(timeout: 6))
+            } else {
+                // A page has no Done: the menu (button, or pinned beside it) leaves it.
+                XCTAssertFalse(app.buttons["Done"].exists, title)
+                if !pinned { button("page.menu").tap() }
+            }
             XCTAssertTrue(app.drawerIsReady())
         }
         // Creating a plugin invokes session/create. Keep the offline suite read-only.

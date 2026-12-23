@@ -66,7 +66,7 @@ struct NodView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done", action: close) }
+                DoneToolbarItem(placement: .cancellationAction, action: close)
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         if working { Button("Stop Nod", role: .destructive) { Task { await run { _ = try await post("stop", [:]) } } } }

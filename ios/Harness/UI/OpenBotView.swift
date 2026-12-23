@@ -105,7 +105,7 @@ struct OpenBotView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done", action: close) }
+                DoneToolbarItem(placement: .cancellationAction, action: close)
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button("Refresh") { Task { await load() } }
