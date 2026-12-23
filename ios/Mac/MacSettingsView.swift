@@ -182,11 +182,6 @@ enum MacServerSection: String, Identifiable {
     }
 }
 
-extension HarnessStore {
-    var offersPluginSetup: Bool {
-        account != nil && settingsModel.has(MacServerSection.setup.id)
-    }
-}
 
 struct MacServerSheet: View {
     @Environment(HarnessStore.self) private var store

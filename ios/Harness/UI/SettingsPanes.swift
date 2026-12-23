@@ -30,6 +30,21 @@ struct SettingsView: View {
                     } footer: {
                         Text("The same settings as the web app's: a change here shows there, and the other way round.")
                     }
+                    if store.offersPluginSetup || store.account?.isAdmin == true {
+                        Section {
+                            if store.offersPluginSetup {
+                                pane("Plugins setup", "checklist", id: "vertex-onboarding") { PluginSetupView() }
+                            }
+                            if store.account?.isAdmin == true {
+                                pane("Plugins for everyone", "shippingbox", id: "harness-plugin-versions") { PluginVersionsView() }
+                                pane("Theme for everyone", "paintpalette", id: "harness-theme") { ThemeForEveryoneView() }
+                            }
+                        } header: {
+                            Text("Plugins")
+                        } footer: {
+                            if store.account?.isAdmin == true { Text("Plugins for everyone and Theme for everyone change every person's Vertex.") }
+                        }
+                    }
                     Section {
                         NavigationLink("All server settings") { HarnessSettingsView() }
                         GitHubAccountRow()
