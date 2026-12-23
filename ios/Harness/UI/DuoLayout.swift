@@ -342,7 +342,11 @@ private struct DuoRailHost<Bar: View>: ViewModifier {
                 Color.clear
                     .ignoresSafeArea(.container, edges: [.top, .trailing])
                     .ignoresSafeArea(.keyboard)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { if !typing { column = $0 } }
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { h in
+                        // A drop of more than 120 pt is a keyboard (as RootView reads one): the
+                        // layer sizes itself above it before any keyboard notice arrives.
+                        if !typing && !(column > 0 && column - h > 120) { column = h }
+                    }
             }
             #if os(iOS)
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
