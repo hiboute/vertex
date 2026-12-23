@@ -13,7 +13,7 @@ final class AutomationsTests: XCTestCase {
         XCTAssertEqual(t.triggerLabels, ["Weekdays at 08:30"])
         XCTAssertEqual(t.model?.provider, "litellm")
         XCTAssertEqual(t.notifyMode, "failure")
-        XCTAssertEqual(t.runs.map(\.statusName), ["Running", "Finished", "Failed"])
+        XCTAssertEqual(t.runs.map(\.statusName), ["Running", "Verified", "Failed"])
         XCTAssertEqual(t.runs[0].triggerName, "run now")
         XCTAssertEqual(t.runs[2].error, "The model answered HTTP 502.")
         XCTAssertEqual(t.hookURL(base: URL(string: "https://vertex.example.com/x")!), "https://vertex.example.com/__hooks/alex-m/t1")
