@@ -891,13 +891,13 @@ extension Demo {
     /// The Computer screen: a desktop at work, one that asks, one free, a task in line and an earlier one.
     static var computer: JSONValue {
         let now = Date().timeIntervalSince1970
-        let booking: JSONValue = ["id": "t1", "text": "Book the small room for Thursday, 6 guests, with a projector.", "desk": "desk1", "status": "working",
+        let booking: JSONValue = ["id": "t1", "text": "Book the small room for Thursday, 6 guests, with a projector.", "desk": "desk1", "status": "working", "model": "GPT-6.3 Astra",
                                   "createdAt": .number(now - 50), "startedAt": .number(now - 48),
                                   "steps": [["text": "Open the booking page", "status": "succeeded"], ["text": "Fill in the form", "status": "running"],
                                             ["text": "Check, then send", "status": "pending"]],
                                   "actions": [["at": .string(ISO8601DateFormatter().string(from: Date().addingTimeInterval(-30))), "text": "Opened the booking page"],
                                               ["at": .string(ISO8601DateFormatter().string(from: Date().addingTimeInterval(-9))), "text": "Typed \"6\""]]]
-        let picture: JSONValue = ["id": "t2", "text": "Resize holiday.png to 800 px wide.", "desk": "desk2", "status": "waiting",
+        let picture: JSONValue = ["id": "t2", "text": "Resize holiday.png to 800 px wide.", "desk": "desk2", "status": "waiting", "model": "Claude Opus 5.6",
                                   "createdAt": .number(now - 95), "startedAt": .number(now - 90),
                                   "question": ["id": "q", "text": "There are two pictures with this name. Which one?"],
                                   "steps": [["text": "Find the picture", "status": "running"]]]
