@@ -64,6 +64,7 @@ struct PluginUpdateSections: View {
                 }
             }
         }
+    }
     #else
     /// Sections of the Plugins page's list.
     @ViewBuilder private var content: some View {
