@@ -64,7 +64,7 @@ final class SteelToolsTests: XCTestCase {
     }
 
     func testCommentPromptAndCrop() {
-        let element = SteelTools.Element(json: json(#"{"tag": "button", "selector": "#go", "text": "Go", "url": "https://a.example/"}"#))
+        let element = SteelTools.Element(json: json(##"{"tag": "button", "selector": "#go", "text": "Go", "url": "https://a.example/"}"##))
         let text = SteelTools.commentPrompt(n: 2, note: "Make it blue\nand bigger", pageTitle: "A", pageURL: "https://a.example/",
                                             element: element, region: .init(x: 10, y: 20, w: 100, h: 40), viewport: (1280, 800), screenshot: true)
         XCTAssertTrue(text.hasPrefix("Comment 2 on the Steel browser page \"A\" (https://a.example/):\n> Make it blue\n> and bigger"))
