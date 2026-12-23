@@ -334,8 +334,15 @@ private struct DuoRailHost<Bar: View>: ViewModifier {
                     .ignoresSafeArea(.container, edges: [.top, .trailing])
                     // The keyboard covers the strip's foot: the actions keep their place under the clock.
                     .ignoresSafeArea(.keyboard)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { if !typing { column = $0 } }
                 }
+            }
+            .background {
+                // The strip's height, measured apart from the column: a column taller than the
+                // strip must not make the room it is given grow.
+                Color.clear
+                    .ignoresSafeArea(.container, edges: [.top, .trailing])
+                    .ignoresSafeArea(.keyboard)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { if !typing { column = $0 } }
             }
             #if os(iOS)
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
