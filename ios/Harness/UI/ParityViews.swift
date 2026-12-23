@@ -88,13 +88,14 @@ struct ConnectorsView: View {
                             .accessibilityLabel("Add server").accessibilityIdentifier("connectors.add")
                     }
                 }
-                #else
-                ToolbarItem(placement: embedded ? .primaryAction : .topBarLeading) {
-                    Button { editing = ConnectorDraft(.null) } label: { Image(systemName: "plus") }
-                        .accessibilityLabel("Add server").accessibilityIdentifier("connectors.add")
-                }
                 #endif
             }
+            #if os(iOS)
+            .pageActions(refresh: { await load() }) {
+                Button { editing = ConnectorDraft(.null) } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("Add server").accessibilityIdentifier("connectors.add")
+            }
+            #endif
             #if os(macOS)
             .macPageHeader("Connectors", subtitle: "MCP servers the agent can use.", onlyInPage: true) {
                 Button { editing = ConnectorDraft(.null) } label: { Label("Add server", systemImage: "plus") }
@@ -697,6 +698,9 @@ struct PluginsView: View {
             .refreshable { await load() }
             .navigationTitle(embedded ? "Built-in plugins" : "Plugins").navigationBarTitleDisplayMode(.inline)
             .toolbar { if !embedded { DoneToolbarItem() } }
+            #if os(iOS)
+            .pageActions(refresh: { await load() })
+            #endif
             .task { await load() }
         }
     }

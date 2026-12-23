@@ -135,13 +135,11 @@ struct SparksView: View {
             .refreshable { await load(); await loadLibrary(fresh: true); await search() }
             .navigationTitle("Model hub").navigationBarTitleDisplayMode(.inline)
             #if os(iOS)
-            .toolbar {
-                DoneToolbarItem()
+            .toolbar { DoneToolbarItem() }
+            .pageActions(refresh: { await load(); await loadLibrary(fresh: true); await search() }) {
                 if let console = DGXConsole.configured {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Link(destination: console) { Image(systemName: "arrow.up.right.square") }
-                            .accessibilityLabel("Open console")
-                    }
+                    Link(destination: console) { Image(systemName: "arrow.up.right.square") }
+                        .accessibilityLabel("Open console")
                 }
             }
             #endif

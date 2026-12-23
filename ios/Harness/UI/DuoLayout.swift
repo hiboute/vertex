@@ -218,6 +218,56 @@ extension View {
     }
 }
 
+extension View {
+    /// A page's action buttons (a +, a More menu, an outside link): in the iPhone Duo's
+    /// side strip when the page shows beside one, else at the trailing end of the page's
+    /// navigation bar. Apply it inside the page's NavigationStack, where `.toolbar` goes.
+    /// `refresh`: a strip-only Reload button, for pages the phone refreshes with a pull.
+    func pageActions<Actions: View>(refresh: (() async -> Void)? = nil,
+                                    @ViewBuilder _ actions: @escaping () -> Actions) -> some View {
+        modifier(PageActions(refresh: refresh, actions: actions))
+    }
+
+    /// Only the strip-only Reload button of `pageActions`, for a page without other actions.
+    func pageActions(refresh: @escaping () async -> Void) -> some View {
+        pageActions(refresh: refresh) { EmptyView() }
+    }
+}
+
+private struct PageActions<Actions: View>: ViewModifier {
+    var refresh: (() async -> Void)?
+    var actions: () -> Actions
+    @Environment(\.duoRail) private var duoRail
+    /// A sheet (or a pushed screen) keeps the strip of the page under it in its environment,
+    /// but its preferences never reach the strip: it keeps its toolbar.
+    @Environment(\.isPresented) private var presented
+    private var rail: DuoRail? { presented ? nil : duoRail }
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar {
+                if rail == nil {
+                    ToolbarItemGroup(placement: .primaryAction) { actions() }
+                }
+            }
+            .duoRailActions(rail) {
+                Group {
+                    actions()
+                    if let refresh {
+                        Button { Task { await refresh() } } label: { Image(systemName: "arrow.clockwise") }
+                            .accessibilityLabel("Reload")
+                            .accessibilityIdentifier("page.railReload")
+                    }
+                }
+                // Toolbar glyphs, sized and spaced as the strip's other buttons.
+                .labelStyle(.iconOnly)
+                .font(.scaled(size: Size.iconGlyph, weight: .medium))
+                .frame(width: Size.iconButton, height: Size.iconButton)
+                .contentShape(Rectangle())
+            }
+    }
+}
+
 private struct DuoRailHost<Bar: View>: ViewModifier {
     var enabled: Bool
     var bar: (DuoRail) -> Bar
@@ -234,7 +284,15 @@ private struct DuoRailHost<Bar: View>: ViewModifier {
             .overlayPreferenceValue(DuoRailActionsKey.self) { actions in
                 if let rail {
                     VStack(spacing: Space.m) {
-                        if let actions { actions.view }
+                        if let actions {
+                            // A long column (a code chat's shortcuts on the outer screen) scrolls
+                            // rather than running under the tabs.
+                            ViewThatFits(in: .vertical) {
+                                actions.view
+                                ScrollView(.vertical, showsIndicators: false) { actions.view }
+                                    .scrollBounceBehavior(.basedOnSize)
+                            }
+                        }
                         Spacer(minLength: 0)
                         bar(rail)
                     }

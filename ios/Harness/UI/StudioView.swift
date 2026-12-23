@@ -62,16 +62,16 @@ struct StudioView: View {
             #if os(iOS)
             .toolbar {
                 DoneToolbarItem()
-                if let url = state?.comfyURL, state?.isReady == true {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Link(destination: url) { Image(systemName: "arrow.up.right.square") }
-                            .accessibilityLabel("Full studio")
-                    }
-                }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button { promptFocused = false } label: { Image(systemName: "keyboard.chevron.compact.down") }
                         .accessibilityLabel("Hide keyboard")
+                }
+            }
+            .pageActions(refresh: { await load(all: true) }) {
+                if let url = state?.comfyURL, state?.isReady == true {
+                    Link(destination: url) { Image(systemName: "arrow.up.right.square") }
+                        .accessibilityLabel("Full studio")
                 }
             }
             #endif

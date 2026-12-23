@@ -100,6 +100,7 @@ struct ComputeView: View {
             .navigationTitle("Compute")
             .toolbar { DoneToolbarItem(placement: .cancellationAction, action: close) }
             .refreshable { await load() }
+            .pageActions(refresh: { await load() })
             .task {
                 while !Task.isCancelled {
                     await load()

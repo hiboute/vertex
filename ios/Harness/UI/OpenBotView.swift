@@ -106,13 +106,13 @@ struct OpenBotView: View {
             #endif
             .toolbar {
                 DoneToolbarItem(placement: .cancellationAction, action: close)
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        Button("Refresh") { Task { await load() } }
-                        if let site, let u = URL(string: site) { Button("Open OpenBot in the browser") { openURL(u) } }
-                    } label: { Image(systemName: "ellipsis.circle") }
-                    .accessibilityLabel("More")
-                }
+            }
+            .pageActions {
+                Menu {
+                    Button("Refresh") { Task { await load() } }
+                    if let site, let u = URL(string: site) { Button("Open OpenBot in the browser") { openURL(u) } }
+                } label: { Image(systemName: "ellipsis.circle") }
+                .accessibilityLabel("More")
             }
             .task {
                 #if DEBUG

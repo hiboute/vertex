@@ -65,6 +65,7 @@ struct InvestigationsView: View {
             .navigationTitle("Investigations")
             .toolbar { DoneToolbarItem(placement: .cancellationAction, action: close) }
             .refreshable { await load() }
+            .pageActions(refresh: { await load() })
             .task(id: id) {
                 #if DEBUG
                 if Demo.isOn { data = Demo.investigations; return }

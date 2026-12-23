@@ -52,6 +52,7 @@ struct TrainView: View {
             .dsGroupedList()
             .overlay { if state == nil && error == nil { ProgressView() } }
             .refreshable { await load() }
+            .pageActions(refresh: { await load() })
             .navigationTitle("Train").navigationBarTitleDisplayMode(.inline)
             #if os(iOS)
             .toolbar {

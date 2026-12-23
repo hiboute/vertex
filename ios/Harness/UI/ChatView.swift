@@ -453,6 +453,25 @@ struct ChatView: View {
                 withAnimation(Motion.standard) { logOpen.toggle(); if logOpen { browserOpen = false } }
             }
             #else
+            if duoRail != nil {
+                // The iPhone Duo's side strip has room for the menu's shortcuts, as the Mac header.
+                // (New session is the strip's Chat or Code tab.)
+                IconButton(systemName: "folder", label: "Files") { UIApplication.dismissKeyboard(); chatSheet = .files }
+                    .accessibilityIdentifier("chat.rail.files")
+                if !isChat {
+                    IconButton(systemName: "plus.forwardslash.minus", label: "Changes") { UIApplication.dismissKeyboard(); chatSheet = .changes }
+                        .accessibilityIdentifier("chat.rail.changes")
+                }
+                IconButton(systemName: "terminal", label: controller.jobs.contains(where: \.isRunning) ? "Jobs (running)" : "Jobs") {
+                    UIApplication.dismissKeyboard(); chatSheet = .jobs
+                }
+                .overlay(alignment: .topTrailing) {
+                    if controller.jobs.contains(where: \.isRunning) {
+                        Circle().fill(Theme.brand).frame(width: 8, height: 8).offset(x: -6, y: 6)
+                    }
+                }
+                .accessibilityIdentifier("chat.rail.jobs")
+            }
             chatMenu
             #endif
         }
