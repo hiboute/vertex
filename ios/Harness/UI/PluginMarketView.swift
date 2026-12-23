@@ -137,7 +137,7 @@ struct MarketDiscoverSections: View {
     }
 
     private func loadIndexes() async {
-        #if DEBUG && os(macOS)
+        #if DEBUG
         if Demo.isOn {
             indexes = [PluginMarket.Index(url: "demo", title: "Vertex")]
             selected = indexes.first?.url
@@ -159,6 +159,18 @@ struct MarketDiscoverSections: View {
         loading = true
         defer { if id == searchID { loading = false } }
         do {
+            #if DEBUG && os(iOS)
+            if Demo.isOn {
+                entries = [
+                    ["name": "@local/studio", "title": "Studio", "description": "Images and videos on your GPUs.", "author": "Vertex",
+                     "versions": [["version": "2.1.0", "compatibility": ["compatible": true], "install": ["spec": "@local/studio@2.1.0"]]]],
+                    ["name": "@local/mcp-connectors", "title": "MCP connectors", "description": "Connect remote and local MCP servers.", "author": "Vertex",
+                     "installation": ["status": "update-available", "installedVersion": "1.2.0"],
+                     "versions": [["version": "1.3.0", "compatibility": ["compatible": true], "install": ["spec": "@local/mcp-connectors@1.3.0"]]]],
+                ].compactMap(PluginMarket.Entry.parse).filter { text.isEmpty || $0.title.localizedCaseInsensitiveContains(text) }
+                return
+            }
+            #endif
             #if DEBUG && os(macOS)
             if Demo.isOn {
                 entries = Demo.desktopBundles.compactMap(PluginBundle.init).filter {

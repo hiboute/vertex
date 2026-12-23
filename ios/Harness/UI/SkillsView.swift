@@ -92,10 +92,10 @@ struct SkillsView: View {
                         NavigationLink {
                             SkillDetailView(name: skill.name) { await load(); await loadMarket() }
                         } label: { label(skill) }
-                        Toggle(skill.title, isOn: Binding(get: { skill.enabled }, set: { on in
+                        Toggle(isOn: Binding(get: { skill.enabled }, set: { on in
                             Task { await post("enabled", ["name": .string(skill.name), "enabled": .bool(on)]) }
-                        }))
-                        .labelsHidden().disabled(busy)
+                        })) { EmptyView() }
+                        .accessibilityLabel(skill.title).fixedSize().disabled(busy)
                         .accessibilityIdentifier("skills.enabled.\(skill.name)")
                     }
                 }

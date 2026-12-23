@@ -822,8 +822,8 @@ struct PluginsView: View {
                                experimental: b.isExperimental, problem: b.error)
             }
             .accessibilityIdentifier("plugins.detail.\(PluginBundle.shortName(b.name))")
-            Toggle(b.title, isOn: Binding(get: { b.enabled }, set: { on in Task { await set(b, on) } }))
-                .labelsHidden()
+            Toggle(isOn: Binding(get: { b.enabled }, set: { on in Task { await set(b, on) } })) { EmptyView() }
+                .accessibilityLabel(b.title).fixedSize()
                 .disabled(!manageable || !b.canToggle || busy.contains(b.name))
                 .accessibilityIdentifier("plugins.bundle.\(PluginBundle.shortName(b.name))")
         }

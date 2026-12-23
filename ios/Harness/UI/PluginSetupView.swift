@@ -79,10 +79,10 @@ struct PluginSetupView: View {
                 if done {
                     Text("Installed").font(Typo.footnote).foregroundStyle(Theme.secondary)
                 } else {
-                    Toggle(g.title, isOn: Binding(get: { selected.contains(g.id) }, set: { on in
+                    Toggle(isOn: Binding(get: { selected.contains(g.id) }, set: { on in
                         if on { selected.insert(g.id) } else { selected.remove(g.id) }
-                    }))
-                    .labelsHidden().disabled(installing)
+                    })) { EmptyView() }
+                    .accessibilityLabel(g.title).fixedSize().disabled(installing)
                     .accessibilityIdentifier("setup.pick.\(g.id)")
                 }
             }
