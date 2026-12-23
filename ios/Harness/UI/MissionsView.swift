@@ -234,7 +234,7 @@ struct MissionsView: View {
                 Text("\(r.label). \(r.nextRunText)").font(Typo.caption).foregroundStyle(Theme.tertiary)
             }
             if let c = m.chain { Text("\(c.label).").font(Typo.caption).foregroundStyle(Theme.tertiary) }
-            Text("\(m.kind) · \(m.sessionIds.count) sessions · \(m.checksCount) checks").font(Typo.caption).foregroundStyle(Theme.tertiary)
+            Text("\(m.kind) · \(m.sessionIds.count == 1 ? "1 session" : "\(m.sessionIds.count) sessions") · \(m.checksCount == 1 ? "1 check" : "\(m.checksCount) checks")").font(Typo.caption).foregroundStyle(Theme.tertiary)
         }
         .padding(.vertical, Space.xxs)
     }
