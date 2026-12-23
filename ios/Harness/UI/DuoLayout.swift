@@ -316,7 +316,9 @@ private struct DuoRailHost<Bar: View>: ViewModifier {
         content
             .environment(\.duoRail, rail)
             .environment(\.duoRailRoom, room)
-            .overlayPreferenceValue(DuoRailActionsKey.self) { actions in
+            // Top: above a keyboard the overlay is shorter than the column, which must keep
+            // its place under the clock rather than be centred in it.
+            .overlayPreferenceValue(DuoRailActionsKey.self, alignment: .topTrailing) { actions in
                 if let rail {
                     VStack(spacing: Space.m) {
                         if let actions { actions.view }
@@ -328,8 +330,6 @@ private struct DuoRailHost<Bar: View>: ViewModifier {
                     }
                     .padding(.top, DuoRail.actionsTop(inner: inner))
                     .frame(width: rail.width)
-                    // Top: a column taller than the room above a keyboard runs down under it
-                    // instead of being centred, so the actions keep their place under the clock.
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .ignoresSafeArea(.container, edges: [.top, .trailing])
                     // The keyboard covers the strip's foot: the actions keep their place under the clock.
