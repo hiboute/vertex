@@ -145,7 +145,14 @@ final class NavigationUITests: XCTestCase {
             } else {
                 // A page has no Done: the menu (button, or pinned beside it) leaves it.
                 XCTAssertFalse(app.buttons["Done"].exists, title)
-                if !pinned { button("page.menu").tap() }
+                // A phone page shows the menu button in its bar. On the closed Duo the side strip
+                // holds the tabs: Chat leaves the page, and the chat has the menu button.
+                if layout == .folded {
+                    button("tab.chat").tap()
+                    button("Open sessions").tap()
+                } else if !pinned {
+                    button("page.menu").tap()
+                }
             }
             XCTAssertTrue(app.drawerIsReady())
         }

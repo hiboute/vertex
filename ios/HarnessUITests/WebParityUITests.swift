@@ -88,7 +88,11 @@ final class WebParityUITests: XCTestCase {
         shot("parity connectors")
         // A page has no Done. On a phone it took the chat's place and the menu closed: open it again.
         XCTAssertFalse(app.buttons["Done"].exists)
-        if !app.drawerIsReady(timeout: 2) { tap(app.buttons["page.menu"]) }
+        if !app.drawerIsReady(timeout: 2) {
+            // The closed Duo has no menu button on a page: Chat in the side strip leaves it.
+            if !app.buttons["page.menu"].exists { tap(app.buttons["tab.chat"]) }
+            tap(app.buttons["page.menu"].exists ? app.buttons["page.menu"] : app.buttons["Open sessions"])
+        }
         tap(app.drawerEntry("drawer.automation"))
         XCTAssertTrue(app.navigationBars["Automation tasks"].waitForExistence(timeout: 5))
         let digest = app.buttons["auto.task.t1"]

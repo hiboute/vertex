@@ -349,8 +349,9 @@ struct RootView: View {
                     // A plugin's page takes the chat's place; the menu and the tab bar stay.
                     AppPage(page: p, leave: { leavePage() }, open: { sid in store.open(sid); close() })
                         .environment(\.macPageClose, { leavePage() })
-                        // No Done on a page: the menu button where a sheet has it (none beside the open Duo's pinned menu).
-                        .environment(\.pageMenu, pinnedBook == nil
+                        // No Done on a page: the menu button where a sheet has it (none beside the open Duo's
+                        // pinned menu, nor on the Duo whose side strip already has it).
+                        .environment(\.pageMenu, pinnedBook == nil && rail == nil
                                      ? PageMenuButton(systemName: "line.3.horizontal", label: "Open sessions",
                                                       id: "page.menu", action: { openDrawer() })
                                      : nil)
