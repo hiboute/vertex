@@ -328,7 +328,7 @@ struct PadRootView: View {
         browserOpen = Demo.screen == "browser"
         guard let screen = Demo.screen else { return }
         switch screen {
-        case "settings": showSettings = true
+        case "settings", "user-access", "plugin-setup", "plugin-versions", "theme-everyone": showSettings = true
         case "tab-projects", "tab-project", "project-thread": tab = .projects
         case "tab-code": tab = .code
         case "tab-code-new": tab = .code; composingCode = true
