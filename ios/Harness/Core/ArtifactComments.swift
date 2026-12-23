@@ -118,7 +118,7 @@ actor DemoComments {
     func list(_ id: String) -> [ArtifactComment] { seeded(id).compactMap(ArtifactComment.init) }
 
     func openRequests(_ id: String, comment: String?) -> Int {
-        list(id).filter { !$0.resolved && (comment.map { c in $0.id == c } ?? $0.request) }.count
+        list(id).filter { x in !x.resolved && (comment.map { c in x.id == c } ?? x.request) }.count
     }
 
     func act(_ id: String, _ body: [String: JSONValue]) -> [ArtifactComment] {
