@@ -30,7 +30,7 @@ struct SettingsView: View {
                     } header: {
                         Text("Vertex")
                     } footer: {
-                        Text("The same settings as the web app's: a change here shows there, and the other way round.")
+                        Text("Kept on your account: a change here shows on your other devices too.")
                     }
                     #if os(iOS)
                     // The Mac has these in its own Settings window.
@@ -157,7 +157,7 @@ struct GeneralPane: View {
                         ForEach(WebSettings.appearances) { Text($0.label).tag($0.value) }
                     }
                     .accessibilityIdentifier("general.appearance")
-                } footer: { Text("Language applies to the web app; this app is in English.") }
+                } footer: { Text("The app's own text stays in English.") }
 
                 Section {
                     Stepper(value: int(WebSettings.Key.fontSize, fallback: 14), in: 10...22) {
@@ -177,7 +177,7 @@ struct GeneralPane: View {
                     }
                     .accessibilityIdentifier("general.moreFonts")
                 } footer: {
-                    Text("Only affects conversation content. Code size applies to code blocks and tool output; fonts and the terminal apply to the web app.")
+                    Text("Only affects conversation content. Code size applies to code blocks and tool output.")
                 }
 
                 Section {
@@ -222,11 +222,6 @@ struct GeneralPane: View {
                     } footer: { Text("Help improve DeepSeek models and products.") }
                 }
 
-                Section {
-                    LabeledContent("Keyboard shortcuts", value: "Web app")
-                } footer: {
-                    Text("Shortcuts are kept per browser: edit them in the web app's Settings. A hardware keyboard uses the app's own.")
-                }
             }
             .dsRows()
             .disabled(!model.writable)
@@ -409,10 +404,6 @@ struct NotifyMePane: View {
                 } footer: {
                     Text("Get told when the agent needs your input (an approval or a question), or when a reply finishes in the background. Sound, banners and focus modes follow \(Self.system) settings.")
                 }
-                Section {
-                    Text("The web app's Notify me options (sounds, toasts, webhooks) are kept per browser, so they are set in each browser and do not change the app.")
-                        .font(Typo.footnote).foregroundStyle(Theme.secondary)
-                }
             }
             .dsRows()
         }
@@ -431,11 +422,7 @@ struct MessageEditPane: View {
                     LabeledContent("Remember the version I was viewing", value: "On")
                     LabeledContent("Stop the running reply when I edit", value: "On")
                 } footer: {
-                    #if os(macOS)
-                    Text("Defaults on this deployment. Message Edit keeps its options per browser: change them in the web app's Settings. Here, Edit and Retry are under your own messages.")
-                    #else
-                    Text("Defaults on this deployment. Message Edit keeps its options per browser: change them in the web app's Settings. They apply to the web's edit and retry buttons, which the app does not have.")
-                    #endif
+                    Text("Defaults on this deployment. Edit and Retry are under your own messages.")
                 }
             }
             .dsRows()

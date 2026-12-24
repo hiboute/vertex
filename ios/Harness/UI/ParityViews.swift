@@ -511,7 +511,7 @@ struct ScheduleDetail: View {
                     }
                     Button("Delete task", systemImage: "trash", role: .destructive) { confirmDelete = true }
                 } footer: {
-                    Text("Edit the name, instruction or time in the web app, or ask the agent in its session.")
+                    Text("To change the name, instruction or time, ask the agent in its session.")
                 }
             }
             .dsRows()

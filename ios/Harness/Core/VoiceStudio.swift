@@ -508,7 +508,7 @@ enum VoiceStudio {
             let gone = (try? await rpc.http("POST", "\(base)/act", json: ["action": "voice.delete", "voice": .string(id)], headers: harness)) != nil
             throw HarnessError.remote(code: "voice-sample", message: gone
                 ? "The recording was not saved, so the voice was not kept: \(e.localizedDescription)"
-                : "The recording was not saved (\(e.localizedDescription)), and the empty voice \"\(name)\" could not be removed: delete it on the web Voice page.")
+                : "The recording was not saved (\(e.localizedDescription)), and the empty voice \"\(name)\" could not be removed: delete it from the Voice page's voices.")
         }
         return id
     }

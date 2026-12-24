@@ -210,7 +210,7 @@ private struct FieldRow: View {
             }
         case .readOnly(let why):
             VStack(alignment: .leading, spacing: 4) {
-                LabeledContent(field.label) { Text("Edit in the web app").font(Typo.caption).foregroundStyle(Theme.secondary) }
+                LabeledContent(field.label) { Text("Read only").font(Typo.caption).foregroundStyle(Theme.secondary) }
                 if let v = current, !v.isNull {
                     Text((try? String(decoding: v.encoded(), as: UTF8.self)) ?? "")
                         .font(.scaled(size: 14, design: .monospaced)).foregroundStyle(Theme.secondary).lineLimit(4)

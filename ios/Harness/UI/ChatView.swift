@@ -378,7 +378,7 @@ struct ChatView: View {
             Button("Session archive (.zip)") { Task { await export(archive: true) } }
             Button("Transcript as Markdown") { Task { await export(archive: false) } }
         } message: {
-            Text("The archive is the host's full log with attachments, the same file as /export in the web app.")
+            Text("The archive is the host's full log with attachments, the same file as the /export command.")
         }
         .sheet(item: Binding(get: { exported.map(ExportedFile.init) }, set: { if $0 == nil { exported = nil } })) { f in
             ShareSheet(items: [f.url]).presentationDetents([.medium, .large])
