@@ -34,6 +34,8 @@ struct NewSessionView: View {
     @State private var work: GitPR.Work?
     @State private var showBranches = false
     @State private var showWork = false
+    /// The Sub-agents chip's pick (plugins/subagent-models), saved once the session is made.
+    @State private var subagentChoice: SubagentModels.Route?
 
     private var workspace: Workspace? { store.workspaces.first { $0.id == store.selectedWorkspaceId } }
     /// The environment the session starts in (nil: Default, the server workspace).
@@ -319,6 +321,7 @@ struct NewSessionView: View {
                             locationChips
                             chip("/plan", "Plan first")
                             chip("/goal", "Set a goal")
+                            PendingSubagentModelsChip(choice: $subagentChoice)
                         }
                         .padding(.horizontal, Space.l)
                     }
@@ -329,6 +332,8 @@ struct NewSessionView: View {
                             .macColumn()
                             .transition(.opacity)
                     }
+                } else {
+                    PendingSubagentModelsChip(choice: $subagentChoice, ownRow: true)
                 }
 
                 Composer(text: $text, attachments: $attachments,
@@ -720,6 +725,9 @@ struct NewSessionView: View {
             guard let c = store.current else { return }
             if let p = permission, p != store.defaultPreset { await c.setPermission(p) }
             if let m = model ?? (effort != nil ? currentModel : nil) { await c.selectModel(m, effort: effort) }
+            #if os(iOS)
+            await PendingSubagentModelsChip.apply(subagentChoice, sessionId: sid, store: store)
+            #endif
             if await c.send(text, attachments: attachments) { text = ""; attachments = [] }
         } catch { store.report(error) }
     }

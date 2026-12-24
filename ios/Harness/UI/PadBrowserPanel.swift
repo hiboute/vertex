@@ -5,9 +5,10 @@ import WebKit
 
 /// The remote Steel browser for the chat on screen: beside the chat on the
 /// iPad, full screen from the chat header's globe on the iPhone, on the left
-/// page of the open iPhone Duo. It shows the native browser (SteelNativeView);
+/// page of the open iPhone Duo. It shows the native browser (SteelNativeView,
+/// with Steel's inbox, procedures, comments and history: SteelToolsView);
 /// "Full web panel" swaps in the harness's own Steel panel (the web app's
-/// right-sidebar "Steel browser" tab), for Steel's inbox, procedures and comments,
+/// right-sidebar "Steel browser" tab), as a fallback,
 /// through the harness gate with the app's harness session, so there is no
 /// second sign-in; live video, Take control, inbox and comments are the web
 /// panel's own. Scripts, states and decisions are shared with the Mac's panel
@@ -26,8 +27,7 @@ struct PadBrowserPanel: View {
     /// The chat and sign-in a sign-in redirect was retried for with fresh
     /// cookies: once, before the panel says the sign-in expired.
     @State private var signInRetried: String?
-    /// The web app's own Steel panel instead of the native browser: Steel's
-    /// inbox, procedures and comments live there.
+    /// The web app's own Steel panel instead of the native browser.
     @State private var webPanel = false
 
     private struct LoadResult: Equatable {
@@ -108,11 +108,9 @@ struct PadBrowserPanel: View {
     }
 
     @ViewBuilder private var content: some View {
-        if Demo.isOn, let stand = Demo.steelServer {
-            SteelNativeView(sessionId: Demo.chatId, base: stand, openWeb: {})
-        } else if Demo.isOn {
-            EmptyState("Steel browser", systemImage: "globe",
-                                   description: Text("The agent's browser for this chat, live: watch it, take control, answer its inbox."))
+        if Demo.isOn {
+            // A local stand-in of the plugin's routes when given, else the app's own (SteelDemo).
+            SteelNativeView(sessionId: Demo.chatId, base: Demo.steelServer ?? SteelDemo.base, openWeb: {})
         } else if let unavailable {
             notice("globe", unavailable.title, unavailable.detail)
         } else if let sessionId {

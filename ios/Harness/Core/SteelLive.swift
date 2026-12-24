@@ -36,6 +36,25 @@ enum SteelLive {
         var title: String
     }
 
+    /// A Steel browser the person may switch to (`steel.sessions`, `steel.parked`).
+    struct Session: Equatable, Identifiable {
+        var id: String
+        var name: String
+        /// "live", "parked", "idle", "none"…
+        var status: String
+        /// The chat's own browser.
+        var mine: Bool
+
+        init(id: String, name: String = "", status: String = "", mine: Bool = false) {
+            self.id = id; self.name = name; self.status = status; self.mine = mine
+        }
+
+        init?(json: Any?) {
+            guard let o = json as? [String: Any], let id = o["id"] as? String, !id.isEmpty else { return nil }
+            self.init(id: id, name: o["name"] as? String ?? "", status: o["status"] as? String ?? "", mine: o["mine"] as? Bool ?? false)
+        }
+    }
+
     /// The chat's browser, as `GET state?sessionId=` answers it.
     struct State: Equatable {
         var enabled: Bool
@@ -49,6 +68,15 @@ enum SteelLive {
         var error: String?
         /// Steel refused the person's key, or there is none.
         var keyNeeded: Bool
+        /// Steel's own viewer, where reviews are approved.
+        var viewerURL: URL?
+        /// The agent's last Steel tool call: its tool and when.
+        var usedTool: String?
+        var usedAt: Date?
+        /// The browsers the person may switch to, the chat's own marked `mine`.
+        var sessions: [Session] = []
+        /// Browsers saved for later.
+        var parked: [Session] = []
 
         init(enabled: Bool, steel: String? = nil, status: String? = nil, pages: [Page] = [],
              usedURL: String? = nil, error: String? = nil, keyNeeded: Bool = false) {
@@ -71,6 +99,11 @@ enum SteelLive {
                       usedURL: used?["url"] as? String,
                       error: o["error"] as? String,
                       keyNeeded: o["keyNeeded"] as? Bool ?? false)
+            viewerURL = (o["viewerUrl"] as? String).flatMap(URL.init(string:))
+            usedTool = used?["tool"] as? String
+            usedAt = (used?["at"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
+            sessions = (browser?["sessions"] as? [Any] ?? []).compactMap(Session.init(json:))
+            parked = (browser?["parked"] as? [Any] ?? []).compactMap(Session.init(json:))
         }
     }
 
@@ -299,6 +332,9 @@ struct SteelLiveClient: Sendable {
     }
 
     private func call(_ r: URLRequest) async throws -> Any? {
+        #if DEBUG
+        if SteelDemo.handles(r.url) { return try SteelDemo.answer(r) }
+        #endif
         let (data, response) = try await Self.session.data(for: r)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         let json = try? JSONSerialization.jsonObject(with: data)
@@ -318,8 +354,9 @@ struct SteelLiveClient: Sendable {
         return try await call(r)
     }
 
-    func state(sessionId: String) async throws -> SteelLive.State {
-        let json = try await get(SteelLive.statePath, ["sessionId": sessionId])
+    /// The chat's browser, or `steel`, the one the person picked.
+    func state(sessionId: String, steel: String = "") async throws -> SteelLive.State {
+        let json = try await get(SteelLive.statePath, steel.isEmpty ? ["sessionId": sessionId] : ["sessionId": sessionId, "steel": steel])
         guard let s = SteelLive.State(json: json) else { throw Failure(status: 0, message: "The server's answer was not Steel's.") }
         return s
     }
@@ -334,11 +371,18 @@ struct SteelLiveClient: Sendable {
         return SteelLive.Control(json: try await post(SteelLive.controlPath, body)) ?? .init(leased: false)
     }
 
-    func input(page: String, messages: [SteelLive.Message], token: String) async throws {
+    /// Sends input in batches; with `demonstrationId`, the recording learns it
+    /// too and the last answer carries it (`{demonstration}`).
+    @discardableResult
+    func input(page: String, messages: [SteelLive.Message], token: String, demonstrationId: String? = nil) async throws -> Any? {
+        var last: Any?
         for i in stride(from: 0, to: messages.count, by: SteelLive.inputBatch) {
-            _ = try await post(SteelLive.inputPath, ["pageId": page, "controlToken": token,
-                                                     "messages": Array(messages[i..<min(messages.count, i + SteelLive.inputBatch)])])
+            var body: [String: Any] = ["pageId": page, "controlToken": token,
+                                       "messages": Array(messages[i..<min(messages.count, i + SteelLive.inputBatch)])]
+            if let demonstrationId { body["demonstrationId"] = demonstrationId }
+            last = try await post(SteelLive.inputPath, body)
         }
+        return last
     }
 
     func open(steel: String, url: String, token: String) async throws -> String? {
@@ -357,6 +401,9 @@ struct SteelLiveClient: Sendable {
     /// The live page's events until the stream finishes or the task is cancelled.
     func stream(page: String) -> AsyncThrowingStream<StreamEvent, Error> {
         let r = request(SteelLive.streamPath, query: ["pageId": page])
+        #if DEBUG
+        if SteelDemo.handles(r.url) { return SteelDemo.stream(page: page) }
+        #endif
         return AsyncThrowingStream { continuation in
             let task = Task {
                 do {

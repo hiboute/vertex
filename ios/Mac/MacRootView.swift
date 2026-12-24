@@ -163,6 +163,7 @@ struct MacRootView: View {
                 case .train: TrainView()
                 case .knowledge: KnowledgeView()
                 case .redteam: RedTeamView()
+                case .missions: EmptyView()
                 case .compute: ComputeView()
                 case .today: TodayView()
                 case .investigations: InvestigationsView()
@@ -347,6 +348,7 @@ extension RootView.Sheet {
         case .train: "Train"
         case .knowledge: "Knowledge"
         case .redteam: "Red team"
+        case .missions: "Missions"
         case .compute: "Compute"
         case .today: "Today"
         case .investigations: "Investigations"

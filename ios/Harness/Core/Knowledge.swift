@@ -74,6 +74,11 @@ struct KnowledgeState {
     var vaultConnected: Bool?
     var vaultId = ""
     var vaultWaiting = 0
+    /// The connector the vault is reached through, and the note last sent for this project.
+    var vaultConnector = ""
+    var vaultLastPath = ""
+    /// The project's evidence library: captured reports, screenshots, patches, uploaded files.
+    var artifacts: [KnowledgeArtifact] = []
 
     init() {}
 
@@ -94,7 +99,10 @@ struct KnowledgeState {
             vaultConnected = vault["connected"]?.bool ?? false
             vaultId = vault["vaultId"]?.string ?? ""
             vaultWaiting = vault["waiting"]?.double.map { Int($0) } ?? 0
+            vaultConnector = vault["connector"]?.string ?? ""
+            vaultLastPath = vault["last"]?["path"]?.string ?? ""
         }
+        artifacts = (v["artifacts"]?.array ?? []).compactMap(KnowledgeArtifact.init)
     }
 
     enum Filter: String, CaseIterable, Identifiable {
@@ -119,7 +127,7 @@ struct KnowledgeState {
 enum Knowledge {
     static func state(_ rpc: RPCClient, projectId: String?) async throws -> KnowledgeState {
         #if DEBUG
-        if Demo.isOn { return Demo.knowledge }
+        if Demo.isOn { var s = Demo.knowledge; s.addDemoEvidence(); return s }
         #endif
         let v = try await rpc.http("GET", "api/project-memory/state", query: projectId.map { ["projectId": $0] } ?? [:])
         return KnowledgeState(v)

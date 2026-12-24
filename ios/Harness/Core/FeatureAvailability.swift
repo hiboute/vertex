@@ -4,8 +4,8 @@ import Observation
 /// Server features that come from optional dsh plugins (hiboute/vertex-plugins):
 /// each person installs them or not, so the apps show a feature's tabs, menu
 /// entries, buttons and background calls only while its plugin answers.
-/// Voice (`/api/voice`) and Sub-agent models (`/api/subagent-models`) are
-/// plugins too, but the apps have no screen of theirs.
+/// Voice (`/api/voice`, read aloud: ReadAloud reads its profile itself) is a plugin
+/// too, with no screen of its own.
 enum ServerFeature: String, CaseIterable, Sendable {
     /// Projects: project-memory, project-threads, project-settings, capability-profiles.
     case projects
@@ -25,6 +25,12 @@ enum ServerFeature: String, CaseIterable, Sendable {
     case runners
     /// MCP connectors (`/api/mcp-connectors`).
     case connectors
+    /// Sub-agent models (`/api/subagent-models`): the composer's Sub-agents chip.
+    case subagentModels
+    /// Harness adapter (`/api/harness-adapter`): the composer's Adapter switch.
+    case harnessAdapter
+    /// Short sidebar (`/api/sidebar-more`): which pages stay in the sidebar, the others under More.
+    case sidebarMore
 
     /// A GET with no side effect that the plugin answers, even with a JSON
     /// error (a missing parameter); without the plugin dsh answers a plain 404.
@@ -38,6 +44,10 @@ enum ServerFeature: String, CaseIterable, Sendable {
         case .gitPRStatus: "api/git-pr-status/session"
         case .runners: "api/environments/state"
         case .connectors: "api/mcp-connectors/connectors"
+        // Both answer a JSON 400 without a session id.
+        case .subagentModels: "api/subagent-models/state"
+        case .harnessAdapter: "api/harness-adapter/state"
+        case .sidebarMore: "api/sidebar-more/state"
         }
     }
 
@@ -52,6 +62,8 @@ enum ServerFeature: String, CaseIterable, Sendable {
             ("api/git-pr-status", .gitPRStatus),
             ("api/runtime-tools", .runners), ("api/environments", .runners),
             ("api/mcp-connectors", .connectors),
+            ("api/subagent-models", .subagentModels), ("api/harness-adapter", .harnessAdapter),
+            ("api/sidebar-more", .sidebarMore),
         ]
         return prefixes.first { p == $0.0 || p.hasPrefix($0.0 + "/") || p.hasPrefix($0.0 + "?") }?.1
     }

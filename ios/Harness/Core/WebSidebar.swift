@@ -282,6 +282,10 @@ enum WebSidebar {
         case "projects": return .projects
         case "knowledge": return .knowledge
         case "red team": return .redteam
+        #if os(iOS)
+        // Native on iPhone and iPad (MissionsView); the Mac keeps the web panel.
+        case "missions": return .missions
+        #endif
         case "compute": return .compute
         case "today": return .today
         case "investigations": return .investigations
@@ -346,6 +350,7 @@ enum WebSidebar {
         case .projects: "tray.full"
         case .knowledge: "brain.head.profile"
         case .redteam: "shield.lefthalf.filled"
+        case .missions: "checkmark.seal"
         case .compute: "cpu"
         case .today: "sun.max"
         case .investigations: "magnifyingglass"

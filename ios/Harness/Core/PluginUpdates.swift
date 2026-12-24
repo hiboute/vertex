@@ -116,7 +116,7 @@ enum MarketUpdateResult: Equatable {
 
 /// One run per signed-in store, shared by the Plugins page and Settings.
 @MainActor @Observable
-final class MacPluginUpdates {
+final class PluginUpdates {
     private(set) var items: [MarketUpdate] = []
     private(set) var lastRun: [MarketUpdate] = []
     private(set) var results: [String: MarketUpdateResult] = [:]

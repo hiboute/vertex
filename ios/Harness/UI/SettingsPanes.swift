@@ -8,9 +8,11 @@ struct SettingsView: View {
     @Environment(HarnessStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @AppStorage("displayName") private var displayName = ""
+    /// Pages pushed by name: only the demo screens push one at launch.
+    @State private var path: [String] = []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Form {
                 Group {
                     AccountSection { Task { await store.auth.signOut(); dismiss() } }
@@ -30,6 +32,25 @@ struct SettingsView: View {
                     } footer: {
                         Text("The same settings as the web app's: a change here shows there, and the other way round.")
                     }
+                    #if os(iOS)
+                    // The Mac has these in its own Settings window.
+                    if store.offersPluginSetup || store.account?.isAdmin == true {
+                        Section {
+                            if store.offersPluginSetup {
+                                pane("Plugins setup", "checklist", id: "vertex-onboarding") { PluginSetupView() }
+                            }
+                            if store.account?.isAdmin == true {
+                                pane("Plugins for everyone", "shippingbox", id: "harness-plugin-versions") { PluginVersionsView() }
+                                pane("Theme for everyone", "paintpalette", id: "harness-theme") { ThemeForEveryoneView() }
+                                pane("Brand", "seal", id: "harness-brand") { BrandView() }
+                            }
+                        } header: {
+                            Text("Plugins")
+                        } footer: {
+                            if store.account?.isAdmin == true { Text("Plugins for everyone, Theme for everyone and Brand change every person's Vertex.") }
+                        }
+                    }
+                    #endif
                     Section {
                         NavigationLink("All server settings") { HarnessSettingsView() }
                         GitHubAccountRow()
@@ -64,6 +85,19 @@ struct SettingsView: View {
             }
             .dsGroupedList()
             .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
+            #if os(iOS)
+            .navigationDestination(for: String.self) { page in
+                switch page {
+                case "plugin-setup": PluginSetupView()
+                case "plugin-versions": PluginVersionsView()
+                case "brand": BrandView()
+                default: ThemeForEveryoneView()
+                }
+            }
+            #endif
+            #if os(iOS) && DEBUG
+            .onAppear { if Demo.isOn, path.isEmpty, ["plugin-setup", "plugin-versions", "theme-everyone", "brand"].contains(Demo.screen ?? "") { path = [Demo.screen ?? ""] } }
+            #endif
             .toolbar { DoneToolbarItem() }
             .task { if store.settingsModel.settings == nil { await store.settingsModel.load() } }
         }

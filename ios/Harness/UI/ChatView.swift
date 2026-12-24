@@ -47,6 +47,8 @@ struct ChatView: View {
     @State private var exported: URL?
     @State private var showPermission = false
     @State private var showSubagents = false
+    /// A workbench row of the chat menu (continue, share, Markdown, remind).
+    @State private var workbench: WorkbenchChatRequest?
     /// A sent message being edited (message-edit plugin).
     @State private var editing: EditDraft?
     /// The draft kept on the server (workbench plugin), so it follows to other devices.
@@ -196,6 +198,8 @@ struct ChatView: View {
                 if !isChat, FeatureAvailability.shared.offers(.runners) {
                     EnvironmentSetupCard(sessionId: controller.sessionId, running: controller.isRunning).macColumn()
                 }
+                ReadingBar(sessionId: controller.sessionId)
+                if controller.subagent == nil { WorkbenchChatDock(controller: controller, text: $text).macColumn() }
                 if let note = draftSync?.note {
                     Text(note).font(Typo.footnote).foregroundStyle(Theme.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -203,6 +207,10 @@ struct ChatView: View {
                         .macColumn()
                         .accessibilityIdentifier("composer.draftNote")
                 }
+                #if os(iOS)
+                // The plugins' chips of the web composer toolbar: Sub-agents, Adapter.
+                ComposerPluginChips(sessionId: controller.sessionId, running: controller.isRunning).macColumn()
+                #endif
                 Composer(text: $text, attachments: $attachments,
                          placeholder: controller.isRunning ? "Steer or queue a message" : composerPlaceholder ?? (isChat ? "Ask anything" : "Reply to the agent"),
                          running: controller.isRunning,
@@ -293,7 +301,18 @@ struct ChatView: View {
                 try? await Task.sleep(for: .seconds(controller.isRunning || role.role == .thread ? 5 : 15))
             }
         }
+        // Read aloud (the Voice plugin): offered once its profile is read; a
+        // turn that ends in front of the person reads its last answer when
+        // they turned that on; leaving the chat stops the voice.
+        .task { if !store.readAloud.loaded { await store.readAloud.refresh(store.rpc) } }
+        .onChange(of: controller.isRunning) { was, now in
+            if was, !now, onScreen, controller.subagent == nil { store.readAloud.readLast(store.rpc, sessionId: controller.sessionId) }
+        }
+        .onChange(of: controller.sessionId) { old, _ in store.readAloud.stop(session: old) }
+        // Comments made on the Steel page beside the chat land in its composer at once.
+        .onChange(of: SteelComments.shared.pending[controller.sessionId]?.id) { _, id in if id != nil, onScreen { takeSteelComments() } }
         .onDisappear {
+            store.readAloud.stop(session: controller.sessionId)
             onScreen = false; draftSync?.leave()
             // Left unsent (a plugin's page took the chat's place): back when the chat shows again.
             if !text.isEmpty { store.drafts[controller.sessionId] = text }
@@ -303,6 +322,7 @@ struct ChatView: View {
             onScreen = true
             if let d = store.drafts.removeValue(forKey: controller.sessionId), text.isEmpty { text = d }
             if let a = store.draftAttachments.removeValue(forKey: controller.sessionId), attachments.isEmpty { attachments = a }
+            takeSteelComments()
             guard Demo.isOn, controller.subagent == nil, controller.sessionId == Demo.chatId else { return }
             switch Demo.screen {
             case "files": chatSheet = .files
@@ -312,6 +332,8 @@ struct ChatView: View {
             case "export": showExport = true
             case "model": showModel = true
             case "subagents": showSubagents = true
+            case "remind": workbench = .remind
+            case "share-link": workbench = .share
             default: break
             }
         }
@@ -335,6 +357,7 @@ struct ChatView: View {
             }
             .dsSheet()
         }
+        .workbenchChat($workbench, sessionId: controller.sessionId, title: controller.title)
         .sheet(item: $editing) { d in
             EditMessageSheet(draft: d) { text in
                 branch { try await MessageTree.edit(store.rpc, sessionId: controller.sessionId, eventSeq: d.seq,
@@ -393,6 +416,7 @@ struct ChatView: View {
                 Button("Move to a Mac or the Cloud…", systemImage: "arrow.left.arrow.right") { chatSheet = .move }
             }
             Button("Export…", systemImage: "square.and.arrow.up") { showExport = true }
+            WorkbenchChatMenuItems(request: $workbench)
         } label: {
             HStack(spacing: 5) {
                 Text(controller.title).font(.ui(size: 14, weight: .medium)).lineLimit(1)
@@ -517,6 +541,7 @@ struct ChatView: View {
             Button(controller.jobs.contains(where: \.isRunning) ? "Jobs (running)" : "Jobs", systemImage: "terminal") { chatSheet = .jobs }
             Divider()
             Button("Export…", systemImage: "square.and.arrow.up") { showExport = true }
+            if controller.subagent == nil { WorkbenchChatMenuItems(request: $workbench) }
         } label: {
             RoundIcon(systemName: "ellipsis")
         }
@@ -690,7 +715,8 @@ struct ChatView: View {
                             ReplyFooter(text: md, meta: m, onBranch: Self.seq(of: id).map { seq in
                                 { Task { await store.fork(controller.sessionId, atSeq: seq) } }
                             }, rating: m.messageId.flatMap { controller.feedback(for: $0)?.rating },
-                            onRate: m.messageId.map { mid -> (String) -> Void in { r in Task { await controller.rate(mid, r) } } })
+                            onRate: m.messageId.map { mid -> (String) -> Void in { r in Task { await controller.rate(mid, r) } } },
+                            readAloud: m.messageId.map { (controller.sessionId, $0) })
                         }
                         // The threads this turn started or named, under its last reply.
                         if let n = controller.transcript.turnOfReply[id], let links = threadLinks[n] {
@@ -773,6 +799,14 @@ struct ChatView: View {
         #else
         return nil
         #endif
+    }
+
+    /// The Steel browser's comments on its page, with their screenshots, after what is typed.
+    private func takeSteelComments() {
+        guard let c = SteelComments.shared.take(controller.sessionId) else { return }
+        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        text = typed.isEmpty ? c.text : typed + "\n\n" + c.text
+        attachments += c.shots.map { SessionController.Attachment(name: $0.name, data: $0.png, kind: .image(mediaType: "image/png")) }
     }
 
     private func send(steer: Bool) {

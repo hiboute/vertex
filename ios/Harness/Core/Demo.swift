@@ -11,10 +11,15 @@ enum Demo {
     /// `-HarnessDemoSteel http://127.0.0.1:PORT`: the demo's browser panel shows the
     /// native Steel browser against a local stand-in of the Steel plugin's routes.
     static var steelServer: URL? { UserDefaults.standard.string(forKey: "HarnessDemoSteel").flatMap(URL.init(string:)) }
+    /// `-HarnessDemoConnectorPage detail|market|registry|marketplaces|add`: the connectors screen opens
+    /// GitHub's page (tools and permissions), the marketplace (with a registry search), its
+    /// marketplaces, or Add custom connector.
+    static var connectorPage: String? { UserDefaults.standard.string(forKey: "HarnessDemoConnectorPage") }
     #else
     static let isOn = false
     static let screen: String? = nil
     static let steelServer: URL? = nil
+    static let connectorPage: String? = nil
     #endif
 
     static let chatId = "demo-chat"
@@ -157,17 +162,89 @@ enum Demo {
     ]
 
     static let connectors: [JSONValue] = [
-        ["id": "github", "name": "GitHub", "transport": "http", "url": "https://api.githubcopilot.com/mcp/", "auth": "oauth",
-         "oauth": ["enabled": true, "connected": true], "enabled": true, "status": ["state": "ready", "tools": 42]],
-        ["id": "linear", "name": "Linear", "transport": "http", "url": "https://mcp.linear.app/mcp", "auth": "oauth",
+        ["id": "github", "name": "GitHub", "title": "GitHub", "transport": "http", "url": "https://api.githubcopilot.com/mcp/", "auth": "oauth",
+         "oauth": ["enabled": true, "connected": true], "oauthClient": ["mode": "auto", "clientId": "", "clientSecret": ""],
+         "enabled": true, "defaultPolicy": "auto", "toolPolicy": ["delete_branch": "block", "merge_pull_request": "ask"],
+         "status": ["state": "ready", "tools": [
+            ["name": "mcp__GitHub__search_code", "raw": "search_code", "title": "Search code", "description": "Search code across GitHub repositories.",
+             "readOnly": true, "hasHints": true, "policy": "auto"],
+            ["name": "mcp__GitHub__get_pull_request", "raw": "get_pull_request", "title": "Get a pull request", "description": "Read a pull request, its checks and review comments.",
+             "readOnly": true, "hasHints": true, "policy": "always"],
+            ["name": "mcp__GitHub__list_issues", "raw": "list_issues", "title": "List issues", "description": "List the issues of a repository.",
+             "readOnly": true, "hasHints": true, "policy": "auto"],
+            ["name": "mcp__GitHub__create_issue", "raw": "create_issue", "title": "Create an issue", "description": "Open a new issue in a repository.",
+             "readOnly": false, "hasHints": true, "policy": "auto"],
+            ["name": "mcp__GitHub__merge_pull_request", "raw": "merge_pull_request", "title": "Merge a pull request", "description": "Merge a pull request into its base branch.",
+             "readOnly": false, "destructive": true, "hasHints": true, "policy": "ask"],
+            ["name": "mcp__GitHub__delete_branch", "raw": "delete_branch", "title": "", "description": "Delete a branch.",
+             "readOnly": false, "destructive": true, "hasHints": true, "policy": "block"],
+         ]]],
+        ["id": "linear", "name": "linear", "title": "Linear", "transport": "http", "url": "https://mcp.linear.app/mcp", "auth": "oauth",
+         "source": ["marketplace": "https://github.com/hiboute/vertex-plugins-public@market", "id": "linear"],
          "oauth": ["enabled": true, "connected": false], "enabled": true,
-         "status": ["state": "error", "tools": 0, "error": "Authorization required"]],
+         "status": ["state": "error", "tools": [], "error": "Authorization required", "auth": "required"]],
         ["id": "files", "name": "Files", "transport": "stdio", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem"],
          "enabled": false, "status": ["state": "disabled"]],
         ["id": "vault", "name": "vault", "transport": "streamable-http", "url": "https://vault.example/mcp", "auth": "none",
          "headers": ["Authorization": "••••••••"], "enabled": true,
-         "status": ["state": "error", "tools": 0, "error": "mcp-client(vault): initial connection or tool synchronization failed",
+         "status": ["state": "error", "tools": [], "error": "mcp-client(vault): initial connection or tool synchronization failed",
                     "retrying": true, "attempts": 3]],
+    ]
+
+    /// `GET /api/mcp-connectors/marketplace`: the built-in list with its groups, and one added by address.
+    static let connectorMarketplaces: JSONValue = ["marketplaces": [
+        ["url": "https://github.com/hiboute/vertex-plugins-public", "ref": "market", "name": "Vertex", "builtin": true, "empty": false,
+         "groups": [["id": "popular", "title": "Popular", "items": ["linear", "notion", "sentry", "stripe"]],
+                    ["id": "featured", "title": "Featured", "items": ["huggingface", "cloudflare"]]],
+         "items": [
+            ["id": "linear", "key": "https://github.com/hiboute/vertex-plugins-public@market#linear", "title": "Linear",
+             "description": "Find, create and update issues, projects and comments.", "publisher": "Linear",
+             "url": "https://mcp.linear.app/mcp", "auth": "oauth", "name": "linear"],
+            ["id": "notion", "key": "https://github.com/hiboute/vertex-plugins-public@market#notion", "title": "Notion",
+             "description": "Search and edit pages and databases in your workspace.", "publisher": "Notion",
+             "url": "https://mcp.notion.com/mcp", "auth": "oauth", "name": "notion"],
+            ["id": "sentry", "key": "https://github.com/hiboute/vertex-plugins-public@market#sentry", "title": "Sentry",
+             "description": "Read errors, traces and releases of your projects.", "publisher": "Sentry",
+             "url": "https://mcp.sentry.dev/mcp", "auth": "oauth"],
+            ["id": "stripe", "key": "https://github.com/hiboute/vertex-plugins-public@market#stripe", "title": "Stripe",
+             "description": "Look up customers, payments and subscriptions.", "publisher": "Stripe",
+             "url": "https://mcp.stripe.com", "auth": "bearer"],
+            ["id": "huggingface", "key": "https://github.com/hiboute/vertex-plugins-public@market#huggingface", "title": "Hugging Face",
+             "description": "Search models, datasets and Spaces.", "publisher": "Hugging Face",
+             "url": "https://huggingface.co/mcp", "auth": "none"],
+            ["id": "cloudflare", "key": "https://github.com/hiboute/vertex-plugins-public@market#cloudflare", "title": "Cloudflare docs",
+             "description": "Search the Cloudflare developer documentation.", "publisher": "Cloudflare",
+             "url": "https://docs.mcp.cloudflare.com/mcp", "auth": "none"],
+            ["id": "acme-search", "key": "https://github.com/hiboute/vertex-plugins-public@market#acme-search", "title": "Acme search",
+             "description": "Search the Acme knowledge base with an API key.", "publisher": "Acme",
+             "url": "https://search.acme.example/mcp", "auth": "header", "headerName": "X-API-Key"],
+         ]],
+        ["url": "https://github.com/acme/team-connectors", "ref": "", "name": "Team connectors", "builtin": false, "empty": false,
+         "groups": [], "items": [
+            ["id": "wiki", "key": "https://github.com/acme/team-connectors@#wiki", "title": "Team wiki",
+             "description": "The team's internal wiki.", "publisher": "Acme", "url": "https://wiki.acme.example/mcp", "auth": "oauth"],
+         ]],
+        ["url": "https://github.com/acme/old-list", "ref": "main", "name": "Old list", "builtin": false, "items": [], "groups": [],
+         "error": "HTTP 404 reading https://github.com/acme/old-list", "empty": false],
+    ]]
+
+    /// `GET /api/mcp-connectors/registry?q=…`: a page of the public MCP registry.
+    static let connectorRegistry: JSONValue = [
+        "items": [
+            ["id": "io.github.example/weather", "key": "registry#io.github.example/weather", "title": "Weather",
+             "description": "Forecasts and alerts for any place.", "publisher": "io.github.example",
+             "url": "https://weather.example.com/mcp", "auth": "oauth", "version": "1.2.0"],
+            ["id": "com.example/maps", "key": "registry#com.example/maps", "title": "Maps",
+             "description": "Places, routes and travel times.", "publisher": "com.example",
+             "url": "https://maps.example.com/mcp", "auth": "bearer", "version": "0.4.1"],
+        ],
+        "nextCursor": "page-2",
+    ]
+
+    /// `POST /api/mcp-connectors/detect`: an OAuth server with dynamic registration.
+    static let connectorDetection: JSONValue = [
+        "reachable": true, "status": 401, "auth": "oauth", "serverInfo": [:], "error": .null,
+        "oauth": ["issuer": "https://auth.example.com", "dynamicRegistration": true, "clientIdMetadata": false, "scopes": ["read"], "found": true],
     ]
 
     static var schedules: [JSONValue] {
@@ -577,11 +654,12 @@ enum Demo {
              "prompt": "Every weekday, check the infra repository for failing CI on main and open pull requests, and summarise what needs me.",
              "schedule": ["kind": "weekdays", "time": "08:30", "timeZone": "Europe/Paris"], "github": nil,
              "permission": "workspace-write", "model": ["provider": "litellm", "model": "qwen3-coder"], "workspaceId": "w1",
-             "connectors": nil, "notify": ["mode": "failure", "url": "https://ntfy.example/ci"],
+             "connectors": nil, "notify": ["mode": "failure", "url": "https://ntfy.example/ci"], "capabilityProfileId": "cp-readonly", "checks": demoChecks,
              "nextRunAt": .number(now + 3 * 3600 * 1000), "running": true, "hookPath": "/__hooks/alex-m/t1",
              "runs": [
                 ["id": "r3", "trigger": "manual", "startedAt": .number(now - 60_000), "status": "running", "sessionId": "s2"],
-                ["id": "r2", "trigger": "schedule", "startedAt": .number(now - 86_400_000), "finishedAt": .number(now - 86_000_000), "status": "done", "sessionId": "s4"],
+                ["id": "r2", "trigger": "schedule", "startedAt": .number(now - 86_400_000), "finishedAt": .number(now - 86_000_000), "status": "verified", "sessionId": "s4",
+                 "checks": demoChecks, "receipt": demoReceipt(now)],
                 ["id": "r1", "trigger": "schedule", "startedAt": .number(now - 2 * 86_400_000), "finishedAt": .number(now - 2 * 86_000_000), "status": "failed",
                  "sessionId": "s4", "error": "The model answered HTTP 502."],
              ]],
@@ -603,7 +681,7 @@ enum Demo {
             "defaultPermission": "workspace-write",
             "workspaces": [["id": "w1", "title": "vertex-ios", "path": "/home/agent/vertex-ios"]],
             "connectors": [["name": "github", "enabled": true], ["name": "linear", "enabled": false]],
-            "reminders": 2,
+            "reminders": 2, "capabilityProfiles": demoCapabilityProfiles,
         ]]
     }
 
@@ -963,6 +1041,136 @@ extension Demo {
             ev(11, "assistant/message", ["turn": 2, "step": 1, "message": ["role": "assistant", "content": [
                 ["type": "text", "text": "The key rotation waits on your approval of the vault write, in its thread."]]]]),
             ev(12, "turn/end", ["turn": 2, "reason": ["kind": "completed"]]),
+        ]
+    }
+}
+#endif
+
+#if DEBUG
+/// The Missions page: a mission with a schedule and a budget, one chained after it, a draft from the
+/// gallery, a run that waits for a Go with a limit, a verified run, a workflow and the numbers.
+extension Demo {
+    private static func at(_ minutes: Double) -> JSONValue {
+        .string(ISO8601DateFormatter().string(from: Date().addingTimeInterval(minutes * 60)))
+    }
+
+    static var missions: JSONValue {
+        let check: JSONValue = ["id": "c-1", "label": "Changelog written", "kind": "file_exists", "path": "CHANGELOG.md"]
+        let steps: [JSONValue] = [
+            ["id": "plan", "title": "Plan the release", "prompt": "Read the merged pull requests and write the plan.", "dependsOn": [], "role": "planner", "checks": []],
+            ["id": "build", "title": "Write the notes", "prompt": "Write CHANGELOG.md from the plan.", "dependsOn": ["plan"], "role": "coder",
+             "waitForGo": true, "waitLimitMinutes": 60, "checks": [check]],
+        ]
+        let release: JSONValue = [
+            "id": "m1", "title": "Weekly release notes", "objective": "Write the release notes of the week from the merged pull requests.",
+            "kind": "task", "status": "verified", "revision": 3, "sessionIds": ["demo-chat"], "checks": [check], "steps": .array(steps),
+            "budget": ["minutes": 30, "tokens": 200000], "retryOnSecond": true, "changes": [],
+            "budgetUse": ["level": "warning", "percent": 84, "text": "25.2 of 30 minutes, 120,000 of 200,000 tokens", "paused": false, "untracked": 0],
+            "recurrence": ["enabled": true, "rule": ["kind": "weekly", "time": "09:00", "weekdays": [1], "timeZone": "Europe/Paris"],
+                           "label": "Every Monday at 09:00 (Europe/Paris)", "nextRunAt": at(60 * 24 * 3)],
+            "receipt": ["status": "verified", "checkedAt": at(-90), "checks": [["id": "c-1", "label": "Changelog written", "status": "passed", "evidence": ["path": "CHANGELOG.md", "exists": true]]]],
+            "timeline": [["id": "e1", "at": at(-200), "message": "Mission created."], ["id": "e2", "at": at(-90), "message": "Acceptance checks: verified."]],
+            "followers": [["id": "m2", "title": "Announce the release"]],
+        ]
+        let announce: JSONValue = [
+            "id": "m2", "title": "Announce the release", "objective": "Post the release notes in the team channel.", "kind": "task",
+            "status": "planned", "revision": 1, "sessionIds": [], "checks": [], "changes": [], "timeline": [],
+            "steps": [["id": "work", "title": "Announce the release", "prompt": "Post the release notes in the team channel.", "dependsOn": [], "checks": []]],
+            "chain": ["afterId": "m1", "afterTitle": "Weekly release notes", "label": "Starts when \"Weekly release notes\" ends verified"],
+        ]
+        let draft: JSONValue = [
+            "id": "m3", "title": "Fix a flaky test", "objective": "Find why the test fails now and then, and make it pass every time.", "kind": "task",
+            "status": "draft", "revision": 1, "sessionIds": [], "checks": [], "changes": [], "timeline": [], "steps": [],
+            "source": ["kind": "gallery", "templateId": "flaky-test", "fill": "Name the test in the objective."],
+        ]
+        let waiting: JSONValue = [
+            "id": "r2", "name": "Weekly release notes", "workflowId": "mission:m1", "missionId": "m1", "version": 3, "status": "waiting",
+            "revision": 4, "createdAt": at(-20), "trigger": "recurring",
+            "budget": ["minutes": 30, "tokens": 200000],
+            "budgetUse": ["level": "warning", "percent": 84, "text": "25.2 of 30 minutes, 120,000 of 200,000 tokens", "paused": false, "untracked": 0],
+            "wait": ["stepId": "build", "askedAt": at(-5), "until": at(55), "limitMinutes": 60],
+            "steps": [
+                ["id": "plan", "title": "Plan the release", "status": "verified", "role": "planner", "model": ["provider": "litellm", "model": "spark", "name": "Spark"],
+                 "prompt": "Read the merged pull requests and write the plan.", "sessionId": "demo-chat", "checks": []],
+                ["id": "build", "title": "Write the notes", "status": "pending", "role": "coder", "waitForGo": true,
+                 "prompt": "Write CHANGELOG.md from the plan.", "checks": [check]],
+            ],
+        ]
+        let verified: JSONValue = [
+            "id": "r1", "name": "Weekly release notes", "workflowId": "mission:m1", "missionId": "m1", "version": 3, "status": "verified",
+            "revision": 9, "createdAt": at(-60 * 24 * 7), "finishedAt": at(-60 * 24 * 7 + 22),
+            "steps": [
+                ["id": "plan", "title": "Plan the release", "status": "verified", "role": "planner", "model": ["provider": "litellm", "model": "spark", "name": "Spark"],
+                 "sessionId": "demo-chat", "checks": []],
+                ["id": "build", "title": "Write the notes", "status": "verified", "role": "coder", "waitForGo": true, "sessionId": "demo-chat",
+                 "go": ["answer": "go", "at": at(-60 * 24 * 7 + 4)], "checks": [check],
+                 "history": [["attempt": 1, "outcome": "failed", "reason": "The changelog was empty."],
+                             ["attempt": 2, "automatic": true, "model": ["provider": "second", "model": "opus", "name": "Opus"], "outcome": "verified"]]],
+            ],
+            "receipt": ["status": "verified", "checkedAt": at(-60 * 24 * 7 + 22), "checks": [["id": "c-1", "label": "Changelog written", "status": "passed", "evidence": ["exists": true]]]],
+        ]
+        let workflow: JSONValue = [
+            "id": "w1", "name": "Crew: plan, build, review", "revision": 2, "createdAt": at(-60 * 24 * 30),
+            "versions": [["number": 1, "inputs": [["name": "task", "label": "Task", "type": "string", "required": true]],
+                          "steps": [["id": "plan", "title": "Plan", "prompt": "Plan {{task}}.", "dependsOn": [], "role": "planner", "checks": []],
+                                    ["id": "build", "title": "Build", "prompt": "Do {{task}} as planned.", "dependsOn": ["plan"], "role": "coder", "checks": []],
+                                    ["id": "review", "title": "Review", "prompt": "Review the work on {{task}}.", "dependsOn": ["build"], "role": "reviewer", "checks": []]],
+                          "note": ""]],
+            "stats": ["runs": 4, "ended": 3, "verified": 2, "rate": 67, "recent": [["id": "r9", "status": "verified", "version": 1, "at": at(-60 * 24)]]],
+        ]
+        let weeks: [JSONValue] = [["from": "2026-11-02", "label": "2 Nov", "runs": 1, "rate": 100, "medianText": "21 min"],
+                                  ["from": "2026-11-09", "label": "9 Nov", "runs": 1, "rate": 0, "medianText": "30 min"],
+                                  ["from": "2026-11-16", "label": "16 Nov", "runs": 0, "rate": nil, "medianText": ""],
+                                  ["from": "2026-11-23", "label": "23 Nov", "runs": 1, "rate": 100, "medianText": "20 min"],
+                                  ["from": "2026-11-30", "label": "30 Nov", "runs": 0, "rate": nil, "medianText": ""],
+                                  ["from": "2026-12-07", "label": "7 Dec", "runs": 1, "rate": 100, "medianText": "22 min"],
+                                  ["from": "2026-12-14", "label": "14 Dec", "runs": 1, "rate": 100, "medianText": "22 min"],
+                                  ["from": "2026-12-21", "label": "21 Dec", "runs": 1, "rate": nil, "medianText": ""]]
+        let row: JSONValue = [
+            "id": "m1", "title": "Weekly release notes", "runs": 5, "ended": 4, "verified": 3, "rate": 75, "medianMs": 1_320_000, "medianText": "22 min",
+            "tokens": 610000, "untracked": 0,
+            "week": ["now": ["runs": 1, "verified": 0, "timeText": "6 min"], "before": ["runs": 1, "verified": 1, "timeText": "22 min"], "change": 0,
+                     "text": "This week: 1 run, 0 verified. Last week: 1 run, 1 verified."],
+            "trend": ["counts": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1], "max": 1,
+                      "text": "5 runs in the last 30 days, on 5 days. The most in one day: 1. The last one started today."],
+            "weeks": ["weeks": .array(weeks),
+                      "total": 6, "max": 1, "text": "The last 8 weeks, the oldest first."],
+        ]
+        return .object([
+            "now": at(0),
+            "missions": [release, announce, draft],
+            "runs": [verified, waiting], "archivedRuns": [],
+            "workflows": [workflow],
+            "night": ["window": "22:00-07:00", "timeZone": "Europe/Paris", "open": false, "waiting": 0],
+            "attention": [],
+            "options": ["workspaces": [["id": "w-home", "title": "vertex", "path": "/data/home/vertex"]],
+                        "models": [["provider": "litellm", "model": "spark", "name": "Spark"], ["provider": "second", "model": "opus", "name": "Opus"]]],
+            "gallery": [["id": "flaky-test", "title": "Fix a flaky test", "summary": "Find why a test fails now and then, and make it pass every time.",
+                         "group": "Code", "fill": "Name the test in the objective.", "steps": 2, "review": true, "checks": 1, "budget": ["minutes": 45]],
+                        ["id": "dependency-update", "title": "Update a dependency", "summary": "Move one dependency to its latest version and fix what breaks.",
+                         "group": "Code", "fill": "Name the dependency.", "steps": 1, "review": false, "checks": 0]],
+            "numbers": ["days": 30, "timeZone": "Europe/Paris", "rows": [row]],
+            "issueWatch": ["enabled": false, "repos": [], "label": "vertex-mission", "everyMinutes": 15, "lastAt": nil, "results": [], "handled": 0],
+        ])
+    }
+
+    /// `run.compare` of the two demo runs.
+    static var missionsComparison: JSONValue {
+        [
+            "comparison": [
+                "differences": ["Run A ended verified, run B is waiting.", "Step \"Write the notes\" took 2 attempts in run A and 0 in run B."],
+                "rows": [["key": "status", "label": "Status", "a": "verified", "b": "waiting", "differs": true],
+                         ["key": "version", "label": "Version of the definition", "a": "3", "b": "3", "differs": false],
+                         ["key": "time", "label": "Running time of the steps", "a": "22 min", "b": "6 min", "differs": true]],
+                "steps": [["id": "plan", "title": "Plan the release", "a": ["status": "verified", "model": "Spark", "attempts": 1, "time": "4 min"],
+                           "b": ["status": "verified", "model": "Spark", "attempts": 1, "time": "6 min"], "differs": []],
+                          ["id": "build", "title": "Write the notes", "a": ["status": "verified", "model": "Opus", "attempts": 2, "time": "18 min"],
+                           "b": ["status": "pending", "model": "", "attempts": 0], "differs": ["status", "attempts"]]],
+                "checks": [["id": "c-1", "label": "Changelog written", "a": "passed", "b": nil, "differs": true]],
+                "pullRequests": ["a": [], "b": [], "both": [], "onlyA": [], "onlyB": []],
+            ],
+            "filename": "weekly-release-notes-comparison.md",
+            "markdown": "# Weekly release notes: two runs\n",
         ]
     }
 }

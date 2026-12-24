@@ -56,7 +56,7 @@ final class MacPluginUpdatesTests: XCTestCase {
     }
 
     @MainActor func testAllPagesAndHighestVersionWinWithoutReordering() async {
-        let model = MacPluginUpdates()
+        let model = PluginUpdates()
         var offsets: [Int] = []
         await model.load(fresh: true) { method, args in
             if method == "pluginMarket/listIndexes" { return [["url": "first"], ["url": "bad", "error": "Unavailable"], ["url": "second"]] }
@@ -78,7 +78,7 @@ final class MacPluginUpdatesTests: XCTestCase {
     }
 
     @MainActor func testIncompleteIndexDropsPartialAndPreviousResults() async {
-        let model = MacPluginUpdates()
+        let model = PluginUpdates()
         await model.load { method, _ in
             if method == "pluginMarket/listIndexes" { return [["url": "test"]] }
             return ["entries": [self.entry("p")], "nextOffset": 0]
@@ -103,7 +103,7 @@ final class MacPluginUpdatesTests: XCTestCase {
     }
 
     @MainActor func testFailedDependencySkipsRelatedBundlesAndContinues() async {
-        let model = MacPluginUpdates()
+        let model = PluginUpdates()
         let entries = [entry("artifacts"), entry("coder"), entry("project-A", plugin: "projects"),
                        entry("project-B", plugin: "projects"), entry("runners"), entry("other")]
         await model.load { method, _ in
@@ -141,7 +141,7 @@ final class MacPluginUpdatesTests: XCTestCase {
 
     @MainActor func testBrokenRestoreOrMissingAnswerStopsBatch() async {
         for mode in ["broken", "offline", "incomplete"] {
-            let model = MacPluginUpdates()
+            let model = PluginUpdates()
             await model.load { method, _ in
                 if method == "pluginMarket/listIndexes" { return [["url": "test"]] }
                 return ["entries": [self.entry("a"), self.entry("b")]]

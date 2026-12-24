@@ -21,6 +21,9 @@ struct KnowledgeView: View {
     @State private var error: String?
     @State private var editing: MemoryEdit?
     @State private var showBrief = false
+    @State private var notice: String?
+    @State private var askVaultId = false
+    @State private var vaultIdDraft = ""
 
     struct MemoryEdit: Identifiable { var id = UUID(); var memory: ProjectMemory? }
 
@@ -40,6 +43,9 @@ struct KnowledgeView: View {
                 } else {
                     header
                     if let error { Section { Text(error).font(Typo.footnote).foregroundStyle(Theme.danger) } }
+                    if let notice {
+                        Section { Label(notice, systemImage: "checkmark.circle").font(Typo.footnote).foregroundStyle(Theme.success) }
+                    }
                     Section {
                         #if os(macOS)
                         Segmented(options: KnowledgeState.Filter.allCases.map { f in
@@ -147,6 +153,20 @@ struct KnowledgeView: View {
             }
             Button { showBrief = true } label: { Label("Project brief", systemImage: "doc.richtext") }
                 .disabled(state.project == nil)
+            #if os(iOS)
+            if state.project != nil && !switching {
+                NavigationLink {
+                    KnowledgeEvidenceList(state: state, act: attempt)
+                } label: {
+                    LabeledContent { Text("\(state.artifacts.count)") } label: { Label("Evidence", systemImage: "archivebox") }
+                }
+                .accessibilityIdentifier("knowledge.evidence")
+                NavigationLink {
+                    KnowledgeTransferView(state: state, reload: load)
+                } label: { Label("Import and export", systemImage: "arrow.up.arrow.down") }
+                .accessibilityIdentifier("knowledge.transfer")
+            }
+            #endif
         } footer: {
             Text("Accepted memories are given to the project's chats when relevant; pinned ones always.")
         }
@@ -171,18 +191,67 @@ struct KnowledgeView: View {
             }
             if state.vaultConnected == true {
                 Button {
-                    Task { await act(["action": "vault.send"]) }
+                    Task { await sendToVault() }
                 } label: {
                     LabeledContent("Send to the Obsidian vault", value: state.vaultWaiting == 0 ? "Up to date" : "\(state.vaultWaiting) waiting")
                 }
                 .disabled(busy || state.vaultWaiting == 0)
+                .accessibilityIdentifier("knowledge.vault.send")
+                Button {
+                    vaultIdDraft = state.vaultId
+                    askVaultId = true
+                } label: {
+                    LabeledContent("Vault", value: state.vaultId.isEmpty ? "Not set" : state.vaultId)
+                }
+                .disabled(busy)
+                .accessibilityIdentifier("knowledge.vault.id")
+            } else if state.vaultConnected == false {
+                Text("Obsidian vault: not connected. Add the Obsidian connector in Settings, Connectors, to send what you accept here to your vault.")
+                    .font(Typo.footnote).foregroundStyle(Theme.secondary)
             }
         } header: {
             Text("Settings")
         } footer: {
-            if let _ = state.proposing {
-                Text("A chat quiet for \(state.proposingIdleMinutes) minutes is read once in the background; what was decided is proposed here, never accepted without you.")
+            VStack(alignment: .leading, spacing: Space.xs) {
+                if let _ = state.proposing {
+                    Text("A chat quiet for \(state.proposingIdleMinutes) minutes is read once in the background; what was decided is proposed here, never accepted without you.")
+                }
+                if state.vaultConnected == true {
+                    Text("Sending writes one new note in inbox/ with what was accepted since the last one and the project brief; no note there is changed."
+                         + (state.vaultConnector.isEmpty ? "" : " Through the \(state.vaultConnector) connector.")
+                         + (state.vaultLastPath.isEmpty ? "" : " Last note: \(state.vaultLastPath)."))
+                }
             }
+        }
+        .alert("Vault", isPresented: $askVaultId) {
+            TextField("Vault id", text: $vaultIdDraft)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") {
+                let id = vaultIdDraft.trimmingCharacters(in: .whitespaces)
+                guard !id.isEmpty else { return }
+                Task { await act(["action": "vault.set", "vaultId": .string(id)]) }
+            }
+        } message: { Text("The vault the notes are written to, as the Obsidian connector names it.") }
+    }
+
+    /// Sends what was accepted to the vault, and says where the note went.
+    private func sendToVault() async {
+        if switching { return }
+        busy = true
+        defer { busy = false }
+        notice = nil
+        var input: [String: JSONValue] = ["action": "vault.send"]
+        if let id = state.project?.id { input["projectId"] = .string(id) }
+        do {
+            let out = try await Knowledge.act(store.rpc, input)
+            error = nil
+            #if DEBUG
+            if Demo.isOn { notice = "Sent to the vault: inbox/\(state.project?.name ?? "Project") update.md"; return }
+            #endif
+            notice = out["sent"]?["path"]?.string.map { "Sent to the vault: \($0)" } ?? "Sent to the vault."
+            await load()
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 

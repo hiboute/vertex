@@ -6,8 +6,8 @@ import UIKit
 /// with native controls around it (address, back, forward, reload, the pages,
 /// Take control, tap, scroll and type). It talks to the Steel plugin's panel
 /// API (SteelLive) through the harness gate; nothing of the web app loads.
-/// Steel's inbox, procedures and comments stay in the web panel
-/// (PadBrowserPanel's "Full web panel").
+/// Steel's inbox, procedures, receipts, activity, downloads, comments,
+/// acceptance checks and demonstrations are SteelToolsView's, around it.
 @MainActor @Observable
 final class SteelLiveModel {
     enum Phase: Equatable {
@@ -34,6 +34,12 @@ final class SteelLiveModel {
     var flash: String?
     /// The live stream is between connections.
     private(set) var reconnecting = false
+    /// The browser the person picked (another of theirs, a saved one); empty: the chat's.
+    private(set) var steelPick = ""
+    /// The demonstration being recorded: input sent meanwhile is recorded too.
+    var demonstrationId: String?
+    /// Each answer of `input` while recording (`{demonstration}`).
+    @ObservationIgnored var onDemonstration: ((Any) -> Void)?
 
     private let client: SteelLiveClient
     private let sessionId: String
@@ -50,6 +56,25 @@ final class SteelLiveModel {
     }
 
     var hasControl: Bool { token != nil }
+    /// The panel API, for the tools around the browser (SteelToolsView).
+    var api: SteelLiveClient { client }
+
+    /// Shows another of the person's browsers (or the chat's own, with ""), letting go of control.
+    func choose(steel: String) async {
+        guard steel != steelPick else { return }
+        if token != nil { await releaseControl() }
+        steelPick = steel
+        picked = false
+        seenPages = nil
+        show(nil)
+        await poll()
+    }
+
+    /// Reads the browser again now (after parking or resuming it).
+    func refresh() async { await poll() }
+
+    /// Waits for the input sent so far to arrive.
+    func settled() async { await inputTail?.value }
     var pages: [SteelLive.Page] { state.pages }
     var page: SteelLive.Page? { pages.first { $0.id == pageId } }
     /// What the address field shows when the person is not typing.
@@ -79,7 +104,7 @@ final class SteelLiveModel {
 
     private func poll() async {
         let next: SteelLive.State
-        do { next = try await client.state(sessionId: sessionId) } catch let f as SteelLiveClient.Failure {
+        do { next = try await client.state(sessionId: sessionId, steel: steelPick) } catch let f as SteelLiveClient.Failure {
             if phase == .loading || f.status == 401 || f.status == 403 || f.status == 404 || f.status == 503 {
                 phase = f.status == 403 || f.status == 404 || f.status == 503 ? .unavailable(f.message) : .failed(f.message)
             }
@@ -230,9 +255,13 @@ final class SteelLiveModel {
         guard let token, let pageId, !messages.isEmpty else { return }
         let client = client
         let previous = inputTail
+        let demonstration = demonstrationId
         inputTail = Task { [weak self] in
             await previous?.value
-            do { try await client.input(page: pageId, messages: messages, token: token) } catch let f as SteelLiveClient.Failure {
+            do {
+                let answer = try await client.input(page: pageId, messages: messages, token: token, demonstrationId: demonstration)
+                if demonstration != nil, let answer { self?.onDemonstration?(answer) }
+            } catch let f as SteelLiveClient.Failure {
                 if SteelLive.leaseLost.contains(f.status) { self?.lostControl(f.message) } else { self?.flash = f.message }
             } catch {
                 self?.flash = error.localizedDescription
@@ -260,9 +289,11 @@ struct SteelNativeView: View {
     var cookieHeader: String?
     /// The server the plugin's routes are on (the harness, or the demo's stand-in).
     var base: URL = Config.baseURL
-    /// Opens the web panel, for Steel's inbox, procedures and comments.
+    /// Opens the harness's web panel instead (a fallback).
     var openWeb: () -> Void
     @State private var model: SteelLiveModel?
+    /// The inbox, procedures, comments, history… around the browser.
+    @State private var tools: SteelToolsModel?
     @State private var typing = ""
     @State private var addressText = ""
     @State private var scrolled: CGSize = .zero
@@ -283,8 +314,13 @@ struct SteelNativeView: View {
         }
         .task(id: "\(sessionId)#\(cookieHeader?.hashValue ?? 0)") {
             let m = SteelLiveModel(client: SteelLiveClient(base: base, cookie: cookieHeader), sessionId: sessionId)
+            let t = SteelToolsModel(live: m, sessionId: sessionId)
             model = m
-            await m.run()
+            tools = t
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { await m.run() }
+                group.addTask { await t.run() }
+            }
         }
     }
 
@@ -300,9 +336,12 @@ struct SteelNativeView: View {
             VStack(spacing: 0) {
                 addressBar(m)
                 controlBar(m)
+                if let tools { SteelToolsStrip(tools: tools) }
                 stage(m).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay { if let tools, let image = m.image { SteelCommentLayer(tools: tools, image: image.size) } }
                 if m.hasControl { keyboardBar(m) }
             }
+            .modifier(SteelToolsPresenter(tools: tools))
             // The iPhone Duo: the page's buttons in the side strip, the address bar keeps the address.
             .duoRailActions(rail) { railButtons(m) }
         }
@@ -369,6 +408,10 @@ struct SteelNativeView: View {
                 .disabled(m.busy || m.state.steel == nil)
                 .accessibilityIdentifier("steel.rail.takeControl")
         }
+        if let tools {
+            IconButton(systemName: "square.grid.2x2", label: "Browser tools") { tools.path = []; tools.toolsOpen = true }
+                .accessibilityIdentifier("steel.rail.tools")
+        }
         IconButton(systemName: "rectangle.on.rectangle", label: "Full web panel", action: openWeb)
             .accessibilityIdentifier("steel.rail.web")
     }
@@ -412,6 +455,10 @@ struct SteelNativeView: View {
                     .accessibilityIdentifier("steel.takeControl")
             }
             Menu {
+                if let tools {
+                    SteelToolsMenu(tools: tools)
+                    Divider()
+                }
                 Button("Full web panel", systemImage: "rectangle.on.rectangle", action: openWeb)
             } label: {
                 Image(systemName: "ellipsis").frame(width: 32, height: 32).contentShape(Rectangle())

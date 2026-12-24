@@ -100,10 +100,13 @@ enum VoiceStudio {
         /// The license the person declared when creating it, if any.
         var license: String?
         var licenseReference: String?
+        /// How many recordings the voice was cloned from.
+        var samples: Int
 
         init?(_ v: JSONValue) {
             guard let id = v["id"]?.string else { return nil }
             self.id = id
+            samples = v["samples"]?.int ?? 0
             name = v["name"]?.string ?? id
             language = v["language"]?.string ?? "en"
             kind = v["type"]?.string ?? "cloned"
@@ -151,8 +154,14 @@ enum VoiceStudio {
         /// The languages of each engine ("tada:1B" for TADA's small size).
         var engineLanguages: [String: [String]]
         var engines: [String]
+        /// Voicebox's models, to download or delete.
+        var models: [Model]
+        /// The GPU Voicebox runs on ("CUDA", "GPU").
+        var device: String?
 
         init(_ v: JSONValue) {
+            models = (v["models"]?.array ?? []).compactMap(Model.init)
+            device = v["device"]?.string
             var langs: [String: [String]] = [:]
             for (k, list) in v["engineLanguages"]?.object ?? [:] { langs[k] = (list.array ?? []).compactMap(\.string) }
             voices = (v["voices"]?.array ?? []).compactMap(Voice.init)
@@ -551,10 +560,15 @@ enum VoiceStudio {
 extension Demo {
     /// `/api/voice-studio/state`: two voices (one with a declared license), languages per engine.
     static let voiceState = VoiceStudio.State([
-        "voices": [["id": "p1", "name": "Ada", "language": "fr", "type": "cloned", "engine": "qwen"],
+        "device": "CUDA",
+        "models": [["name": "qwen-tts-1.7B", "label": "Qwen3-TTS 1.7B", "downloaded": true, "loaded": true, "sizeMb": 3400],
+                   ["name": "kokoro", "label": "Kokoro 82M", "downloaded": true, "sizeMb": 330],
+                   ["name": "chatterbox-multilingual", "label": "Chatterbox Multilingual", "downloading": true, "sizeMb": 2100],
+                   ["name": "tada-3B", "label": "TADA 3B", "sizeMb": 6200]],
+        "voices": [["id": "p1", "name": "Ada", "language": "fr", "type": "cloned", "engine": "qwen", "samples": 2],
                    ["id": "p2", "name": "Bella", "language": "en", "type": "preset", "engine": "kokoro"],
                    ["id": "p3", "name": "Rachel", "language": "en", "type": "cloned", "engine": "qwen",
-                    "license": "CC-BY-4.0", "licenseReference": "https://example.com/rachel"]],
+                    "license": "CC-BY-4.0", "licenseReference": "https://example.com/rachel", "samples": 1]],
         "generations": [["id": "g1", "voiceId": "p1", "voice": "Ada", "text": "Salut, le déploiement est terminé.",
                          "language": "fr", "engine": "qwen", "status": "completed", "duration": .number(7.2), "createdAt": "2026-11-22T11:00:00Z"]],
         "engines": ["qwen", "kokoro", "chatterbox"],

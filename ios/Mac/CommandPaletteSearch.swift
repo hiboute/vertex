@@ -221,6 +221,7 @@ enum CommandPaletteSearch {
         case .projects: .sheet(.projects)
         case .knowledge: .sheet(.knowledge)
         case .redteam: .sheet(.redteam)
+        case .missions: .web("Missions")
         case .compute: .sheet(.compute)
         case .today: .sheet(.today)
         case .investigations: .sheet(.investigations)

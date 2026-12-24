@@ -37,6 +37,13 @@ struct DrawerView: View {
     /// Device and SSH environments, to say where each workspace runs.
     @State private var environments: [HarnessEnvironment] = []
     @FocusState private var searchFocused: Bool
+    /// More > Customize sidebar (plugins/sidebar-more).
+    @State private var customizing = false
+
+    /// The web's sidebar and More rows, as the person's Short sidebar choice puts them.
+    private var arranged: (nav: [NavEntry], more: [NavEntry]) {
+        SidebarMore.shared.arrange(nav: store.navEntries, more: store.moreEntries)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -73,7 +80,7 @@ struct DrawerView: View {
                 #endif
                 if query.isEmpty && !tabbed {
                     // The web sidebar's entries, in its order (WebSidebar), then More.
-                    ForEach(store.navEntries) { e in navEntry(e) { open(e) } }
+                    ForEach(arranged.nav) { e in navEntry(e) { open(e) } }
                     moreRow
                 }
                 let needs = needsYou
@@ -173,6 +180,18 @@ struct DrawerView: View {
             .task(id: query) { await runSearch() }
             .refreshable { await store.refresh() }
             .task { store.loadWebSidebar() }
+            .task(id: FeatureAvailability.shared.offers(.sidebarMore)) {
+                await SidebarMore.shared.load(store.rpc)
+                #if DEBUG && os(iOS)
+                if Demo.isOn, SidebarMore.demoMode == "customize" { customizing = true }
+                #endif
+            }
+            #if os(iOS)
+            .sheet(isPresented: $customizing) {
+                let rows = arranged
+                SidebarCustomizeSheet(entries: rows.nav + rows.more)
+            }
+            #endif
             // Pinned projects and which sessions are in a project; again when sessions come and go.
             .task(id: "\(store.sessions.count)|\(FeatureAvailability.shared.offers(.projects))") {
                 await index.load(store)
@@ -513,6 +532,7 @@ struct DrawerView: View {
         case .projects: show(.projects)
         case .knowledge: show(.knowledge)
         case .redteam: show(.redteam)
+        case .missions: show(.missions)
         case .compute: show(.compute)
         case .today: show(.today)
         case .investigations: show(.investigations)
@@ -530,10 +550,16 @@ struct DrawerView: View {
     /// Workspaces, Jobs and Archived: rows under More after Recents, as the Claude app lists them.
     @ViewBuilder private var moreSection: some View {
         header("More")
-        ForEach(store.navEntries) { e in navEntry(e) { open(e) } }
-        ForEach(store.moreEntries) { e in
+        let rows = arranged
+        ForEach(rows.nav) { e in navEntry(e) { open(e) } }
+        ForEach(rows.more) { e in
             navEntry(e, prefix: "drawer.more") { open(e) }
         }
+        #if os(iOS)
+        if SidebarMore.shared.active {
+            actionRow("Customize sidebar…", id: "customizeSidebar", icon: "slider.horizontal.3") { customizing = true }
+        }
+        #endif
         actionRow("Workspaces", id: "workspaces", icon: "folder") { show(.workspaces) }
         actionRow("Jobs", id: "jobs", icon: "terminal", detail: runningJobs) { show(.jobs) }
         actionRow("Archived", id: "archived", icon: "archivebox", detail: store.archived.isEmpty ? nil : "\(store.archived.count)") { show(.archived) }
@@ -568,7 +594,7 @@ struct DrawerView: View {
                 Button("Create your plugin", systemImage: "plus") { Task { await store.startPluginSession() }; newSessionClose() }
             }
             // The web's own More rows (Shortcut Extensions since the sidebar trim).
-            let more = store.moreEntries
+            let more = arranged.more
             if !more.isEmpty {
                 Section {
                     ForEach(more) { e in
@@ -582,6 +608,14 @@ struct DrawerView: View {
                 Button(runningJobs.map { "Jobs (\($0))" } ?? "Jobs", systemImage: "terminal") { show(.jobs) }
                 Button(store.archived.isEmpty ? "Archived" : "Archived (\(store.archived.count))", systemImage: "archivebox") { show(.archived) }
             }
+            #if os(iOS)
+            if SidebarMore.shared.active {
+                Section {
+                    Button("Customize sidebar…", systemImage: "slider.horizontal.3") { customizing = true }
+                        .accessibilityIdentifier("drawer.more.customizeSidebar")
+                }
+            }
+            #endif
         } label: {
             HStack(spacing: Size.rowIconGap) {
                 Image(systemName: "square.grid.2x2").font(.scaled(size: Size.rowIcon - 2)).frame(minWidth: Size.rowIcon)

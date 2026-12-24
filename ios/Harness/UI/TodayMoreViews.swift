@@ -4,6 +4,7 @@ import SwiftUI
 /// today bundle). Each page reads its own state so it can be opened on its own.
 enum TodayMore: String, CaseIterable, Hashable, Identifiable {
     case templates = "Templates", context = "Context", rooms = "Rooms", links = "Links"
+    case search = "Search chats", notifications = "Notifications"
     var id: String { rawValue }
     var icon: String {
         switch self {
@@ -11,6 +12,8 @@ enum TodayMore: String, CaseIterable, Hashable, Identifiable {
         case .context: return "square.stack.3d.up"
         case .rooms: return "person.3"
         case .links: return "link"
+        case .search: return "magnifyingglass"
+        case .notifications: return "bell.badge"
         }
     }
     var note: String {
@@ -19,6 +22,8 @@ enum TodayMore: String, CaseIterable, Hashable, Identifiable {
         case .context: return "What a session's model sees: tools, messages, memory"
         case .rooms: return "Share a reviewed snapshot with chosen people"
         case .links: return "Read-only links for people outside"
+        case .search: return "Words, tag:name or bookmark: over your chats"
+        case .notifications: return "What you are told about, quiet hours, a webhook"
         }
     }
     @ViewBuilder var page: some View {
@@ -27,6 +32,8 @@ enum TodayMore: String, CaseIterable, Hashable, Identifiable {
         case .context: TodayContextView()
         case .rooms: TodayRoomsView()
         case .links: TodayLinksView()
+        case .search: TodayChatSearchView()
+        case .notifications: TodayNotifyView()
         }
     }
 }
@@ -462,6 +469,9 @@ struct TodayRoomsView: View {
 // MARK: Links
 
 struct TodayLinksView: View {
+    /// A text to share, filled in when the page opens (a chat's Share with a link).
+    struct Draft: Equatable { var kind: String; var title: String; var text: String }
+    var draft: Draft? = nil
     @Environment(HarnessStore.self) private var store
     @State private var shares: [JSONValue]?
     @State private var error: String?
@@ -530,6 +540,9 @@ struct TodayLinksView: View {
         .navigationTitle("Links")
         .refreshable { await load() }
         .task { await load() }
+        .onAppear {
+            if let draft, title.isEmpty, text.isEmpty { kind = draft.kind; title = draft.title; text = draft.text; confirmed = false }
+        }
         .confirmationDialog("Withdraw this link? It stops working at once.", isPresented: Binding(get: { withdrawing != nil }, set: { if !$0 { withdrawing = nil } }), titleVisibility: .visible) {
             Button("Withdraw", role: .destructive) { if let s = withdrawing { Task { await revoke(s) } } }
             Button("Keep", role: .cancel) { withdrawing = nil }

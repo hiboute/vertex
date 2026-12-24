@@ -12,9 +12,9 @@ final class HarnessStore {
     var projectIndex: ProjectIndex { rpc.projectIndex }
     let mux: MuxSocket
     let notifier = Notifier()
-    #if os(macOS)
-    private(set) var pluginUpdates = MacPluginUpdates()
-    #endif
+    private(set) var pluginUpdates = PluginUpdates()
+    /// Read aloud of answers (the Voice plugin), shared by every chat.
+    let readAloud = ReadAloud()
 
     private(set) var clientId: String?
     private(set) var home: String?
@@ -131,9 +131,8 @@ final class HarnessStore {
         if auth.state != .signedIn {
             projectIndex.reset()
             account = nil
-            #if os(macOS)
-            pluginUpdates = MacPluginUpdates()
-            #endif
+            pluginUpdates = PluginUpdates()
+            readAloud.reset()
         }
     }
 
@@ -298,7 +297,7 @@ final class HarnessStore {
             UserDefaults.standard.removeObject(forKey: key)
         }
         if Demo.screen == "gitpr" { open("s3") }  // an idle session on a branch with commits (git-pr-status)
-        else if !["drawer", "new", "workspaces", "archived", "settings", "plugins", "connectors", "automation", "sparks", "studio", "voice", "train", "tab-chat", "tab-projects", "tab-project", "tab-code", "tab-code-new", "tab-artifacts", "project-code", "project-threads", "project-artifacts", "project-thread"].contains(Demo.screen ?? "chat") { open(Demo.chatId) }
+        else if !["drawer", "new", "workspaces", "archived", "settings", "plugin-setup", "plugin-versions", "theme-everyone", "brand", "plugins", "connectors", "automation", "missions", "sparks", "studio", "voice", "train", "tab-chat", "tab-projects", "tab-project", "tab-code", "tab-code-new", "tab-artifacts", "project-code", "project-threads", "project-artifacts", "project-thread"].contains(Demo.screen ?? "chat") { open(Demo.chatId) }
     }
     #endif
 
@@ -314,9 +313,7 @@ final class HarnessStore {
         case "emit":
             let args = v["args"]?.array ?? []
             let event = v["event"]?.string ?? ""
-            #if os(macOS)
             if event.hasPrefix("plugin-") { pluginUpdates.event(event, args.first) }
-            #endif
             if event == "api-session/status", let sid = args.first?.string {
                 let was = running.contains(sid)
                 if args.dropFirst().first?.bool == true { running.insert(sid) } else { running.remove(sid) }

@@ -31,6 +31,8 @@ enum Train {
     struct Base: Identifiable, Equatable {
         var id: String
         var name: String
+        /// The Hugging Face repository it came from, when the console knows it (YAML's `model_name`).
+        var repo: String?
         var size: Double?
         var maxCtx: Int?
         var on: [String]
@@ -38,6 +40,7 @@ enum Train {
             guard let id = v["id"]?.string else { return nil }
             self.id = id
             name = v["name"]?.string ?? id
+            repo = v["repo"]?.string
             size = v["size"]?.double
             maxCtx = v["max_ctx"]?.int
             on = (v["on"]?.array ?? []).compactMap(\.string)
@@ -257,6 +260,9 @@ enum Train {
         var scheduler = "linear"
         var weightDecay = 0.01
         var seed = 3407
+        /// Checkpoint and evaluation every so many steps (0: Studio's own choice); set from a YAML file.
+        var saveSteps = 0
+        var evalSteps = 0
         var packing = false
         var trainOnResponses = true
         var merged = true
@@ -300,6 +306,7 @@ enum Train {
                     "grad_accum": .number(Double(gradAccum)), "rank": .number(Double(rank)), "alpha": .number(Double(alpha)),
                     "dropout": .number(dropout), "warmup_ratio": .number(warmupRatio), "scheduler": .string(scheduler),
                     "weight_decay": .number(weightDecay), "seed": .number(Double(seed)),
+                    "save_steps": .number(Double(saveSteps)), "eval_steps": .number(Double(evalSteps)),
                     "packing": .bool(packing), "train_on_responses": .bool(trainOnResponses),
                 ]),
                 "output": .object(["merged": .bool(merged), "gguf": .string(gguf)]),
@@ -342,6 +349,8 @@ enum Train {
             scheduler = p["scheduler"]?.string ?? "linear"
             weightDecay = p["weight_decay"]?.double ?? 0.01
             seed = p["seed"]?.int ?? 3407
+            saveSteps = p["save_steps"]?.int ?? 0
+            evalSteps = p["eval_steps"]?.int ?? 0
             packing = p["packing"]?.bool ?? false
             trainOnResponses = p["train_on_responses"]?.bool ?? true
             merged = c.at("output.merged")?.bool ?? true

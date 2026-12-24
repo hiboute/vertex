@@ -27,6 +27,8 @@ enum Automations {
         struct Permission: Equatable, Identifiable { var value: String; var name: String; var asks: Bool; var id: String { value } }
         struct Workspace: Equatable, Identifiable { var id: String; var title: String; var path: String }
         struct Connector: Equatable, Identifiable { var name: String; var enabled: Bool; var id: String { name } }
+        /// A capability profile (capability-profiles): which tools a run's session may use.
+        struct Profile: Equatable, Identifiable { var id: String; var name: String; var mode: String }
 
         var timeZone: String
         var githubEvents: [String]
@@ -37,6 +39,8 @@ enum Automations {
         var workspaces: [Workspace]
         var connectors: [Connector]
         var reminders: Int
+        /// Empty when the harness has no capability profiles.
+        var capabilityProfiles: [Profile]
 
         init(_ v: JSONValue) {
             timeZone = v["timeZone"]?.string ?? TimeZone.current.identifier
@@ -57,6 +61,9 @@ enum Automations {
                 c["name"]?.string.map { Connector(name: $0, enabled: c["enabled"]?.bool ?? true) }
             }
             reminders = v["reminders"]?.int ?? 0
+            capabilityProfiles = (v["capabilityProfiles"]?.array ?? []).compactMap { p in
+                p["id"]?.string.map { Profile(id: $0, name: p["name"]?.string ?? p["title"]?.string ?? $0, mode: p["mode"]?.string ?? "limited") }
+            }
         }
     }
 
@@ -154,10 +161,16 @@ enum Automations {
         var status: String
         var sessionId: String?
         var error: String?
+        /// The evidence of the task's acceptance checks, after the run's turn ended.
+        var receipt: Missions.Receipt?
+        /// How many checks the run is verified against (the task's, copied when it started).
+        var checksCount: Int
 
         init?(_ v: JSONValue) {
             guard let id = v["id"]?.string else { return nil }
             self.id = id
+            receipt = Missions.Receipt(v["receipt"])
+            checksCount = v["checks"]?.array?.count ?? 0
             trigger = v["trigger"]?.string ?? "schedule"
             startedAt = Dates.parse(v["startedAt"])
             finishedAt = Dates.parse(v["finishedAt"])
@@ -169,6 +182,7 @@ enum Automations {
         var statusName: String {
             switch status {
             case "starting": "Starting"; case "running": "Running"; case "done": "Finished"
+            case "verified": "Verified"; case "unverified": "Finished, unverified"; case "uncertain": "Outcome uncertain"
             case "failed": "Failed"; case "skipped": "Skipped"; case "interrupted": "Interrupted"
             default: status.capitalized
             }
@@ -197,6 +211,9 @@ enum Automations {
         var connectors: [String]?
         var notifyMode: String
         var notifyURL: String
+        /// The acceptance checks run after each run's turn (vertex-kit/acceptance), as the server keeps them.
+        var checks: [JSONValue]
+        var capabilityProfileId: String?
         var nextRunAt: Date?
         var runs: [Run]
         var running: Bool
@@ -220,6 +237,8 @@ enum Automations {
             connectors = v["connectors"]?.array?.compactMap(\.string)
             notifyMode = v.at("notify.mode")?.string ?? "never"
             notifyURL = v.at("notify.url")?.string ?? ""
+            checks = v["checks"]?.array ?? []
+            capabilityProfileId = v["capabilityProfileId"]?.string
             nextRunAt = Dates.parse(v["nextRunAt"])
             runs = (v["runs"]?.array ?? []).compactMap(Run.init)
             running = v["running"]?.bool ?? false
@@ -271,6 +290,8 @@ enum Automations {
         var connectors: [String]?   // nil = all
         var notifyMode = "never"
         var notifyURL = ""
+        var capabilityProfileId: String?
+        var checks: [Missions.CheckDraft] = []
 
         init(timeZone: String) { schedule = Schedule(timeZone: timeZone) }
 
@@ -287,6 +308,8 @@ enum Automations {
             connectors = t.connectors
             notifyMode = t.notifyMode
             notifyURL = t.notifyURL
+            capabilityProfileId = t.capabilityProfileId
+            checks = t.checks.map(Missions.CheckDraft.init)
         }
 
         /// From "Describe it": `{name, prompt, schedule}`.
@@ -315,6 +338,27 @@ enum Automations {
             }
             if notifyMode != "never", let u = URL(string: notifyURL), !["http", "https"].contains(u.scheme ?? "") { return "Webhook URL: http:// or https://." }
             if notifyMode != "never", notifyURL.isEmpty { return "Webhook URL: http:// or https://." }
+            return Self.checkProblem(checks)
+        }
+
+        /// The acceptance checks' own rules (vertex-kit/acceptance validateChecks), for what the form edits.
+        static func checkProblem(_ checks: [Missions.CheckDraft]) -> String? {
+            for (i, c) in checks.enumerated() {
+                let f = c.fields
+                let n = "Check \(i + 1)"
+                if ["file_exists", "file_contains", "json_equals", "sha256"].contains(c.kind) {
+                    let path = f.string("path").trimmingCharacters(in: .whitespaces)
+                    if path.isEmpty { return "\(n): add the file path." }
+                    if path.hasPrefix("/") || path.split(separator: "/").contains("..") { return "\(n): the path is relative to the task workspace." }
+                }
+                if c.kind == "file_contains", f.string("contains").trimmingCharacters(in: .whitespaces).isEmpty { return "\(n): add the expected text." }
+                if c.kind == "sha256", f.string("sha256").range(of: #"^[a-fA-F0-9]{64}$"#, options: .regularExpression) == nil {
+                    return "\(n): a SHA-256 is 64 hex characters."
+                }
+                if c.kind == "http_status" || c.kind == "http_json" {
+                    guard let u = URL(string: f.string("url")), ["http", "https"].contains(u.scheme ?? "") else { return "\(n): add an http:// or https:// URL." }
+                }
+            }
             return nil
         }
 
@@ -329,6 +373,8 @@ enum Automations {
                 "workspaceId": workspaceId.map(JSONValue.string) ?? .null,
                 "connectors": connectors.map { .array($0.map(JSONValue.string)) } ?? .null,
                 "notify": ["mode": .string(notifyMode), "url": .string(notifyMode == "never" ? "" : notifyURL)],
+                "capabilityProfileId": capabilityProfileId.map(JSONValue.string) ?? .null,
+                "checks": .array(checks.map(\.json)),
             ]
             if let m = model, let slash = m.firstIndex(of: "/") {
                 o["model"] = ["provider": .string(String(m[..<slash])), "model": .string(String(m[m.index(after: slash)...]))]
@@ -344,6 +390,8 @@ enum Automations {
         case update(Draft)
         case pause(String), resume(String), rotate(String), delete(String)
         case run(String, input: String?)
+        /// Checks a finished run again against its acceptance checks; its session must be idle.
+        case verify(String, runId: String)
 
         var body: JSONValue {
             switch self {
@@ -353,6 +401,7 @@ enum Automations {
             case .resume(let id): return ["action": "resume", "id": .string(id)]
             case .rotate(let id): return ["action": "rotate", "id": .string(id)]
             case .delete(let id): return ["action": "delete", "id": .string(id)]
+            case .verify(let id, let runId): return ["action": "verify", "id": .string(id), "runId": .string(runId)]
             case .run(let id, let input):
                 var o: [String: JSONValue] = ["action": "run", "id": .string(id)]
                 if let input, !input.isEmpty { o["input"] = .string(input) }
