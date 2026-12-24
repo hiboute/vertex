@@ -1315,7 +1315,7 @@ struct DataWidgetSheet: View {
                     if widget.kind != "scatter" && widget.kind != "pie" {
                         Section {
                             TextField("Win rate = sum(won) / count()", text: $measuresText, axis: .vertical)
-                                .font(.system(size: 13, design: .monospaced))
+                                .font(.scaled(size: 13, design: .monospaced))
                                 .lineLimit(2...5)
                                 .autocorrectionDisabled()
                                 .accessibilityIdentifier("data.edit.measures")
@@ -1424,7 +1424,7 @@ struct DataAddSheet: View {
                 }
                 Section("CSV with a header row") {
                     TextEditor(text: $csv)
-                        .font(.system(size: 12, design: .monospaced))
+                        .font(.scaled(size: 12, design: .monospaced))
                         .frame(minHeight: 200)
                     Button { importing = true } label: { Label("Choose a CSV file", systemImage: "doc") }
                 }
@@ -1684,7 +1684,7 @@ struct DataCalcSheet: View {
                 Section {
                     TextField("Name", text: $name)
                     TextField("revenue - cost, or if(won, 1, 0), or monthof(date)", text: $expr, axis: .vertical)
-                        .font(.system(size: 13, design: .monospaced))
+                        .font(.scaled(size: 13, design: .monospaced))
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("data.calc.formula")
                 } footer: {

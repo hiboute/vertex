@@ -309,7 +309,7 @@ struct DocEditorView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
             TextField("Title", text: Binding(get: { model.title }, set: { model.setTitle($0) }))
-                .font(.system(size: DocTextRole.h1.size + 4, weight: .bold, design: .serif))
+                .font(.scaled(size: DocTextRole.h1.designSize + 4, weight: .bold, design: .serif))
                 .textFieldStyle(.plain)
                 .disabled(!editing)
                 .onSubmit { if let first = model.blocks.first { model.requestFocus(first.id, offset: 0) } }
