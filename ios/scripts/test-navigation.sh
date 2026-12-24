@@ -1,5 +1,8 @@
 #!/bin/bash
 # Run from ios/. No local server, test account or provisioning profile.
+# PREBUILT_DERIVED_DATA: a DerivedData folder where `xcodebuild build-for-testing`
+# already built the Harness scheme for the iOS Simulator (Debug). The tests then
+# run on that build instead of compiling the app again for this layout.
 set -euo pipefail
 layout="${1:?expected phone, pad, folded or book}"
 case "$layout" in phone|pad|folded|book) ;; *) echo "Invalid layout" >&2; exit 2 ;; esac
@@ -9,7 +12,8 @@ if [ -e "$out/navigation.xcresult" ]; then
     echo "Move the existing $out/navigation.xcresult before rerunning" >&2
     exit 2
 fi
-xcodegen generate --quiet
+prebuilt="${PREBUILT_DERIVED_DATA:-}"
+[ -n "$prebuilt" ] || xcodegen generate --quiet
 xcodebuild -version
 xcrun simctl list runtimes -j > "$out/runtimes.json"
 # Keep the here-document outside command substitution for macOS Bash 3.2.
@@ -88,9 +92,13 @@ if [[ "$layout" == book ]]; then
     python3 scripts/duo-posture.py watch "$udid" "$out" &
     rotator=$!
 fi
-xcodebuild test -jobs 4 -scheme Harness -project Harness.xcodeproj -configuration Debug -testLanguage en -testRegion US \
+if [[ -n "$prebuilt" ]]; then
+    build=(test-without-building -derivedDataPath "$prebuilt")
+else
+    build=(test -jobs 4 -derivedDataPath "$out/DerivedData" -disablePackageRepositoryCache)
+fi
+xcodebuild "${build[@]}" -scheme Harness -project Harness.xcodeproj -configuration Debug -testLanguage en -testRegion US \
     -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
-    -derivedDataPath "$out/DerivedData" -disablePackageRepositoryCache \
     -resultBundlePath "$out/navigation.xcresult" "${args[@]}" \
     CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$out/navigation.log"
 xcrun xcresulttool get test-results summary --path "$out/navigation.xcresult" > "$out/summary.json"

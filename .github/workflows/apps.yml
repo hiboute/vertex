@@ -3,8 +3,9 @@ name: Apps
 # pull request and main push that touches ios/:
 #   mac  VertexMac tests, then a universal Release DMG, ad-hoc signed, kept as
 #        a workflow artifact (30 days) for testing.
-#   ios  Harness (iPhone and iPad): simulator build and the unit tests.
-#   navigation  Offline XCUITests on iPhone and iPad, plus Duo on the self-hosted Mac.
+#   ios  Harness (iPhone, iPad, Duo): one simulator build, then the unit tests
+#        and the offline navigation XCUITests on iPhone and iPad, plus Duo on
+#        the self-hosted Mac.
 # Signing, notarization and update feeds are not part of this workflow: see
 # ios/README.md for building a signed release with your own Apple team.
 #
@@ -101,16 +102,27 @@ jobs:
           fi
           rm -rf "$RUNNER_TEMP/dist" ios/build
 
+  # iPhone, iPad and Duo share one simulator build: build-for-testing once, then
+  # the unit tests and every navigation layout run on it (test-without-building).
+  # Compiling the app once per layout cost about 4 minutes and a package fetch
+  # each, on a Mac mini that runs one or two jobs at a time.
   ios:
     runs-on: ${{ fromJSON((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && '"macos-latest"') || vars.APPS_RUNNER || '"macos-latest"') }}
-    timeout-minutes: 60
+    timeout-minutes: 100
+    env:
+      # Duo needs the iPhone Duo simulator, only on the self-hosted Mac. Never on
+      # a fork's pull request, which always runs on a hosted runner.
+      DUO: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && contains(fromJSON(vars.APPS_RUNNER || '[]'), 'self-hosted') && contains(fromJSON(vars.APPS_RUNNER || '[]'), 'macOS') }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Tools
         run: |
           for d in /opt/homebrew/bin /usr/local/bin; do [ -d "$d" ] && echo "$d" >> "$GITHUB_PATH" && export PATH="$d:$PATH"; done
           command -v xcodegen >/dev/null || brew install xcodegen
-      - name: Build and unit tests (Harness, iPhone simulator)
+      - name: Build for testing (Harness, iPhone simulator)
+        id: build
         working-directory: ios
         run: |
           xcodegen generate --quiet
@@ -132,90 +144,54 @@ jobs:
                       print(dev["udid"]); sys.exit()
           ')"
           [ -n "$udid" ] || { echo "::error::No iPhone simulator available"; exit 1; }
+          echo "UNIT_UDID=$udid" >> "$GITHUB_ENV"
           mkdir -p build
           set +e
-          xcodebuild test -project Harness.xcodeproj -scheme Harness \
-            -destination "id=$udid" -only-testing:HarnessTests \
-            -derivedDataPath build/DerivedData-ios \
+          xcodebuild build-for-testing -project Harness.xcodeproj -scheme Harness -configuration Debug \
+            -destination "id=$udid" -derivedDataPath build/DerivedData-ios \
             -disablePackageRepositoryCache \
+            CODE_SIGNING_ALLOWED=NO > build/ios-build.log 2>&1
+          status=$?
+          tail -40 build/ios-build.log
+          grep -E 'error: ' build/ios-build.log | head -40 || true
+          exit "$status"
+      - name: Unit tests (Harness)
+        working-directory: ios
+        run: |
+          set +e
+          xcodebuild test-without-building -project Harness.xcodeproj -scheme Harness -configuration Debug \
+            -destination "id=$UNIT_UDID" -only-testing:HarnessTests \
+            -derivedDataPath build/DerivedData-ios \
             CODE_SIGNING_ALLOWED=NO > build/ios-test.log 2>&1
           status=$?
           tail -40 build/ios-test.log
           grep -E 'error: |\) failed \(' build/ios-test.log | head -40 || true
           exit "$status"
+      - name: Offline navigation tests
+        # After failed unit tests too: each layout is its own result.
+        if: ${{ !cancelled() && steps.build.outcome != 'failure' }}
+        working-directory: ios
+        run: |
+          layouts="phone pad"
+          [ "$DUO" = true ] && layouts="$layouts folded book"
+          failed=""
+          for layout in $layouts; do
+            echo "::group::Navigation ($layout)"
+            # One disposable simulator per layout, made by the script.
+            PREBUILT_DERIVED_DATA="$PWD/build/DerivedData-ios" bash scripts/test-navigation.sh "$layout" || failed="$failed $layout"
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "::error::Navigation tests failed on:$failed"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: navigation-${{ github.run_attempt }}
+          path: |
+            ios/build/navigation-*/navigation.log
+            ios/build/navigation-*/navigation.xcresult
+            ios/build/navigation-*/summary.json
+          retention-days: 7
+          if-no-files-found: warn
       - name: Clean up
         if: always()
         run: rm -rf ios/build
-
-  navigation:
-    runs-on: ${{ fromJSON((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && '"macos-latest"') || vars.APPS_RUNNER || '"macos-latest"') }}
-    strategy:
-      fail-fast: false
-      matrix:
-        layout: [phone, pad]
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Offline navigation tests
-        working-directory: ios
-        env:
-          LAYOUT: ${{ matrix.layout }}
-        run: |
-          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-          command -v xcodegen >/dev/null || brew install xcodegen
-          bash scripts/test-navigation.sh "$LAYOUT"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: navigation-${{ matrix.layout }}-${{ github.run_attempt }}
-          path: |
-            ios/build/navigation-${{ matrix.layout }}/navigation.log
-            ios/build/navigation-${{ matrix.layout }}/navigation.xcresult
-            ios/build/navigation-${{ matrix.layout }}/summary.json
-          retention-days: 7
-          if-no-files-found: warn
-      - name: Clean up
-        if: always()
-        run: rm -rf ios/build/navigation-${{ matrix.layout }}
-
-  # Same Mac mini pool as the other native jobs. Never run fork code here.
-  # Each posture gets its own disposable simulator, independent of the runner slot.
-  navigation-duo:
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
-      contains(fromJSON(vars.APPS_RUNNER || '[]'), 'self-hosted') &&
-      contains(fromJSON(vars.APPS_RUNNER || '[]'), 'macOS')
-    runs-on: ${{ fromJSON(vars.APPS_RUNNER || '[]') }}
-    strategy:
-      max-parallel: 1
-      fail-fast: false
-      matrix:
-        layout: [folded, book]
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Offline navigation tests
-        working-directory: ios
-        env:
-          LAYOUT: ${{ matrix.layout }}
-        run: |
-          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-          command -v xcodegen >/dev/null || brew install xcodegen
-          bash scripts/test-navigation.sh "$LAYOUT"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: navigation-${{ matrix.layout }}-${{ github.run_attempt }}
-          path: |
-            ios/build/navigation-${{ matrix.layout }}/navigation.log
-            ios/build/navigation-${{ matrix.layout }}/navigation.xcresult
-            ios/build/navigation-${{ matrix.layout }}/summary.json
-          retention-days: 7
-          if-no-files-found: warn
-      - name: Clean up
-        if: always()
-        run: rm -rf ios/build/navigation-${{ matrix.layout }}
