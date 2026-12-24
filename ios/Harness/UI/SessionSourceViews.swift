@@ -338,7 +338,7 @@ struct WorkInView: View {
             page = next.page
             hasMore = next.hasMore
         } catch HarnessError.unauthorized, HarnessError.remote(code: "http-401", _) {
-            reposError = "Sign in with GitHub on the website (Settings) to list your repositories."
+            reposError = "Sign the server in to GitHub (Add workspace, Sign in with GitHub) to list your repositories."
             hasMore = false
         } catch {
             reposError = error.localizedDescription

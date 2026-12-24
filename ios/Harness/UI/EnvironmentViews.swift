@@ -713,7 +713,7 @@ struct RepoPicker: View {
             page = next.page
             hasMore = next.hasMore
         } catch HarnessError.unauthorized, HarnessError.remote(code: "http-401", _) {
-            error = "Sign in with GitHub on the website (Settings) to list your repositories."
+            error = "Sign the server in to GitHub (Add workspace, Sign in with GitHub) to list your repositories."
             hasMore = false
         } catch {
             self.error = error.localizedDescription
