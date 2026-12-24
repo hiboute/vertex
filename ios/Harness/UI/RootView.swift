@@ -355,6 +355,9 @@ struct RootView: View {
                                      ? PageMenuButton(systemName: "line.3.horizontal", label: "Open sessions",
                                                       id: "page.menu", action: { openDrawer() })
                                      : nil)
+                        // A page's NavigationStack does not take the inset below, so its composer
+                        // (Computer, Nod...) sat under the floating bar: room is left here instead.
+                        .padding(.bottom, keyboardUp || !showsTabBar || rail != nil ? 0 : TabMetrics.barHeight + TabMetrics.barBottom)
                         .id(p)
                         .transition(.opacity)
                 } else if duoBrowserOpen && pinnedBook == nil {

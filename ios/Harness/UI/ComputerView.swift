@@ -290,7 +290,7 @@ struct ComputerView: View {
                 }
                 .menuStyle(.borderlessButton).fixedSize()
                 Spacer(minLength: 0)
-                if to != "task", let model { modelMenu(model) }
+                if let model { modelMenu(model) }
             }
         }
         .padding(.horizontal, Space.l).padding(.vertical, Space.s)
@@ -303,24 +303,34 @@ struct ComputerView: View {
         return models.first { $0.id == pickedModel } ?? models.first
     }
 
+    /// Always there, as on the web. A task keeps the model it started on, so while the
+    /// box answers or corrects one, the label names that task's model and a pick starts
+    /// a new task on the picked model instead.
     private func modelMenu(_ model: ComputerModel) -> some View {
-        Menu {
-            ForEach(state?.models ?? []) { m in
-                Button { pickedModel = m.id } label: {
-                    if m.id == model.id { Image(systemName: "checkmark") }
-                    Text(m.name)
-                    if !m.note.isEmpty { Text(m.note) }
+        let toTask = to == "task"
+        let current = toTask ? (running?.model ?? model.name) : model.name
+        return Menu {
+            Section(toTask ? "New task on" : "Model") {
+                ForEach(state?.models ?? []) { m in
+                    Button {
+                        pickedModel = m.id
+                        if toTask { target = "any" }
+                    } label: {
+                        if !toTask && m.id == model.id { Image(systemName: "checkmark") }
+                        Text(m.name)
+                        if !m.note.isEmpty { Text(m.note) }
+                    }
                 }
             }
         } label: {
             HStack(spacing: 4) {
-                Text(model.name).lineLimit(1)
+                Text(current).lineLimit(1)
                 Image(systemName: "chevron.up.chevron.down").imageScale(.small)
             }
             .font(Typo.caption).foregroundStyle(Theme.secondary)
         }
         .menuStyle(.borderlessButton).fixedSize()
-        .accessibilityLabel("Model").accessibilityValue(model.name)
+        .accessibilityLabel("Model").accessibilityValue(current)
     }
 
     private var draft: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
