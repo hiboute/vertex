@@ -23,7 +23,7 @@ final class VoiceStudioTests: XCTestCase {
         XCTAssertFalse(VoiceStudio.isOff(HarnessError.offline))
         let p = VoiceStudio.Power([
             "canStart": true,
-            "recipe": ["id": "voice-qwen4", "label": "Voice: Voicebox and Parakeet with Qwen4 35B-A3B FP8, gpu-2 (Voice page)", "available": true, "missing": []],
+            "recipe": ["id": "voice-qwen4", "label": "Voice: Voicebox and Parakeet with Qwen4 35B-A3B Unbound FP8, both Sparks (Voice page)", "nodes": ["gpu-1", "gpu-2"], "available": true, "missing": []],
             "voicebox": "off", "parakeet": "ready",
             "llm": ["route": "spark", "node": "gpu-1", "label": "Qwen3.8 Flash Next FP4, both Sparks", "live": true],
             "job": ["id": "j1", "state": "running", "title": "Start", "detail": "Loading weights", "progress": .number(0.4), "started": 100],
@@ -31,7 +31,9 @@ final class VoiceStudioTests: XCTestCase {
         ])
         XCTAssertTrue(p.canStart)
         XCTAssertEqual(p.voicebox, "off")
-        XCTAssertEqual(p.modelName, "Qwen4 35B-A3B FP8")
+        XCTAssertEqual(p.modelName, "Qwen4 35B-A3B Unbound FP8")
+        XCTAssertEqual(p.recipeNodes, ["gpu-1", "gpu-2"])
+        XCTAssertTrue(p.spansBoth)
         XCTAssertEqual(p.job?.isRunning, true)
         XCTAssertEqual(p.job?.progress, 0.4)
         XCTAssertNil(p.busy)
@@ -41,6 +43,7 @@ final class VoiceStudioTests: XCTestCase {
         XCTAssertEqual(none.missing, ["Qwen/Qwen4-35B-A3B-FP8 on gpu-2"])
         XCTAssertEqual(none.busy, "Switch planner")
         XCTAssertNil(none.job)
+        XCTAssertFalse(none.spansBoth, "an older host sends no nodes: the one-Spark wording stays")
     }
 
     func testWriterFlagAndLengths() {
