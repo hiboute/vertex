@@ -87,6 +87,14 @@ enum VoiceStudio {
         return false
     }
 
+    /// What GET state answered. This screen polls it, so it asks with `off=200` for a voice service
+    /// that is off to be a normal answer (`{"off": true}`), not a server error every few seconds.
+    /// A host from before that still answers 503; both throw the error `isOff` knows.
+    nonisolated static func stateAnswer(_ v: JSONValue) throws -> State {
+        if v["off"]?.bool == true { throw HarnessError.remote(code: "voice-off", message: v["error"]?.string ?? offMessage) }
+        return State(v)
+    }
+
     /// A Voicebox voice (profile).
     struct Voice: Equatable, Identifiable, Hashable {
         var id: String
@@ -368,7 +376,7 @@ enum VoiceStudio {
     }
 
     @MainActor static func state(_ rpc: RPCClient) async throws -> State {
-        State(try await rpc.http("GET", "\(base)/state"))
+        try stateAnswer(try await rpc.http("GET", "\(base)/state", query: ["off": "200"]))
     }
 
     @MainActor static func power(_ rpc: RPCClient) async throws -> Power {

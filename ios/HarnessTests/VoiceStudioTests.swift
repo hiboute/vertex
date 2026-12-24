@@ -21,6 +21,12 @@ final class VoiceStudioTests: XCTestCase {
         XCTAssertTrue(VoiceStudio.isOff(HarnessError.remote(code: "http-503", message: "The voice service is off on the Sparks. Voicebox is not answering (502).")))
         XCTAssertFalse(VoiceStudio.isOff(HarnessError.remote(code: "http-503", message: "Model is loading")))
         XCTAssertFalse(VoiceStudio.isOff(HarnessError.offline))
+        // Asked with off=200, the host answers 200 {"off": true}: the same screen.
+        XCTAssertThrowsError(try VoiceStudio.stateAnswer(["off": true, "error": "The voice service is off on the Sparks. Voicebox is not answering (502)."])) {
+            XCTAssertTrue(VoiceStudio.isOff($0))
+        }
+        XCTAssertThrowsError(try VoiceStudio.stateAnswer(["off": true])) { XCTAssertTrue(VoiceStudio.isOff($0)) }
+        XCTAssertEqual(try VoiceStudio.stateAnswer(["voices": [["id": "p1", "name": "Ada"]]]).voices.map(\.id), ["p1"])
         let p = VoiceStudio.Power([
             "canStart": true,
             "recipe": ["id": "voice-qwen4", "label": "Voice: Voicebox and Parakeet with Qwen4 35B-A3B FP8, gpu-2 (Voice page)", "available": true, "missing": []],
