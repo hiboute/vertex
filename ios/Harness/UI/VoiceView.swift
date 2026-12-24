@@ -544,8 +544,13 @@ struct VoiceView: View {
                     .foregroundStyle(Theme.secondary)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("1. Starts Voicebox and Parakeet (speech to text) on the Sparks, unless they already run.")
-                    Text(power?.llmLabel.map { "2. Stops \($0) on Voicebox's Spark (and on the other one if it spans both)." } ?? "2. Stops the model that serves on Voicebox's Spark, if any (and on the other one if it spans both).")
-                    Text("3. Loads \(power?.modelName ?? "a text model") on Voicebox's Spark as route spark, for Translate and Write it for me. The other Spark stays free.")
+                    if power?.spansBoth == true {
+                        Text(power?.llmLabel.map { "2. Stops \($0)." } ?? "2. Stops the model that serves on the Sparks, if any.")
+                        Text("3. Loads \(power?.modelName ?? "a text model") split over both Sparks as route spark, for Translate and Write it for me.")
+                    } else {
+                        Text(power?.llmLabel.map { "2. Stops \($0) on Voicebox's Spark (and on the other one if it spans both)." } ?? "2. Stops the model that serves on Voicebox's Spark, if any (and on the other one if it spans both).")
+                        Text("3. Loads \(power?.modelName ?? "a text model") on Voicebox's Spark as route spark, for Translate and Write it for me. The other Spark stays free.")
+                    }
                 }
                 .font(.subheadline).foregroundStyle(Theme.secondary)
                 if let j = power?.job, j.state == "failed", let f = j.finished, Date.now.timeIntervalSince1970 - f < 15 * 60 {

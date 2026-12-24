@@ -1,5 +1,13 @@
 [
   {
+    "id": "2026-12-24-voice-both-sparks",
+    "date": "2026-12-24",
+    "title": "Start voice service runs Qwen4 on both Sparks",
+    "items": [
+      "On the Voice page, Start voice service now loads Qwen4 35B-A3B Unbound split over both Sparks, next to Voicebox and Parakeet, instead of one Spark. The card's steps say so."
+    ]
+  },
+  {
     "id": "2026-12-23-editor-text-size",
     "date": "2026-12-23",
     "title": "Editors follow your text size on iPhone and iPad",

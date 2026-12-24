@@ -54,6 +54,8 @@ enum VoiceStudio {
         var busy: String?
         var llmLabel: String?
         var llmNode: String?
+        /// The Sparks the recipe's model runs on: two when it is split over both (tensor parallel).
+        var recipeNodes: [String]
 
         init(_ v: JSONValue) {
             canStart = v["canStart"]?.bool ?? false
@@ -61,6 +63,7 @@ enum VoiceStudio {
             recipeLabel = v["recipe"]?["label"]?.string ?? recipeId
             available = v["recipe"]?["available"]?.bool ?? false
             missing = (v["recipe"]?["missing"]?.array ?? []).compactMap(\.string)
+            recipeNodes = (v["recipe"]?["nodes"]?.array ?? []).compactMap(\.string)
             voicebox = v["voicebox"]?.string ?? "unknown"
             if let j = v["job"], let state = j["state"]?.string {
                 job = Job(state: state, detail: j["detail"]?.string ?? "", progress: j["progress"]?.double,
@@ -70,6 +73,8 @@ enum VoiceStudio {
             llmLabel = v["llm"]?["label"]?.string.flatMap { $0.isEmpty ? nil : $0 }
             llmNode = v["llm"]?["node"]?.string
         }
+
+        var spansBoth: Bool { recipeNodes.count > 1 }
 
         /// The text model the recipe loads, from its label ("Voice: Voicebox and Parakeet with <model>, gpu-2").
         var modelName: String {
