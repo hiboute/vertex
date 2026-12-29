@@ -27,6 +27,9 @@ struct SettingsView: View {
                         pane("Agent presets", "person.2.badge.gearshape", id: "presets") { AgentPresetsPane(model: store.settingsModel) }
                         pane("Notify me", "bell.badge", id: "notify") { NotifyMePane() }
                         pane("Message Edit", "pencil.and.list.clipboard", id: "messageEdit") { MessageEditPane() }
+                        #if os(iOS)
+                        pane("Vertex keyboard", "keyboard", id: "keyboard") { KeyboardSetupView() }
+                        #endif
                     } header: {
                         Text("Vertex")
                     } footer: {

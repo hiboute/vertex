@@ -168,6 +168,7 @@ final class AuthStore {
         let panelRecords = await panels.dataRecords(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes())
         await panels.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), for: panelRecords)
         cookieHeader = nil
+        KeyboardLink.publish(server: Config.server, cookie: nil)
         state = .signedOut(nil)
     }
 
@@ -189,6 +190,8 @@ final class AuthStore {
         let merged = SessionCookies.merge(web, CookieVault.load(host: host), now: now)
         names = merged.map(\.name)
         cookieHeader = SessionCookies.header(merged)
+        // The Vertex keyboard signs in with the same cookies (no-op without the shared group: the Mac).
+        KeyboardLink.publish(server: Config.server, cookie: hasDshCookie ? cookieHeader : nil)
     }
 }
 

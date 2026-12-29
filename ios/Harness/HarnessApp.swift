@@ -8,6 +8,8 @@ struct HarnessApp: App {
     @Environment(\.scenePhase) private var phase
     @AppStorage("appearance") private var appearance = "system"
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The Vertex keyboard's microphone opened the app (`harness://dictate`).
+    @State private var dictating = false
 
     init() { CrashReporting.start() }
 
@@ -28,6 +30,10 @@ struct HarnessApp: App {
                         .overlay { ThemeGlow() }
                 }
             }
+            .onOpenURL { url in
+                if url.scheme == AppHandoff.callbackScheme, url.host() == "dictate" { dictating = true }
+            }
+            .sheet(isPresented: $dictating) { DictateForKeyboardView().tint(Theme.accent) }
             .environment(store)
             .tint(Theme.accent)
             .toggleStyle(DSToggleStyle())
