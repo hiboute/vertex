@@ -139,11 +139,22 @@ final class AuthStore {
         }
         let dsh = SessionCookies.dshCookies(from: headers, url: c.url!)
         guard !dsh.isEmpty else {
-            throw HarnessError.badResponse("the server did not set its session cookie (HTTP \(http.statusCode))")
+            throw Self.handoffFailure(status: http.statusCode, cfMitigated: http.value(forHTTPHeaderField: "cf-mitigated") != nil)
         }
         CookieVault.save(SessionCookies.merge(cookies, dsh), host: host)
         await reloadCookies()
         state = .signedIn
+    }
+
+    /// Why the last step of the handoff (`/?token=`) set no dsh cookie. Cloudflare marks a challenge it put in
+    /// front of the server with `cf-mitigated`: a browser solves it, the app's own requests cannot, so the
+    /// person is told so instead of hearing that the server misbehaved.
+    nonisolated static func handoffFailure(status: Int, cfMitigated: Bool) -> HarnessError {
+        if cfMitigated {
+            return .remote(code: "cloudflare-challenge", message: "Cloudflare stopped the app with a challenge (HTTP \(status)), so the sign-in could not finish. "
+                + "This happens when a firewall rule challenges your country or network: the server's admin can let the app through.")
+        }
+        return .badResponse("the server did not set its session cookie (HTTP \(status))")
     }
 
     func signOut() async {

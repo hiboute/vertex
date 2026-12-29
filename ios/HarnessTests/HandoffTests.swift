@@ -93,4 +93,14 @@ final class HandoffTests: XCTestCase {
         let merged = SessionCookies.merge([old, gone], [cf] + dsh)
         XCTAssertEqual(SessionCookies.header(merged), "dsh-auth-abc=v1; CF_Authorization=\(jwt)")
     }
+
+    func testHandoffFailureNamesCloudflareChallenge() {
+        let challenged = AuthStore.handoffFailure(status: 403, cfMitigated: true)
+        guard case .remote(let code, let message) = challenged else { return XCTFail("\(challenged)") }
+        XCTAssertEqual(code, "cloudflare-challenge")
+        XCTAssertTrue(message.contains("Cloudflare"))
+        XCTAssertFalse(challenged.needsSignIn)
+        XCTAssertEqual(AuthStore.handoffFailure(status: 403, cfMitigated: false),
+                       .badResponse("the server did not set its session cookie (HTTP 403)"))
+    }
 }
