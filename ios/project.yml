@@ -32,15 +32,37 @@ targets:
       - Harness
     dependencies:
       - package: Sentry
+      # The Vertex keyboard, embedded in the app's PlugIns.
+      - target: VertexKeyboard
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.vertex.harness
         INFOPLIST_FILE: Harness/Resources/Info.plist
+        # Keychain: the app's own group, and the one shared with the keyboard.
+        CODE_SIGN_ENTITLEMENTS: Harness/Resources/Harness.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         # iPhone and iPad (the iPad gets a sidebar layout: PadRootView).
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
+  # The Vertex keyboard (Keyboard/): writing actions above the keys in every app, answered by
+  # the server's Writing help plugin with the sign-in the app shares (Core/WritingKit.swift).
+  VertexKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Keyboard
+      - Harness/Core/WritingKit.swift
+    settings:
+      base:
+        PRODUCT_NAME: VertexKeyboard
+        PRODUCT_BUNDLE_IDENTIFIER: dev.vertex.harness.keyboard
+        INFOPLIST_FILE: Keyboard/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Keyboard/Keyboard.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
   # Native macOS app (AppKit, not Catalyst): the shared Core and screens, with
   # its own window layout, Local/Cloud modes and the Steel browser panel (Mac/).
   VertexMac:

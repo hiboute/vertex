@@ -31,6 +31,8 @@ enum ServerFeature: String, CaseIterable, Sendable {
     case harnessAdapter
     /// Short sidebar (`/api/sidebar-more`): which pages stay in the sidebar, the others under More.
     case sidebarMore
+    /// Writing help (`/api/writing`): what the Vertex keyboard asks, in every app.
+    case writing
 
     /// A GET with no side effect that the plugin answers, even with a JSON
     /// error (a missing parameter); without the plugin dsh answers a plain 404.
@@ -48,6 +50,8 @@ enum ServerFeature: String, CaseIterable, Sendable {
         case .subagentModels: "api/subagent-models/state"
         case .harnessAdapter: "api/harness-adapter/state"
         case .sidebarMore: "api/sidebar-more/state"
+        // 200 with the models, or a JSON 503 on a server with no model service.
+        case .writing: "api/writing/models"
         }
     }
 
@@ -63,7 +67,7 @@ enum ServerFeature: String, CaseIterable, Sendable {
             ("api/runtime-tools", .runners), ("api/environments", .runners),
             ("api/mcp-connectors", .connectors),
             ("api/subagent-models", .subagentModels), ("api/harness-adapter", .harnessAdapter),
-            ("api/sidebar-more", .sidebarMore),
+            ("api/sidebar-more", .sidebarMore), ("api/writing", .writing),
         ]
         return prefixes.first { p == $0.0 || p.hasPrefix($0.0 + "/") || p.hasPrefix($0.0 + "?") }?.1
     }

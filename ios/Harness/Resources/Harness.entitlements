@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The app's own group first: it stays the default, so the sign-in items saved before
+	     this file existed are still found. The second is shared with the Vertex keyboard. -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)dev.vertex.harness</string>
+		<string>$(AppIdentifierPrefix)dev.vertex.shared</string>
+	</array>
+</dict>
+</plist>
