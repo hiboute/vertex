@@ -11,7 +11,15 @@ struct HarnessApp: App {
     /// The Vertex keyboard's microphone opened the app (`harness://dictate`).
     @State private var dictating = false
 
-    init() { CrashReporting.start() }
+    init() {
+        CrashReporting.start()
+        #if DEBUG
+        // Keyboard tests: hand the keyboard a stand-in server (`-KeyboardTestServer http://127.0.0.1:8765`).
+        if let s = UserDefaults.standard.string(forKey: "KeyboardTestServer"), let url = URL(string: s) {
+            KeyboardLink.publish(server: url, cookie: "keyboard-test=1")
+        }
+        #endif
+    }
 
     var body: some Scene {
         WindowGroup {
