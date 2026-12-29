@@ -20,6 +20,14 @@ private enum KB {
     static let shadow = dyn(0x898A8D, 0x000000)
 }
 
+private extension View {
+    /// No soft scroll edge (iOS 26 and later): in rows as short as the keyboard's, it blurs the
+    /// whole row of chips, not just its ends.
+    @ViewBuilder func noEdgeBlur() -> some View {
+        if #available(iOS 26.0, *) { scrollEdgeEffectHidden(true, for: .all) } else { self }
+    }
+}
+
 private extension UIColor {
     convenience init(hex: UInt32) {
         self.init(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
@@ -73,6 +81,7 @@ private struct ActionBar: View {
                 }
                 .padding(.horizontal, 2)
             }
+            .noEdgeBlur()
             Button(action: model.dictate) {
                 Image(systemName: "mic").font(.system(size: 17, weight: .medium)).frame(width: 34, height: 34)
                     .background(KB.chip, in: Circle())
@@ -159,6 +168,7 @@ private struct AskField: View {
                         }
                     }
                 }
+                .noEdgeBlur()
             }
         }
         .padding(.horizontal, 8).padding(.bottom, 4)
@@ -204,6 +214,7 @@ private struct PickerGrid: View {
                     }
                 }
             }
+            .noEdgeBlur()
         }
         .padding(12)
         .background(KB.card, in: RoundedRectangle(cornerRadius: 16))
@@ -263,6 +274,7 @@ private struct ResultCard: View {
                     }
                 }
             }
+            .noEdgeBlur()
             HStack(spacing: 10) {
                 Button(action: model.accept) {
                     Text(outcome.action == .ask && outcome.original.isEmpty ? "Insert" : "Use this version")
