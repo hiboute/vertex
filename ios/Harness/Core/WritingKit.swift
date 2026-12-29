@@ -282,7 +282,11 @@ enum KeyboardLink {
     static func link() -> Link? { read("link").flatMap { try? JSONDecoder().decode(Link.self, from: $0) } }
 
     /// The app's server and sign-in changed (or ended: nil cookie). The model choice stays.
-    static func publish(server: URL?, cookie: String?) {
+    static func publish(server: URL?, cookie: String?, force: Bool = false) {
+        #if DEBUG
+        // A stand-in server for the keyboard's tests stays until the app is launched without it.
+        if !force, UserDefaults.standard.string(forKey: "KeyboardTestServer") != nil { return }
+        #endif
         guard let server else { remove("link"); return }
         var l = link() ?? Link(server: server)
         if l.server != server { l.model = nil }

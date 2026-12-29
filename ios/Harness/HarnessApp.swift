@@ -16,7 +16,7 @@ struct HarnessApp: App {
         #if DEBUG
         // Keyboard tests: hand the keyboard a stand-in server (`-KeyboardTestServer http://127.0.0.1:8765`).
         if let s = UserDefaults.standard.string(forKey: "KeyboardTestServer"), let url = URL(string: s) {
-            KeyboardLink.publish(server: url, cookie: "keyboard-test=1")
+            KeyboardLink.publish(server: url, cookie: "keyboard-test=1", force: true)
         }
         #endif
     }
