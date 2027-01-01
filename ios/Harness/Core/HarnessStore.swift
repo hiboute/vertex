@@ -15,6 +15,8 @@ final class HarnessStore {
     private(set) var pluginUpdates = PluginUpdates()
     /// Read aloud of answers (the Voice plugin), shared by every chat.
     let readAloud = ReadAloud()
+    /// The live voice conversation (talk mode): one for the app, it goes on in other screens.
+    let talk = Talk()
 
     private(set) var clientId: String?
     private(set) var home: String?
@@ -133,6 +135,7 @@ final class HarnessStore {
             account = nil
             pluginUpdates = PluginUpdates()
             readAloud.reset()
+            talk.close()
         }
     }
 

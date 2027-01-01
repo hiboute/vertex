@@ -101,7 +101,7 @@ struct PadRootView: View {
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.bg.ignoresSafeArea())
-                .overlay(alignment: .top) { ConnectionBanner() }
+                .overlay(alignment: .top) { VStack(spacing: 0) { ConnectionBanner(); TalkPill() } }
             if browserOpen {
                 PadPanelDivider(width: $browserWidth, maxWidth: max(PadBrowser.minWidth, browserMax))
                 PadBrowserPanel(close: toggleBrowser)

@@ -75,6 +75,7 @@ import * as users from './gate/users.mjs'
 import { HEADER as GATE_AUTH_HEADER, isGateAuthPath, signForward } from './gate/gate-auth.mjs'
 import { createComputeBroker } from './gate/compute.mjs'
 import { createModelProxy } from './gate/model-proxy.mjs'
+import { createTalkRoute } from './gate/talk-route.mjs'
 import { createNetworkPolicy } from './gate/network-policy.mjs'
 import { createDiskGuard, volumeOf } from './gate/disk-guard.mjs'
 import { createRoomsGate } from './gate/rooms.mjs'
@@ -1842,16 +1843,18 @@ if (plugins.ids().length) log(`plugins: ${plugins.ids().join(', ')}`)
 
 // The model route that keeps the LiteLLM keys in the gate (gate/model-proxy.mjs); null when it is off.
 const modelProxy = await createModelProxy({ log })
+// The route to the voice service for live conversations (gate/talk-route.mjs); null without TALK_BASE_URL.
+const talkRoute = await createTalkRoute({ log })
 // What people's agents may reach on the network (gate/network-policy.mjs): the internet, not the server's internal one.
 const adminUids = () => users.listUsers().filter((person) => person.role === 'admin').flatMap((person) => users.getUser(person.login)?.uid ?? [])
 const networkPolicy = await createNetworkPolicy({ log, adminEnv: users.ADMIN_ENV, modelRoute: Boolean(modelProxy), adminUids })
 const networkChanged = () => { networkPolicy.apply().catch((e) => log(`network: ${e.message}`)) }
 users.configureRuntimeEnvironment(
   // A person's dsh gets the compute broker's variables, then the image plugins' (their deployment env, and what each
-  // adds), then the model route's, which no plugin overrides. What the plugins installed from an index read is
+  // adds), then the model and talk routes', which no plugin overrides. What the plugins installed from an index read is
   // gate/users.mjs ADMIN_ENV.
-  (user) => ({ ...computeBroker.environmentFor(user), ...plugins.env(user), ...(modelProxy?.environmentFor(user) ?? {}) }),
-  (user) => { plugins.revoke(user); modelProxy?.revoke(user); return computeBroker.revoke(user) },
+  (user) => ({ ...computeBroker.environmentFor(user), ...plugins.env(user), ...(modelProxy?.environmentFor(user) ?? {}), ...(talkRoute?.environmentFor(user) ?? {}) }),
+  (user) => { plugins.revoke(user); modelProxy?.revoke(user); talkRoute?.revoke(user); return computeBroker.revoke(user) },
 )
 const roomsGate = createRoomsGate({storagePath:path.join(store.AUTH_DIR,'rooms.json'),users:()=>users.listUsers()})
 // The harness as an MCP server: each call goes to the key owner's own dsh.
@@ -2257,6 +2260,7 @@ async function shutdown(reason) {
   users.stopAll('SIGTERM')
   Promise.resolve(computeBroker.close()).catch((e)=>log(`compute shutdown: ${e.message}`))
   Promise.resolve(modelProxy?.close()).catch((e) => log(`model route shutdown: ${e.message}`))
+  Promise.resolve(talkRoute?.close()).catch((e) => log(`talk route shutdown: ${e.message}`))
   networkPolicy.stop()
   diskGuard.stop()
   usage.close()

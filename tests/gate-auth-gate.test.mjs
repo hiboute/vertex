@@ -112,7 +112,7 @@ for (const base of TARGETS) {
       let first;
       const deadline = Date.now() + 150_000;
       for (;;) {
-        first = await page.goto(`${origin}/`, { waitUntil: 'load' });
+        first = await page.goto(`${origin}/`, { waitUntil: 'load', timeout: 150_000 });
         if (first.status() === 200 || Date.now() > deadline) break;
         await new Promise((r) => setTimeout(r, 1000));
       }
@@ -120,8 +120,9 @@ for (const base of TARGETS) {
       const until = Date.now() + 60_000;
       while (Date.now() < until && !(api.length > 0 && sockets.some((s) => s.url.includes('/api/remote.mux') && s.frames > 0))) await new Promise((r) => setTimeout(r, 250));
       assert.ok(api.length > 0, 'the page made RPC calls');
-      const mux = sockets.find((s) => s.url.includes('/api/remote.mux'));
-      assert.ok(mux && mux.frames > 0, 'the /api/remote.mux WebSocket opened and answered');
+      // The page may open it again while dsh starts: the one that answered counts.
+      const mux = sockets.find((s) => s.url.includes('/api/remote.mux') && s.frames > 0);
+      assert.ok(mux, 'the /api/remote.mux WebSocket opened and answered');
       assert.deepEqual(refused.filter((r) => !r.endsWith('/__harness/api/me')), [], 'nothing was refused');
 
       // One RPC call replayed with the browser's gate session only.

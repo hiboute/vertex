@@ -32,6 +32,9 @@ struct Composer: View {
     /// The Mac's @ mentions: the files of the session's workspace (nil: none
     /// offered). Unused on the phone.
     var mentions: MentionSource? = nil
+    /// A project chat with talk mode: starts the voice conversation, or goes back to its bar.
+    var onVoice: (() -> Void)? = nil
+    var voiceLive = false
     @State private var showPermissionMenu = false
     @State private var showModelMenu = false
 
@@ -267,6 +270,7 @@ struct Composer: View {
                     }
                 }
                 macMic
+                if let onVoice { TalkButton(live: voiceLive, size: 30) { stopTalking(); onVoice() } }
                 macSend
             }
         }
@@ -514,6 +518,10 @@ struct Composer: View {
             micButton
         } else {
             sendOrStop
+        }
+        // As the Claude app: where send would be while there is nothing to send.
+        if let onVoice, !canSend, !dictation.isListening {
+            TalkButton(live: voiceLive) { stopTalking(); UIApplication.dismissKeyboard(); onVoice() }
         }
         #else
         sendOrStop

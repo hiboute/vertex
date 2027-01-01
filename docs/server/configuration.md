@@ -141,6 +141,14 @@ Dictation and reading aloud, through speech models of the same endpoint. The but
 | `VOICE_BASE_URL` | no | `LITELLM_BASE_URL` | Another endpoint for the speech models. |
 | `VOICE_API_KEY` | no | `LITELLM_API_KEY` | **Secret.** Another key for them. |
 
+Talk mode is a live conversation by voice in a project chat (the Projects plugin): you speak, the assistant answers aloud, starts the work and tells you when it is done. It needs a voice service that speaks the OpenAI Realtime protocol with PCM audio at 24 kHz and function calls, such as [speech-to-speech](https://github.com/huggingface/speech-to-speech). Without `TALK_BASE_URL` its button is not shown. When the service also answers `GET /realtime/voices` (`{"default", "voices": [{"id", "name", "language"}]}`), each person can choose the voice; the choice is sent as `session.audio.output.voice`. The key stays in the gate (`gate/talk-route.mjs`).
+
+| Variable | Required | Default | What |
+| --- | --- | --- | --- |
+| `TALK_BASE_URL` | no | none | The voice service, up to the `/realtime` it serves: `https://voice.example.com/v1`. |
+| `TALK_API_KEY` | no | none | **Secret.** Its key, sent as `Authorization: Bearer`. |
+| `TALK_USERS` | no | everyone | Who may talk: logins, separated by commas. The others do not see the button. |
+
 ## Agent features (core bundles)
 
 Read inside each person's agent by the bundles Vertex ships.

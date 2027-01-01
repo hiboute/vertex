@@ -1,5 +1,15 @@
 [
   {
+    "id": "2027-01-01-talk-mode",
+    "date": "2027-01-01",
+    "title": "Talk to your project",
+    "items": [
+      "A new button in the message box of a project chat starts a live voice conversation: you speak, the assistant answers aloud, starts the work you ask for and tells you when it is done. Your words, its answers and the threads it starts are written in the project chat.",
+      "Interrupt it whenever you like, mute yourself, or type while you talk. The + of the voice bar also chooses the voice that answers.",
+      "On the web, and in the iPhone, iPad and Mac apps, where the conversation goes on while you look at something else. It needs the Projects plugin 2.1 and a voice service set by your administrator (TALK_BASE_URL)."
+    ]
+  },
+  {
     "id": "2026-12-24-voice-both-sparks",
     "date": "2026-12-24",
     "title": "Start voice service runs Qwen4 on both Sparks",

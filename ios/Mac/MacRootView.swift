@@ -86,7 +86,7 @@ struct MacRootView: View {
                     }
                     .padding(.trailing, 12).frame(height: MacChrome.header).padding(.top, 1) }
                 }
-                .overlay(alignment: .top) { ConnectionBanner().padding(.top, MacChrome.header + MacChrome.headerGap) }
+                .overlay(alignment: .top) { VStack(spacing: 0) { ConnectionBanner(); TalkPill() }.padding(.top, MacChrome.header + MacChrome.headerGap) }
             if logOpen {
                 PanelDivider(width: $logWidth)
                 SessionLogPanel(controller: store.current, close: { withAnimation(Motion.standard) { logOpen = false } })
