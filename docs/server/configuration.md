@@ -147,6 +147,7 @@ Talk mode is a live conversation by voice in a project chat (the Projects plugin
 | --- | --- | --- | --- |
 | `TALK_BASE_URL` | no | none | The voice service, up to the `/realtime` it serves: `https://voice.example.com/v1`. |
 | `TALK_API_KEY` | no | none | **Secret.** Its key, sent as `Authorization: Bearer`. |
+| `TALK_USERS` | no | everyone | Who may talk: logins, separated by commas. The others do not see the button. |
 
 ## Agent features (core bundles)
 

@@ -12,9 +12,11 @@
 //
 //   TALK_BASE_URL   the service, up to the /realtime it serves (https://voice.example.com/v1)
 //   TALK_API_KEY    its key, when it wants one
+//   TALK_USERS      who may talk: logins, separated by commas; empty is everyone
 //
 // A dsh gets VERTEX_TALK_URL (ws://127.0.0.1:<port>/realtime) and VERTEX_TALK_TOKEN, and without
-// TALK_BASE_URL neither, so that the plugin shows no button.
+// TALK_BASE_URL neither, so that the plugin shows no button. The same goes
+// for a person who is not in TALK_USERS.
 
 import crypto from 'node:crypto'
 import http from 'node:http'
@@ -42,6 +44,7 @@ export async function createTalkRoute({ env = process.env, log = () => {}, openT
     return null
   }
   const upPath = target.pathname.replace(/\/+$/, '') + '/realtime'
+  const people = new Set(String(env.TALK_USERS ?? '').split(',').map((login) => login.trim().toLowerCase()).filter(Boolean))
   const tokens = new Map() // token -> login
   const byLogin = new Map() // login -> token
   const open = new Map() // the dsh's socket -> token
@@ -122,12 +125,13 @@ export async function createTalkRoute({ env = process.env, log = () => {}, openT
     server.listen(0, '127.0.0.1', () => { server.off('error', reject); resolve() })
   })
   const url = `ws://127.0.0.1:${server.address().port}/realtime`
-  log(`talk route: on, to ${target.host}; its key stays in the gate`)
+  log(`talk route: on, to ${target.host}; its key stays in the gate${people.size ? `, for ${[...people].join(', ')}` : ''}`)
 
   return {
     url,
-    /** What a person's dsh gets to open a conversation. */
+    /** What a person's dsh gets to open a conversation: nothing when TALK_USERS leaves them out. */
     environmentFor(user) {
+      if (people.size && !people.has(user.login.toLowerCase())) return {}
       let token = byLogin.get(user.login)
       if (!token) {
         token = crypto.randomBytes(32).toString('hex')

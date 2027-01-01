@@ -101,3 +101,10 @@ test('the list of voices, with the same token', async (t) => {
   assert.equal((await ask(route, { origin: 'https://evil.example.com' })).status, 404)
   assert.equal((await ask(wrong)).status, 404)
 })
+
+test('TALK_USERS: only the people it names may talk', async (t) => {
+  const route = await createTalkRoute({ env: { TALK_BASE_URL: 'http://127.0.0.1:9/v1', TALK_USERS: ' Ada, carol ' } })
+  t.after(() => route.close())
+  assert.match(route.environmentFor({ login: 'ada' }).VERTEX_TALK_TOKEN, /^[a-f0-9]{64}$/)
+  assert.deepEqual(route.environmentFor({ login: 'bob' }), {})
+})
