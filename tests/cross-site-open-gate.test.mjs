@@ -126,7 +126,7 @@ for (const base of TARGETS) {
       let first;
       const deadline = Date.now() + 150_000;
       for (;;) {
-        first = await page.goto(`${origin}/`, { waitUntil: 'load' });
+        first = await page.goto(`${origin}/`, { waitUntil: 'load', timeout: 150_000 });
         if (first.status() === 200 || Date.now() > deadline) break;
         await new Promise((r) => setTimeout(r, 1000));
       }
