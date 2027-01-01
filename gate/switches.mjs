@@ -52,9 +52,9 @@ export const MODULES = [
     doesNot: 'Chats are not touched: the journal is only a reading of them.',
   },
   {
-    id: 'voice', name: 'Voice (dictation and reading aloud)', routes: ['/api/voice', '/__harness/api/voice'], rows: [],
-    does: 'Hides the microphone and Read aloud at the next load of the page, and refuses a recording or a text to read.',
-    doesNot: 'The speech models on the Sparks are not stopped. A reading that already plays ends by itself.',
+    id: 'voice', name: 'Voice (dictation and reading aloud)', routes: ['/api/voice', '/__harness/api/voice', '/api/project-threads/talk'], rows: [],
+    does: 'Hides the microphone, Read aloud and talk mode at the next load of the page, and refuses a recording, a text to read or a new conversation.',
+    doesNot: 'The speech models on the Sparks are not stopped. A reading or a conversation that is already going on ends by itself.',
   },
   {
     id: 'automations', name: 'Automations', routes: ['/api/automations', '/__hooks'], rows: ['Automations', '自动化'],

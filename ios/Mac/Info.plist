@@ -19,7 +19,7 @@
 		<key>CFBundleURLName</key><string>dev.vertex.harness.auth</string>
 		<key>CFBundleURLSchemes</key><array><string>harness</string></array>
 	</dict></array>
-	<key>NSMicrophoneUsageDescription</key><string>Vertex uses the microphone when you talk in the composer and when you record a voice to clone.</string>
+	<key>NSMicrophoneUsageDescription</key><string>Vertex uses the microphone when you talk in the composer, have a voice conversation with a project and when you record a voice to clone.</string>
 	<key>NSSpeechRecognitionUsageDescription</key><string>Vertex turns what you say into text in the composer.</string>
 	<!-- Self-update (Mac/AppUpdater.swift): the feed is the signed-in harness, set in code. -->
 	<key>SUPublicEDKey</key><string>$(VERTEX_UPDATE_PUBLIC_KEY)</string>

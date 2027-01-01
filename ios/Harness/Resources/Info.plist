@@ -31,7 +31,7 @@
 	</array>
 	<key>NSPhotoLibraryUsageDescription</key><string>Attach photos to a message for the agent.</string>
 	<key>NSCameraUsageDescription</key><string>Take a photo to attach to a message.</string>
-	<key>NSMicrophoneUsageDescription</key><string>Vertex uses the microphone when you talk in the composer and when you record your voice to clone it.</string>
+	<key>NSMicrophoneUsageDescription</key><string>Vertex uses the microphone when you talk in the composer, have a voice conversation with a project and when you record your voice to clone it.</string>
 	<key>NSSpeechRecognitionUsageDescription</key><string>Turn what you say into the text of a message.</string>
 	<key>CFBundleURLTypes</key>
 	<array><dict>
@@ -43,7 +43,7 @@
 	<!-- Shared with the Vertex keyboard (Core/WritingKit.swift KeyboardLink, Harness.entitlements). -->
 	<key>VertexSharedKeychainGroup</key><string>$(AppIdentifierPrefix)dev.vertex.shared</string>
 	<key>VertexSentryDSN</key><string>$(VERTEX_SENTRY_DSN)</string>
-	<key>UIBackgroundModes</key><array><string>fetch</string></array>
+	<key>UIBackgroundModes</key><array><string>fetch</string><string>audio</string></array>
 	<key>BGTaskSchedulerPermittedIdentifiers</key><array><string>dev.vertex.harness.refresh</string></array>
 </dict>
 </plist>

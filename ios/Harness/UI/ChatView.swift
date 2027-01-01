@@ -211,6 +211,9 @@ struct ChatView: View {
                 // The plugins' chips of the web composer toolbar: Sub-agents, Adapter.
                 ComposerPluginChips(sessionId: controller.sessionId, running: controller.isRunning).macColumn()
                 #endif
+                if store.talk.isIn(controller.sessionId), !store.talk.typing {
+                    TalkBar().macColumn()
+                } else {
                 Composer(text: $text, attachments: $attachments,
                          placeholder: controller.isRunning ? "Steer or queue a message" : composerPlaceholder ?? (isChat ? "Ask anything" : "Reply to the agent"),
                          running: controller.isRunning,
@@ -226,8 +229,11 @@ struct ChatView: View {
                          currentEffort: store.model(for: controller.sessionId).effort,
                          onPermissionPick: { p in Task { await controller.setPermission(p) } },
                          onModelPick: { m, e in Task { await controller.selectModel(m, effort: e) } },
-                         mentions: mentionSource)
+                         mentions: mentionSource,
+                         onVoice: voiceAction,
+                         voiceLive: store.talk.isIn(controller.sessionId))
                     .macColumn()
+                }
                 #if os(macOS)
                 SessionStatsLine(stats: controller.transcript.stats, status: controller.status)
                     .padding(.bottom, Space.s).macColumn()
@@ -301,12 +307,14 @@ struct ChatView: View {
                 try? await Task.sleep(for: .seconds(controller.isRunning || role.role == .thread ? 5 : 15))
             }
         }
+        .modifier(TalkPresence(sessionId: controller.sessionId, coordinator: projectRole?.role == .coordinator))
         // Read aloud (the Voice plugin): offered once its profile is read; a
         // turn that ends in front of the person reads its last answer when
         // they turned that on; leaving the chat stops the voice.
         .task { if !store.readAloud.loaded { await store.readAloud.refresh(store.rpc) } }
         .onChange(of: controller.isRunning) { was, now in
-            if was, !now, onScreen, controller.subagent == nil { store.readAloud.readLast(store.rpc, sessionId: controller.sessionId) }
+            // While they talk the voice says it already.
+            if was, !now, onScreen, controller.subagent == nil, !store.talk.isLive { store.readAloud.readLast(store.rpc, sessionId: controller.sessionId) }
         }
         .onChange(of: controller.sessionId) { old, _ in store.readAloud.stop(session: old) }
         // Comments made on the Steel page beside the chat land in its composer at once.
@@ -807,6 +815,18 @@ struct ChatView: View {
         let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         text = typed.isEmpty ? c.text : typed + "\n\n" + c.text
         attachments += c.shots.map { SessionController.Attachment(name: $0.name, data: $0.png, kind: .image(mediaType: "image/png")) }
+    }
+
+    /// Talk mode, in the chat of a project whose server has a voice.
+    private var voiceAction: (() -> Void)? {
+        guard store.talk.available, controller.subagent == nil, let role = projectRole, role.role == .coordinator else { return nil }
+        return {
+            let talk = store.talk
+            if talk.isIn(controller.sessionId) { withAnimation(Motion.standard) { talk.typing = false }; return }
+            store.readAloud.stop()
+            Haptics.tap()
+            withAnimation(Motion.standard) { talk.start(projectId: role.projectId, sessionId: controller.sessionId, auth: store.auth) }
+        }
     }
 
     private func send(steer: Bool) {

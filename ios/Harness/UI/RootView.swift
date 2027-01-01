@@ -254,7 +254,7 @@ struct RootView: View {
             AppPage(page: s, leave: { sheet = nil }, open: { sid in sheet = nil; store.open(sid); close() })
                 .dsSheet()
         }
-        .overlay(alignment: .top) { ConnectionBanner() }
+        .overlay(alignment: .top) { VStack(spacing: 0) { ConnectionBanner(); TalkPill() } }
         // A plugin removed since: its page closes.
         .onChange(of: FeatureAvailability.shared.states) { _, _ in
             if let s = sheet, !s.isOffered(FeatureAvailability.shared) { sheet = nil }
